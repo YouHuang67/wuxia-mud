@@ -1,0 +1,6 @@
+locks/
+tasks/quarantine/
+runs/*/*/scratch/
+runs/*/*/logs/
+*.tmp
+*.reap*

@@ -1,0 +1,168 @@
+realms:
+  - { index: 0,  title: 不堪一击, min_score: 0,   tier_group: 1 }
+  - { index: 1,  title: 毫不足虑, min_score: 5,   tier_group: 1 }
+  - { index: 2,  title: 不足挂齿, min_score: 10,  tier_group: 1 }
+  - { index: 3,  title: 初学乍练, min_score: 15,  tier_group: 1 }
+  - { index: 4,  title: 勉勉强强, min_score: 20,  tier_group: 1 }
+  - { index: 5,  title: 初窥门径, min_score: 25,  tier_group: 1 }
+  - { index: 6,  title: 初出茅庐, min_score: 30,  tier_group: 2 }
+  - { index: 7,  title: 略知一二, min_score: 35,  tier_group: 2 }
+  - { index: 8,  title: 普普通通, min_score: 40,  tier_group: 2 }
+  - { index: 9,  title: 平平常常, min_score: 45,  tier_group: 2 }
+  - { index: 10, title: 平淡无奇, min_score: 50,  tier_group: 2 }
+  - { index: 11, title: 粗通皮毛, min_score: 55,  tier_group: 2 }
+  - { index: 12, title: 半生不熟, min_score: 60,  tier_group: 3 }
+  - { index: 13, title: 登堂入室, min_score: 65,  tier_group: 3 }
+  - { index: 14, title: 略有小成, min_score: 70,  tier_group: 3 }
+  - { index: 15, title: 已有小成, min_score: 75,  tier_group: 3 }
+  - { index: 16, title: 鹤立鸡群, min_score: 80,  tier_group: 3 }
+  - { index: 17, title: 驾轻就熟, min_score: 85,  tier_group: 3 }
+  - { index: 18, title: 青出于蓝, min_score: 90,  tier_group: 3 }
+  - { index: 19, title: 融会贯通, min_score: 95,  tier_group: 3 }
+  - { index: 20, title: 心领神会, min_score: 100, tier_group: 4 }
+  - { index: 21, title: 炉火纯青, min_score: 105, tier_group: 4 }
+  - { index: 22, title: 了然于胸, min_score: 110, tier_group: 4 }
+  - { index: 23, title: 略有大成, min_score: 115, tier_group: 4 }
+  - { index: 24, title: 已有大成, min_score: 120, tier_group: 4 }
+  - { index: 25, title: 豁然贯通, min_score: 125, tier_group: 4 }
+  - { index: 26, title: 非比寻常, min_score: 130, tier_group: 4 }
+  - { index: 27, title: 出类拔萃, min_score: 135, tier_group: 4 }
+  - { index: 28, title: 罕有敌手, min_score: 140, tier_group: 5 }
+  - { index: 29, title: 技冠群雄, min_score: 145, tier_group: 5 }
+  - { index: 30, title: 神乎其技, min_score: 150, tier_group: 5 }
+  - { index: 31, title: 出神入化, min_score: 155, tier_group: 5 }
+  - { index: 32, title: 傲视群雄, min_score: 160, tier_group: 5 }
+  - { index: 33, title: 登峰造极, min_score: 165, tier_group: 5 }
+  - { index: 34, title: 无与伦比, min_score: 170, tier_group: 5 }
+  - { index: 35, title: 所向披靡, min_score: 175, tier_group: 5 }
+  - { index: 36, title: 一代宗师, min_score: 180, tier_group: 6 }
+  - { index: 37, title: 精深奥妙, min_score: 185, tier_group: 6 }
+  - { index: 38, title: 神功盖世, min_score: 190, tier_group: 6 }
+  - { index: 39, title: 举世无双, min_score: 195, tier_group: 6 }
+  - { index: 40, title: 惊世骇俗, min_score: 200, tier_group: 6 }
+  - { index: 41, title: 撼天动地, min_score: 205, tier_group: 6 }
+  - { index: 42, title: 震古烁今, min_score: 210, tier_group: 7 }
+  - { index: 43, title: 超凡入圣, min_score: 215, tier_group: 7 }
+  - { index: 44, title: 威镇寰宇, min_score: 220, tier_group: 7 }
+  - { index: 45, title: 空前绝后, min_score: 225, tier_group: 7 }
+  - { index: 46, title: 天人合一, min_score: 230, tier_group: 7 }
+  - { index: 47, title: 深藏不露, min_score: 235, tier_group: 8 }
+  - { index: 48, title: 深不可测, min_score: 240, tier_group: 8 }
+  - { index: 49, title: 返璞归真, min_score: 245, tier_group: 8 }
+
+force_levels:
+  - 极轻
+  - 很轻
+  - 不轻
+  - 不重
+  - 很重
+  - 极重
+
+injury_levels:
+  - { min_pct: 100, max_pct: 100, external_desc: 气息匀长，毫发无伤, internal_desc: 经脉澄明，内息充盈 }
+  - { min_pct: 95,  max_pct: 99,  external_desc: 衣角微损，略添擦痕, internal_desc: 气机微浮，并无大碍 }
+  - { min_pct: 90,  max_pct: 94,  external_desc: 皮肉轻擦，血痕浅露, internal_desc: 内息稍滞，胸口微闷 }
+  - { min_pct: 80,  max_pct: 89,  external_desc: 数处淤青，渗出淡血, internal_desc: 真气微乱，吐纳略促 }
+  - { min_pct: 60,  max_pct: 79,  external_desc: 创口淌血，步履稍沉, internal_desc: 气脉受震，丹田隐痛 }
+  - { min_pct: 40,  max_pct: 59,  external_desc: 衣衫染血，伤痕累累, internal_desc: 经络受损，唇角溢血 }
+  - { min_pct: 30,  max_pct: 39,  external_desc: 鲜血淋漓，身形摇晃, internal_desc: 五内翻腾，气海虚浮 }
+  - { min_pct: 20,  max_pct: 29,  external_desc: 重创深可见骨，步履踉跄, internal_desc: 内伤沉重，真气难继 }
+  - { min_pct: 10,  max_pct: 19,  external_desc: 浑身浴血，摇摇欲坠, internal_desc: 脏腑剧震，气息奄奄 }
+  - { min_pct: 5,   max_pct: 9,   external_desc: 伤重垂危，视线模糊, internal_desc: 心脉将绝，油尽灯枯 }
+  - { min_pct: 0,   max_pct: 4,   external_desc: 生机一线，随时倾颓, internal_desc: 经脉尽乱，命悬一发 }
+
+hit_body_parts:
+  - 头顶
+  - 面门
+  - 咽喉
+  - 胸口
+  - 后心
+  - 左肩
+  - 右肩
+  - 左臂
+  - 右臂
+  - 小腹
+  - 腰肋
+  - 后背
+  - 左腿
+  - 右腿
+  - 左足
+  - 右足
+
+damage_words:
+  generic:
+    - { min_damage: 0,   max_damage: 9,    word: 微擦, prose: "只在{target}{part}留下一道白印" }
+    - { min_damage: 10,  max_damage: 19,   word: 轻触, prose: "震得{target}{part}微微发麻" }
+    - { min_damage: 20,  max_damage: 39,   word: 挫伤, prose: "击中{target}{part}，打得身形一晃" }
+    - { min_damage: 40,  max_damage: 79,   word: 重击, prose: "结结实实印在{target}{part}，闷哼退步" }
+    - { min_damage: 80,  max_damage: 119,  word: 破防, prose: "劲力透入{target}{part}，震退数步" }
+    - { min_damage: 120, max_damage: 159,  word: 猛创, prose: "轰中{target}{part}，血气翻涌不止" }
+    - { min_damage: 160, max_damage: 239,  word: 摧筋, prose: "重创{target}{part}，筋骨咔嚓作响" }
+    - { min_damage: 240, max_damage: null, word: 倾城, prose: "如雷霆崩落{target}{part}，呕血倒飞" }
+  slash:
+    - { min_damage: 0,   max_damage: 9,    word: 削衣, prose: "锋芒掠过{target}{part}，削断一缕衣角" }
+    - { min_damage: 10,  max_damage: 19,   word: 浅划, prose: "刃风在{target}{part}划出一道浅痕" }
+    - { min_damage: 20,  max_damage: 39,   word: 割裂, prose: "锋刃切开{target}{part}皮肉，血珠渗出" }
+    - { min_damage: 40,  max_damage: 79,   word: 劈创, prose: "寒光劈入{target}{part}，鲜血顿时染袖" }
+    - { min_damage: 80,  max_damage: 119,  word: 深斩, prose: "利刃重斩{target}{part}，创口外翻淌血" }
+    - { min_damage: 120, max_damage: 159,  word: 裂骨, prose: "刀气纵横劈开{target}{part}，深可见骨" }
+    - { min_damage: 160, max_damage: 239,  word: 断金, prose: "狂猛刃芒贯入{target}{part}，血花飞溅" }
+    - { min_damage: 240, max_damage: null, word: 开山, prose: "惊天一斩劈落{target}{part}，几欲断骨裂身" }
+  pierce:
+    - { min_damage: 0,   max_damage: 9,    word: 点衣, prose: "剑尖轻擦{target}{part}，未能破皮" }
+    - { min_damage: 10,  max_damage: 19,   word: 刺痕, prose: "锋尖在{target}{part}挑出一点血星" }
+    - { min_damage: 20,  max_damage: 39,   word: 破肤, prose: "寒芒刺入{target}{part}半寸，殷红渗衣" }
+    - { min_damage: 40,  max_damage: 79,   word: 穿肉, prose: "剑气直透{target}{part}，带出一蓬血雨" }
+    - { min_damage: 80,  max_damage: 119,  word: 洞创, prose: "寒锋疾贯{target}{part}，痛得身躯剧颤" }
+    - { min_damage: 120, max_damage: 159,  word: 透骨, prose: "凌厉剑芒刺穿{target}{part}，鲜血汩汩而涌" }
+    - { min_damage: 160, max_damage: 239,  word: 贯脉, prose: "一点寒星洞穿{target}{part}，劲透前胸后背" }
+    - { min_damage: 240, max_damage: null, word: 惊虹, prose: "剑气如长虹贯入{target}{part}，重创难支" }
+  blunt:
+    - { min_damage: 0,   max_damage: 9,    word: 拂尘, prose: "拳风擦过{target}{part}，不痛不痒" }
+    - { min_damage: 10,  max_damage: 19,   word: 闷响, prose: "砰地拍在{target}{part}，激起微痛" }
+    - { min_damage: 20,  max_damage: 39,   word: 青肿, prose: "重拳砸中{target}{part}，立起一片乌青" }
+    - { min_damage: 40,  max_damage: 79,   word: 震退, prose: "沉猛劲道撞上{target}{part}，踉跄连退" }
+    - { min_damage: 80,  max_damage: 119,  word: 挫骨, prose: "刚猛拳劲轰在{target}{part}，骨节剧痛" }
+    - { min_damage: 120, max_damage: 159,  word: 崩裂, prose: "重击如锤砸落{target}{part}，胸腹气血倒翻" }
+    - { min_damage: 160, max_damage: 239,  word: 碎石, prose: "千钧之力贯入{target}{part}，骨骼闷响欲裂" }
+    - { min_damage: 240, max_damage: null, word: 崩山, prose: "排山倒海一击轰中{target}{part}，口喷鲜血飞退" }
+  internal:
+    - { min_damage: 0,   max_damage: 9,    word: 气拂, prose: "掌风拂过{target}{part}，气机微漾" }
+    - { min_damage: 10,  max_damage: 19,   word: 滞息, prose: "暗劲侵入{target}{part}，呼吸一窒" }
+    - { min_damage: 20,  max_damage: 39,   word: 震脉, prose: "掌力透入{target}{part}，经脉隐隐发胀" }
+    - { min_damage: 40,  max_damage: 79,   word: 荡腑, prose: "浑厚内劲震中{target}{part}，面色倏白" }
+    - { min_damage: 80,  max_damage: 119,  word: 伤经, prose: "真气贯入{target}{part}，震得气海翻腾" }
+    - { min_damage: 120, max_damage: 159,  word: 摧脉, prose: "沛然内力冲入{target}{part}，嘴角溢出一缕鲜血" }
+    - { min_damage: 160, max_damage: 239,  word: 震心, prose: "狂暴气劲透体震伤{target}{part}，五内俱焚" }
+    - { min_damage: 240, max_damage: null, word: 惊涛, prose: "浩瀚真气轰穿{target}{part}护体气墙，仰天吐血" }
+  claw:
+    - { min_damage: 0,   max_damage: 9,    word: 掠影, prose: "指风擦过{target}{part}，仅留白痕" }
+    - { min_damage: 10,  max_damage: 19,   word: 抓痕, prose: "五指在{target}{part}抓出几道红印" }
+    - { min_damage: 20,  max_damage: 39,   word: 破皮, prose: "爪风扣中{target}{part}，带起数缕血丝" }
+    - { min_damage: 40,  max_damage: 79,   word: 撕肉, prose: "指劲抓入{target}{part}，血痕深嵌" }
+    - { min_damage: 80,  max_damage: 119,  word: 扣筋, prose: "凌厉爪力锁住{target}{part}，筋脉剧痛" }
+    - { min_damage: 120, max_damage: 159,  word: 裂脉, prose: "刚猛爪影撕开{target}{part}，鲜血迸溅" }
+    - { min_damage: 160, max_damage: 239,  word: 摧骨, prose: "铁爪深扣{target}{part}，骨裂声清晰可闻" }
+    - { min_damage: 240, max_damage: null, word: 裂空, prose: "夺命一爪洞穿{target}{part}，血雾飞散" }
+
+dodge_prose:
+  - "{target}足尖轻点青砖，身形如柳絮随风微侧，堪堪避开了这一击。"
+  - "{target}拧腰错步，衣袂翻飞间已滑出半丈，令{attacker}攻势尽数落空。"
+  - "{target}眼神微凝，向后斜掠数尺，恰到好处地卸去了锋芒。"
+
+parry_prose:
+  - "{target}沉腕横架，一股巧劲斜引，稳稳封住了{attacker}的来势。"
+  - "{target}看准来路，举臂格挡，只听一声闷响，将这记杀招硬生生架开。"
+  - "{target}门户守得滴水不漏，借势一卸，化解了{attacker}的劲力。"
+
+appearance:
+  youth_desc: 一脸稚气
+  tiers:
+    - 形貌粗陋
+    - 平平无奇
+    - 端正质朴
+    - 眉目清朗
+    - 俊朗洒脱
+    - 丰神俊秀
+    - 玉树临风
+    - 风华绝代

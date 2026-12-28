@@ -1,0 +1,117 @@
+npcs:
+  - id: npc_wu_instructor
+    name: 周教头
+    title: 安平武馆总教习
+    gender: male
+    role_tag: teacher
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -6
+    look_desc: 年约四旬，身穿深青劲装短打，虎口满是常年握剑磨出的厚茧，眉目沉稳仁厚，专司指点镇上后生习武筑基。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_wu_instructor
+    teachable_skills:
+      - { skill_id: basic_force,         max_level: 40 }
+      - { skill_id: basic_unarmed,       max_level: 40 }
+      - { skill_id: basic_sword,         max_level: 40 }
+      - { skill_id: basic_dodge,         max_level: 40 }
+      - { skill_id: basic_parry,         max_level: 40 }
+      - { skill_id: skill_literacy,      max_level: 30 }
+      - { skill_id: skill_guiyuan_force, max_level: 30 }
+      - { skill_id: skill_qingfeng_sword, max_level: 30 }
+    drops: []
+    combat_stats:
+      age: 42
+      str: 24
+      agi: 22
+      int: 21
+      bon: 24
+      hp: 260
+      maxhp: 260
+      full_hp: 260
+      fp: 220
+      maxfp: 220
+      fp_plus: 8
+      mp: 0
+      maxmp: 0
+      mp_plus: 0
+      exp: 3500
+      atk: 14
+      pdef: 12
+      hit: 8
+      eva: 8
+      equipped_weapon_id: item_long_sword
+      skill_levels:
+        basic_force: 30
+        basic_unarmed: 30
+        basic_sword: 30
+        basic_dodge: 30
+        basic_parry: 30
+        skill_guiyuan_force: 25
+        skill_qingfeng_sword: 25
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_qingfeng_sword
+        dodge: basic_dodge
+        force: skill_guiyuan_force
+        parry: skill_qingfeng_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_evil_ruffian
+    name: 疤面恶徒
+    title: 黑风口拦路匪
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 4
+    look_desc: 左颊横着一道暗红刀疤，粗布衣襟敞开，目光凶戾地在林道口打转，专门劫掠落单的行脚商旅。
+    killable: true
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_evil_ruffian
+    teachable_skills: []
+    drops:
+      - { item_id: item_jinchuang_yao, chance: 1.0, min: 1, max: 1 }
+    combat_stats:
+      age: 29
+      str: 16
+      agi: 14
+      int: 12
+      bon: 15
+      hp: 85
+      maxhp: 85
+      full_hp: 85
+      fp: 0
+      maxfp: 0
+      fp_plus: 0
+      mp: 0
+      maxmp: 0
+      mp_plus: 0
+      exp: 120
+      atk: 6
+      pdef: 3
+      hit: 2
+      eva: 2
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 6
+        basic_dodge: 4
+        basic_parry: 4
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: basic_parry
+        magic: null
+      gold_drop: 45
+      exp_reward: 60
+      pot_reward: 30

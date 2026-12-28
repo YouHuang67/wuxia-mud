@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "task_id": "20261228_m0_deploy_pages",
+  "rev": 4,
+  "title": "m0_deploy_pages",
+  "goal": "按用户拍板的 main 主干自动部署 + 多分支 PR 探索流程，落地极简单一工作流 .github/workflows/deploy.yml 与 CHANGELOG.md（0 应用源码改动）",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "m0",
+    "deploy",
+    "pages"
+  ],
+  "created_at": "2026-12-28T22:11:59+08:00",
+  "updated_at": "2026-12-28T22:27:50+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    ".github/workflows/deploy.yml",
+    "CHANGELOG.md",
+    "docs/plans/release-and-deploy-plan.md"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261228_m0_deploy_pages",
+  "progress": {
+    "step": "",
+    "next_action": "cr-engineering independent CR of .github/workflows/deploy.yml, CHANGELOG.md, and docs/plans/release-and-deploy-plan.md; upon PASS, notify pm-planner to seal 20261228_m0_deploy_pages and report [done] to coordinator.",
+    "evidence": [
+      "content:build OK (sha256=3c2f60cb...); -r typecheck 4/4 OK; -r test 4/4 pkgs 14/14 files 72/72 PASS; check:cleanroom 0/87; check:zero-graphics 0/(5+59); build:pwa OK (gzip-9 151563 B = 148.01 KiB < 150 KiB); YAML_PARSE_OK via repo yaml pkg; UTF-8 no BOM + pure LF on all 3 files; .git=False",
+      "cr-engineering 独立工程 CR 终审 SIGN-OFF: PASS（#177，P0=0, P1=0, P2=0，YAML_AUDIT_OK，3 文件 UTF-8 无 BOM + LF，0 源码改动，.git=False）",
+      "本地 WSL 6 命令全链路等价复跑全绿：content:build、-r typecheck(4/4)、-r test(72/72)、check:cleanroom(0/87)、check:zero-graphics(0/5+59)、build:pwa(148.13 KiB < 150 KiB)"
+    ],
+    "artifacts": [
+      ".github/workflows/deploy.yml",
+      "CHANGELOG.md",
+      "docs/plans/release-and-deploy-plan.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "mobile-architect",
+    "to": "cr-engineering",
+    "handed_off_at": "2026-12-28T22:19:09+08:00",
+    "summary": "Landed .github/workflows/deploy.yml (single minimal Verify-and-Deploy workflow with PR/main concurrency isolation, least-privilege permissions, pnpm@10.34.10 via packageManager + Node 22 cache, 6 verify commands, .nojekyll, and main-only Pages deploy), CHANGELOG.md (Keep-a-Changelog v0.1.0), and synced docs/plans/release-and-deploy-plan.md YAML snippet. Zero app source edits, zero git init/commit/push.",
+    "next_action": "cr-engineering independent CR of .github/workflows/deploy.yml, CHANGELOG.md, and docs/plans/release-and-deploy-plan.md; upon PASS, notify pm-planner to seal 20261228_m0_deploy_pages and report [done] to coordinator.",
+    "evidence": [
+      "content:build OK (sha256=3c2f60cb...); -r typecheck 4/4 OK; -r test 4/4 pkgs 14/14 files 72/72 PASS; check:cleanroom 0/87; check:zero-graphics 0/(5+59); build:pwa OK (gzip-9 151563 B = 148.01 KiB < 150 KiB); YAML_PARSE_OK via repo yaml pkg; UTF-8 no BOM + pure LF on all 3 files; .git=False"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-28T22:27:50+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "按第一性原理与奥卡姆剃刀落地极简单一工作流 .github/workflows/deploy.yml（PR 仅验证不部署、main 自动官方 Artifact 部署 Pages、最小权限与并发隔离、0 应用源码改动）与 Keep-a-Changelog CHANGELOG.md（v0.1.0），经 cr-engineering(#177) 独立 CR 签收 SIGN-OFF: PASS（P0=0, P1=0, P2=0），本地 6 条等价验证命令全绿（72/72 用例、dist-pwa gzip-9 148.13 KiB < 150 KiB）。",
+    "evidence": [
+      "content:build OK (sha256=3c2f60cb...); -r typecheck 4/4 OK; -r test 4/4 pkgs 14/14 files 72/72 PASS; check:cleanroom 0/87; check:zero-graphics 0/(5+59); build:pwa OK (gzip-9 151563 B = 148.01 KiB < 150 KiB); YAML_PARSE_OK via repo yaml pkg; UTF-8 no BOM + pure LF on all 3 files; .git=False",
+      "cr-engineering 独立工程 CR 终审 SIGN-OFF: PASS（#177，P0=0, P1=0, P2=0，YAML_AUDIT_OK，3 文件 UTF-8 无 BOM + LF，0 源码改动，.git=False）",
+      "本地 WSL 6 命令全链路等价复跑全绿：content:build、-r typecheck(4/4)、-r test(72/72)、check:cleanroom(0/87)、check:zero-graphics(0/5+59)、build:pwa(148.13 KiB < 150 KiB)"
+    ],
+    "artifacts": [
+      ".github/workflows/deploy.yml",
+      "CHANGELOG.md",
+      "docs/plans/release-and-deploy-plan.md"
+    ],
+    "git_head": null,
+    "git_dirty": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-28T22:11:59+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-28T22:13:24+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T22:19:09+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-engineering (pending_review): Landed .github/workflows/deploy.yml (single minimal Verify-and-Deploy workflow with PR/main concurrency isolation, least-privilege permissions, pnpm@10.34.10 via packageManager + Node 22 cache, 6 verify commands, .nojekyll, and main-only Pages deploy), CHANGELOG.md (Keep-a-Changelog v0.1.0), and synced docs/plans/release-and-deploy-plan.md YAML snippet. Zero app source edits, zero git init/commit/push."
+    },
+    {
+      "ts": "2026-12-28T22:27:50+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 按第一性原理与奥卡姆剃刀落地极简单一工作流 .github/workflows/deploy.yml（PR 仅验证不部署、main 自动官方 Artifact 部署 Pages、最小权限与并发隔离、0 应用源码改动）与 Keep-a-Changelog CHANGELOG.md（v0.1.0），经 cr-engineering(#177) 独立 CR 签收 SIGN-OFF: PASS（P0=0, P1=0, P2=0），本地 6 条等价验证命令全绿（72/72 用例、dist-pwa gzip-9 148.13 KiB < 150 KiB）。"
+    }
+  ],
+  "extensions": {}
+}

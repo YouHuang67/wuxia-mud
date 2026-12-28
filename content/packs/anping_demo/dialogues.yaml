@@ -1,0 +1,119 @@
+dialogues:
+  - id: dlg_wu_instructor
+    speaker: npc_wu_instructor
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "周教头收剑入鞘，抬袖拭去额角微汗，温言打量了你一番。" }
+          - { text: "「你气血浮动、步履虚浅，切莫带伤强练外功，须先调匀内息或敷服金创药。」", condition: { type: stat_ratio, key: hp_to_maxhp, op: "<", value: 0.8 } }
+          - { text: "「习武一道贵在循序渐进，拳脚兵刃、轻功招架与内家吐纳缺一不可。今日所为何事？」" }
+        choices:
+          - id: claim_starter_gear
+            label: 领受习武木牌与练手青钢剑
+            visibility_condition:
+              not: { type: flag, key: flag_got_wuguan_starter, value: true }
+            next_node: starter_granted
+            effects:
+              - { type: set_flag, key: flag_got_wuguan_starter, value: true }
+              - { type: give_item, item_id: item_long_sword, count: 1 }
+              - { type: give_item, item_id: key_wuguan_badge, count: 1 }
+              - { type: add_rumor, rumor_id: rumor_wuguan_badge, text: "持安平武馆木牌可向周教头请益归元吐纳内功心诀。" }
+
+          - id: ask_sword_essence
+            label: 请教「清风剑法」破招要旨
+            visibility_condition:
+              not: { type: flag, key: flag_qingfeng_essence_taught, value: true }
+            enable_condition:
+              type: skill
+              skill_id: basic_sword
+              op: ">="
+              value: 5
+            next_node: sword_essence_taught
+            effects:
+              - { type: set_flag, key: flag_qingfeng_essence_taught, value: true }
+              - { type: learn_skill, skill_id: skill_qingfeng_sword, level: 5 }
+              - { type: add_stat, key: exp, delta: 50 }
+              - { type: add_stat, key: pot, delta: 40 }
+
+          - id: review_sword_essence
+            label: 重温「清风剑法」破招要旨
+            visibility_condition:
+              type: flag
+              key: flag_qingfeng_essence_taught
+              value: true
+            next_node: sword_essence_taught
+
+          - id: show_badge_secret
+            label: 出示「武馆木牌」请益内家吐纳真诀
+            visibility_condition:
+              all:
+                - { type: has_key_item, item_id: key_wuguan_badge }
+                - { not: { type: flag, key: flag_guiyuan_secret_taught, value: true } }
+            next_node: secret_breathing_taught
+            effects:
+              - { type: set_flag, key: flag_guiyuan_secret_taught, value: true }
+              - { type: learn_skill, skill_id: skill_guiyuan_force, level: 5 }
+              - { type: add_stat, key: pot, delta: 30 }
+
+          - id: request_spar
+            label: 请周教头喂招指点（比武切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_wu_instructor, mode: spar }
+
+          - id: leave
+            label: 抱拳告辞
+            end: true
+
+      starter_granted:
+        lines:
+          - { text: "周教头自兵器架上取下一柄青钢长剑，又递来一枚阴刻「习武修身」的枣木腰牌。" }
+          - { text: "「剑乃君子之器，好生爱惜。你若将基本剑法练至五级以上，或持此木牌再问老夫，自当倾囊相授。」" }
+        choices:
+          - id: back_to_start
+            label: 多谢教头赐剑
+            next_node: start
+
+      sword_essence_taught:
+        lines:
+          - { text: "周教头并指为剑，在青砖地上缓步演示三式剑路，将手腕吞吐与招架卸力之妙逐一拆解。" }
+          - { text: "「记住，持剑演练清风剑法时，须将招架亦配为同门剑法方得全功；绝招『流云疾刺』虽猛，收剑之际却有一瞬凝滞，切忌贪功冒进。」" }
+        choices:
+          - id: finish_sword_talk
+            label: 谨记教诲
+            end: true
+
+      secret_breathing_taught:
+        lines:
+          - { text: "周教头见你出示武馆木牌，欣然颔首，低声传授了一段归元吐纳功的行气口诀。" }
+          - { text: "「将此功装配于内功之位后即可盘膝打坐；待内力蓄满双倍上限，丹田气海便能水到渠成突破一层。」" }
+        choices:
+          - id: finish_secret_talk
+            label: 拜谢教头传功
+            end: true
+
+  - id: dlg_evil_ruffian
+    speaker: npc_evil_ruffian
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "疤面恶徒斜跨一步拦在林道路口，冷笑着摩拳擦掌。" }
+          - { text: "「此山松林归爷爷管！识相的留下买路银两，否则叫你躺着回安平镇！」" }
+        choices:
+          - id: fight_duel
+            label: 拔刃除恶（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_evil_ruffian, mode: duel }
+
+          - id: fight_spar
+            label: 先试探其深浅（比武切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_evil_ruffian, mode: spar }
+
+          - id: retreat
+            label: 暂不理会，转身退开
+            end: true

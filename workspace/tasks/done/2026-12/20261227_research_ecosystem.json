@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "task_id": "20261227_research_ecosystem",
+  "rev": 6,
+  "title": "research_ecosystem",
+  "goal": "联网调研英雄坛说生态、开源参考与版权边界",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-27T21:32:23+08:00",
+  "updated_at": "2026-12-27T23:16:02+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/research/02-ecosystem-references.md"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261227_research_ecosystem",
+  "progress": {
+    "step": "已完成首稿落盘，CR Round 1 修订推进中",
+    "next_action": "等待 CR Round 1 修订落盘与 CR Round 2 独立复核",
+    "evidence": [
+      "多轮联网检索核实并与看板#9交叉验证，产出 docs/research/02-ecosystem-references.md",
+      "docs/research/02-ecosystem-references.md",
+      "已产出 docs/research/02-ecosystem-references.md 并纳入 CR Round 1 审查",
+      "cr-domain Phase 1 & Phase 2 终审 SIGN-OFF: PASS（含 PT-D1-03 补标 oiuv/mud MIT 与金庸 IP 红线）",
+      "cr-engineering Phase 1 & Phase 2 终审 SIGN-OFF: PASS（05 纯文字标杆与开源协议核验全过）"
+    ],
+    "artifacts": [
+      "docs/research/02-ecosystem-references.md",
+      "docs/research/05-pure-text-adventure-benchmark.md",
+      "docs/research/cr-domain-review.md",
+      "docs/research/cr-engineering-review.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "web-researcher",
+    "to": "coordinator",
+    "handed_off_at": "2026-12-27T21:37:03+08:00",
+    "summary": "已产出外部生态、开源参考与版权合规报告，含23个真实可验证开源项目、50档境界溯源与三色版权清单",
+    "next_action": "等待独立 CR 审查与用户拍板",
+    "evidence": [
+      "docs/research/02-ecosystem-references.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-27T23:16:02+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成外部生态、23个开源参考、纯文字零图形标杆与三色版权合规调研并确立 §5.3 洁净室定名表，经 cr-domain 与 cr-engineering 双签 PASS（P0=0, P1=0）。",
+    "evidence": [
+      "多轮联网检索核实并与看板#9交叉验证，产出 docs/research/02-ecosystem-references.md",
+      "docs/research/02-ecosystem-references.md",
+      "已产出 docs/research/02-ecosystem-references.md 并纳入 CR Round 1 审查",
+      "cr-domain Phase 1 & Phase 2 终审 SIGN-OFF: PASS（含 PT-D1-03 补标 oiuv/mud MIT 与金庸 IP 红线）",
+      "cr-engineering Phase 1 & Phase 2 终审 SIGN-OFF: PASS（05 纯文字标杆与开源协议核验全过）"
+    ],
+    "artifacts": [
+      "docs/research/02-ecosystem-references.md",
+      "docs/research/05-pure-text-adventure-benchmark.md",
+      "docs/research/cr-domain-review.md",
+      "docs/research/cr-engineering-review.md"
+    ],
+    "git_head": null,
+    "git_dirty": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-27T21:32:23+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-27T21:37:03+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "web-researcher",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-27T21:37:03+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "web-researcher",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-27T21:37:03+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "web-researcher",
+      "note": "handoff -> coordinator (open): 已产出外部生态、开源参考与版权合规报告，含23个真实可验证开源项目、50档境界溯源与三色版权清单"
+    },
+    {
+      "ts": "2026-12-27T21:56:47+08:00",
+      "rev": 5,
+      "op": "update",
+      "actor": "repo-analyst",
+      "note": "由 repo-analyst 按 E-R1-11 统一同步 /ws 看板状态"
+    },
+    {
+      "ts": "2026-12-27T23:16:02+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成外部生态、23个开源参考、纯文字零图形标杆与三色版权合规调研并确立 §5.3 洁净室定名表，经 cr-domain 与 cr-engineering 双签 PASS（P0=0, P1=0）。"
+    }
+  ],
+  "extensions": {}
+}

@@ -1,0 +1,436 @@
+import type {
+  BriefMode,
+  CombatFreeActionMode,
+  GameState,
+  GenderCode,
+  InnateStats,
+  NpcCombatEntryMode,
+  PaceMode,
+  SkillSlotKey,
+} from './state-types.js';
+
+export type TextBlockKind =
+  | 'room_header'
+  | 'narration'
+  | 'dialogue'
+  | 'combat_turn'
+  | 'system_notice'
+  | 'prompt_choices'
+  | 'ascii_box';
+
+export type TextSpanKind =
+  | 'plain'
+  | 'emphasis'
+  | 'entity_link'
+  | 'exit_link'
+  | 'inspect_link'
+  | 'damage'
+  | 'heal'
+  | 'warning'
+  | 'realm_rank';
+
+export interface ConfirmSpec {
+  warningText: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  cooldownMs: 400;
+}
+
+export interface CombatBeat {
+  beatKind: 'opening' | 'exchange' | 'impact' | 'posture';
+  spans: TextSpan[];
+  applyFrameAtBeat?: boolean;
+}
+
+export interface CombatFrameSnapshot {
+  actorHp: number;
+  actorMaxHp: number;
+  actorFullHp: number;
+  actorFp: number;
+  actorMaxFp: number;
+  actorMp: number;
+  actorMaxMp: number;
+  targetHp: number;
+  targetMaxHp: number;
+  targetFullHp: number;
+  targetInjuryText: string;
+  activeStatusLabels: string[];
+}
+
+export interface TextSpan {
+  kind: TextSpanKind;
+  text: string;
+  command?: GameCommand;
+  confirmSpec?: ConfirmSpec;
+  disabledReason?: string;
+  meta?: {
+    realmTier?: number;
+    severity?: 'info' | 'warn' | 'danger';
+  };
+}
+
+export interface TextBlock {
+  id: string;
+  seq: number;
+  kind: TextBlockKind;
+  replaceKey?: string;
+  spans: TextSpan[];
+  beats?: CombatBeat[];
+  frameSnapshot?: CombatFrameSnapshot;
+  gridRows?: string[][];
+  asciiHeader?: string;
+  asciiLegend?: string;
+}
+
+export type GameCommand =
+  | { type: 'LOOK'; expand?: 'npcs' | 'exits' | 'all' }
+  | { type: 'MOVE'; targetNodeId: string; dir?: string }
+  | { type: 'GO_BACK' }
+  | { type: 'INSPECT_SCENE_OBJECT'; actionId: string }
+  | { type: 'INTERACT_NPC'; npcId: string }
+  | { type: 'TALK_NPC'; npcId: string }
+  | { type: 'ADVANCE_DIALOGUE' }
+  | { type: 'CHOOSE_DIALOGUE'; choiceId: string }
+  | { type: 'END_DIALOGUE' }
+  | { type: 'START_COMBAT'; npcId: string; mode: 'spar' | 'duel' }
+  | { type: 'COMBAT_ATTACK' }
+  | { type: 'COMBAT_SPECIAL'; activeId: string }
+  | { type: 'COMBAT_INHALE' }
+  | { type: 'COMBAT_USE_ITEM'; itemId: string }
+  | { type: 'COMBAT_SWITCH_SKILL'; slot: SkillSlotKey; skillId: string | null }
+  | { type: 'COMBAT_FLEE' }
+  | { type: 'COMBAT_POST_CHOICE'; decision: 'spare' | 'kill' }
+  | { type: 'SET_FP_PLUS'; value: number }
+  | { type: 'SET_MP_PLUS'; value: number }
+  | { type: 'LEARN_SKILL'; npcId: string; skillId: string }
+  | { type: 'PRACTICE_SKILL'; skillId: string }
+  | { type: 'MEDITATE_FP' }
+  | { type: 'MEDITATE_MP' }
+  | { type: 'HEAL_INJURY' }
+  | { type: 'EQUIP_SKILL'; slot: SkillSlotKey; skillId: string | null }
+  | { type: 'EQUIP_ITEM'; itemId: string }
+  | { type: 'USE_ITEM'; itemId: string }
+  | { type: 'DROP_ITEM'; itemId: string; count?: number }
+  | { type: 'REST_AT_INN'; duration: 'nap' | 'overnight' }
+  | { type: 'START_OFFLINE'; kind: 'meditate_fp' | 'practice'; startedAtUnixMs: number; skillId?: string }
+  | { type: 'SHOW_MAP'; scope: 'region' | 'world' }
+  | { type: 'SET_CONFIG'; patch: Partial<{ paceMode: PaceMode; combatFreeActionMode: CombatFreeActionMode; npcCombatEntryMode: NpcCombatEntryMode; briefMode: BriefMode }> }
+  | { type: 'CLAIM_OVERFLOW' }
+  | { type: 'TELEPORT'; targetNodeId: string };
+
+export type GameEvent =
+  | { type: 'SCENE_ENTERED'; nodeId: string; nodeName: string; brief: boolean }
+  | { type: 'SCENE_INSPECTED'; actionId: string; text: string }
+  | { type: 'DIALOGUE_UPDATED'; npcId: string; dialogueId: string; nodeId: string }
+  | { type: 'COMBAT_STARTED'; enemyId: string; enemyName: string; mode: 'spar' | 'duel'; playerFirst: boolean }
+  | { type: 'COMBAT_TURN'; actor: 'player' | 'enemy'; outcome: 'hit' | 'dodge' | 'parry' | 'stunned' | 'special'; damage: number; internalInjury: number }
+  | { type: 'COMBAT_ENDED'; enemyId: string; result: 'victory' | 'defeat' | 'fled' | 'spar_win' | 'spar_loss'; killed?: boolean }
+  | { type: 'CULTIVATION_PROGRESS'; kind: 'learn' | 'practice' | 'meditate_fp' | 'meditate_mp'; summary: string; breakthrough: boolean }
+  | { type: 'ITEM_CHANGED'; itemId: string; delta: number; toOverflow?: boolean }
+  | { type: 'STAT_CHANGED'; summary: string }
+  | { type: 'SYSTEM_NOTICE'; text: string; severity: 'info' | 'warn' | 'danger' };
+
+export interface EngineStepResult {
+  nextState: GameState;
+  events: GameEvent[];
+  textBlocks: TextBlock[];
+  accepted: boolean;
+  rejectReason?: string;
+}
+
+export type BatchKind = 'learn' | 'practice' | 'meditate_fp' | 'meditate_mp' | 'walk_path';
+export type BatchGranularity = 'single' | 'one_step' | 'until_stop';
+
+export interface BatchPlan {
+  kind: BatchKind;
+  granularity: BatchGranularity;
+  maxSteps: number;
+  npcId?: string;
+  skillId?: string;
+  pathNodeIds?: string[];
+}
+
+export interface StopPolicy {
+  stopOnEncounter: boolean;
+  stopOnBreakthrough: boolean;
+  minHungerRatio?: number;
+  minThirstRatio?: number;
+  minHpRatio?: number;
+}
+
+export type BatchStopReason =
+  | 'completed'
+  | 'breakthrough'
+  | 'hunger_low'
+  | 'thirst_low'
+  | 'hp_low'
+  | 'encounter'
+  | 'bottleneck'
+  | 'manual_stop'
+  | 'rejected';
+
+export interface BatchTickResult {
+  nextState: GameState;
+  events: GameEvent[];
+  textBlock: TextBlock;
+  executedSteps: number;
+  done: boolean;
+  stoppedBy?: BatchStopReason;
+}
+
+export interface BatchStepResult {
+  nextState: GameState;
+  events: GameEvent[];
+  textBlocks: TextBlock[];
+  executedSteps: number;
+  stoppedBy: BatchStopReason;
+}
+
+export interface BatchStepper {
+  nextStep(): BatchTickResult;
+}
+
+export interface OfflineResolutionResult {
+  nextState: GameState;
+  elapsedSec: number;
+  cappedSec: number;
+  rollbackDetected: boolean;
+  gainedSteps: number;
+  summaryText: string;
+  noticeBlock: TextBlock;
+}
+
+export interface FlyAnchorTextItem {
+  anchorId: string;
+  nodeId: string;
+  label: string;
+  fpCost: number;
+  minDodgeEffLv: number;
+  enabled: boolean;
+  disabledReason?: string;
+}
+
+export interface StatusHeaderVM {
+  locationText: string;
+  timeText: string;
+  realmText: string;
+  hpText: string;
+  fpText: string;
+  mpText?: string;
+  alerts: string[];
+  combatHeader?: {
+    selfLine: string;
+    enemyLine: string;
+  };
+}
+
+export interface RoomQuickExitItem {
+  dir: string;
+  targetNodeId: string;
+  label: string;
+  enabled: boolean;
+  disabledReason?: string;
+}
+
+export interface RoomQuickNpcItem {
+  npcId: string;
+  name: string;
+  title?: string;
+  realmName: string;
+  killed: boolean;
+  roleGroup: 'teacher' | 'merchant' | 'resident' | 'hostile';
+}
+
+export interface RoomQuickSummaryVM {
+  nodeId: string;
+  nodeName: string;
+  exits: RoomQuickExitItem[];
+  npcs: RoomQuickNpcItem[];
+  backLink: { targetNodeId: string; label: string } | null;
+  shouldFoldExits: boolean;
+  shouldFoldNpcs: boolean;
+}
+
+export interface SceneTextVM {
+  nodeId: string;
+  nodeName: string;
+  headerBlock: TextBlock;
+  quickSummary: RoomQuickSummaryVM;
+}
+
+export interface NpcTextVM {
+  npcId: string;
+  name: string;
+  title?: string;
+  alignment: 'righteous' | 'neutral' | 'evil';
+  realmName: string;
+  lookDesc: string;
+  killed: boolean;
+  actions: Array<{
+    label: string;
+    command: GameCommand;
+    disabledReason?: string;
+  }>;
+  teachableSkills: Array<{
+    skillId: string;
+    skillName: string;
+    currentLevel: number;
+    maxLevel: number;
+    canLearn: boolean;
+    disabledReason?: string;
+  }>;
+}
+
+export interface ConditionExplanation {
+  met: boolean;
+  label: string;
+}
+
+export interface DialogueChoiceVM {
+  choiceId: string;
+  label: string;
+  enabled: boolean;
+  disabledReason?: string;
+  explanations: ConditionExplanation[];
+  confirmSpec?: ConfirmSpec;
+  command: GameCommand;
+}
+
+export interface DialogueTextVM {
+  dialogueId: string;
+  nodeId: string;
+  npcId: string;
+  speakerName: string;
+  speakerTitle?: string;
+  lookDesc: string;
+  visibleLines: string[];
+  hasMoreLines: boolean;
+  choices: DialogueChoiceVM[];
+}
+
+export type ActionCostTag = '·免' | '·限1' | '耗合';
+
+export interface CycleOptionItem {
+  label: string;
+  value: number;
+  command: GameCommand;
+}
+
+export interface CombatTextDeckVM {
+  enemyId: string;
+  enemyName: string;
+  mode: 'spar' | 'duel';
+  phase: 'active' | 'post_combat_choice';
+  round: number;
+  playerStunRounds: number;
+  enemyStunRounds: number;
+  attackAction: { label: string; costTag: ActionCostTag; command: GameCommand };
+  specials: Array<{
+    activeId: string;
+    name: string;
+    costTag: ActionCostTag;
+    enabled: boolean;
+    disabledReason?: string;
+    command: GameCommand;
+  }>;
+  inhaleAction: { label: string; costTag: ActionCostTag; enabled: boolean; disabledReason?: string; command: GameCommand };
+  itemActionCostTag: ActionCostTag;
+  switchActionCostTag: ActionCostTag;
+  fleeAction: { label: string; costTag: ActionCostTag; enabled: boolean; disabledReason?: string; command: GameCommand };
+  fpPlusCycle: { currentLabel: string; currentValue: number; options: CycleOptionItem[] };
+  mpPlusCycle?: { currentLabel: string; currentValue: number; options: CycleOptionItem[] };
+  postCombatChoices?: TextBlock;
+}
+
+export interface CharacterTextSheetVM {
+  name: string;
+  genderLabel: string;
+  age: number;
+  sectName: string;
+  morals: number;
+  moralsLabel: string;
+  realmIndex: number;
+  realmName: string;
+  nextRealmName: string | null;
+  hitWeightLabel: string;
+  faceLabel: string;
+  hp: number;
+  maxhp: number;
+  fullHp: number;
+  injuryPct: number;
+  fp: number;
+  maxfp: number;
+  fullFp: number;
+  mp: number;
+  maxmp: number;
+  fullMp: number;
+  food: number;
+  maxFood: number;
+  water: number;
+  maxWater: number;
+  exp: number;
+  potential: number;
+  gold: number;
+  innate: InnateStats & { fac: number; luc: number };
+  derived: { str: number; agi: number; int: number; bon: number; atk: number; pdef: number };
+}
+
+export interface SkillTextItem {
+  skillId: string;
+  name: string;
+  slotCategory: string;
+  level: number;
+  progress: number;
+  nextThreshold: number;
+  effectiveLevel: number;
+  singleRealmName: string;
+  equippedSlot: SkillSlotKey | null;
+  mismatchWarning?: string;
+  canPractice: boolean;
+  practiceBlockedReason?: string;
+}
+
+export interface InventoryTextVM {
+  capacity: number;
+  usedSlots: number;
+  items: Array<{
+    itemId: string;
+    name: string;
+    type: string;
+    quantity: number;
+    desc: string;
+    equipped: boolean;
+    droppable: boolean;
+    usableInCombat: boolean;
+    usableOutOfCombat: boolean;
+    equippable: boolean;
+    equipDiff?: string[];
+  }>;
+  keyCollectibles: Array<{ itemId: string; name: string; desc: string }>;
+  overflowStash: Array<{ itemId: string; name: string; quantity: number }>;
+}
+
+export interface JournalTextVM {
+  rumors: string[];
+  recentLogs: string[];
+  visitedCount: number;
+}
+
+export interface SectAffinityHint {
+  sectId: string;
+  sectName: string;
+  fit: 'ideal' | 'possible' | 'mismatch';
+  hint: string;
+}
+
+export interface CreateGameOptions {
+  name: string;
+  gender: GenderCode;
+  innate: InnateStats;
+  seed: number;
+  startNodeId?: string;
+  paceMode?: PaceMode;
+  combatFreeActionMode?: CombatFreeActionMode;
+  npcCombatEntryMode?: NpcCombatEntryMode;
+  briefMode?: BriefMode;
+}

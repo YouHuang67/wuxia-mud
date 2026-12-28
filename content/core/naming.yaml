@@ -1,0 +1,122 @@
+world_title: 武侠文字坛
+starter_town:
+  id: anping_town
+  name: 安平镇
+  summary: 群山环抱的边陲古镇，青石街巷间商旅往来、武馆林立，乃初涉江湖者落脚之地。
+unaffiliated_sect_id: sect_none
+unaffiliated_title: 江湖初客
+free_practitioner_sect_id: sect_xiaoyao
+sects:
+  - id: sect_bagua
+    name: 八卦门
+    full_title: 北境堡寨·八卦门
+    headquarters: 北境堡寨
+    style_summary: 外家掌刀双修，讲求步走八卦、刚猛沉雄，门规仅纳男徒。
+    gender_lock: male
+    allow_marriage: true
+    hard_innate_gate: false
+    affinity_rules:
+      - { stat: str, op: ">=", value: 22 }
+    affinity_hint: 筋骨刚猛、臂力过人，颇契北境堡寨·八卦门外家刀掌刚劲路数。
+
+  - id: sect_huajian
+    name: 花间阁
+    full_title: 栖霞峰·花间阁
+    headquarters: 栖霞峰
+    style_summary: 隐世女侠门庭，擅长轻灵掌法、柳叶短刀与长鞭巧劲，兼修驻颜养生之术。
+    gender_lock: female
+    allow_marriage: true
+    hard_innate_gate: false
+    affinity_rules:
+      - { stat: agi, op: ">=", value: 20 }
+      - { stat: int, op: ">=", value: 20 }
+    affinity_hint: 身姿灵秀、心思颖悟，可赴栖霞峰·花间阁研习轻灵掌鞭之术。
+
+  - id: sect_chilian
+    name: 赤莲教
+    full_title: 五指山·赤莲教
+    headquarters: 五指山
+    style_summary: 南疆雄浑教派，外练长拳重杖，内修护体教义，岁长气盛则血气愈厚。
+    gender_lock: null
+    allow_marriage: true
+    hard_innate_gate: false
+    affinity_rules:
+      - { stat: str, op: ">=", value: 20 }
+      - { stat: bon, op: ">=", value: 20 }
+    affinity_hint: 气血浑厚、体魄强健，与五指山·赤莲教长拳重杖法门相合。
+
+  - id: sect_xuanying
+    name: 玄影门
+    full_title: 东海孤岛·玄影门
+    headquarters: 东海孤岛
+    style_summary: 孤岛奇门暗刃流派，身法诡谲如幻影，讲究快刀连斩与烟障迷踪。
+    gender_lock: null
+    allow_marriage: true
+    hard_innate_gate: false
+    affinity_rules:
+      - { stat: agi, op: ">=", value: 23 }
+    affinity_hint: 步履轻捷、出手迅疾，合于东海孤岛·玄影门奇门快刀身法。
+
+  - id: sect_xuanzhen
+    name: 玄真观
+    full_title: 云台山·玄真观
+    headquarters: 云台山
+    style_summary: 道门玄宗，内功绵长深厚，拳剑以柔克刚、借力打力。
+    gender_lock: null
+    allow_marriage: true
+    hard_innate_gate: false
+    affinity_rules:
+      - { stat: bon, op: ">=", value: 21 }
+      - { stat: int, op: ">=", value: 21 }
+    affinity_hint: 根器平和、悟性通达，宜往云台山·玄真观修习道家绵长内功与柔劲拳剑。
+
+  - id: sect_lingxue
+    name: 凌雪剑派
+    full_title: 寒玉山寨·凌雪剑派
+    headquarters: 寒玉山寨
+    style_summary: 塞外雪岭剑宗，剑气凛冽迅捷，对身法敏捷与寒苦根骨颇有要求。
+    gender_lock: null
+    allow_marriage: true
+    hard_innate_gate: false
+    affinity_rules:
+      - { stat: agi, op: ">=", value: 22 }
+      - { stat: bon, op: ">=", value: 20 }
+    affinity_hint: 身手矫健、耐受寒苦，契合寒玉山寨·凌雪剑派塞外凛冽剑路。
+
+  - id: sect_wanshou
+    name: 万兽山庄
+    full_title: 长白林海·万兽山庄
+    headquarters: 长白林海
+    style_summary: 塞外山林奇门，观百兽搏击而成拳刀奇功，唯收心性质朴未凿之徒。
+    gender_lock: null
+    allow_marriage: true
+    hard_innate_gate: true
+    affinity_rules:
+      - { stat: int, op: "<=", value: 18 }
+    affinity_hint: 心性质朴、不尚机巧，恰合长白林海·万兽山庄返归山野百兽之法。
+    gate_warning_hint: 若先天悟性高于十八，恐难入长白林海·万兽山庄质朴法门。
+
+  - id: sect_tianshi
+    name: 天师道
+    full_title: 茅山·天师道
+    headquarters: 茅山
+    style_summary: 玄门符箓宗派，专修雷、火、冰三系道法咒术，门规清修禁婚，非绝顶颖悟不传。
+    gender_lock: null
+    allow_marriage: false
+    hard_innate_gate: true
+    affinity_rules:
+      - { stat: int, op: ">=", value: 28 }
+    affinity_hint: 灵台澄澈、天资绝顶，深契茅山·天师道玄门符箓三系咒法。
+    gate_warning_hint: 茅山·天师道非先天悟性二十八以上不传真诀。
+
+  - id: sect_xiaoyao
+    name: 逍遥散人
+    full_title: 逍遥散人
+    headquarters: 四海云游
+    style_summary: 不投宗派、自在云游，凭读书识字研习江湖奇书残卷，博采众长自成一家。
+    gender_lock: null
+    allow_marriage: true
+    hard_innate_gate: false
+    affinity_rules:
+      - { stat: int, op: ">=", value: 22 }
+    affinity_hint: 博闻强记、洒脱不羁，不拜师门亦可研读奇书自成逍遥散人。

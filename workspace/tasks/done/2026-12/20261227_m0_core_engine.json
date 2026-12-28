@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "task_id": "20261227_m0_core_engine",
+  "rev": 8,
+  "title": "m0_core_engine",
+  "goal": "实现零 DOM 纯 TS 核心引擎(PRNG、属性/三层血量/50档评价、三次方攻防四拍战报、修炼离散时钟、kill_morals_delta、PureTextFormatter、EngineQuery、createBatchStepper、本地存档与 WXM1 密令+单测)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "m0",
+    "wave2",
+    "engine"
+  ],
+  "created_at": "2026-12-27T23:16:03+08:00",
+  "updated_at": "2026-12-28T01:10:06+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/engine/src",
+    "packages/engine/tests",
+    "packages/engine/tsconfig.json",
+    "packages/engine/vitest.config.ts",
+    "packages/engine/dist",
+    "packages/engine/coverage"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261227_m0_core_engine",
+  "progress": {
+    "step": "核心引擎全部源码模块落地（stats/conditions/clock/effects/combat/cultivation/formatter/queries/parser/engine/batch）",
+    "next_action": "等待 Wave 2 双模型 Round 2 独立复核",
+    "evidence": [
+      "typecheck=exit0",
+      "lint=exit0",
+      "test:coverage=36/36_pass_lines_87.49%_funcs_99.25%",
+      "check:cleanroom=0_violations",
+      "check:zero-graphics=0_violations",
+      "encoding=30_files_utf8_nobom_lf",
+      "root_lint=exit0",
+      "test:coverage=38/38_pass_lines_87.56%_funcs_99.31%",
+      "cr-domain Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#91，M0-W2-D-01..07 全量 7/7 CLOSED，P0=0, P1=0, P2=0，见 docs/reviews/m0/cr-domain-m0.md）",
+      "cr-engineering Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#93，M0-W2-E-01..06 全量 6/6 CLOSED，38/38 单测全绿 Lines 87.56%，见 docs/reviews/m0/cr-engineering-m0.md）"
+    ],
+    "artifacts": [
+      "packages/engine/tsconfig.json",
+      "packages/engine/vitest.config.ts",
+      "packages/engine/src/index.ts",
+      "packages/engine/src/engine.ts",
+      "packages/engine/src/combat.ts",
+      "packages/engine/src/cultivation.ts",
+      "packages/engine/src/batch.ts",
+      "packages/engine/src/clock.ts",
+      "packages/engine/src/formatter.ts",
+      "packages/engine/src/queries.ts",
+      "packages/engine/src/save.ts",
+      "packages/engine/tests/anping-demo-integration.test.ts",
+      "docs/reviews/m0/cr-domain-m0.md",
+      "docs/reviews/m0/cr-engineering-m0.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "mobile-architect",
+    "to": "cr-domain",
+    "handed_off_at": "2026-12-28T01:02:56+08:00",
+    "summary": "Wave 2 CR Round 1 全部 9 项缺陷（P0=2, P1=5, P2=2）闭环完成并补齐对抗回归单测：M0-W2-D-01/E-01 战报占位符全量替换零残留、M0-W2-D-02/E-02 heal_pct (0,1] 比例口径与内外伤分离精确恢复、M0-W2-D-03 hit/eva 接入三次方攻防 + basic_parry 基础等级与攻击 ID 匹配 + 招架槽白名单拦截、M0-W2-D-04 修炼望远镜式精确小数累加时钟（0->40级精准 180s/级保 <18 岁，高内力打坐 +10 上限精准 300s）+ 离线练功四重约束、M0-W2-E-03 WXM1 流式 Inflate 256KB 解压炸弹拦截与全量深结构校验、M0-W2-E-04 五位数三资源 <=328px 状态头含 (+加力)/(+法点) + ascii_box 14列全角 gridRows（含 world）+ 对话 replaceKey 与自动 prompt_choices + DROP_ITEM 指令、M0-W2-D-06/E-05 safe_zone 校验 + LOOK expand 展开 + fixtures assertValidContentBundle + parser 隐藏意象过滤 + UTF-8 续字节校验。",
+    "next_action": "等待 Wave 2 双模型 Round 2 独立复核",
+    "evidence": [
+      "typecheck=exit0",
+      "root_lint=exit0",
+      "test:coverage=38/38_pass_lines_87.56%_funcs_99.31%",
+      "check:cleanroom=0_violations",
+      "check:zero-graphics=0_violations",
+      "encoding=30_files_utf8_nobom_lf"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-28T01:10:06+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成零 DOM/零 Node/零硬编码业务 ID 的纯 TS 核心引擎 @wuxia/engine（Xoshiro128** PRNG、英雄坛核心属性/三层血量/50档评价/6槽严格匹配、M0 物理三次方攻防四拍战报、基础修炼与离散时钟、createBatchStepper、kill_morals_delta、PureTextFormatter、EngineQuery、parseTextCommand、SaveEnvelope v1 与流式抗炸弹 WXM1 密令），单测 38/38 全绿（Lines 87.56% >= 85%），经 cr-domain(#91) 与 cr-engineering(#93) 双模型 Round 2 终审双签 PASS（P0=0, P1=0, P2=0）。",
+    "evidence": [
+      "typecheck=exit0",
+      "lint=exit0",
+      "test:coverage=36/36_pass_lines_87.49%_funcs_99.25%",
+      "check:cleanroom=0_violations",
+      "check:zero-graphics=0_violations",
+      "encoding=30_files_utf8_nobom_lf",
+      "root_lint=exit0",
+      "test:coverage=38/38_pass_lines_87.56%_funcs_99.31%",
+      "cr-domain Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#91，M0-W2-D-01..07 全量 7/7 CLOSED，P0=0, P1=0, P2=0，见 docs/reviews/m0/cr-domain-m0.md）",
+      "cr-engineering Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#93，M0-W2-E-01..06 全量 6/6 CLOSED，38/38 单测全绿 Lines 87.56%，见 docs/reviews/m0/cr-engineering-m0.md）"
+    ],
+    "artifacts": [
+      "packages/engine/tsconfig.json",
+      "packages/engine/vitest.config.ts",
+      "packages/engine/src/index.ts",
+      "packages/engine/src/engine.ts",
+      "packages/engine/src/combat.ts",
+      "packages/engine/src/cultivation.ts",
+      "packages/engine/src/batch.ts",
+      "packages/engine/src/clock.ts",
+      "packages/engine/src/formatter.ts",
+      "packages/engine/src/queries.ts",
+      "packages/engine/src/save.ts",
+      "packages/engine/tests/anping-demo-integration.test.ts",
+      "docs/reviews/m0/cr-domain-m0.md",
+      "docs/reviews/m0/cr-engineering-m0.md"
+    ],
+    "git_head": null,
+    "git_dirty": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-27T23:16:03+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-27T23:27:23+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "闭环 PM-R1-01：补齐构建 dist 与覆盖率 coverage 写盘 scope"
+    },
+    {
+      "ts": "2026-12-28T00:06:12+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T00:29:44+08:00",
+      "rev": 4,
+      "op": "update",
+      "actor": "mobile-architect",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-28T00:40:29+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain (pending_review): 完成 @wuxia/engine 纯逻辑确定性核心引擎落地（零 DOM/Node/硬编码业务 ID），覆盖 Xoshiro128** PRNG、纯数值与三层血量/50级评价/6槽位严格匹配退化、M0 物理战斗 FSM（三次方命中+闪避/招架+四拍 beats+平衡/经典免费动作+动态 kill_morals_delta 警示+禁战中疗伤）、请教/练功/打坐/脱战疗伤/mp同构占位、可中断批量修炼 createBatchStepper、离散虚拟时钟与 8h 离线闭关防回拨、PureTextFormatter 拥挤折叠与 <=14 全角迷雾舆图、完整 EngineQuery、MUD 短指令解析器、SaveEnvelope v1 + WXM1 压缩密令与 SyncAdapter 空接口，并完成与真实 anping-demo.bundle.json 的端到端集成测试。"
+    },
+    {
+      "ts": "2026-12-28T00:53:37+08:00",
+      "rev": 6,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T01:02:56+08:00",
+      "rev": 7,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain (pending_review): Wave 2 CR Round 1 全部 9 项缺陷（P0=2, P1=5, P2=2）闭环完成并补齐对抗回归单测：M0-W2-D-01/E-01 战报占位符全量替换零残留、M0-W2-D-02/E-02 heal_pct (0,1] 比例口径与内外伤分离精确恢复、M0-W2-D-03 hit/eva 接入三次方攻防 + basic_parry 基础等级与攻击 ID 匹配 + 招架槽白名单拦截、M0-W2-D-04 修炼望远镜式精确小数累加时钟（0->40级精准 180s/级保 <18 岁，高内力打坐 +10 上限精准 300s）+ 离线练功四重约束、M0-W2-E-03 WXM1 流式 Inflate 256KB 解压炸弹拦截与全量深结构校验、M0-W2-E-04 五位数三资源 <=328px 状态头含 (+加力)/(+法点) + ascii_box 14列全角 gridRows（含 world）+ 对话 replaceKey 与自动 prompt_choices + DROP_ITEM 指令、M0-W2-D-06/E-05 safe_zone 校验 + LOOK expand 展开 + fixtures assertValidContentBundle + parser 隐藏意象过滤 + UTF-8 续字节校验。"
+    },
+    {
+      "ts": "2026-12-28T01:10:06+08:00",
+      "rev": 8,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成零 DOM/零 Node/零硬编码业务 ID 的纯 TS 核心引擎 @wuxia/engine（Xoshiro128** PRNG、英雄坛核心属性/三层血量/50档评价/6槽严格匹配、M0 物理三次方攻防四拍战报、基础修炼与离散时钟、createBatchStepper、kill_morals_delta、PureTextFormatter、EngineQuery、parseTextCommand、SaveEnvelope v1 与流式抗炸弹 WXM1 密令），单测 38/38 全绿（Lines 87.56% >= 85%），经 cr-domain(#91) 与 cr-engineering(#93) 双模型 Round 2 终审双签 PASS（P0=0, P1=0, P2=0）。"
+    }
+  ],
+  "extensions": {}
+}

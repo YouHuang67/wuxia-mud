@@ -1,0 +1,492 @@
+import type {
+  ContentRegistry,
+  DamageCategory,
+  ItemDef,
+  NpcDef,
+  SkillDef,
+  WeaponType,
+} from '@wuxia/content-schema';
+import {
+  clampInt,
+  computeCompositeRealmScore,
+  computeDerivedStat,
+  computeEffectiveSkillLevel,
+  computeFullFp,
+  computeFullHp,
+  computeFullMp,
+  computeHitWeightIndex,
+  computeMaxFood,
+  computeMaxWater,
+  computeRealmIndex,
+} from './formulas.js';
+import type { GameState, PlayerState, SkillSlotKey } from './state-types.js';
+
+export interface EffectiveSlotSkill {
+  slot: SkillSlotKey;
+  equippedSkillId: string | null;
+  basicSkill: SkillDef | null;
+  activeSkill: SkillDef | null;
+  basicLevel: number;
+  specialLevel: number;
+  effectiveLevel: number;
+  degraded: boolean;
+  mismatchWarning?: string;
+}
+
+export interface PlayerDerivedStats {
+  str: number;
+  agi: number;
+  int: number;
+  bon: number;
+  face: number;
+  luck: number;
+  atk: number;
+  pdef: number;
+  hit: number;
+  eva: number;
+  weaponItem: ItemDef | null;
+  weaponType: WeaponType | null;
+  hasWeapon: boolean;
+  slots: Record<SkillSlotKey, EffectiveSlotSkill>;
+  attackSlot: EffectiveSlotSkill;
+  compositeRealmScore: number;
+  realmIndex: number;
+  realmTitle: string;
+  hitWeightIndex: number;
+  fullHp: number;
+  fullFp: number;
+  fullMp: number;
+  maxFood: number;
+  maxWater: number;
+  damageCategory: DamageCategory;
+}
+
+export interface NpcCombatProfile {
+  hasWeapon: boolean;
+  weaponType: WeaponType | null;
+  attackEffLv: number;
+  dodgeEffLv: number;
+  parryEffLv: number;
+  forceEffLv: number;
+  attackSkill: SkillDef | null;
+  dodgeSkill: SkillDef | null;
+  parrySkill: SkillDef | null;
+  damageCategory: DamageCategory;
+  compositeRealmScore: number;
+  realmIndex: number;
+  realmTitle: string;
+}
+
+export function getEquippedWeaponItem(player: PlayerState, reg: ContentRegistry): ItemDef | null {
+  const weaponId = player.equippedGear.weapon;
+  if (!weaponId) return null;
+  return reg.getItem(weaponId) ?? null;
+}
+
+export function isSkillAllowedInSlot(skill: SkillDef, slot: SkillSlotKey): boolean {
+  if (slot === 'parry') {
+    return (
+      skill.slot_category === 'parry' ||
+      skill.slot_category === 'unarmed' ||
+      skill.slot_category === 'weapon'
+    );
+  }
+  return skill.slot_category === slot;
+}
+
+export function resolveEffectiveSlotSkill(
+  player: PlayerState,
+  slot: SkillSlotKey,
+  reg: ContentRegistry,
+  weaponType: WeaponType | null,
+  activeAttackSkill?: SkillDef | null,
+): EffectiveSlotSkill {
+  const equippedSkillId = player.equippedSkills[slot];
+  const equippedSkill = equippedSkillId ? (reg.getSkill(equippedSkillId) ?? null) : null;
+  const hasWeapon = weaponType !== null;
+
+  const basicSkill =
+    slot === 'weapon'
+      ? (weaponType ? (reg.getBasicSkillForSlot('weapon', weaponType) ?? null) : null)
+      : (reg.getBasicSkillForSlot(slot) ?? null);
+
+  const basicLevel = basicSkill ? (player.skills[basicSkill.id]?.level ?? 0) : 0;
+
+  if (!equippedSkill) {
+    return {
+      slot,
+      equippedSkillId: null,
+      basicSkill,
+      activeSkill: basicSkill,
+      basicLevel,
+      specialLevel: 0,
+      effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
+      degraded: false,
+    };
+  }
+
+  const learned = player.skills[equippedSkill.id];
+  const specialLevel = learned?.level ?? 0;
+
+  // Reject incompatible categories defensively even in loaded saves.
+  if (!isSkillAllowedInSlot(equippedSkill, slot)) {
+    return {
+      slot,
+      equippedSkillId,
+      basicSkill,
+      activeSkill: basicSkill,
+      basicLevel,
+      specialLevel: 0,
+      effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
+      degraded: true,
+      mismatchWarning: '所配武学类别与该槽位不符，退化为对应基本功。',
+    };
+  }
+
+  // If the equipped skill itself is a basic skill, avoid double-counting it as basic + special.
+  if (equippedSkill.is_basic) {
+    if (slot === 'weapon' && (!hasWeapon || equippedSkill.weapon_type !== weaponType)) {
+      return {
+        slot,
+        equippedSkillId,
+        basicSkill,
+        activeSkill: basicSkill,
+        basicLevel,
+        specialLevel: 0,
+        effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
+        degraded: true,
+        mismatchWarning: hasWeapon
+          ? '所持兵器与所配基本兵刃不符，已自动按当前兵器基本功结算。'
+          : '未持有对应兵器，兵刃武学当前无法施展。',
+      };
+    }
+    if (slot === 'parry' && equippedSkill.slot_category !== 'parry') {
+      return {
+        slot,
+        equippedSkillId,
+        basicSkill,
+        activeSkill: basicSkill,
+        basicLevel,
+        specialLevel: 0,
+        effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
+        degraded: true,
+        mismatchWarning: '基本攻击武学不可兼充门派招架，退化为基本招架。',
+      };
+    }
+    return {
+      slot,
+      equippedSkillId,
+      basicSkill: equippedSkill,
+      activeSkill: equippedSkill,
+      basicLevel: specialLevel,
+      specialLevel: 0,
+      effectiveLevel: computeEffectiveSkillLevel(specialLevel, 0),
+      degraded: false,
+    };
+  }
+
+  // Strict weapon-type mismatch check for weapon slot
+  if (slot === 'weapon') {
+    if (!hasWeapon) {
+      return {
+        slot,
+        equippedSkillId,
+        basicSkill: null,
+        activeSkill: null,
+        basicLevel: 0,
+        specialLevel: 0,
+        effectiveLevel: 0,
+        degraded: true,
+        mismatchWarning: '未装备对应兵器，所配兵刃武学无法发挥。',
+      };
+    }
+    if (equippedSkill.weapon_type !== weaponType) {
+      return {
+        slot,
+        equippedSkillId,
+        basicSkill,
+        activeSkill: basicSkill,
+        basicLevel,
+        specialLevel: 0,
+        effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
+        degraded: true,
+        mismatchWarning: '兵器类型与所配兵刃武学不符，攻击退化为当前兵器基本功。',
+      };
+    }
+  }
+
+  // Strict parry matching rule (020 - Game_Battler 1.rb:313-328):
+  // Base level is ALWAYS basic_parry, and when parry_requires_matching_attack is true,
+  // BOTH weapon type AND active attack skill ID must match!
+  if (slot === 'parry') {
+    if (equippedSkill.parry_requires_matching_attack) {
+      const needsUnarmed = equippedSkill.weapon_type === null;
+      if (needsUnarmed && hasWeapon) {
+        return {
+          slot,
+          equippedSkillId,
+          basicSkill,
+          activeSkill: basicSkill,
+          basicLevel,
+          specialLevel: 0,
+          effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
+          degraded: true,
+          mismatchWarning: '持械状态下无法以空手武学招架，退化为基本招架。',
+        };
+      }
+      if (!needsUnarmed && (!hasWeapon || equippedSkill.weapon_type !== weaponType)) {
+        return {
+          slot,
+          equippedSkillId,
+          basicSkill,
+          activeSkill: basicSkill,
+          basicLevel,
+          specialLevel: 0,
+          effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
+          degraded: true,
+          mismatchWarning: '所持兵器与招架武学不符，退化为基本招架。',
+        };
+      }
+      if (activeAttackSkill !== undefined && activeAttackSkill?.id !== equippedSkill.id) {
+        return {
+          slot,
+          equippedSkillId,
+          basicSkill,
+          activeSkill: basicSkill,
+          basicLevel,
+          specialLevel: 0,
+          effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
+          degraded: true,
+          mismatchWarning: '招架武学与当前生效攻击武学不一致，退化为基本招架。',
+        };
+      }
+    }
+
+    return {
+      slot,
+      equippedSkillId,
+      basicSkill,
+      activeSkill: equippedSkill,
+      basicLevel,
+      specialLevel,
+      effectiveLevel: computeEffectiveSkillLevel(basicLevel, specialLevel),
+      degraded: false,
+    };
+  }
+
+  const reqBasicId = equippedSkill.required_basic;
+  const effectiveBasicLevel = reqBasicId
+    ? (player.skills[reqBasicId]?.level ?? 0)
+    : basicLevel;
+
+  return {
+    slot,
+    equippedSkillId,
+    basicSkill: reqBasicId ? (reg.getSkill(reqBasicId) ?? basicSkill) : basicSkill,
+    activeSkill: equippedSkill,
+    basicLevel: effectiveBasicLevel,
+    specialLevel,
+    effectiveLevel: computeEffectiveSkillLevel(effectiveBasicLevel, specialLevel),
+    degraded: false,
+  };
+}
+
+export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): PlayerDerivedStats {
+  const cap = reg.balance.character.acquired_stat_cap;
+  const luckCap = reg.balance.character.luck_cap;
+
+  // 1) Sum passive stat bonuses from learned skills (data-driven via SkillDef.passive_stat_bonus)
+  const passive = { str: 0, agi: 0, int: 0, bon: 0, face: 0 };
+  for (const [skillId, learned] of Object.entries(player.skills)) {
+    const def = reg.getSkill(skillId);
+    if (!def?.passive_stat_bonus) continue;
+    const { stat, divisor } = def.passive_stat_bonus;
+    if (divisor > 0) {
+      passive[stat] += Math.floor(Math.max(0, learned.level) / divisor);
+    }
+  }
+
+  // 2) Sum equipped gear bonuses across all 8 equipment slots
+  const equip = { atk: 0, pdef: 0, hit: 0, eva: 0, str: 0, agi: 0, int: 0, bon: 0, face: 0 };
+  for (const itemId of Object.values(player.equippedGear)) {
+    if (!itemId) continue;
+    const item = reg.getItem(itemId);
+    if (!item?.equip_stats) continue;
+    const es = item.equip_stats;
+    equip.atk += es.atk ?? 0;
+    equip.pdef += es.pdef ?? 0;
+    equip.hit += es.hit ?? 0;
+    equip.eva += es.eva ?? 0;
+    equip.str += es.str ?? 0;
+    equip.agi += es.agi ?? 0;
+    equip.int += es.int ?? 0;
+    equip.bon += es.bon ?? 0;
+    equip.face += es.face ?? 0;
+  }
+
+  const str = computeDerivedStat(player.baseStr, 0, equip.str + passive.str, 0, cap);
+  const agi = computeDerivedStat(player.baseAgi, 0, equip.agi + passive.agi, 0, cap);
+  const intStat = computeDerivedStat(player.baseInt, 0, equip.int + passive.int, 0, cap);
+  const bon = computeDerivedStat(player.baseBon, 0, equip.bon + passive.bon, 0, cap);
+  const face = computeDerivedStat(player.baseFac, 0, equip.face + passive.face, 0, cap);
+  const luck = clampInt(player.baseLuc + player.donateTimes, 0, luckCap);
+
+  const weaponItem = getEquippedWeaponItem(player, reg);
+  const weaponType = weaponItem?.weapon_type ?? null;
+  const hasWeapon = weaponType !== null;
+
+  const unarmedSlot = resolveEffectiveSlotSkill(player, 'unarmed', reg, weaponType);
+  const weaponSlot = resolveEffectiveSlotSkill(player, 'weapon', reg, weaponType);
+  const attackSlot = hasWeapon ? weaponSlot : unarmedSlot;
+
+  const slots: Record<SkillSlotKey, EffectiveSlotSkill> = {
+    unarmed: unarmedSlot,
+    weapon: weaponSlot,
+    dodge: resolveEffectiveSlotSkill(player, 'dodge', reg, weaponType),
+    force: resolveEffectiveSlotSkill(player, 'force', reg, weaponType),
+    parry: resolveEffectiveSlotSkill(player, 'parry', reg, weaponType, attackSlot.activeSkill),
+    magic: resolveEffectiveSlotSkill(player, 'magic', reg, weaponType),
+  };
+  const compositeRealmScore = computeCompositeRealmScore(
+    attackSlot.effectiveLevel,
+    slots.dodge.effectiveLevel,
+    slots.parry.effectiveLevel,
+  );
+  const realmIndex = computeRealmIndex(compositeRealmScore);
+  const realmTitle = reg.getRealmTitle(realmIndex);
+  const hitWeightIndex = computeHitWeightIndex(str, equip.atk, player.fpPlus);
+
+  const fullHp = computeFullHp(player.maxfp, player.age, 0);
+  const fullFp = computeFullFp(slots.force.effectiveLevel, player.exp, player.age, player.baseBon);
+  const fullMp = computeFullMp(slots.magic.effectiveLevel, player.exp, player.age, player.baseBon);
+  const maxFood = computeMaxFood(player.baseStr);
+  const maxWater = computeMaxWater(player.baseStr);
+
+  const damageCategory: DamageCategory =
+    attackSlot.activeSkill?.damage_category ??
+    weaponItem?.damage_category ??
+    (hasWeapon ? 'slash' : 'blunt');
+
+  return {
+    str,
+    agi,
+    int: intStat,
+    bon,
+    face,
+    luck,
+    atk: equip.atk,
+    pdef: equip.pdef,
+    hit: equip.hit,
+    eva: equip.eva,
+    weaponItem,
+    weaponType,
+    hasWeapon,
+    slots,
+    attackSlot,
+    compositeRealmScore,
+    realmIndex,
+    realmTitle,
+    hitWeightIndex,
+    fullHp,
+    fullFp,
+    fullMp,
+    maxFood,
+    maxWater,
+    damageCategory,
+  };
+}
+
+export function syncPlayerDerivedCaps(state: GameState, reg: ContentRegistry): PlayerDerivedStats {
+  const derived = derivePlayerStats(state.player, reg);
+  const p = state.player;
+  p.fullHp = derived.fullHp;
+  p.maxhp = clampInt(p.maxhp, 1, p.fullHp);
+  p.hp = clampInt(p.hp, 0, p.maxhp);
+  p.maxfp = clampInt(p.maxfp, 0, derived.fullFp);
+  p.fp = clampInt(p.fp, 0, Math.max(p.maxfp * 2, p.maxfp));
+  const maxFpPlus = Math.min(p.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2));
+  p.fpPlus = clampInt(p.fpPlus, 0, Math.max(0, maxFpPlus));
+  p.maxmp = clampInt(p.maxmp, 0, derived.fullMp);
+  p.mp = clampInt(p.mp, 0, Math.max(p.maxmp * 2, p.maxmp));
+  const maxMpPlus = Math.min(p.maxmp, Math.floor(derived.slots.magic.effectiveLevel / 2));
+  p.mpPlus = clampInt(p.mpPlus, 0, Math.max(0, maxMpPlus));
+  p.food = clampInt(p.food, 0, derived.maxFood);
+  p.water = clampInt(p.water, 0, derived.maxWater);
+  return derived;
+}
+
+export function deriveNpcCombatProfile(npc: NpcDef, reg: ContentRegistry): NpcCombatProfile {
+  const cs = npc.combat_stats;
+  const weaponItem = cs.equipped_weapon_id ? (reg.getItem(cs.equipped_weapon_id) ?? null) : null;
+  const weaponType = weaponItem?.weapon_type ?? null;
+  const hasWeapon = weaponType !== null;
+
+  const resolveNpcSlot = (
+    slot: SkillSlotKey,
+    activeAttackSkill?: SkillDef | null,
+  ): { eff: number; skill: SkillDef | null } => {
+    const eqId = cs.equipped_skills[slot] ?? null;
+    const eqSkill = eqId ? (reg.getSkill(eqId) ?? null) : null;
+    const basicSkill =
+      slot === 'weapon'
+        ? (weaponType ? (reg.getBasicSkillForSlot('weapon', weaponType) ?? null) : null)
+        : (reg.getBasicSkillForSlot(slot) ?? null);
+    const basicLv = basicSkill ? (cs.skill_levels[basicSkill.id] ?? 0) : 0;
+
+    if (!eqSkill || !isSkillAllowedInSlot(eqSkill, slot)) {
+      return { eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill };
+    }
+    const lv = cs.skill_levels[eqSkill.id] ?? 0;
+    if (eqSkill.is_basic) {
+      if (slot === 'parry' && eqSkill.slot_category !== 'parry') {
+        return { eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill };
+      }
+      return { eff: computeEffectiveSkillLevel(lv, 0), skill: eqSkill };
+    }
+    if (slot === 'weapon' && (!hasWeapon || eqSkill.weapon_type !== weaponType)) {
+      return { eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill };
+    }
+    if (slot === 'parry') {
+      if (eqSkill.parry_requires_matching_attack) {
+        const weaponMatches = eqSkill.weapon_type === null ? !hasWeapon : (hasWeapon && eqSkill.weapon_type === weaponType);
+        if (!weaponMatches || (activeAttackSkill !== undefined && activeAttackSkill?.id !== eqSkill.id)) {
+          return { eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill };
+        }
+      }
+      return { eff: computeEffectiveSkillLevel(basicLv, lv), skill: eqSkill };
+    }
+    const reqBasicLv = eqSkill.required_basic ? (cs.skill_levels[eqSkill.required_basic] ?? 0) : basicLv;
+    return { eff: computeEffectiveSkillLevel(reqBasicLv, lv), skill: eqSkill };
+  };
+
+  const attackRes = hasWeapon ? resolveNpcSlot('weapon') : resolveNpcSlot('unarmed');
+  const dodgeRes = resolveNpcSlot('dodge');
+  const parryRes = resolveNpcSlot('parry', attackRes.skill);
+  const forceRes = resolveNpcSlot('force');
+
+  const compositeRealmScore = computeCompositeRealmScore(
+    attackRes.eff,
+    dodgeRes.eff,
+    parryRes.eff,
+  );
+  const realmIndex = computeRealmIndex(compositeRealmScore);
+  const realmTitle = reg.getRealmTitle(realmIndex);
+  const damageCategory: DamageCategory =
+    attackRes.skill?.damage_category ?? weaponItem?.damage_category ?? (hasWeapon ? 'slash' : 'blunt');
+
+  return {
+    hasWeapon,
+    weaponType,
+    attackEffLv: attackRes.eff,
+    dodgeEffLv: dodgeRes.eff,
+    parryEffLv: parryRes.eff,
+    forceEffLv: forceRes.eff,
+    attackSkill: attackRes.skill,
+    dodgeSkill: dodgeRes.skill,
+    parrySkill: parryRes.skill,
+    damageCategory,
+    compositeRealmScore,
+    realmIndex,
+    realmTitle,
+  };
+}

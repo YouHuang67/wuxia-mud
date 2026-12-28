@@ -1,0 +1,94 @@
+character:
+  innate_stat_min: 10
+  innate_stat_max: 30
+  innate_stat_sum: 80
+  acquired_stat_cap: 255
+  luck_cap: 250
+  initial_age: 14
+  adult_appearance_age: 16
+  hp_growth_cap_age: 29
+  energy_growth_cap_age: 60
+  initial_morals: 128
+  righteous_morals_threshold: 128
+  initial_hp: 100
+  initial_pot: 100
+  initial_gold: 100
+  initial_food: 100
+  initial_water: 100
+  max_inventory_slots: 20
+  max_stack_size: 255
+  max_learned_skills: 20
+  max_skill_level: 255
+  max_energy_cap: 65535
+  starter_node_id: anping_west
+  respawn_node_id: anping_west
+  starter_items:
+    - { item_id: item_coarse_cloth, count: 1, auto_equip: true }
+
+combat:
+  kf_power_divisor: 300
+  exp_power_zero_attr_divisor: 200
+  exp_power_nonzero_attr_divisor: 100
+  weapon_fp_divisor: 6
+  unarmed_internal_injury_prob: 0.25
+  stun_defense_divisor: 3
+  escape_base_factor: 20
+  escape_fail_increment: 10
+  max_rounds_draw: 200
+  default_free_action_mode: balanced
+  default_combat_entry_mode: dual
+
+cultivation:
+  exp_gate_divisor: 10
+  practice_maxfp_per_eff_lv: 10
+  meditate_breakthrough_multiplier: 2
+  heal_min_force_lv: 45
+  heal_min_maxfp: 150
+  heal_min_fp: 100
+  heal_fp_cost: 50
+  heal_min_maxhp_ratio: 0.3333
+  min_hunger_interrupt_ratio: 0.2
+  min_thirst_interrupt_ratio: 0.2
+
+clock:
+  walk_step_sec: 15
+  digest_interval_sec: 15
+  post_combat_sec: 30
+  cultivation_hunger_interval_sec: 60
+  cultivation_level_sec: 180
+  meditate_10cap_sec: 300
+  meditate_fill_only_sec: 30
+  game_day_sec: 3600
+  shichen_sec: 300
+  age_year_sec_classic: 43200
+  age_year_sec_fast: 21600
+  offline_cap_sec: 28800
+  offline_freezes_survival: true
+  offline_advances_age: false
+
+economy:
+  pawn_sell_rate: 0.7
+  literacy_tuition_tiers:
+    - { max_level: 20,  gold_cost: 5 }
+    - { max_level: 30,  gold_cost: 10 }
+    - { max_level: 60,  gold_cost: 50 }
+    - { max_level: 80,  gold_cost: 150 }
+    - { max_level: 100, gold_cost: 300 }
+    - { max_level: 120, gold_cost: 500 }
+    - { max_level: 255, gold_cost: 1000 }
+
+pace_presets:
+  default_pace: fast
+  fast:
+    work_multiplier: 5
+    stone_multiplier: 3
+    cooldown_scale: 0.5
+    age_year_sec: 21600
+  classic:
+    work_multiplier: 1
+    stone_multiplier: 1
+    cooldown_scale: 1.0
+    age_year_sec: 43200
+
+display:
+  brief_mode_default: first_full_revisit_brief

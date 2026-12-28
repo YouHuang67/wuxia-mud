@@ -1,0 +1,105 @@
+items:
+  - id: item_coarse_cloth
+    name: 粗布衣
+    desc: 寻常百姓穿戴的粗麻布衫，虽不名贵，倒也结实耐穿。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 20
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: clothes
+    weapon_type: null
+    equip_stats:
+      pdef: 5
+
+  - id: item_long_sword
+    name: 青钢长剑
+    desc: 铁匠铺精心锻打的三尺青钢剑，刃口寒光凛冽，正合演练入门剑术。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 120
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: sword
+    damage_category: pierce
+    equip_stats:
+      atk: 12
+      hit: 4
+
+  - id: item_steamed_bun
+    name: 热肉包
+    desc: 悦来客栈刚出笼的白面肉包，皮薄馅足，最能充饥解乏。
+    type: food
+    key_item: false
+    stackable: true
+    price: 10
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: food, delta: 60 }
+      - { type: narrative, text: "你三两口吃下一只热气腾腾的肉包，腹中登时暖和起来。" }
+
+  - id: item_clear_water
+    name: 竹筒清水
+    desc: 青竹筒盛装的山泉凉水，清冽甘甜。
+    type: drink
+    key_item: false
+    stackable: true
+    price: 8
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: water, delta: 60 }
+      - { type: narrative, text: "你拔开木塞仰头饮尽竹筒清水，喉间干渴立解。" }
+
+  - id: item_jinchuang_yao
+    name: 金创药
+    desc: 江湖常备的疗伤灵药，战时或平时敷服皆可收敛创口、调护受损内息。
+    type: medicine
+    key_item: false
+    stackable: true
+    price: 80
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: true
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: heal_pct, target: maxhp, pct_of_full_hp: 0.25 }
+      - { type: heal_pct, target: hp, pct_of_full_hp: 0.25 }
+      - { type: narrative, text: "你服下一包金创药，药力化开，内外伤势顿时舒缓不少。" }
+
+  - id: key_wuguan_badge
+    name: 武馆木牌
+    desc: 安平武馆周教头亲手削制的枣木腰牌，正面阴刻「习武修身」四字，乃获准观摩上乘剑诀之信物。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: wuguan_badge
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false

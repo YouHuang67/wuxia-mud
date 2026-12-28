@@ -1,0 +1,211 @@
+skills:
+  - id: basic_force
+    name: 基本内功
+    desc: 吐纳导引之根基，每精进十级可增一分后天根骨，亦为内家法门之柱石。
+    slot_category: force
+    weapon_type: null
+    damage_category: internal
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: { stat: bon, divisor: 10 }
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    actives: []
+
+  - id: basic_unarmed
+    name: 基本拳脚
+    desc: 拳掌指爪之入门锤炼，每精进十级可增一分后天膂力。
+    slot_category: unarmed
+    weapon_type: null
+    damage_category: blunt
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: { stat: str, divisor: 10 }
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    attack_prose:
+      - "{attacker}沉肩坠肘，一记直拳朝{target}{part}平平击去。"
+      - "{attacker}踏步上前，翻掌向{target}{part}拍落。"
+    actives: []
+
+  - id: basic_sword
+    name: 基本剑法
+    desc: 劈刺撩挂之剑道基础，持剑对敌时一切高深剑术皆由此化出。
+    slot_category: weapon
+    weapon_type: sword
+    damage_category: pierce
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    attack_prose:
+      - "{attacker}手腕一振，剑锋直指{target}{part}。"
+      - "{attacker}斜步送剑，寒光掠向{target}{part}。"
+    actives: []
+
+  - id: basic_dodge
+    name: 基本轻功
+    desc: 腾挪闪展之步法根基，每精进十级可增一分后天敏捷。
+    slot_category: dodge
+    weapon_type: null
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: { stat: agi, divisor: 10 }
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    dodge_prose:
+      - "{target}侧步滑开半尺，避过了{attacker}的锋芒。"
+    actives: []
+
+  - id: basic_parry
+    name: 基本招架
+    desc: 拆招卸力之守御法门，兵刃或拳脚失配时全赖此功护住门户。
+    slot_category: parry
+    weapon_type: null
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    parry_prose:
+      - "{target}凝神封挡，硬生生架开了{attacker}这一招。"
+    actives: []
+
+  - id: skill_literacy
+    name: 读书识字
+    desc: 明晓经义字句，每精进十级可增一分后天悟性，亦是研读秘籍残卷之先决根基。
+    slot_category: knowledge
+    weapon_type: null
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: { stat: int, divisor: 10 }
+    tuition_profile: literacy
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: false
+      require_maxfp_ratio: 0
+    actives: []
+
+  - id: skill_guiyuan_force
+    name: 归元吐纳功
+    desc: 安平武馆世代相传的入门内家心法，气息平和中正，可凭打坐逐步培蓄丹田内力。
+    slot_category: force
+    weapon_type: null
+    damage_category: internal
+    is_basic: false
+    required_basic: basic_force
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 2
+      kf_damage: 0
+      kf_force: 15
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    actives: []
+
+  - id: skill_qingfeng_sword
+    name: 清风剑法
+    desc: 剑路轻灵明快，如清风拂柳、绵密不绝；若以同门剑招拆解招架，守御亦颇严整。
+    slot_category: weapon
+    weapon_type: sword
+    damage_category: pierce
+    is_basic: false
+    required_basic: basic_sword
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 10
+      kf_dp: 4
+      kf_pp: 8
+      kf_damage: 25
+      kf_force: 10
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}剑走轻灵，一式「风拂青萍」斜刺{target}{part}！"
+      - "{attacker}手腕疾抖，一招「柳影穿云」化出三点寒星直取{target}{part}！"
+    parry_prose:
+      - "{target}剑脊斜引，以「清风回雪」之势将{attacker}攻势轻轻荡开。"
+    actives:
+      - id: act_liuyun_jici
+        name: 流云疾刺
+        desc: 催动内息灌注剑尖，如流云破空般全力突刺一剑；威力凌厉，然旧力已尽新力未生之际自身亦会凝滞一合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 5
+        fp_cost: 20
+        mp_cost: 0
+        cooldown_rounds: 2
+        hits: 1
+        hit_bonus: 18
+        damage_multiplier: 1.65
+        flat_damage_bonus: 15
+        self_stun_rounds: 1
+        cast_prose: "{attacker}屏息凝神，长剑清吟声中使出绝招「流云疾刺」，一道寒芒破空疾贯{target}！"

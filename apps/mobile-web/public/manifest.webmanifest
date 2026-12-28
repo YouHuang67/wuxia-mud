@@ -1,0 +1,13 @@
+{
+  "name": "武侠文字坛",
+  "short_name": "武侠文字坛",
+  "description": "零图形纯文字武侠冒险",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F2E9",
+  "theme_color": "#F6F2E9",
+  "icons": []
+}

@@ -1,0 +1,20 @@
+# Default text normalization: UTF-8 (no BOM) with LF line endings
+* text=auto eol=lf
+
+# Windows batch scripts require CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.ogg binary
+*.mp3 binary
+*.wav binary
+*.rxdata binary

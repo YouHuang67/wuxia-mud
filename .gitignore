@@ -1,0 +1,49 @@
+# Reference repositories (read-only external references)
+refs/
+
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-pwa/
+dist-cap/
+build/
+coverage/
+apps/**/dist*/
+packages/**/dist*/
+content/.generated/
+apps/cli-runner/.saves/
+*.tsbuildinfo
+.venv/
+__pycache__/
+*.pyc
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Android signing keys & build artifacts
+*.jks
+*.keystore
+keystore.properties
+local.properties
+android/app/release/
+apps/**/android/app/build/
+apps/**/android/.gradle/
+apps/**/android/app/release/
+apps/**/android/app/src/main/assets/public/
+*.apk
+*.aab
+
+# Logs & temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo

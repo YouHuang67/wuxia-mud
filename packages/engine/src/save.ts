@@ -1,0 +1,512 @@
+import { Inflate, deflateSync } from 'fflate';
+import {
+  base64UrlToBytes,
+  bytesToBase64Url,
+  crc32Hex,
+  sha256Hex,
+  stringToUtf8Bytes,
+  utf8BytesToString,
+} from './hash.js';
+import type { GameState, SaveEnvelope } from './state-types.js';
+
+export const CURRENT_SAVE_SCHEMA_VERSION = 1;
+export const ENGINE_VERSION = '0.1.0';
+export const WXM1_PREFIX = 'WXM1';
+export const MAX_WXM1_LENGTH = 3000;
+export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
+export const MAX_RAW_SAVE_JSON_LENGTH = 2 * 1024 * 1024;
+export const MAX_WXM1_DECOMPRESSED_BYTES = 256 * 1024;
+
+export type SaveMigrationFn = (rawState: Record<string, unknown>) => Record<string, unknown>;
+
+export interface DeserializeSaveResult {
+  ok: true;
+  envelope: SaveEnvelope;
+  migratedFrom?: number;
+}
+
+export interface DeserializeSaveError {
+  ok: false;
+  code:
+    | 'INVALID_JSON'
+    | 'INVALID_ENVELOPE'
+    | 'CHECKSUM_MISMATCH'
+    | 'UNSUPPORTED_FUTURE_VERSION'
+    | 'MIGRATION_FAILED'
+    | 'INVALID_CODE_FORMAT'
+    | 'CODE_CHECKSUM_MISMATCH'
+    | 'DECOMPRESS_FAILED';
+  message: string;
+  detectedVersion?: number;
+}
+
+export type SaveLoadResult = DeserializeSaveResult | DeserializeSaveError;
+
+const DEFAULT_MIGRATIONS: Record<number, SaveMigrationFn> = {};
+
+function canonicalStateJson(state: GameState): string {
+  return JSON.stringify(state);
+}
+
+export function serializeSaveEnvelope(
+  state: GameState,
+  options: {
+    slotId: string;
+    contentHash: string;
+    savedAtIso: string;
+    extensions?: Record<string, unknown>;
+  },
+): string {
+  const payloadJson = canonicalStateJson(state);
+  const envelope: SaveEnvelope = {
+    schema_version: CURRENT_SAVE_SCHEMA_VERSION,
+    engine_version: ENGINE_VERSION,
+    content_hash: options.contentHash,
+    slot_id: options.slotId,
+    saved_at: options.savedAtIso,
+    checksum_sha256: sha256Hex(payloadJson),
+    state,
+    extensions: options.extensions ? { ...options.extensions } : {},
+  };
+  return JSON.stringify(envelope);
+}
+
+export function deserializeSaveEnvelope(
+  rawJson: string,
+  migrations: Record<number, SaveMigrationFn> = DEFAULT_MIGRATIONS,
+): SaveLoadResult {
+  if (typeof rawJson !== 'string' || rawJson.length > MAX_RAW_SAVE_JSON_LENGTH) {
+    return { ok: false, code: 'INVALID_JSON', message: '存档 JSON 体积超出安全上限或类型无效。' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return { ok: false, code: 'INVALID_JSON', message: '存档 JSON 解析失败，文件可能已损坏。' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档顶层结构无效。' };
+  }
+
+  const record = parsed as Record<string, unknown>;
+  const version = record['schema_version'];
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档缺少有效的 schema_version。' };
+  }
+
+  if (version > CURRENT_SAVE_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      code: 'UNSUPPORTED_FUTURE_VERSION',
+      detectedVersion: version,
+      message: `存档版本 v${version} 高于当前引擎支持版本 v${CURRENT_SAVE_SCHEMA_VERSION}，已拒绝覆盖写入以保护存档，请更新至新版。`,
+    };
+  }
+
+  const rawState = record['state'];
+  const checksum = record['checksum_sha256'];
+  if (typeof rawState !== 'object' || rawState === null || Array.isArray(rawState) || typeof checksum !== 'string') {
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档缺少 state 或 checksum_sha256 字段。' };
+  }
+
+  const computedChecksum = sha256Hex(JSON.stringify(rawState));
+  if (computedChecksum !== checksum) {
+    return {
+      ok: false,
+      code: 'CHECKSUM_MISMATCH',
+      message: '存档 SHA-256 校验未通过，文件可能被截断或篡改。',
+    };
+  }
+
+  let workingState = rawState as Record<string, unknown>;
+  let currentVer = version;
+  while (currentVer < CURRENT_SAVE_SCHEMA_VERSION) {
+    const migrate = migrations[currentVer];
+    if (!migrate) {
+      return {
+        ok: false,
+        code: 'MIGRATION_FAILED',
+        message: `缺少从存档版本 v${currentVer} 迁移至 v${currentVer + 1} 的迁移器。`,
+      };
+    }
+    try {
+      workingState = migrate(workingState);
+      currentVer += 1;
+    } catch (err) {
+      return {
+        ok: false,
+        code: 'MIGRATION_FAILED',
+        message: `存档迁移 v${currentVer} -> v${currentVer + 1} 失败：${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  }
+
+  if (!isValidCoreGameState(workingState)) {
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档核心结构字段残缺或类型不合法。' };
+  }
+
+  const validatedState = workingState;
+
+  const preservedExtensions =
+    typeof record['extensions'] === 'object' && record['extensions'] !== null && !Array.isArray(record['extensions'])
+      ? { ...(record['extensions'] as Record<string, unknown>) }
+      : {};
+
+  const envelope: SaveEnvelope = {
+    schema_version: CURRENT_SAVE_SCHEMA_VERSION,
+    engine_version: typeof record['engine_version'] === 'string' ? record['engine_version'] : ENGINE_VERSION,
+    content_hash: typeof record['content_hash'] === 'string' ? record['content_hash'] : '',
+    slot_id: typeof record['slot_id'] === 'string' ? record['slot_id'] : 'slot_1',
+    saved_at: typeof record['saved_at'] === 'string' ? record['saved_at'] : '',
+    checksum_sha256: sha256Hex(JSON.stringify(validatedState)),
+    state: validatedState,
+    extensions: preservedExtensions,
+  };
+
+  return version < CURRENT_SAVE_SCHEMA_VERSION
+    ? { ok: true, envelope, migratedFrom: version }
+    : { ok: true, envelope };
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function isStringOrNull(v: unknown): v is string | null {
+  return v === null || typeof v === 'string';
+}
+
+function isValidInventoryArray(v: unknown): boolean {
+  if (!Array.isArray(v)) return false;
+  return v.every(
+    (entry) =>
+      isPlainObject(entry) &&
+      typeof entry['itemId'] === 'string' &&
+      entry['itemId'].length > 0 &&
+      isFiniteNumber(entry['quantity']) &&
+      entry['quantity'] >= 0,
+  );
+}
+
+function isValidStringArray(v: unknown): boolean {
+  return Array.isArray(v) && v.every((x) => typeof x === 'string');
+}
+
+const REQUIRED_SKILL_SLOTS = ['unarmed', 'weapon', 'dodge', 'force', 'parry', 'magic'] as const;
+const REQUIRED_GEAR_SLOTS = [
+  'weapon',
+  'clothes',
+  'vest',
+  'accessory',
+  'shoes',
+  'belt',
+  'cloak',
+  'rod',
+] as const;
+
+const REQUIRED_PLAYER_NUMERIC_FIELDS = [
+  'age',
+  'ageProgressSec',
+  'baseStr',
+  'baseAgi',
+  'baseInt',
+  'baseBon',
+  'baseFac',
+  'baseLuc',
+  'donateTimes',
+  'hp',
+  'maxhp',
+  'fullHp',
+  'fp',
+  'maxfp',
+  'fpPlus',
+  'mp',
+  'maxmp',
+  'mpPlus',
+  'food',
+  'water',
+  'exp',
+  'potential',
+  'gold',
+  'morals',
+] as const;
+
+function isValidCoreGameState(raw: unknown): raw is GameState {
+  if (!isPlainObject(raw)) return false;
+
+  if (
+    !isFiniteNumber(raw['schemaVersion']) ||
+    !isFiniteNumber(raw['virtualTimeSec']) ||
+    !isFiniteNumber(raw['digestClockRemSec']) ||
+    !isFiniteNumber(raw['cultivationClockRemSec']) ||
+    !isFiniteNumber(raw['cultivationTimeFracSec']) ||
+    !isFiniteNumber(raw['eventSeq'])
+  ) {
+    return false;
+  }
+
+  const rng = raw['rngState'];
+  if (!Array.isArray(rng) || rng.length !== 4 || !rng.every((n) => typeof n === 'number' && Number.isInteger(n))) {
+    return false;
+  }
+
+  if (
+    typeof raw['currentNodeId'] !== 'string' ||
+    raw['currentNodeId'].length === 0 ||
+    typeof raw['homeNodeId'] !== 'string' ||
+    raw['homeNodeId'].length === 0 ||
+    !isStringOrNull(raw['previousNodeId'])
+  ) {
+    return false;
+  }
+
+  if (
+    !isValidStringArray(raw['visitedNodeIds']) ||
+    !isValidStringArray(raw['inspectedOnceIds']) ||
+    !isValidStringArray(raw['keyCollectibles']) ||
+    !isValidStringArray(raw['recentLogs']) ||
+    !isValidInventoryArray(raw['inventory']) ||
+    !isValidInventoryArray(raw['overflowStash'])
+  ) {
+    return false;
+  }
+
+  const rumors = raw['rumors'];
+  if (
+    !Array.isArray(rumors) ||
+    !rumors.every((r) => isPlainObject(r) && typeof r['id'] === 'string' && typeof r['text'] === 'string')
+  ) {
+    return false;
+  }
+
+  if (
+    !isPlainObject(raw['npcOverrides']) ||
+    !isPlainObject(raw['flags']) ||
+    !isPlainObject(raw['vars']) ||
+    !isPlainObject(raw['extensions'])
+  ) {
+    return false;
+  }
+
+  const cfg = raw['config'];
+  if (!isPlainObject(cfg)) return false;
+  if (
+    (cfg['paceMode'] !== 'fast' && cfg['paceMode'] !== 'classic') ||
+    (cfg['combatFreeActionMode'] !== 'balanced' && cfg['combatFreeActionMode'] !== 'classic_free') ||
+    (cfg['npcCombatEntryMode'] !== 'dual' && cfg['npcCombatEntryMode'] !== 'single') ||
+    (cfg['briefMode'] !== 'first_full_revisit_brief' && cfg['briefMode'] !== 'always_full')
+  ) {
+    return false;
+  }
+
+  if (raw['activeDialogue'] !== null && !isPlainObject(raw['activeDialogue'])) return false;
+  if (raw['activeCombat'] !== null && !isPlainObject(raw['activeCombat'])) return false;
+  if (raw['offlineSession'] !== null && !isPlainObject(raw['offlineSession'])) return false;
+
+  const p = raw['player'];
+  if (!isPlainObject(p)) return false;
+  if (typeof p['name'] !== 'string') return false;
+  if (p['gender'] !== 0 && p['gender'] !== 1 && p['gender'] !== 2) return false;
+  if (!isStringOrNull(p['sectId'])) return false;
+
+  for (const field of REQUIRED_PLAYER_NUMERIC_FIELDS) {
+    if (!isFiniteNumber(p[field])) return false;
+  }
+
+  const skills = p['skills'];
+  if (!isPlainObject(skills)) return false;
+  for (const entry of Object.values(skills)) {
+    if (!isPlainObject(entry) || !isFiniteNumber(entry['level']) || !isFiniteNumber(entry['progress'])) {
+      return false;
+    }
+  }
+
+  const eqSkills = p['equippedSkills'];
+  if (!isPlainObject(eqSkills)) return false;
+  for (const slot of REQUIRED_SKILL_SLOTS) {
+    if (!isStringOrNull(eqSkills[slot])) return false;
+  }
+
+  const eqGear = p['equippedGear'];
+  if (!isPlainObject(eqGear)) return false;
+  for (const slot of REQUIRED_GEAR_SLOTS) {
+    if (!isStringOrNull(eqGear[slot])) return false;
+  }
+
+  return true;
+}
+
+/**
+ * Streaming bounded inflate to completely neutralize deflate zip-bomb OOM attacks.
+ */
+function inflateBounded(compressed: Uint8Array, maxBytes: number): Uint8Array | null {
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  let overflowed = false;
+
+  const inflater = new Inflate((chunk) => {
+    totalBytes += chunk.length;
+    if (totalBytes > maxBytes) {
+      overflowed = true;
+      throw new Error('DECOMPRESS_LIMIT_EXCEEDED');
+    }
+    chunks.push(chunk);
+  });
+
+  const CHUNK_SIZE = 1024;
+  try {
+    for (let offset = 0; offset < compressed.length; offset += CHUNK_SIZE) {
+      const end = Math.min(offset + CHUNK_SIZE, compressed.length);
+      const isFinal = end === compressed.length;
+      inflater.push(compressed.subarray(offset, end), isFinal);
+      if (overflowed) return null;
+    }
+    if (compressed.length === 0) {
+      inflater.push(new Uint8Array(0), true);
+    }
+  } catch {
+    return null;
+  }
+
+  if (overflowed) return null;
+  const out = new Uint8Array(totalBytes);
+  let pos = 0;
+  for (const c of chunks) {
+    out.set(c, pos);
+    pos += c.length;
+  }
+  return out;
+}
+
+/**
+ * Encode a compact clipboard-safe "江湖密令" (WXM1.<b64url>.<crc32>).
+ * Automatically strips display-only `recentLogs` to stay strictly <= 3,000 chars for WeChat single-message paste.
+ */
+export function encodeSaveCode(
+  state: GameState,
+  options: { contentHash: string; savedAtIso: string },
+): string {
+  const compactState: GameState = {
+    ...state,
+    recentLogs: [],
+  };
+  const payloadObj = {
+    v: CURRENT_SAVE_SCHEMA_VERSION,
+    h: options.contentHash.slice(0, 16),
+    t: options.savedAtIso,
+    s: compactState,
+  };
+  const rawBytes = stringToUtf8Bytes(JSON.stringify(payloadObj));
+  const compressed = deflateSync(rawBytes, { level: 9 });
+  const encoded = bytesToBase64Url(compressed);
+  const checksum = crc32Hex(compressed);
+  return `${WXM1_PREFIX}.${encoded}.${checksum}`;
+}
+
+export function decodeSaveCode(
+  rawCode: string,
+  migrations: Record<number, SaveMigrationFn> = DEFAULT_MIGRATIONS,
+): SaveLoadResult {
+  if (typeof rawCode !== 'string' || rawCode.length > MAX_RAW_WXM1_INPUT_LENGTH) {
+    return {
+      ok: false,
+      code: 'INVALID_CODE_FORMAT',
+      message: `江湖密令长度超出安全上限（最大 ${MAX_RAW_WXM1_INPUT_LENGTH} 字符）。`,
+    };
+  }
+
+  const trimmed = rawCode.trim();
+  const parts = trimmed.split('.');
+  if (parts.length !== 3 || parts[0] !== WXM1_PREFIX) {
+    return {
+      ok: false,
+      code: 'INVALID_CODE_FORMAT',
+      message: '江湖密令格式无效，应为 WXM1.<载荷>.<校验码>。',
+    };
+  }
+
+  const encoded = parts[1] ?? '';
+  const expectedCrc = (parts[2] ?? '').toLowerCase();
+  if (!encoded || !/^[0-9a-f]{8}$/.test(expectedCrc)) {
+    return {
+      ok: false,
+      code: 'INVALID_CODE_FORMAT',
+      message: '江湖密令载荷或校验段不完整，可能已被截断。',
+    };
+  }
+
+  let compressed: Uint8Array;
+  try {
+    compressed = base64UrlToBytes(encoded);
+  } catch {
+    return {
+      ok: false,
+      code: 'INVALID_CODE_FORMAT',
+      message: '江湖密令包含非法字符或长度异常。',
+    };
+  }
+
+  const actualCrc = crc32Hex(compressed);
+  if (actualCrc !== expectedCrc) {
+    return {
+      ok: false,
+      code: 'CODE_CHECKSUM_MISMATCH',
+      message: '江湖密令 CRC32 校验失败，请确认已完整复制且未被修改。',
+    };
+  }
+
+  const rawBytes = inflateBounded(compressed, MAX_WXM1_DECOMPRESSED_BYTES);
+  if (!rawBytes) {
+    return {
+      ok: false,
+      code: 'DECOMPRESS_FAILED',
+      message: '江湖密令解压失败或体积超出安全上限，数据已损坏或存在异常载荷。',
+    };
+  }
+
+  let jsonText: string;
+  try {
+    jsonText = utf8BytesToString(rawBytes);
+  } catch {
+    return {
+      ok: false,
+      code: 'DECOMPRESS_FAILED',
+      message: '江湖密令 UTF-8 解码失败，数据已损坏。',
+    };
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(jsonText);
+  } catch {
+    return { ok: false, code: 'INVALID_JSON', message: '江湖密令内部 JSON 损坏。' };
+  }
+
+  if (!isPlainObject(payload)) {
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '江湖密令结构无效。' };
+  }
+  const ver = payload['v'];
+  const rawState = payload['s'];
+  if (typeof ver !== 'number' || !Number.isInteger(ver) || !isPlainObject(rawState)) {
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '江湖密令缺少版本或状态载荷。' };
+  }
+
+  const wrappedEnvelope = JSON.stringify({
+    schema_version: ver,
+    engine_version: ENGINE_VERSION,
+    content_hash: typeof payload['h'] === 'string' ? payload['h'] : '',
+    slot_id: 'imported_code',
+    saved_at: typeof payload['t'] === 'string' ? payload['t'] : '',
+    checksum_sha256: sha256Hex(JSON.stringify(rawState)),
+    state: rawState,
+    extensions: {},
+  });
+
+  return deserializeSaveEnvelope(wrappedEnvelope, migrations);
+}

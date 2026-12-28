@@ -1,0 +1,41 @@
+{
+  "name": "wuxia-mud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.0.0 <23.0.0",
+    "pnpm": "10.34.10"
+  },
+  "scripts": {
+    "content:lint": "tsx packages/content-schema/src/cli.ts lint",
+    "content:build": "tsx packages/content-schema/src/cli.ts build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm -r test",
+    "test:coverage": "pnpm --filter @wuxia/engine test:coverage",
+    "play:cli": "tsx apps/cli-runner/src/cli.ts",
+    "dev:web": "pnpm --filter @wuxia/mobile-web dev",
+    "build:pwa": "pnpm --filter @wuxia/mobile-web build:pwa",
+    "build:cap": "pnpm --filter @wuxia/mobile-web build:cap",
+    "check:cleanroom": "node scripts/check-cleanroom.mjs",
+    "check:zero-graphics": "node scripts/check-zero-graphics.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@types/node": "^22.13.10",
+    "@vitest/coverage-v8": "^3.0.9",
+    "eslint": "^9.22.0",
+    "globals": "^16.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.9"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

@@ -1,0 +1,753 @@
+export const CONTENT_SCHEMA_VERSION = 1 as const;
+
+export type Direction =
+  | 'north'
+  | 'south'
+  | 'east'
+  | 'west'
+  | 'northeast'
+  | 'northwest'
+  | 'southeast'
+  | 'southwest'
+  | 'up'
+  | 'down'
+  | 'enter'
+  | 'out';
+
+export type GenderCode = 0 | 1 | 2;
+export type GenderId = 'male' | 'female' | 'unknown';
+
+export type NpcAlignment = 'righteous' | 'neutral' | 'evil';
+export type NpcRoleTag = 'teacher' | 'merchant' | 'quest' | 'villager' | 'hostile';
+
+export type InnateStatKey = 'str' | 'agi' | 'int' | 'bon';
+
+export type StatKey =
+  | 'hp'
+  | 'maxhp'
+  | 'full_hp'
+  | 'fp'
+  | 'maxfp'
+  | 'full_fp'
+  | 'mp'
+  | 'maxmp'
+  | 'full_mp'
+  | 'food'
+  | 'max_food'
+  | 'water'
+  | 'max_water'
+  | 'exp'
+  | 'pot'
+  | 'gold'
+  | 'morals'
+  | 'age'
+  | 'str'
+  | 'agi'
+  | 'int'
+  | 'bon'
+  | 'base_str'
+  | 'base_agi'
+  | 'base_int'
+  | 'base_bon'
+  | 'face'
+  | 'luck'
+  | 'atk'
+  | 'pdef'
+  | 'hit'
+  | 'eva';
+
+export type StatRatioKey =
+  | 'hp_to_maxhp'
+  | 'maxhp_to_full_hp'
+  | 'fp_to_maxfp'
+  | 'mp_to_maxmp'
+  | 'food_ratio'
+  | 'water_ratio';
+
+export type MutableResourceKey =
+  | 'hp'
+  | 'maxhp'
+  | 'fp'
+  | 'maxfp'
+  | 'mp'
+  | 'maxmp'
+  | 'food'
+  | 'water'
+  | 'exp'
+  | 'pot'
+  | 'gold'
+  | 'morals'
+  | 'luck';
+
+export type MaxStatRefKey =
+  | 'maxhp'
+  | 'full_hp'
+  | 'maxfp'
+  | 'full_fp'
+  | 'maxmp'
+  | 'full_mp'
+  | 'max_food'
+  | 'max_water';
+
+export type ComparisonOp = '==' | '!=' | '>=' | '<=' | '>' | '<';
+
+export type EquipSkillSlot = 'unarmed' | 'weapon' | 'dodge' | 'force' | 'parry' | 'magic';
+export type SkillSlotCategory = EquipSkillSlot | 'knowledge';
+
+export type WeaponType = 'sword' | 'blade' | 'staff' | 'whip';
+
+export type EquipmentSlot =
+  | 'weapon'
+  | 'clothes'
+  | 'vest'
+  | 'accessory'
+  | 'shoes'
+  | 'belt'
+  | 'cloak'
+  | 'rod';
+
+export type ItemType =
+  | 'food'
+  | 'drink'
+  | 'medicine'
+  | 'weapon'
+  | 'armor'
+  | 'manual'
+  | 'key_item'
+  | 'misc';
+
+export type DamageCategory = 'generic' | 'slash' | 'pierce' | 'blunt' | 'internal' | 'claw';
+
+export type MagicElement = 'thunder' | 'fire' | 'ice';
+
+export type PaceMode = 'fast' | 'classic';
+export type CombatFreeActionMode = 'balanced' | 'classic_free';
+export type NpcCombatEntryMode = 'dual' | 'single';
+export type BriefMode = 'first_full_revisit_brief' | 'always_full';
+
+// ============================================================================
+// Declarative Condition AST (Zero eval)
+// ============================================================================
+
+export type ConditionExpr =
+  | { all: ConditionExpr[] }
+  | { any: ConditionExpr[] }
+  | { not: ConditionExpr }
+  | { type: 'stat'; key: StatKey; op: ComparisonOp; value: number }
+  | { type: 'stat_ratio'; key: StatRatioKey; op: ComparisonOp; value: number }
+  | { type: 'skill'; skill_id: string; op: ComparisonOp; value: number }
+  | { type: 'has_item'; item_id: string; count?: number }
+  | { type: 'has_key_item'; item_id: string }
+  | { type: 'flag'; key: string; value?: boolean }
+  | { type: 'var'; key: string; op: ComparisonOp; value: number | string }
+  | { type: 'sect'; op: '==' | '!='; value: string }
+  | { type: 'gender'; op: '==' | '!='; value: GenderId }
+  | { type: 'npc_killed'; npc_id: string; value?: boolean };
+
+// ============================================================================
+// Declarative Effect AST
+// ============================================================================
+
+export type EffectExpr =
+  | { type: 'narrative'; text: string }
+  | { type: 'add_stat'; key: MutableResourceKey; delta: number }
+  | {
+      type: 'set_stat';
+      key: 'hp' | 'maxhp' | 'fp' | 'mp' | 'food' | 'water';
+      value?: number;
+      value_ref?: MaxStatRefKey;
+    }
+  | { type: 'heal_pct'; target: 'hp' | 'maxhp'; pct_of_full_hp: number }
+  | { type: 'give_item'; item_id: string; count?: number }
+  | { type: 'remove_item'; item_id: string; count?: number }
+  | { type: 'set_flag'; key: string; value: boolean }
+  | { type: 'add_var'; key: string; delta: number }
+  | { type: 'set_var'; key: string; value: number | string }
+  | { type: 'learn_skill'; skill_id: string; level?: number }
+  | { type: 'add_rumor'; rumor_id: string; text: string }
+  | { type: 'start_combat'; npc_id: string; mode: 'spar' | 'duel' }
+  | { type: 'teleport'; target_node_id: string }
+  | { type: 'rest_inn'; duration_sec: number };
+
+// ============================================================================
+// Clean-Room Naming Table & Sect Affinity Metadata (D-R2-04 / E-R2-03 / PM-R1-02)
+// ============================================================================
+
+export interface InnateAffinityRule {
+  stat: InnateStatKey;
+  op: ComparisonOp;
+  value: number;
+}
+
+export interface SectMetaDef {
+  id: string;
+  name: string;
+  full_title: string;
+  headquarters: string;
+  style_summary: string;
+  gender_lock: GenderId | null;
+  allow_marriage: boolean;
+  hard_innate_gate: boolean;
+  affinity_rules: InnateAffinityRule[];
+  affinity_hint: string;
+  gate_warning_hint?: string;
+}
+
+export interface NamingTownMeta {
+  id: string;
+  name: string;
+  summary: string;
+}
+
+export interface NamingConfig {
+  world_title: string;
+  starter_town: NamingTownMeta;
+  unaffiliated_sect_id: string;
+  unaffiliated_title: string;
+  free_practitioner_sect_id: string;
+  sects: SectMetaDef[];
+}
+
+// ============================================================================
+// 50-Tier Realms & Pure-Text Combat Prose Config (content/core/realms.yaml)
+// ============================================================================
+
+export interface RealmTierDef {
+  index: number;
+  title: string;
+  min_score: number;
+  tier_group: number;
+}
+
+export interface InjuryLevelDef {
+  min_pct: number;
+  max_pct: number;
+  external_desc: string;
+  internal_desc: string;
+}
+
+export interface DamageTierWordDef {
+  min_damage: number;
+  max_damage: number | null;
+  word: string;
+  prose: string;
+}
+
+export interface AppearanceConfig {
+  youth_desc: string;
+  tiers: string[];
+}
+
+export interface RealmsConfig {
+  realms: RealmTierDef[];
+  force_levels: string[];
+  injury_levels: InjuryLevelDef[];
+  hit_body_parts: string[];
+  damage_words: Record<DamageCategory, DamageTierWordDef[]>;
+  dodge_prose: string[];
+  parry_prose: string[];
+  appearance: AppearanceConfig;
+}
+
+// ============================================================================
+// Balance & Discrete Clock Config (content/core/balance.yaml)
+// ============================================================================
+
+export interface StarterItemGrantDef {
+  item_id: string;
+  count: number;
+  auto_equip?: boolean;
+}
+
+export interface CharacterBalanceConfig {
+  innate_stat_min: number;
+  innate_stat_max: number;
+  innate_stat_sum: number;
+  acquired_stat_cap: number;
+  luck_cap: number;
+  initial_age: number;
+  adult_appearance_age: number;
+  hp_growth_cap_age: number;
+  energy_growth_cap_age: number;
+  initial_morals: number;
+  righteous_morals_threshold: number;
+  initial_hp: number;
+  initial_pot: number;
+  initial_gold: number;
+  initial_food: number;
+  initial_water: number;
+  max_inventory_slots: number;
+  max_stack_size: number;
+  max_learned_skills: number;
+  max_skill_level: number;
+  max_energy_cap: number;
+  starter_node_id: string;
+  respawn_node_id: string;
+  starter_items: StarterItemGrantDef[];
+}
+
+export interface CombatBalanceConfig {
+  kf_power_divisor: number;
+  exp_power_zero_attr_divisor: number;
+  exp_power_nonzero_attr_divisor: number;
+  weapon_fp_divisor: number;
+  unarmed_internal_injury_prob: number;
+  stun_defense_divisor: number;
+  escape_base_factor: number;
+  escape_fail_increment: number;
+  max_rounds_draw: number;
+  default_free_action_mode: CombatFreeActionMode;
+  default_combat_entry_mode: NpcCombatEntryMode;
+}
+
+export interface CultivationBalanceConfig {
+  exp_gate_divisor: number;
+  practice_maxfp_per_eff_lv: number;
+  meditate_breakthrough_multiplier: number;
+  heal_min_force_lv: number;
+  heal_min_maxfp: number;
+  heal_min_fp: number;
+  heal_fp_cost: number;
+  heal_min_maxhp_ratio: number;
+  min_hunger_interrupt_ratio: number;
+  min_thirst_interrupt_ratio: number;
+}
+
+export interface ClockBalanceConfig {
+  walk_step_sec: number;
+  digest_interval_sec: number;
+  post_combat_sec: number;
+  cultivation_hunger_interval_sec: number;
+  cultivation_level_sec: number;
+  meditate_10cap_sec: number;
+  meditate_fill_only_sec: number;
+  game_day_sec: number;
+  shichen_sec: number;
+  age_year_sec_classic: number;
+  age_year_sec_fast: number;
+  offline_cap_sec: number;
+  offline_freezes_survival: boolean;
+  offline_advances_age: boolean;
+}
+
+export interface LiteracyTuitionTierDef {
+  max_level: number;
+  gold_cost: number;
+}
+
+export interface EconomyBalanceConfig {
+  pawn_sell_rate: number;
+  literacy_tuition_tiers: LiteracyTuitionTierDef[];
+}
+
+export interface PacePresetDef {
+  work_multiplier: number;
+  stone_multiplier: number;
+  cooldown_scale: number;
+  age_year_sec: number;
+}
+
+export interface DisplayBalanceConfig {
+  brief_mode_default: BriefMode;
+}
+
+export interface BalanceConfig {
+  character: CharacterBalanceConfig;
+  combat: CombatBalanceConfig;
+  cultivation: CultivationBalanceConfig;
+  clock: ClockBalanceConfig;
+  economy: EconomyBalanceConfig;
+  pace_presets: {
+    default_pace: PaceMode;
+    fast: PacePresetDef;
+    classic: PacePresetDef;
+  };
+  display: DisplayBalanceConfig;
+}
+
+// ============================================================================
+// Pure-Text Map Nodes, Fullwidth ASCII Layout & Inline Inspectables
+// ============================================================================
+
+export interface AsciiLayoutCellDef {
+  node_id: string;
+  col: number;
+  row: number;
+  label: string;
+  always_visible?: boolean;
+}
+
+export interface AsciiLayoutEdgeDef {
+  from: string;
+  to: string;
+}
+
+export interface AsciiLayoutDef {
+  max_cols: number;
+  legend: string;
+  cells: AsciiLayoutCellDef[];
+  edges: AsciiLayoutEdgeDef[];
+}
+
+export interface FlyAnchorDef {
+  anchor_id: string;
+  label: string;
+  min_dodge_efflv: number;
+  fp_cost: number;
+}
+
+export interface InlineInspectableDef {
+  keyword: string;
+  action_id: string;
+  once?: boolean;
+  visibility_condition?: ConditionExpr | null;
+  enable_condition?: ConditionExpr | null;
+  already_inspected_text?: string;
+  effects: EffectExpr[];
+}
+
+export interface NodeExitDef {
+  dir: Direction;
+  target: string;
+  label: string;
+  one_way?: boolean;
+  visibility_condition?: ConditionExpr | null;
+  enable_condition?: ConditionExpr | null;
+}
+
+export interface NodeDef {
+  id: string;
+  name: string;
+  region_id?: string;
+  outdoor: boolean;
+  safe_zone?: boolean;
+  fly_anchor?: FlyAnchorDef | null;
+  desc: string;
+  brief_desc?: string;
+  inline_inspectables: InlineInspectableDef[];
+  exits: NodeExitDef[];
+  npcs: string[];
+}
+
+export interface RegionMapDef {
+  region_id: string;
+  region_name: string;
+  ascii_layout?: AsciiLayoutDef;
+  nodes: NodeDef[];
+}
+
+// ============================================================================
+// NPCs (Clean-Room Original + Signed kill_morals_delta)
+// ============================================================================
+
+export interface TeachableSkillDef {
+  skill_id: string;
+  max_level: number;
+  condition?: ConditionExpr | null;
+}
+
+export interface NpcDropDef {
+  item_id: string;
+  chance: number;
+  min: number;
+  max: number;
+}
+
+export interface NpcEquippedSkillsDef {
+  unarmed?: string | null;
+  weapon?: string | null;
+  dodge?: string | null;
+  force?: string | null;
+  parry?: string | null;
+  magic?: string | null;
+}
+
+export interface NpcCombatStatsDef {
+  age?: number;
+  str: number;
+  agi: number;
+  int: number;
+  bon: number;
+  hp: number;
+  maxhp: number;
+  full_hp: number;
+  fp: number;
+  maxfp: number;
+  fp_plus: number;
+  mp?: number;
+  maxmp?: number;
+  mp_plus?: number;
+  exp: number;
+  atk: number;
+  pdef: number;
+  hit: number;
+  eva: number;
+  equipped_weapon_id?: string | null;
+  skill_levels: Record<string, number>;
+  equipped_skills: NpcEquippedSkillsDef;
+  gold_drop?: number;
+  exp_reward?: number;
+  pot_reward?: number;
+}
+
+export interface NpcDef {
+  id: string;
+  name: string;
+  title?: string;
+  gender: GenderId;
+  role_tag?: NpcRoleTag;
+  sect_id?: string | null;
+  alignment: NpcAlignment;
+  kill_morals_delta: number;
+  look_desc: string;
+  killable: boolean;
+  can_spar?: boolean;
+  is_boss?: boolean;
+  spawn_condition?: ConditionExpr | null;
+  dialogue_root?: string | null;
+  teachable_skills: TeachableSkillDef[];
+  drops: NpcDropDef[];
+  combat_stats: NpcCombatStatsDef;
+}
+
+// ============================================================================
+// Skills & Active Martial / Magic Moves
+// ============================================================================
+
+export interface SkillCombatModifiersDef {
+  kf_ap: number;
+  kf_dp: number;
+  kf_pp: number;
+  kf_damage: number;
+  kf_force: number;
+}
+
+export interface SkillPracticeConstraintsDef {
+  allow_practice: boolean;
+  require_no_internal_injury: boolean;
+  require_maxfp_ratio: number;
+}
+
+export interface SkillPassiveStatBonusDef {
+  stat: 'str' | 'agi' | 'bon' | 'int' | 'face';
+  divisor: number;
+}
+
+export interface SkillActiveMoveDef {
+  id: string;
+  name: string;
+  desc: string;
+  kind: 'martial' | 'magic';
+  consumes_turn: boolean;
+  unlock_level: number;
+  fp_cost: number;
+  mp_cost: number;
+  cooldown_rounds: number;
+  hits: number;
+  hit_bonus: number;
+  damage_multiplier: number;
+  flat_damage_bonus: number;
+  self_stun_rounds: number;
+  target_stun_rounds?: number;
+  m_hit?: number;
+  m_damage?: number;
+  rebound_enabled?: boolean;
+  element?: MagicElement | null;
+  cast_prose: string;
+}
+
+export interface SkillDef {
+  id: string;
+  name: string;
+  desc: string;
+  slot_category: SkillSlotCategory;
+  weapon_type: WeaponType | null;
+  damage_category?: DamageCategory;
+  is_basic: boolean;
+  required_basic: string | null;
+  parry_requires_matching_attack: boolean;
+  passive_stat_bonus?: SkillPassiveStatBonusDef | null;
+  tuition_profile?: 'literacy' | null;
+  combat_modifiers: SkillCombatModifiersDef;
+  practice_constraints: SkillPracticeConstraintsDef;
+  attack_prose?: string[];
+  dodge_prose?: string[];
+  parry_prose?: string[];
+  actives: SkillActiveMoveDef[];
+}
+
+// ============================================================================
+// Items & Equipment
+// ============================================================================
+
+export interface ItemEquipStatsDef {
+  atk?: number;
+  pdef?: number;
+  hit?: number;
+  eva?: number;
+  str?: number;
+  agi?: number;
+  int?: number;
+  bon?: number;
+  face?: number;
+}
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  desc: string;
+  type: ItemType;
+  key_item: boolean;
+  stackable: boolean;
+  price: number;
+  droppable: boolean;
+  sellable: boolean;
+  burnable: boolean;
+  dedup_key?: string | null;
+  usable_in_combat: boolean;
+  usable_out_of_combat: boolean;
+  consumable: boolean;
+  equip_slot?: EquipmentSlot | null;
+  weapon_type?: WeaponType | null;
+  damage_category?: DamageCategory;
+  equip_stats?: ItemEquipStatsDef;
+  use_effects?: EffectExpr[];
+}
+
+// ============================================================================
+// Dialogues (Multi-line + Dual visibility_condition / enable_condition)
+// ============================================================================
+
+export interface DialogueLineDef {
+  speaker_name?: string;
+  text: string;
+  condition?: ConditionExpr | null;
+}
+
+export interface DialogueChoiceDef {
+  id: string;
+  label: string;
+  next_node?: string | null;
+  end?: boolean;
+  visibility_condition?: ConditionExpr | null;
+  enable_condition?: ConditionExpr | null;
+  requires_confirm?: boolean;
+  confirm_warning?: string;
+  confirm_label?: string;
+  cancel_label?: string;
+  effects?: EffectExpr[];
+}
+
+export interface DialogueNodeDef {
+  lines: DialogueLineDef[];
+  choices: DialogueChoiceDef[];
+}
+
+export interface DialogueDef {
+  id: string;
+  speaker: string;
+  entry_node?: string;
+  nodes: Record<string, DialogueNodeDef>;
+}
+
+// ============================================================================
+// Compiled Content Bundle & Read-Only Content Registry
+// ============================================================================
+
+export interface ContentBundle {
+  schema_version: number;
+  bundle_id: string;
+  content_hash: string;
+  pack_ids: string[];
+  naming: NamingConfig;
+  realms: RealmsConfig;
+  balance: BalanceConfig;
+  regions: RegionMapDef[];
+  nodes: NodeDef[];
+  npcs: NpcDef[];
+  skills: SkillDef[];
+  items: ItemDef[];
+  dialogues: DialogueDef[];
+}
+
+export type ContentValidationIssueCode =
+  | 'L1_FORBIDDEN_GRAPHIC_FIELD'
+  | 'L1_UNSUPPORTED_SCHEMA_VERSION'
+  | 'L1_SCHEMA_INVALID'
+  | 'L1_PROSE_TEMPLATE_INVALID'
+  | 'L1_DUPLICATE_ID'
+  | 'L1_ASCII_LAYOUT_INVALID'
+  | 'L2A_DANGLING_REF'
+  | 'L2A_SLOT_MISMATCH'
+  | 'E_R2_03_KEYWORD_MISSING'
+  | 'E_R2_03_KEYWORD_OVERLAP'
+  | 'E_R2_03_KEYWORD_SPACING';
+
+export interface ContentValidationIssue {
+  level: 'error';
+  code: ContentValidationIssueCode;
+  path: string;
+  message: string;
+}
+
+export interface ContentValidationResult {
+  ok: boolean;
+  issues: ContentValidationIssue[];
+  bundle?: ContentBundle;
+}
+
+export interface ActiveMoveLookupEntry {
+  readonly skill: SkillDef;
+  readonly move: SkillActiveMoveDef;
+}
+
+export interface FlyAnchorLookupEntry {
+  readonly nodeId: string;
+  readonly anchor: FlyAnchorDef;
+}
+
+export interface ContentRegistry {
+  readonly schemaVersion: number;
+  readonly bundleId: string;
+  readonly contentHash: string;
+  readonly packIds: readonly string[];
+  readonly bundle: ContentBundle;
+
+  readonly naming: NamingConfig;
+  readonly sectsMeta: readonly SectMetaDef[];
+  readonly realms: RealmsConfig;
+  readonly realmTitles: readonly string[];
+  readonly balance: BalanceConfig;
+
+  readonly regions: readonly RegionMapDef[];
+  readonly nodes: readonly NodeDef[];
+  readonly npcs: readonly NpcDef[];
+  readonly skills: readonly SkillDef[];
+  readonly items: readonly ItemDef[];
+  readonly dialogues: readonly DialogueDef[];
+
+  readonly sectsById: ReadonlyMap<string, SectMetaDef>;
+  readonly regionsById: ReadonlyMap<string, RegionMapDef>;
+  readonly regionByNodeId: ReadonlyMap<string, RegionMapDef>;
+  readonly nodesById: ReadonlyMap<string, NodeDef>;
+  readonly npcsById: ReadonlyMap<string, NpcDef>;
+  readonly skillsById: ReadonlyMap<string, SkillDef>;
+  readonly activeMovesById: ReadonlyMap<string, ActiveMoveLookupEntry>;
+  readonly itemsById: ReadonlyMap<string, ItemDef>;
+  readonly dialoguesById: ReadonlyMap<string, DialogueDef>;
+  readonly flyAnchorsById: ReadonlyMap<string, FlyAnchorLookupEntry>;
+
+  getNode(id: string): NodeDef | undefined;
+  getRegionForNode(nodeId: string): RegionMapDef | undefined;
+  getNpc(id: string): NpcDef | undefined;
+  getSkill(id: string): SkillDef | undefined;
+  getBasicSkillForSlot(
+    slot: EquipSkillSlot,
+    weaponType?: WeaponType | null,
+  ): SkillDef | undefined;
+  getActiveMove(moveId: string): ActiveMoveLookupEntry | undefined;
+  getItem(id: string): ItemDef | undefined;
+  getDialogue(id: string): DialogueDef | undefined;
+  getSectMeta(sectId: string): SectMetaDef | undefined;
+  getRealmTitle(realmIndex: number): string;
+}

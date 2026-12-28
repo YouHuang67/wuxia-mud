@@ -1,0 +1,22 @@
+{
+  "name": "@wuxia/cli-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --no-error-on-unmatched-pattern src tests",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@wuxia/content-schema": "workspace:*",
+    "@wuxia/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

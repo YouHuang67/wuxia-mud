@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "project_name": "wuxia-mud",
+  "created_at": "2026-12-27T21:32:22+08:00",
+  "lease_ttl_sec": 1800,
+  "git_policy": "ignore-runtime",
+  "ttl_days": {
+    "scratch": 7,
+    "outputs": 30,
+    "logs": 90
+  },
+  "extensions": {}
+}

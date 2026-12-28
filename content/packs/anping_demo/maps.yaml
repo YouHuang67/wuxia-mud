@@ -1,0 +1,94 @@
+region_id: anping_town
+region_name: 安平镇
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: anping_north_road, col: 0, row: 0, label: "北郊林道", always_visible: true }
+    - { node_id: anping_west,       col: 0, row: 2, label: "镇西长街", always_visible: true }
+    - { node_id: anping_inn,        col: 8, row: 2, label: "悦来客栈", always_visible: true }
+  edges:
+    - { from: anping_north_road, to: anping_west }
+    - { from: anping_west,       to: anping_inn }
+
+nodes:
+  - id: anping_west
+    name: 安平镇西街
+    outdoor: true
+    safe_zone: true
+    fly_anchor:
+      anchor_id: anchor_anping_west
+      label: 安平镇西
+      min_dodge_efflv: 30
+      fp_cost: 200
+    desc: |
+      青石长街尽头立着一口青苔斑驳的【老水井】，偶有挑水乡邻驻足闲话，井栏石槽被岁月磨得温润发亮。
+      街北松林掩映处通往出镇的山野林道，东面檐角挑着酒帘的便是镇上最热闹的客栈，武馆院门内隐约传来阵阵演武喝声。
+    brief_desc: 青石街口立着老井，东接悦来客栈，北通出镇林道。
+    inline_inspectables:
+      - keyword: 老水井
+        action_id: drink_anping_well
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: set_stat, key: water, value_ref: max_water }
+          - { type: narrative, text: "你俯身摇起辘轳，掬起一捧甘冽清凉的井水痛饮，旅途燥意一扫而空。" }
+    exits:
+      - { dir: east,  target: anping_inn,        label: 悦来客栈 }
+      - { dir: north, target: anping_north_road, label: 北郊林道 }
+    npcs:
+      - npc_wu_instructor
+
+  - id: anping_inn
+    name: 悦来客栈
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      门前挑着半湿的【旧酒旗】，堂内弥漫着新蒸肉包与粗茶暖香，靠墙阴影里搁着一口铜锁脱落的【斑驳木箱】，几名南北行商正低声叙话。
+    brief_desc: 客栈堂内茶香氤氲，行脚商旅在此歇脚叙话。
+    inline_inspectables:
+      - keyword: 旧酒旗
+        action_id: inspect_inn_banner
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_north_road_ruffian, text: "北郊林道近来有疤面恶徒拦路滋事，出镇须备好兵刃金创药。" }
+          - { type: narrative, text: "酒旗上墨书「悦来」二字已有些褪色，柱上贴着一张官府告示，提醒旅人提防北郊林道拦路恶徒。" }
+      - keyword: 斑驳木箱
+        action_id: open_inn_wooden_chest
+        once: true
+        visibility_condition: null
+        enable_condition: null
+        already_inspected_text: "木箱早已空空如也，只剩底层一点陈年木屑。"
+        effects:
+          - { type: add_stat, key: gold, delta: 35 }
+          - { type: give_item, item_id: item_jinchuang_yao, count: 1 }
+          - { type: give_item, item_id: item_steamed_bun, count: 2 }
+          - { type: narrative, text: "你拨开松动的铜扣掀开箱盖，发现前人遗落的一小包碎银、一包金创药与两只油纸裹着的热肉包。" }
+    exits:
+      - { dir: west, target: anping_west, label: 安平镇西街 }
+    npcs: []
+
+  - id: anping_north_road
+    name: 北郊林道
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      出镇往北便是苍松夹道的山野土路，路旁荒草丛中斜立着半截风化的【界石残碑】，林间山风呼啸，隐有不怀好意的目光在暗处窥伺。
+    brief_desc: 苍松夹道的出镇山路，四下山风凛冽。
+    inline_inspectables:
+      - keyword: 界石残碑
+        action_id: inspect_north_milestone
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "残碑正面镌着「安平北界」四字，背面留有几道深浅不一的新鲜刃痕，显是近日曾有人在此动武。" }
+    exits:
+      - { dir: south, target: anping_west, label: 安平镇西街 }
+    npcs:
+      - npc_evil_ruffian

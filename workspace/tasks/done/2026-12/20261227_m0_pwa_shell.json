@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "task_id": "20261227_m0_pwa_shell",
+  "rev": 12,
+  "title": "m0_pwa_shell",
+  "goal": "实现零图形纯文字单手竖屏 Web/PWA 壳层(Voronoi 22px 委托命中、chrome/body 字号解耦、三主题纸色、selectStatusHeader、探索/对话/战斗/覆盖页与本地 IndexedDB 存档及 WXM1 密令)",
+  "status": "sealed",
+  "priority": "p1",
+  "tags": [
+    "m0",
+    "wave3",
+    "web"
+  ],
+  "created_at": "2026-12-27T23:16:04+08:00",
+  "updated_at": "2026-12-28T03:38:08+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/public",
+    "apps/mobile-web/index.html",
+    "apps/mobile-web/tsconfig.json",
+    "apps/mobile-web/vite.config.ts",
+    "apps/mobile-web/vitest.config.ts",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "apps/mobile-web/coverage"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261227_m0_pwa_shell",
+  "progress": {
+    "step": "Applied all Wave 3B CR Round 1 fixes (P0=1, P1=4, P2=3 across domain & engineering) and added cr-round1-regressions.test.tsx",
+    "next_action": "cr-domain Round 3 quick verification of M0-W3B-D-09 (TOTAL_DIFFS=0, gzip-9 < 150 KiB) & M0-W3B-D-10 (real Chromium viewport bounds [56, 780] + scroll-race unit test) and sign-off to coordinator for M0 seal.",
+    "evidence": [
+      "wsl-pnpm.sh --filter @wuxia/mobile-web typecheck -> exit 0",
+      "wsl-pnpm.sh --filter @wuxia/mobile-web lint -> exit 0 (0 errors, 0 warnings)",
+      "wsl-pnpm.sh --filter @wuxia/mobile-web test -> 3/3 files, 11/11 passed",
+      "wsl-pnpm.sh build:pwa & build:cap -> exit 0 (dist-cap has 0 sw.js; initial entry+react+css gzip=148.89KB < 150KB)",
+      "wsl-pnpm.sh --filter @wuxia/mobile-web test:viewport -> VIEWPORT_SMOKE_OK at 360x780 (17px & 21px, 0 console/page errors)",
+      "wsl-pnpm.sh check:cleanroom & check:zero-graphics -> 0 violations; 29 files UTF-8 no BOM + LF",
+      "typecheck=exit0",
+      "lint=exit0",
+      "vitest=4files_17/17_pass",
+      "dist_pwa_sync_gzip9=146162B_142.74KiB",
+      "dist_pwa_total_assets_gzip9=153564B_149.96KiB",
+      "dist_cap_sw_count=0",
+      "test:viewport=VIEWPORT_SMOKE_OK_360x780_17px_21px_0err",
+      "check:cleanroom=0_violations",
+      "check:zero-graphics=0_violations",
+      "encoding=30_files_utf8_nobom_lf",
+      "typecheck=0; lint=0; vitest=4/4 files 18/18 tests PASS (incl. M0-W3B-D-10 scroll-race regression); bundle deep-diff TOTAL_DIFFS=0 (r0.tier_group=1, r49.tier_group=8); dist-pwa gzip-9 sync=146072 B (142.65 KiB) total=153475 B (149.88 KiB < 150 KiB); dist-cap sw=0; test:viewport VIEWPORT_SMOKE_OK (triggerLayout21 top=658..702, confirmLayout21 cancelTop=acceptTop=650..694 isReviewing=false, 0 consoleErrors, 0 pageExceptions); check:cleanroom=0/87; check:zero-graphics=0/(5+59); UTF8+LF=30/30",
+      "cr-engineering Wave 3B+4 Round 2 终审 SIGN-OFF=PASS（#127，M0-W3B-E-01..08 全数 CLOSED，唯一 P2 备忘 E-09 已随 D-09 闭环 TOTAL_DIFFS=0）",
+      "cr-domain Wave 3B+4 Round 3 终审 SIGN-OFF=PASS（#133，P0=0, P1=0, P2=0，M0-W3B-D-01..10 全数 CLOSED；18/18 单测、dist-pwa 149.88 KiB < 150 KiB、dist-cap 0 sw.js、360x780 21px cancelTop=650 in [56,780]）"
+    ],
+    "artifacts": [
+      "apps/mobile-web/index.html",
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/src/App.tsx",
+      "apps/mobile-web/src/platform/storage.ts",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/tests/viewport-smoke.mjs",
+      "apps/mobile-web/tests/cr-round1-regressions.test.tsx",
+      "docs/reviews/m0/cr-domain-m0.md",
+      "docs/reviews/m0/cr-engineering-m0.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "mobile-architect",
+    "to": "cr-domain",
+    "handed_off_at": "2026-12-28T03:28:06+08:00",
+    "summary": "Wave 3B CR Round 2 final 2 P1 fixes complete (M0-W3B-D-09 + M0-W3B-D-10): restored exact 50-tier realm tier_group (TOTAL_DIFFS=0 vs anping-demo.bundle.json, dist-pwa gzip-9 sync 142.65 KiB < 145 KiB & total 149.88 KiB < 150 KiB), fixed PureTextScrollStage programmatic scroll/layout-growth race + MutationObserver/ResizeObserver repin so 21px post-combat trigger (top=658..702) and confirm box (cancelTop=acceptTop=650..694) stay strictly inside [56, 780] viewport in 360x780 Chromium.",
+    "next_action": "cr-domain Round 3 quick verification of M0-W3B-D-09 (TOTAL_DIFFS=0, gzip-9 < 150 KiB) & M0-W3B-D-10 (real Chromium viewport bounds [56, 780] + scroll-race unit test) and sign-off to coordinator for M0 seal.",
+    "evidence": [
+      "typecheck=0; lint=0; vitest=4/4 files 18/18 tests PASS (incl. M0-W3B-D-10 scroll-race regression); bundle deep-diff TOTAL_DIFFS=0 (r0.tier_group=1, r49.tier_group=8); dist-pwa gzip-9 sync=146072 B (142.65 KiB) total=153475 B (149.88 KiB < 150 KiB); dist-cap sw=0; test:viewport VIEWPORT_SMOKE_OK (triggerLayout21 top=658..702, confirmLayout21 cancelTop=acceptTop=650..694 isReviewing=false, 0 consoleErrors, 0 pageExceptions); check:cleanroom=0/87; check:zero-graphics=0/(5+59); UTF8+LF=30/30"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-28T03:38:08+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 @wuxia/mobile-web 绝对零图形纯文字单手竖屏 Web/PWA 壳层（Voronoi 22px 委托命中、--font-size-chrome/body 解耦、三主题、四拍无剧透战报、回看冻结裁剪、400ms 双步防误杀、IndexedDB 主备原子存储、WXM1 密令互导与 build:pwa/build:cap 分流），18/18 单测全绿，dist-pwa 全量 gzip-9 149.88 KiB < 150 KiB，dist-cap 0 sw.js，重建 Bundle 递归比对 TOTAL_DIFFS=0，chrome-headless-shell 360x780(17px/21px) 实测 VIEWPORT_SMOKE_OK，经 cr-engineering(#127) 与 cr-domain(#133) 双高阶模型终审双签 PASS（P0=0, P1=0, P2=0）。",
+    "evidence": [
+      "wsl-pnpm.sh --filter @wuxia/mobile-web typecheck -> exit 0",
+      "wsl-pnpm.sh --filter @wuxia/mobile-web lint -> exit 0 (0 errors, 0 warnings)",
+      "wsl-pnpm.sh --filter @wuxia/mobile-web test -> 3/3 files, 11/11 passed",
+      "wsl-pnpm.sh build:pwa & build:cap -> exit 0 (dist-cap has 0 sw.js; initial entry+react+css gzip=148.89KB < 150KB)",
+      "wsl-pnpm.sh --filter @wuxia/mobile-web test:viewport -> VIEWPORT_SMOKE_OK at 360x780 (17px & 21px, 0 console/page errors)",
+      "wsl-pnpm.sh check:cleanroom & check:zero-graphics -> 0 violations; 29 files UTF-8 no BOM + LF",
+      "typecheck=exit0",
+      "lint=exit0",
+      "vitest=4files_17/17_pass",
+      "dist_pwa_sync_gzip9=146162B_142.74KiB",
+      "dist_pwa_total_assets_gzip9=153564B_149.96KiB",
+      "dist_cap_sw_count=0",
+      "test:viewport=VIEWPORT_SMOKE_OK_360x780_17px_21px_0err",
+      "check:cleanroom=0_violations",
+      "check:zero-graphics=0_violations",
+      "encoding=30_files_utf8_nobom_lf",
+      "typecheck=0; lint=0; vitest=4/4 files 18/18 tests PASS (incl. M0-W3B-D-10 scroll-race regression); bundle deep-diff TOTAL_DIFFS=0 (r0.tier_group=1, r49.tier_group=8); dist-pwa gzip-9 sync=146072 B (142.65 KiB) total=153475 B (149.88 KiB < 150 KiB); dist-cap sw=0; test:viewport VIEWPORT_SMOKE_OK (triggerLayout21 top=658..702, confirmLayout21 cancelTop=acceptTop=650..694 isReviewing=false, 0 consoleErrors, 0 pageExceptions); check:cleanroom=0/87; check:zero-graphics=0/(5+59); UTF8+LF=30/30",
+      "cr-engineering Wave 3B+4 Round 2 终审 SIGN-OFF=PASS（#127，M0-W3B-E-01..08 全数 CLOSED，唯一 P2 备忘 E-09 已随 D-09 闭环 TOTAL_DIFFS=0）",
+      "cr-domain Wave 3B+4 Round 3 终审 SIGN-OFF=PASS（#133，P0=0, P1=0, P2=0，M0-W3B-D-01..10 全数 CLOSED；18/18 单测、dist-pwa 149.88 KiB < 150 KiB、dist-cap 0 sw.js、360x780 21px cancelTop=650 in [56,780]）"
+    ],
+    "artifacts": [
+      "apps/mobile-web/index.html",
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/src/App.tsx",
+      "apps/mobile-web/src/platform/storage.ts",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/tests/viewport-smoke.mjs",
+      "apps/mobile-web/tests/cr-round1-regressions.test.tsx",
+      "docs/reviews/m0/cr-domain-m0.md",
+      "docs/reviews/m0/cr-engineering-m0.md"
+    ],
+    "git_head": null,
+    "git_dirty": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-27T23:16:04+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-27T23:27:24+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "闭环 PM-R1-01：补齐双目标构建输出 dist-pwa/dist-cap 与 coverage 写盘 scope"
+    },
+    {
+      "ts": "2026-12-28T01:13:06+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "ui-designer",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T01:30:23+08:00",
+      "rev": 4,
+      "op": "update",
+      "actor": "ui-designer",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-28T01:49:09+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "ui-designer",
+      "note": "handoff -> cr-engineering (pending_review): Implemented zero-graphics pure-text PWA/Capacitor shell in apps/mobile-web consuming @wuxia/engine and @wuxia/content-schema/bundle; passed typecheck, lint, 11/11 vitest tests, dual build (pwa/cap), 360x780@17px+21px headless Chromium viewport smoke, cleanroom, and zero-graphics checks."
+    },
+    {
+      "ts": "2026-12-28T02:12:25+08:00",
+      "rev": 6,
+      "op": "claim",
+      "actor": "ui-designer",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T02:22:08+08:00",
+      "rev": 7,
+      "op": "update",
+      "actor": "ui-designer",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-28T02:43:40+08:00",
+      "rev": 8,
+      "op": "takeover",
+      "actor": "mobile-architect",
+      "note": "takeover from ui-designer: ui-designer stalled for 18+ min during Wave 3B verification"
+    },
+    {
+      "ts": "2026-12-28T02:59:16+08:00",
+      "rev": 9,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-engineering (pending_review): 接管并完成 20261227_m0_pwa_shell Wave 3B CR Round 1 全部 P0/P1/P2 收口修复与全套实机门禁验证：修复 vite.config.ts 预校验 Bundle 树摇去 Zod + 区域节点与境界/伤词无损去重压缩 + lightningcss + 去除冗余 manualChunks（同步首屏 JS+CSS gzip=146,162 B / 142.74 KiB < 145 KiB，全量 assets/*.{js,css} gzip=153,564 B / 149.96 KiB < 150 KiB，dist-cap 0 sw.js 0 路径泄漏）；修复 tests/viewport-smoke.mjs 适配熟路简景与历史 room_header 脱敏禁点规则后经 [人物(1)] 抽屉对话周教头，360×780 17px/21px 无头浏览器端到端冒烟 VIEWPORT_SMOKE_OK（0 consoleErrors / 0 pageExceptions / 0 图形元素）；全部 4/4 测试集 17/17 用例（含 6 项 CR Round 1 P0/P1/P2 回归用例）与全仓洁净室/零图形守卫均 exit=0。"
+    },
+    {
+      "ts": "2026-12-28T03:11:11+08:00",
+      "rev": 10,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T03:28:06+08:00",
+      "rev": 11,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain (pending_review): Wave 3B CR Round 2 final 2 P1 fixes complete (M0-W3B-D-09 + M0-W3B-D-10): restored exact 50-tier realm tier_group (TOTAL_DIFFS=0 vs anping-demo.bundle.json, dist-pwa gzip-9 sync 142.65 KiB < 145 KiB & total 149.88 KiB < 150 KiB), fixed PureTextScrollStage programmatic scroll/layout-growth race + MutationObserver/ResizeObserver repin so 21px post-combat trigger (top=658..702) and confirm box (cancelTop=acceptTop=650..694) stay strictly inside [56, 780] viewport in 360x780 Chromium."
+    },
+    {
+      "ts": "2026-12-28T03:38:08+08:00",
+      "rev": 12,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 @wuxia/mobile-web 绝对零图形纯文字单手竖屏 Web/PWA 壳层（Voronoi 22px 委托命中、--font-size-chrome/body 解耦、三主题、四拍无剧透战报、回看冻结裁剪、400ms 双步防误杀、IndexedDB 主备原子存储、WXM1 密令互导与 build:pwa/build:cap 分流），18/18 单测全绿，dist-pwa 全量 gzip-9 149.88 KiB < 150 KiB，dist-cap 0 sw.js，重建 Bundle 递归比对 TOTAL_DIFFS=0，chrome-headless-shell 360x780(17px/21px) 实测 VIEWPORT_SMOKE_OK，经 cr-engineering(#127) 与 cr-domain(#133) 双高阶模型终审双签 PASS（P0=0, P1=0, P2=0）。"
+    }
+  ],
+  "extensions": {}
+}

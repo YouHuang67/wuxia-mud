@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "task_id": "20261227_m0_content_schema",
+  "rev": 9,
+  "title": "m0_content_schema",
+  "goal": "实现 packages/content-schema(L1 Zod/L2a ID 检查/Bundle 编译器/E-R2-03)、锁定 content/core 洁净室定名表(D-R2-04)与 anping_demo 3节点/2NPC 竖切片",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "m0",
+    "wave2",
+    "content"
+  ],
+  "created_at": "2026-12-27T23:16:03+08:00",
+  "updated_at": "2026-12-28T01:10:06+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema/src",
+    "packages/content-schema/tests",
+    "packages/content-schema/tsconfig.json",
+    "packages/content-schema/vitest.config.ts",
+    "content/core",
+    "content/packs/anping_demo",
+    "packages/content-schema/dist",
+    "packages/content-schema/coverage"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261227_m0_content_schema",
+  "progress": {
+    "step": "闭环 Wave 2 CR Round 1 全部 3 项意见：M0-W2-D-05(ask_sword_essence 一次性 Flag 护栏 + 无奖励重温分支)、M0-W2-D-07(*_prose 占位符白名单与花括号闭合校验)、M0-W2-E-06(ascii_layout col<=13/row<=64 上界与 NPC equipped_skills slot_category 兼容性校验)",
+    "next_action": "等待 Wave 2 双模型并发 CR Round 2 复核",
+    "evidence": [
+      "content:lint=0, content:build=0 (sha256=09cd2249739ce6f483deacac094e50a98b987b937fed2cdf550c280467450e47), typecheck=0, test:coverage=9/9 passed, lint=0, check:cleanroom=0, check:zero-graphics=0",
+      "scripts/wsl-pnpm.sh: content:lint=0, content:build=0, typecheck=0, test:coverage=0 (9/9 passed), lint=0, check:cleanroom=0, check:zero-graphics=0; UTF-8 no BOM + LF verified",
+      "content:lint=0, content:build=0 (sha256=3c2f60cb80279b8a73a6b2271b962652b32f359b7181552688a0650a52f0d76e), typecheck=0, test:coverage=10/10 passed, lint=0, check:cleanroom=0, check:zero-graphics=0",
+      "scripts/wsl-pnpm.sh: content:lint=0, content:build=0 (sha256=3c2f60cb80279b8a73a6b2271b962652b32f359b7181552688a0650a52f0d76e), typecheck=0, test:coverage=10/10 passed, lint=0, check:cleanroom=0, check:zero-graphics=0; UTF-8 no BOM + LF OK",
+      "cr-domain Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#91，M0-W2-D-05/07 CLOSED，P0=0, P1=0, P2=0，见 docs/reviews/m0/cr-domain-m0.md）",
+      "cr-engineering Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#93，M0-W2-E-06 CLOSED，content:lint=0, content-schema 10/10 全绿，见 docs/reviews/m0/cr-engineering-m0.md）"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/types.ts",
+      "packages/content-schema/src/schemas.ts",
+      "packages/content-schema/src/registry.ts",
+      "packages/content-schema/src/index.ts",
+      "packages/content-schema/src/bundle.ts",
+      "packages/content-schema/src/cli.ts",
+      "packages/content-schema/tests/content-schema.test.ts",
+      "packages/content-schema/dist/anping-demo.bundle.json",
+      "content/core/naming.yaml",
+      "content/core/realms.yaml",
+      "content/core/balance.yaml",
+      "content/core/basic-skills.yaml",
+      "content/core/common-items.yaml",
+      "content/packs/anping_demo/maps.yaml",
+      "content/packs/anping_demo/npcs.yaml",
+      "content/packs/anping_demo/dialogues.yaml",
+      "docs/reviews/m0/cr-domain-m0.md",
+      "docs/reviews/m0/cr-engineering-m0.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "schema-dev",
+    "to": "cr-domain",
+    "handed_off_at": "2026-12-28T00:57:35+08:00",
+    "summary": "已完整闭环 M0-W2-D-05(P1)、M0-W2-D-07(P2)、M0-W2-E-06(P2)，原子重编译 anping-demo.bundle.json 并补齐防回归单测(10/10 全绿)",
+    "next_action": "等待 Wave 2 双模型并发 CR Round 2 复核",
+    "evidence": [
+      "scripts/wsl-pnpm.sh: content:lint=0, content:build=0 (sha256=3c2f60cb80279b8a73a6b2271b962652b32f359b7181552688a0650a52f0d76e), typecheck=0, test:coverage=10/10 passed, lint=0, check:cleanroom=0, check:zero-graphics=0; UTF-8 no BOM + LF OK"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-28T01:10:06+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 @wuxia/content-schema（纯类型契约、createContentRegistry、L1 Zod + L2a 引用 + E-R2-03 意象词/间距 + <=14全角格校验、原子编译 CLI 与强类型 ./bundle 包装）、content/core（锁定 D-R2-04 洁净室定名与声明式 SectMetaDef、50 档评价与平衡表）及 anping_demo 3节点/2原创NPC 竖切片，经 cr-domain(#91) 与 cr-engineering(#93) 双模型 Round 2 终审双签 PASS（P0=0, P1=0, P2=0）。",
+    "evidence": [
+      "content:lint=0, content:build=0 (sha256=09cd2249739ce6f483deacac094e50a98b987b937fed2cdf550c280467450e47), typecheck=0, test:coverage=9/9 passed, lint=0, check:cleanroom=0, check:zero-graphics=0",
+      "scripts/wsl-pnpm.sh: content:lint=0, content:build=0, typecheck=0, test:coverage=0 (9/9 passed), lint=0, check:cleanroom=0, check:zero-graphics=0; UTF-8 no BOM + LF verified",
+      "content:lint=0, content:build=0 (sha256=3c2f60cb80279b8a73a6b2271b962652b32f359b7181552688a0650a52f0d76e), typecheck=0, test:coverage=10/10 passed, lint=0, check:cleanroom=0, check:zero-graphics=0",
+      "scripts/wsl-pnpm.sh: content:lint=0, content:build=0 (sha256=3c2f60cb80279b8a73a6b2271b962652b32f359b7181552688a0650a52f0d76e), typecheck=0, test:coverage=10/10 passed, lint=0, check:cleanroom=0, check:zero-graphics=0; UTF-8 no BOM + LF OK",
+      "cr-domain Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#91，M0-W2-D-05/07 CLOSED，P0=0, P1=0, P2=0，见 docs/reviews/m0/cr-domain-m0.md）",
+      "cr-engineering Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#93，M0-W2-E-06 CLOSED，content:lint=0, content-schema 10/10 全绿，见 docs/reviews/m0/cr-engineering-m0.md）"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/types.ts",
+      "packages/content-schema/src/schemas.ts",
+      "packages/content-schema/src/registry.ts",
+      "packages/content-schema/src/index.ts",
+      "packages/content-schema/src/bundle.ts",
+      "packages/content-schema/src/cli.ts",
+      "packages/content-schema/tests/content-schema.test.ts",
+      "packages/content-schema/dist/anping-demo.bundle.json",
+      "content/core/naming.yaml",
+      "content/core/realms.yaml",
+      "content/core/balance.yaml",
+      "content/core/basic-skills.yaml",
+      "content/core/common-items.yaml",
+      "content/packs/anping_demo/maps.yaml",
+      "content/packs/anping_demo/npcs.yaml",
+      "content/packs/anping_demo/dialogues.yaml",
+      "docs/reviews/m0/cr-domain-m0.md",
+      "docs/reviews/m0/cr-engineering-m0.md"
+    ],
+    "git_head": null,
+    "git_dirty": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-27T23:16:03+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-27T23:27:22+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "闭环 PM-R1-01：补齐 Bundle 编译产物 dist 与单测 coverage 写盘 scope"
+    },
+    {
+      "ts": "2026-12-28T00:06:27+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "schema-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T00:24:02+08:00",
+      "rev": 4,
+      "op": "update",
+      "actor": "schema-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-28T00:24:02+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "schema-dev",
+      "note": "handoff -> cr-domain (pending_review): 已完成 packages/content-schema（纯类型契约、createContentRegistry、L1 Zod 强校验+禁 map_coord/图形字段、L2a 跨实体引用检查、E-R2-03 意象词存在性与同段>=4汉字间距、ascii_layout <=14全角格纯全角零重叠、原子写盘 CLI 与强类型 bundle 包装）、content/core（naming.yaml 锁定 D-R2-04 洁净室定名与声明式 SectMetaDef、realms.yaml 0..49 共50档评价、balance.yaml、basic-skills.yaml 含1外功绝招流云疾刺自僵直、common-items.yaml 含信物）及 content/packs/anping_demo（3节点/2原创NPC含正邪 kill_morals_delta），全部自验全绿"
+    },
+    {
+      "ts": "2026-12-28T00:53:10+08:00",
+      "rev": 6,
+      "op": "claim",
+      "actor": "schema-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T00:57:35+08:00",
+      "rev": 7,
+      "op": "update",
+      "actor": "schema-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-28T00:57:35+08:00",
+      "rev": 8,
+      "op": "handoff",
+      "actor": "schema-dev",
+      "note": "handoff -> cr-domain (pending_review): 已完整闭环 M0-W2-D-05(P1)、M0-W2-D-07(P2)、M0-W2-E-06(P2)，原子重编译 anping-demo.bundle.json 并补齐防回归单测(10/10 全绿)"
+    },
+    {
+      "ts": "2026-12-28T01:10:06+08:00",
+      "rev": 9,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 @wuxia/content-schema（纯类型契约、createContentRegistry、L1 Zod + L2a 引用 + E-R2-03 意象词/间距 + <=14全角格校验、原子编译 CLI 与强类型 ./bundle 包装）、content/core（锁定 D-R2-04 洁净室定名与声明式 SectMetaDef、50 档评价与平衡表）及 anping_demo 3节点/2原创NPC 竖切片，经 cr-domain(#91) 与 cr-engineering(#93) 双模型 Round 2 终审双签 PASS（P0=0, P1=0, P2=0）。"
+    }
+  ],
+  "extensions": {}
+}

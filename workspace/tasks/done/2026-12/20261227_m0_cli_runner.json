@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "task_id": "20261227_m0_cli_runner",
+  "rev": 5,
+  "title": "m0_cli_runner",
+  "goal": "实现 apps/cli-runner 纯文字终端试玩器(pnpm play:cli)与固定 Seed 自动化剧本回放回归测试",
+  "status": "sealed",
+  "priority": "p1",
+  "tags": [
+    "m0",
+    "wave3",
+    "cli"
+  ],
+  "created_at": "2026-12-27T23:16:03+08:00",
+  "updated_at": "2026-12-28T01:45:12+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/cli-runner/src",
+    "apps/cli-runner/tests",
+    "apps/cli-runner/tsconfig.json",
+    "apps/cli-runner/vitest.config.ts",
+    "apps/cli-runner/.saves",
+    "apps/cli-runner/dist",
+    "apps/cli-runner/coverage"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261227_m0_cli_runner",
+  "progress": {
+    "step": "",
+    "next_action": "等待 Wave 3 CR（cr-engineering 与 cr-domain）",
+    "evidence": [
+      "typecheck=exit0",
+      "lint=exit0",
+      "vitest_coverage=5/5_pass_lines_81.83%_renderer_92.06%",
+      "play_cli_smoke_script=exit0",
+      "play_cli_smoke_commands=exit0",
+      "check:cleanroom=0_violations",
+      "check:zero-graphics=0_violations",
+      "encoding=10_files_utf8_nobom_lf",
+      "cr-domain Wave 3A CR 终审 SIGN-OFF=PASS（#104，P0=0, P1=0, P2=2 非阻塞，见 docs/reviews/m0/cr-domain-m0.md）",
+      "cr-engineering Wave 3A CR 终审 SIGN-OFF=PASS（#105，P0=0, P1=0, P2=2 非阻塞，5/5 全绿 Lines 81.83%，见 docs/reviews/m0/cr-engineering-m0.md）"
+    ],
+    "artifacts": [
+      "apps/cli-runner/tsconfig.json",
+      "apps/cli-runner/vitest.config.ts",
+      "apps/cli-runner/src/cli.ts",
+      "apps/cli-runner/src/session.ts",
+      "apps/cli-runner/src/renderer.ts",
+      "apps/cli-runner/src/storage.ts",
+      "apps/cli-runner/src/index.ts",
+      "apps/cli-runner/tests/storage.test.ts",
+      "apps/cli-runner/tests/cli-golden-replay.test.ts",
+      "docs/reviews/m0/cr-domain-m0.md",
+      "docs/reviews/m0/cr-engineering-m0.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "mobile-architect",
+    "to": "cr-engineering",
+    "handed_off_at": "2026-12-28T01:22:53+08:00",
+    "summary": "完成 @wuxia/cli-runner 零图形纯文字终端试玩器与 8 步固定 Seed 回归测试（严格纯表现层，零数值重复实现）：支持 pnpm play:cli 交互游玩与 --non-interactive / --commands / --script 透传回放；支持数字序号快选、经典 MUD 短指令、createBatchStepper 批量修炼、不可跳过 confirmSpec 两步高危确认、四拍战报呈现、14 列纯全角 ascii_box 舆图、人物/武学/行囊/江湖录纯文表；实现 apps/cli-runner/.saves/ 原子存读档（tmp->fsync->rename + .bak 自动回退 + 路径穿越与未来版本保护）与 WXM1 密令导出导入。",
+    "next_action": "等待 Wave 3 CR（cr-engineering 与 cr-domain）",
+    "evidence": [
+      "typecheck=exit0",
+      "lint=exit0",
+      "vitest_coverage=5/5_pass_lines_81.83%_renderer_92.06%",
+      "play_cli_smoke_script=exit0",
+      "play_cli_smoke_commands=exit0",
+      "check:cleanroom=0_violations",
+      "check:zero-graphics=0_violations",
+      "encoding=10_files_utf8_nobom_lf"
+    ],
+    "artifacts": [
+      "apps/cli-runner/tsconfig.json",
+      "apps/cli-runner/vitest.config.ts",
+      "apps/cli-runner/src/cli.ts",
+      "apps/cli-runner/src/session.ts",
+      "apps/cli-runner/src/renderer.ts",
+      "apps/cli-runner/src/storage.ts",
+      "apps/cli-runner/src/index.ts",
+      "apps/cli-runner/tests/storage.test.ts",
+      "apps/cli-runner/tests/cli-golden-replay.test.ts"
+    ],
+    "open_questions": [],
+    "git_head": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-28T01:45:12+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 @wuxia/cli-runner 零图形纯文字终端试玩器（pnpm play:cli 交互与非交互回放、数字快选/MUD短指令、不可跳过 confirmSpec 两步高危确认、四拍战报与 14 列纯全角舆图、apps/cli-runner/.saves/ 原子存读与 .bak 回退及 WXM1 密令互导）与 8 步固定 Seed 确定性剧本回归（5/5 全绿，Lines 81.83%），经 cr-domain(#104) 与 cr-engineering(#105) 双高阶模型独立 CR 双签 PASS（P0=0, P1=0）。",
+    "evidence": [
+      "typecheck=exit0",
+      "lint=exit0",
+      "vitest_coverage=5/5_pass_lines_81.83%_renderer_92.06%",
+      "play_cli_smoke_script=exit0",
+      "play_cli_smoke_commands=exit0",
+      "check:cleanroom=0_violations",
+      "check:zero-graphics=0_violations",
+      "encoding=10_files_utf8_nobom_lf",
+      "cr-domain Wave 3A CR 终审 SIGN-OFF=PASS（#104，P0=0, P1=0, P2=2 非阻塞，见 docs/reviews/m0/cr-domain-m0.md）",
+      "cr-engineering Wave 3A CR 终审 SIGN-OFF=PASS（#105，P0=0, P1=0, P2=2 非阻塞，5/5 全绿 Lines 81.83%，见 docs/reviews/m0/cr-engineering-m0.md）"
+    ],
+    "artifacts": [
+      "apps/cli-runner/tsconfig.json",
+      "apps/cli-runner/vitest.config.ts",
+      "apps/cli-runner/src/cli.ts",
+      "apps/cli-runner/src/session.ts",
+      "apps/cli-runner/src/renderer.ts",
+      "apps/cli-runner/src/storage.ts",
+      "apps/cli-runner/src/index.ts",
+      "apps/cli-runner/tests/storage.test.ts",
+      "apps/cli-runner/tests/cli-golden-replay.test.ts",
+      "docs/reviews/m0/cr-domain-m0.md",
+      "docs/reviews/m0/cr-engineering-m0.md"
+    ],
+    "git_head": null,
+    "git_dirty": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-27T23:16:03+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-27T23:27:23+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "闭环 PM-R1-01：补齐 CLI 本地存档目录 .saves、dist 与 coverage 写盘 scope"
+    },
+    {
+      "ts": "2026-12-28T01:09:44+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-28T01:22:53+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-engineering (pending_review): 完成 @wuxia/cli-runner 零图形纯文字终端试玩器与 8 步固定 Seed 回归测试（严格纯表现层，零数值重复实现）：支持 pnpm play:cli 交互游玩与 --non-interactive / --commands / --script 透传回放；支持数字序号快选、经典 MUD 短指令、createBatchStepper 批量修炼、不可跳过 confirmSpec 两步高危确认、四拍战报呈现、14 列纯全角 ascii_box 舆图、人物/武学/行囊/江湖录纯文表；实现 apps/cli-runner/.saves/ 原子存读档（tmp->fsync->rename + .bak 自动回退 + 路径穿越与未来版本保护）与 WXM1 密令导出导入。"
+    },
+    {
+      "ts": "2026-12-28T01:45:12+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 @wuxia/cli-runner 零图形纯文字终端试玩器（pnpm play:cli 交互与非交互回放、数字快选/MUD短指令、不可跳过 confirmSpec 两步高危确认、四拍战报与 14 列纯全角舆图、apps/cli-runner/.saves/ 原子存读与 .bak 回退及 WXM1 密令互导）与 8 步固定 Seed 确定性剧本回归（5/5 全绿，Lines 81.83%），经 cr-domain(#104) 与 cr-engineering(#105) 双高阶模型独立 CR 双签 PASS（P0=0, P1=0）。"
+    }
+  ],
+  "extensions": {}
+}

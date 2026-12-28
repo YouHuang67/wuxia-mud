@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "task_id": "20261227_design_ui_ux",
+  "rev": 3,
+  "title": "design_ui_ux",
+  "goal": "设计单手竖屏文字武侠 UI/UX 与线框规范",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-27T21:32:23+08:00",
+  "updated_at": "2026-12-27T23:16:03+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/research/04-ui-ux-design.md"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261227_design_ui_ux",
+  "progress": {
+    "step": "已完成首稿落盘，CR Round 1 修订推进中",
+    "next_action": "等待 CR Round 1 修订落盘与 CR Round 2 独立复核",
+    "evidence": [
+      "已产出 docs/research/04-ui-ux-design.md 并纳入 CR Round 1 审查",
+      "cr-domain Phase 1 & Phase 2 终审 SIGN-OFF: PASS（PT-D1-01..07 全部 CLOSED，数值公式与全角栅格验算通过）",
+      "cr-engineering Phase 1 & Phase 2 终审 SIGN-OFF: PASS（PT-E1-01..06 全部 CLOSED，零图形自动化扫描全过）"
+    ],
+    "artifacts": [
+      "docs/research/04-ui-ux-design.md",
+      "docs/research/cr-domain-review.md",
+      "docs/research/cr-engineering-review.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": null,
+  "sealed": {
+    "sealed_at": "2026-12-27T23:16:03+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成绝对零图形 Typography-as-UI 纯文字单手竖屏交互与排印规范（含 Voronoi 22px 委托命中、chrome/body 字号解耦、360x780 像素复算与 14 格纯全角栅格），经 cr-domain 与 cr-engineering 双签 PASS（P0=0, P1=0）。",
+    "evidence": [
+      "已产出 docs/research/04-ui-ux-design.md 并纳入 CR Round 1 审查",
+      "cr-domain Phase 1 & Phase 2 终审 SIGN-OFF: PASS（PT-D1-01..07 全部 CLOSED，数值公式与全角栅格验算通过）",
+      "cr-engineering Phase 1 & Phase 2 终审 SIGN-OFF: PASS（PT-E1-01..06 全部 CLOSED，零图形自动化扫描全过）"
+    ],
+    "artifacts": [
+      "docs/research/04-ui-ux-design.md",
+      "docs/research/cr-domain-review.md",
+      "docs/research/cr-engineering-review.md"
+    ],
+    "git_head": null,
+    "git_dirty": null,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-27T21:32:23+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-27T21:56:48+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "repo-analyst",
+      "note": "由 repo-analyst 按 E-R1-11 统一同步 /ws 看板状态"
+    },
+    {
+      "ts": "2026-12-27T23:16:03+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成绝对零图形 Typography-as-UI 纯文字单手竖屏交互与排印规范（含 Voronoi 22px 委托命中、chrome/body 字号解耦、360x780 像素复算与 14 格纯全角栅格），经 cr-domain 与 cr-engineering 双签 PASS（P0=0, P1=0）。"
+    }
+  ],
+  "extensions": {}
+}
