@@ -1,4 +1,11 @@
-import type { ContentRegistry } from '@wuxia/content-schema';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  assertValidContentBundle,
+  createContentRegistry,
+  type ContentRegistry,
+} from '@wuxia/content-schema';
 import { loadAnpingDemoRegistry } from '@wuxia/content-schema/bundle';
 import {
   createNewGame,
@@ -6,6 +13,7 @@ import {
   encodeSaveCode,
   formatCliStatusLine,
   parseTextCommand,
+  reconcileStateWithRegistry,
   selectAsciiMap,
   selectCharacterTextSheet,
   selectCombatTextDeck,
@@ -42,8 +50,29 @@ import {
   saveSlotAtomically,
 } from './storage.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const WORLD_BUNDLE_PATH = path.resolve(
+  __dirname,
+  '../../../packages/content-schema/dist/wuxia-world.bundle.json',
+);
+
+export function loadCliBundleRegistry(bundle: 'demo' | 'world' = 'demo'): ContentRegistry {
+  if (bundle === 'demo') {
+    return loadAnpingDemoRegistry();
+  }
+  if (!fs.existsSync(WORLD_BUNDLE_PATH)) {
+    throw new Error(
+      `尚未找到正式世界数据包（${WORLD_BUNDLE_PATH}），请先运行 pnpm content:build 或改用 --bundle demo。`,
+    );
+  }
+  const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
+  return createContentRegistry(assertValidContentBundle(raw));
+}
+
 export interface CliSessionOptions {
   registry?: ContentRegistry;
+  bundle?: 'demo' | 'world';
   seed?: number;
   playerName?: string;
   gender?: GenderCode;
@@ -92,7 +121,7 @@ export class CliGameSession {
   private pendingConfirm: { command: GameCommand; spec: ConfirmSpec } | null = null;
 
   constructor(options: CliSessionOptions = {}) {
-    this.reg = options.registry ?? loadAnpingDemoRegistry();
+    this.reg = options.registry ?? loadCliBundleRegistry(options.bundle ?? 'demo');
     this.saveDir = options.saveDir ?? DEFAULT_CLI_SAVE_DIR;
     this.clockIso = options.clockIso ?? (() => new Date().toISOString());
     this.state = createNewGame(
@@ -255,7 +284,7 @@ export class CliGameSession {
       if (!res.ok) {
         return { output: res.error, shouldExit: false, state: this.state };
       }
-      this.state = res.envelope.state;
+      this.state = reconcileStateWithRegistry(res.envelope.state, this.reg);
       this.pendingConfirm = null;
       this.currentMenu = [];
       const recoveryNote = res.recoveredFromBackup
@@ -290,7 +319,7 @@ export class CliGameSession {
       if (!decoded.ok) {
         return { output: `密令导入失败：${decoded.message}`, shouldExit: false, state: this.state };
       }
-      this.state = decoded.envelope.state;
+      this.state = reconcileStateWithRegistry(decoded.envelope.state, this.reg);
       this.pendingConfirm = null;
       this.currentMenu = [];
       const sceneVm = selectSceneTextView(this.state, this.reg, { forceFull: true });
@@ -311,8 +340,27 @@ export class CliGameSession {
       return this.handleBatchPractice(restArgs);
     }
 
-    if (verb === 'study' || verb === 'yanxi' || verb === '研习') {
+    if (verb === 'study' || verb === 'yanxi' || verb === '研习' || verb === '速练') {
       return this.handleBatchStudyPot(restArgs);
+    }
+
+    if (verb === 'auto' || verb === '自动') {
+      const rounds = restArgs.length > 0 ? Math.max(1, Math.min(50, Math.floor(Number(restArgs[0]) || 1))) : 1;
+      if (rounds === 1) {
+        return this.dispatchCommand({ type: 'COMBAT_AUTO_TURN' }, false);
+      }
+      const blocks: string[] = [];
+      for (let i = 0; i < rounds; i += 1) {
+        const turn = this.dispatchCommand({ type: 'COMBAT_AUTO_TURN' }, false);
+        blocks.push(turn.output);
+        if (!this.state.activeCombat || this.state.activeCombat.phase !== 'active') {
+          break;
+        }
+        if (turn.output.includes('已暂停自动战斗')) {
+          break;
+        }
+      }
+      return { output: blocks.join('\n'), shouldExit: false, state: this.state };
     }
 
     if ((verb === 'meditate' || verb === 'dazuo' || verb === '打坐') && restArgs.length > 0) {
@@ -342,13 +390,17 @@ export class CliGameSession {
       return this.dispatchCommand({ type: 'EQUIP_ITEM', itemId }, false);
     }
 
+    if (verb === 'autoequip' || verb === '自动配招' || (verb === '配招' && restArgs.length === 0)) {
+      return this.dispatchCommand({ type: 'AUTO_EQUIP_BEST' }, false);
+    }
+
     if (verb === 'equipskill' || verb === '配招') {
       const rawSlot = (restArgs[0] ?? '').toLowerCase();
       const slot = SLOT_ALIASES[rawSlot] ?? (VALID_SKILL_SLOTS.has(rawSlot) ? (rawSlot as SkillSlotKey) : undefined);
       const rawSkill = restArgs.slice(1).join(' ').trim();
       if (!slot || !rawSkill) {
         return {
-          output: '用法：equipskill <unarmed|weapon|dodge|force|parry|magic> <武学ID或名称|none>',
+          output: '用法：配招（一键自动配招）或 equipskill <unarmed|weapon|dodge|force|parry|magic> <武功ID或名称|空>',
           shouldExit: false,
           state: this.state,
         };
@@ -551,7 +603,7 @@ export class CliGameSession {
   private handleBatchStudyPot(args: string[]): CliTurnOutput {
     if (args.length < 1) {
       return {
-        output: '用法：研习 <武学名或ID> [次数]',
+        output: '用法：速练 <武功名或ID> [次数]',
         shouldExit: false,
         state: this.state,
       };
@@ -592,7 +644,7 @@ export class CliGameSession {
     const lines = [
       formatCliStatusLine(this.state, this.reg),
       ...(lastBlock ? [renderTextBlock(lastBlock)] : []),
-      `（批量修炼共执行 ${batchRes.executedSteps} 步，停止原因：${batchRes.stoppedBy}）`,
+      `（连续修炼共执行 ${batchRes.executedSteps} 步，停止原因：${batchRes.stoppedBy}）`,
     ];
     return { output: lines.join('\n'), shouldExit: false, state: this.state };
   }

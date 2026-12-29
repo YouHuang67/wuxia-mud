@@ -1,0 +1,147 @@
+skills:
+  - id: basic_blade
+    name: 基本刀法
+    desc: 劈砍缠抹的刀术根基，厚重刚猛，持刀对敌时一切高深刀法皆由此化出。
+    slot_category: weapon
+    weapon_type: blade
+    damage_category: slash
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    attack_prose:
+      - "{attacker}沉腰发力，刀锋斜斜劈向{target}{part}。"
+      - "{attacker}踏步挥刀，一道雪亮刀光横掠{target}{part}。"
+    actives: []
+
+  - id: basic_staff
+    name: 基本棍法
+    desc: 劈扫点拨的棍杖根基，长兵大开大合，持棍杖对敌时一切招路皆由此演生。
+    slot_category: weapon
+    weapon_type: staff
+    damage_category: blunt
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    attack_prose:
+      - "{attacker}双手握棍，势大力沉地横扫{target}{part}。"
+      - "{attacker}拧腰送臂，棍梢如电直点{target}{part}。"
+    actives: []
+
+  - id: basic_whip
+    name: 基本鞭法
+    desc: 抖甩缠卷的长鞭根基，刚柔并济、以长制短，持鞭对敌时一切鞭术皆由此生发。
+    slot_category: weapon
+    weapon_type: whip
+    damage_category: slash
+    is_basic: true
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    attack_prose:
+      - "{attacker}手腕一抖，长鞭凌空甩响，直抽{target}{part}。"
+      - "{attacker}错步回旋，鞭影如蛇缠卷，掠向{target}{part}。"
+    actives: []
+
+  - id: skill_wuguan_changquan
+    name: 武馆长拳
+    desc: 安平武馆代代相传的外家拳法，架势舒展沉稳，发拳刚直有力，最合初学武者强身对敌。
+    slot_category: unarmed
+    weapon_type: null
+    damage_category: blunt
+    is_basic: false
+    required_basic: basic_unarmed
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 8
+      kf_dp: 4
+      kf_pp: 6
+      kf_damage: 18
+      kf_force: 12
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}马步扎稳，一式「青松挺立」直拳轰向{target}{part}！"
+      - "{attacker}跨步拧腰，双拳连环使出「双峰贯耳」，劲风直逼{target}{part}！"
+    parry_prose:
+      - "{target}沉臂横格，借「铁闸封门」之势稳稳架开{attacker}来招。"
+    actives:
+      - id: act_pishan_quan
+        name: 劈山直拳
+        desc: 聚气于臂、沉步出拳，全力轰出刚猛一击，招老时自身会略有停顿。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 20
+        fp_cost: 25
+        mp_cost: 0
+        cooldown_rounds: 2
+        hits: 1
+        hit_bonus: 15
+        damage_multiplier: 1.55
+        flat_damage_bonus: 18
+        self_stun_rounds: 1
+        cast_prose: "{attacker}气沉丹田，暴喝一声使出绝招「劈山直拳」，刚猛拳风直震{target}{part}！"
+
+  - id: skill_wuguan_yanhui_step
+    name: 燕回步
+    desc: 安平武馆传授的轻灵步法，进退如春燕回旋，虽无绝世奇变，却能稳步提升身法闪避。
+    slot_category: dodge
+    weapon_type: null
+    damage_category: generic
+    is_basic: false
+    required_basic: basic_dodge
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 14
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    dodge_prose:
+      - "{target}足尖一点青砖，身形如归燕掠檐般轻盈旋开，避过{attacker}这一招。"
+      - "{target}错步滑开半尺，衣袂微扬间已掠至侧翼，令{attacker}攻势尽数落空。"
+    actives: []

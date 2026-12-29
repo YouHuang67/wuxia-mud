@@ -140,7 +140,7 @@ export function formatRoomHeaderBlock(
   if (options.brief) {
     const spans: TextSpan[] = [
       { kind: 'emphasis', text: `【${node.name}】` },
-      { kind: 'plain', text: `· 见：${visibleNpcs.length}人 · 去向：${visibleExits.length}处` },
+      { kind: 'plain', text: `· 在场 ${visibleNpcs.length} 人 · 去向 ${visibleExits.length} 处` },
     ];
     if (node.brief_desc) {
       spans.push({ kind: 'plain', text: `\n${node.brief_desc}` });
@@ -173,7 +173,7 @@ export function formatRoomHeaderBlock(
       if (i > 0) spans.push({ kind: 'plain', text: '　' });
       spans.push({
         kind: killed ? 'warning' : 'entity_link',
-        text: killed ? `［${npc.name}·遗骸］` : `［${npc.name}］`,
+        text: killed ? `［${npc.name}·已倒地］` : `［${npc.name}］`,
         command: { type: 'INTERACT_NPC', npcId: npc.id },
       });
     }

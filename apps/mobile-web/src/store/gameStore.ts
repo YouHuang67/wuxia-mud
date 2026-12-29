@@ -1,7 +1,7 @@
-import { loadAnpingDemoRegistry } from '@wuxia/content-schema/bundle';
 import type { ContentRegistry } from '@wuxia/content-schema';
 import {
   IDLE_DENOMINATOR,
+  chooseBestCombatDecision,
   clampInt,
   computeIdleRates,
   computeIdleTick,
@@ -10,6 +10,7 @@ import {
   formatDialogueBlock,
   formatDialogueChoicesBlock,
   parseTextCommand,
+  reconcileStateWithRegistry,
   resolveLegacyOfflineSessionSec,
   selectCombatTextDeck,
   selectDialogueTextFrame,
@@ -27,10 +28,9 @@ import {
   type IdleRateTuple,
   type TextBlock,
 } from '@wuxia/engine';
-import { createStore, useStore } from 'zustand';
+import { createStore } from 'zustand';
 import {
   DEFAULT_UI_PREFERENCES,
-  defaultPlatformAdapter,
   FutureVersionProtectedError,
   type PlatformAdapter,
   type SaveSlotId,
@@ -43,6 +43,27 @@ export const MAX_COMBAT_REPLAYS = 3;
 export const MAX_REPLAY_ROUNDS = 200;
 export const AUTO_IDLE_META_STORAGE_KEY = 'wuxia_auto_meta_v1';
 const SEVERE_ROLLBACK_MS = 300_000;
+const DEFAULT_REAL_AGE_YEAR_SEC = 6048;
+
+const FORCE_FLUSH_COMMANDS = new Set<GameCommand['type']>([
+  'EQUIP_SKILL',
+  'LEARN_SKILL',
+  'PRACTICE_SKILL',
+  'STUDY_POT_SKILL',
+  'AUTO_EQUIP_BEST',
+  'START_COMBAT',
+  'TALK_NPC',
+]);
+
+const MANUAL_COMBAT_COMMANDS = new Set<GameCommand['type']>([
+  'COMBAT_ATTACK',
+  'COMBAT_SPECIAL',
+  'COMBAT_INHALE',
+  'COMBAT_FLEE',
+  'COMBAT_USE_ITEM',
+  'COMBAT_SWITCH_SKILL',
+  'COMBAT_POST_CHOICE',
+]);
 
 export interface WallIdleMeta {
   eventSeq: number;
@@ -106,6 +127,11 @@ export interface PostCombatReplayMeta {
   readonly afterBlockId: string;
 }
 
+export interface IdlePotDeltaFlash {
+  readonly amount: number;
+  readonly seq: number;
+}
+
 interface PlaybackStepItem {
   kind: 'insert_full' | 'insert_beat' | 'advance_beat';
   block?: TextBlock;
@@ -143,6 +169,9 @@ export interface GameStoreState {
   presentedCombatMeta: PresentedCombatMeta | null;
   beatProgress: Record<string, number>;
   isPlayingBeats: boolean;
+  autoCombatActive: boolean;
+  autoCombatNotice: string | null;
+  lastIdlePotDelta: IdlePotDeltaFlash | null;
   externalConfirmRequest: ExternalConfirmRequest | null;
   prefs: UiPreferences;
   slotSummaries: SlotSummary[];
@@ -155,6 +184,8 @@ export interface GameStoreState {
   dispatchCommand(command: GameCommand, options?: { debounceSave?: boolean }): void;
   submitTextCommand(rawInput: string): SubmitTextCommandResult;
   fastForwardBeats(): void;
+  startAutoCombat(): void;
+  stopAutoCombat(reason?: string): void;
   setReviewing(reviewing: boolean): void;
   setActiveOverlay(tab: OverlayTab | null): void;
   openReplay(battleId?: string): void;
@@ -163,6 +194,7 @@ export interface GameStoreState {
   runInstantBatch(plan: InstantBatchInput): void;
   settleIdleNow(nowUnixMs?: number): void;
   resolveOfflineNow(nowUnixMs?: number): void;
+  getPendingIdlePot(nowUnixMs?: number): number;
   getWallIdleMetaForTesting(): WallIdleMeta | null;
   updatePreferences(patch: Partial<UiPreferences>, options?: { debounceSave?: boolean }): void;
   saveToManualSlot(slotId: SaveSlotId): Promise<{ ok: boolean; message: string }>;
@@ -177,12 +209,17 @@ export interface GameStoreState {
 
 const COMBAT_INLINE_NOTICE_KEY = 'combat_inline_notice';
 
-export function formatIdleRateSummary(rates: IdleRateSnapshot, offlineCapSec: number): string {
-  const capTag = offlineCapSec > 0 ? `${Math.floor(offlineCapSec / 3600)}时封顶` : '不限时长';
+export function formatIdleRateSummary(
+  rates: IdleRateSnapshot,
+  offlineCapSec: number,
+  advancesAge = false,
+): string {
+  const capTag = offlineCapSec > 0 ? `${Math.floor(offlineCapSec / 3600)}时封顶` : '离线不限时';
+  const ageTag = advancesAge ? ' · 随真实时间增岁，高境驻颜' : '';
   if (rates.hasActiveSectForce && rates.activeForceName) {
-    return `周天运转：约 +${rates.potPerHour} 潜能/时（${rates.activeForceName} +${rates.bonusPct}% · ${capTag} · 不增年岁）`;
+    return `挂机收益：约 +${rates.potPerHour} 潜能/时（${rates.activeForceName} +${rates.bonusPct}% · ${capTag}${ageTag}）`;
   }
-  return `周天运转：约 +${rates.potPerHour} 潜能/时（习得心法可提速 · ${capTag} · 不增年岁）`;
+  return `挂机收益：约 +${rates.potPerHour} 潜能/时（装配门派内功可提速 · ${capTag}${ageTag}）`;
 }
 
 function parseTuple3(v: unknown, maxVal: number): [number, number, number] | null {
@@ -425,10 +462,7 @@ function findRequiredConfirmSpec(
 
 let tabCounter = 0;
 
-export function createGameStore(
-  adapter: PlatformAdapter = defaultPlatformAdapter,
-  registry: ContentRegistry = loadAnpingDemoRegistry(),
-) {
+export function createGameStore(adapter: PlatformAdapter, registry: ContentRegistry) {
   const tabId = `t${(++tabCounter).toString(36)}${(Date.now() % 1296).toString(36)}`;
   const metaStorageKey = adapter.metaStorageKey ?? AUTO_IDLE_META_STORAGE_KEY;
 
@@ -437,10 +471,15 @@ export function createGameStore(
   let playbackQueue: PlaybackStepItem[] = [];
   let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   let prefsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let autoCombatTimer: ReturnType<typeof setTimeout> | null = null;
+  let potFlashTimer: ReturnType<typeof setTimeout> | null = null;
+  let autoCombatRunToken = 0;
+  let consecutiveFreeAutoTurns = 0;
   let bootPromise: Promise<void> | null = null;
   let uniqueBlockCounter = 0;
   let confirmRequestSeq = 0;
   let battleSeq = 0;
+  let potFlashSeq = 0;
   let activeStageRound: number | null = null;
   let playerFirstPendingNote = false;
   let pendingPostCombatStage: {
@@ -496,6 +535,20 @@ export function createGameStore(
     }
   };
 
+  const clearAutoCombatTimer = () => {
+    if (autoCombatTimer !== null) {
+      clearTimeout(autoCombatTimer);
+      autoCombatTimer = null;
+    }
+  };
+
+  const clearPotFlashTimer = () => {
+    if (potFlashTimer !== null) {
+      clearTimeout(potFlashTimer);
+      potFlashTimer = null;
+    }
+  };
+
   const makeRoundHeader = (round: number, seq: number, note?: string): TextBlock => ({
     id: `round_hdr_${round}_u${++uniqueBlockCounter}`,
     seq,
@@ -504,6 +557,110 @@ export function createGameStore(
   });
 
   const store = createStore<GameStoreState>((set, get) => {
+    const flashIdlePotDelta = (amount: number) => {
+      if (amount <= 0) return;
+      clearPotFlashTimer();
+      const seq = ++potFlashSeq;
+      set({ lastIdlePotDelta: { amount, seq } });
+      potFlashTimer = setTimeout(() => {
+        potFlashTimer = null;
+        if (get().lastIdlePotDelta?.seq === seq) {
+          set({ lastIdlePotDelta: null });
+        }
+      }, 2200);
+    };
+
+    const stopAutoCombatInternal = (reason?: string, appendNoticeBlock = false) => {
+      autoCombatRunToken += 1;
+      consecutiveFreeAutoTurns = 0;
+      clearAutoCombatTimer();
+      const cur = get();
+      if (!cur.autoCombatActive && !reason) return;
+      let nextBlocks = cur.blocks;
+      if (appendNoticeBlock && reason && cur.committedState?.activeCombat) {
+        const noticeBlock = stampIds([
+          {
+            id: `auto_pause_${cur.committedState.eventSeq}`,
+            seq: cur.committedState.eventSeq,
+            kind: 'system_notice',
+            replaceKey: COMBAT_INLINE_NOTICE_KEY,
+            spans: [{ kind: 'warning', text: reason }],
+          },
+        ])[0]!;
+        nextBlocks = upsertCombatBlock(cur.blocks, noticeBlock);
+      }
+      set({
+        autoCombatActive: false,
+        autoCombatNotice: reason ?? null,
+        blocks: nextBlocks,
+      });
+    };
+
+    const scheduleAutoCombatNextTick = (token: number) => {
+      clearAutoCombatTimer();
+      const cur = get();
+      if (token !== autoCombatRunToken || !cur.autoCombatActive || cur.isPlayingBeats) return;
+      const st = cur.committedState;
+      if (!st?.activeCombat || st.activeCombat.phase !== 'active') {
+        stopAutoCombatInternal();
+        return;
+      }
+      const sp = cur.prefs.combatSpeed;
+      const delay = sp === 'instant' ? 220 : sp === 'fast' ? 280 : 420;
+      autoCombatTimer = setTimeout(() => {
+        autoCombatTimer = null;
+        runSingleAutoCombatStep(token);
+      }, delay);
+    };
+
+    const runSingleAutoCombatStep = (token: number) => {
+      const cur = get();
+      if (token !== autoCombatRunToken || !cur.autoCombatActive) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        stopAutoCombatInternal('已切至后台，自动战斗已暂停。');
+        return;
+      }
+      const st = cur.committedState;
+      if (!st?.activeCombat || st.activeCombat.phase !== 'active') {
+        stopAutoCombatInternal();
+        return;
+      }
+
+      const decision = chooseBestCombatDecision(st, registry);
+      if (decision.kind === 'soft_pause') {
+        stopAutoCombatInternal(decision.reason, true);
+        return;
+      }
+
+      const prevSeq = st.eventSeq;
+      const prevRound = st.activeCombat.round;
+      get().dispatchCommand({ type: 'COMBAT_AUTO_TURN' });
+
+      if (token !== autoCombatRunToken || !get().autoCombatActive) return;
+      const after = get().committedState;
+      if (!after?.activeCombat || after.activeCombat.phase === 'post_combat_choice') {
+        stopAutoCombatInternal();
+        return;
+      }
+      if (after.eventSeq <= prevSeq) {
+        stopAutoCombatInternal('自动战斗暂未推进，已切回手操。', true);
+        return;
+      }
+      if (after.activeCombat.round === prevRound) {
+        consecutiveFreeAutoTurns += 1;
+        if (consecutiveFreeAutoTurns >= 2) {
+          stopAutoCombatInternal('连续免回合招式触发保护，已切回手操。', true);
+          return;
+        }
+      } else {
+        consecutiveFreeAutoTurns = 0;
+      }
+
+      if (!get().isPlayingBeats) {
+        scheduleAutoCombatNextTick(token);
+      }
+    };
+
     const refreshSlotsQuietly = async () => {
       try {
         set({ slotSummaries: await adapter.listSlots(registry) });
@@ -546,7 +703,8 @@ export function createGameStore(
     const abortIfStaleTab = (curState: GameState): boolean => {
       const local = readLocalWallMeta();
       if (local && local.tabId !== tabId && local.eventSeq > curState.eventSeq) {
-        set({ noticeBanner: '检测到另一页签已有更新进度，正在自动同步最新卷宗…' });
+        stopAutoCombatInternal();
+        set({ noticeBanner: '检测到其他页面已有更新进度，正在自动同步最新存档…' });
         void get().loadFromSlot('auto');
         return true;
       }
@@ -554,9 +712,10 @@ export function createGameStore(
     };
 
     /**
-     * Pure-shell wall-clock continuous Zhoutian settlement implementing:
+     * Pure-shell wall-clock continuous idle settlement implementing:
      * - ZHOUTIAN-CR-01B (combatEntryRates cap & allowVitalRecovery=false on combat exit)
-     * - ZHOUTIAN-CR-03 (zero-carry micro-click guard: 0 step/clone/IDB write)
+     * - #399 Redline 2 (lossless ZHOUTIAN-CR-03: keep lastTickWallMs & carry unchanged on zero-gain micro-ticks;
+     *   flush atomically on hasAnyGain || birthdayCrossed || >=60s || forceFlush before rate/cooldown actions)
      * - Legacy offlineSession one-shot migration
      * - Tiered clock rollback guard ([-300s,0) silent, <-300s gentle notice)
      */
@@ -568,13 +727,20 @@ export function createGameStore(
         allowVitalRecovery?: boolean;
         quiet?: boolean;
         clearCombatEntry?: boolean;
+        forceFlush?: boolean;
       } = {},
-    ): { state: GameState; blocks: TextBlock[]; settled: boolean; rollbackNotice: string | null } => {
+    ): {
+      state: GameState;
+      blocks: TextBlock[];
+      settled: boolean;
+      rollbackNotice: string | null;
+      deltaPot: number;
+    } => {
       const nowMs = Math.floor(nowMsRaw);
       const meta = ensureWallMeta(state, nowMs);
 
       if (state.activeCombat !== null) {
-        return { state, blocks: [], settled: false, rollbackNotice: null };
+        return { state, blocks: [], settled: false, rollbackNotice: null, deltaPot: 0 };
       }
 
       // One-shot legacy v0.1.0/v0.1.1 offlineSession migration
@@ -595,19 +761,19 @@ export function createGameStore(
         const nextCarry: [number, number, number] = ev
           ? [ev.nextCarry[0], ev.nextCarry[1], ev.nextCarry[2]]
           : [0, 0, 0];
-        wallMeta = {
+        setWallMeta({
           eventSeq: res.nextState.eventSeq,
           lastTickWallMs: nowMs,
           maxSeenWallMs: Math.max(meta.maxSeenWallMs, nowMs),
           carry: nextCarry,
           tabId,
-        };
-        writeLocalWallMeta(wallMeta);
+        });
         return {
           state: res.nextState,
           blocks: stampIds(res.textBlocks),
           settled: true,
           rollbackNotice: null,
+          deltaPot: ev?.deltaPot ?? 0,
         };
       }
 
@@ -629,39 +795,42 @@ export function createGameStore(
           state,
           blocks: [],
           settled: false,
-          rollbackNotice: '检测到系统时间回调，本次周天运转暂计 0 收益。',
+          rollbackNotice: '检测到系统时间回调，本次挂机收益暂计 0。',
+          deltaPot: 0,
         };
       }
 
       if (nowMs < meta.lastTickWallMs || nowMs < meta.maxSeenWallMs) {
         dropCombatEntryIf(meta);
-        return { state, blocks: [], settled: false, rollbackNotice: null };
+        return { state, blocks: [], settled: false, rollbackNotice: null, deltaPot: 0 };
       }
 
       const rawSec = Math.floor((nowMs - meta.lastTickWallMs) / 1000);
       if (rawSec <= 0) {
         dropCombatEntryIf(meta, Math.max(meta.maxSeenWallMs, nowMs));
-        return { state, blocks: [], settled: false, rollbackNotice: null };
+        return { state, blocks: [], settled: false, rollbackNotice: null, deltaPot: 0 };
       }
 
       const tick = computeIdleTick(state, registry, rawSec, meta.carry, opts.maxRates);
+      const ageYearSec = Math.max(
+        1,
+        registry.balance.clock.real_age_year_sec ?? DEFAULT_REAL_AGE_YEAR_SEC,
+      );
+      const prevAgeProg =
+        typeof state.player.ageProgressSec === 'number' && Number.isFinite(state.player.ageProgressSec)
+          ? Math.max(0, Math.floor(state.player.ageProgressSec))
+          : 0;
+      const birthdayCrossed =
+        registry.balance.clock.offline_advances_age && prevAgeProg + tick.cappedSec >= ageYearSec;
+
+      // #399 Redline 2: Zero-gain micro-tick keeps lastTickWallMs & carry intact (0 step, 0 IDB, 0 swallowed age/virtualTime!)
+      if (!opts.forceFlush && !tick.hasAnyGain && !birthdayCrossed && rawSec < 60) {
+        dropCombatEntryIf(meta, Math.max(meta.maxSeenWallMs, nowMs));
+        return { state, blocks: [], settled: false, rollbackNotice: null, deltaPot: 0 };
+      }
+
       const nextLastTickWallMs = tick.reachedCap ? nowMs : meta.lastTickWallMs + rawSec * 1000;
       const nextMaxSeenWallMs = Math.max(meta.maxSeenWallMs, nowMs);
-
-      // ZHOUTIAN-CR-03: Zero-payout micro-tick guard (0 step / 0 cloneState / 0 IDB write!)
-      if (!tick.hasAnyGain && rawSec < 60) {
-        setWallMeta({
-          eventSeq: state.eventSeq,
-          lastTickWallMs: nextLastTickWallMs,
-          maxSeenWallMs: nextMaxSeenWallMs,
-          carry: tick.nextCarry,
-          ...(opts.clearCombatEntry || !meta.combatEntryRates
-            ? {}
-            : { combatEntryRates: meta.combatEntryRates }),
-          tabId,
-        });
-        return { state, blocks: [], settled: false, rollbackNotice: null };
-      }
 
       const res = step(
         state,
@@ -691,6 +860,7 @@ export function createGameStore(
         blocks: stampIds(res.textBlocks),
         settled: true,
         rollbackNotice: null,
+        deltaPot: ev?.deltaPot ?? tick.deltaPot,
       };
     };
 
@@ -718,6 +888,7 @@ export function createGameStore(
         pendingPostCombatStage = null;
         activeStageRound = null;
         playerFirstPendingNote = false;
+        stopAutoCombatInternal();
         set({
           isPlayingBeats: false,
           presentedFrame: null,
@@ -735,6 +906,9 @@ export function createGameStore(
         presentedCombatMeta: null,
         beatProgress: {},
       });
+      if (get().autoCombatActive) {
+        scheduleAutoCombatNextTick(autoCombatRunToken);
+      }
     };
 
     const scheduleNextBeat = () => {
@@ -881,16 +1055,23 @@ export function createGameStore(
         savedAtIso?: string;
       } = { source: 'new_game' },
     ) => {
+      stopAutoCombatInternal();
       flushPlaybackQueueSynchronously();
+      clearPotFlashTimer();
       activeStageRound = null;
       playerFirstPendingNote = false;
       pendingPostCombatStage = null;
 
       const nowMs = Math.floor(options.nowUnixMs ?? Date.now());
-      let workingState = baseState;
+      // [ENG-V020-04] Always reconcile loaded/imported save against active ContentRegistry
+      let workingState =
+        options.source === 'new_game'
+          ? baseState
+          : reconcileStateWithRegistry(baseState, registry);
       const initialBlocks: TextBlock[] = [];
       const idleBlocks: TextBlock[] = [];
       let rollbackNotice: string | null = null;
+      let settledDeltaPot = 0;
 
       if (options.source === 'auto_slot') {
         const local = readLocalWallMeta();
@@ -930,6 +1111,7 @@ export function createGameStore(
           workingState = res.state;
           idleBlocks.push(...res.blocks);
           rollbackNotice = res.rollbackNotice;
+          settledDeltaPot = res.deltaPot;
         }
       } else {
         // new_game / manual_slot / external_import: hard reset carry & anchor to nowMs!
@@ -938,6 +1120,7 @@ export function createGameStore(
           const res = settleWallIdleOnState(workingState, nowMs, {});
           workingState = res.state;
           idleBlocks.push(...res.blocks);
+          settledDeltaPot = res.deltaPot;
         }
       }
 
@@ -951,7 +1134,7 @@ export function createGameStore(
             id: `restore_combat_post_${workingState.eventSeq}`,
             seq: workingState.eventSeq,
             kind: 'system_notice',
-            spans: [{ kind: 'plain', text: `展卷续接战局：${enemyName}已败落倒地，请定夺其生死。` }],
+            spans: [{ kind: 'plain', text: `继续上次战斗：${enemyName}已倒地落败，请选择饶命或击杀。` }],
           });
           const postBlock = selectCombatTextDeck(workingState, registry)?.postCombatChoices;
           if (postBlock) initialBlocks.push(postBlock);
@@ -963,7 +1146,7 @@ export function createGameStore(
             spans: [
               {
                 kind: 'emphasis',
-                text: `展卷续接战局：正与${enemyName}交锋（第 ${workingState.activeCombat.round} 合）。`,
+                text: `继续上次战斗：正与${enemyName}交锋（第 ${workingState.activeCombat.round} 合）。`,
               },
             ],
           });
@@ -976,7 +1159,6 @@ export function createGameStore(
           initialBlocks.push(formatDialogueChoicesBlock(workingState, dlgVm));
         }
       } else {
-        // V11-W2-D-01: Keep room_header strictly pinned at blocks[0], followed by idle settlement & extra notices.
         initialBlocks.push(selectSceneTextView(workingState, registry, { forceFull: true }).headerBlock);
         initialBlocks.push(...[...idleBlocks, ...extraBlocks].slice(-MAX_ROOM_FEEDBACK_BLOCKS));
       }
@@ -996,10 +1178,14 @@ export function createGameStore(
         presentedCombatMeta: null,
         beatProgress: {},
         isPlayingBeats: false,
+        autoCombatActive: false,
+        autoCombatNotice: null,
+        lastIdlePotDelta: null,
         externalConfirmRequest: null,
         overlayFeedback: null,
         ...(rollbackNotice ? { noticeBanner: rollbackNotice } : {}),
       });
+      if (settledDeltaPot > 0) flashIdlePotDelta(settledDeltaPot);
       persistAutoSave(workingState, false);
     };
 
@@ -1049,6 +1235,9 @@ export function createGameStore(
       presentedCombatMeta: null,
       beatProgress: {},
       isPlayingBeats: false,
+      autoCombatActive: false,
+      autoCombatNotice: null,
+      lastIdlePotDelta: null,
       externalConfirmRequest: null,
       prefs: { ...DEFAULT_UI_PREFERENCES },
       slotSummaries: [],
@@ -1081,7 +1270,12 @@ export function createGameStore(
               id: 'intro_notice_0',
               seq: 0,
               kind: 'system_notice',
-              spans: [{ kind: 'plain', text: '初入安平古镇。文中划线景物可轻触细察。' }],
+              spans: [
+                {
+                  kind: 'plain',
+                  text: '初到安平镇。点文中带下划线的景物可查看，点下方「人物」交谈或拜师，点「去向」走动。',
+                },
+              ],
             },
           ],
           { source: 'new_game' },
@@ -1089,6 +1283,7 @@ export function createGameStore(
       },
 
       returnToCreateScreen() {
+        stopAutoCombatInternal();
         flushPlaybackQueueSynchronously();
         set({
           screen: 'create',
@@ -1101,6 +1296,9 @@ export function createGameStore(
 
       dispatchCommand(command: GameCommand, options?: { debounceSave?: boolean }) {
         if (!get().committedState) return;
+        if (MANUAL_COMBAT_COMMANDS.has(command.type)) {
+          stopAutoCombatInternal();
+        }
         flushPlaybackQueueSynchronously();
 
         let prevState = get().committedState;
@@ -1111,16 +1309,19 @@ export function createGameStore(
         let autoIdleBlocks: TextBlock[] = [];
         let rollbackNotice: string | null = null;
 
-        // Pre-command silent Zhoutian settlement when outside combat & dialogue (prevents swap-force retroactive inflation)
+        // Pre-command idle settlement (#399 Redline 2 + #430 TALK_NPC cooldown flush)
         if (
           command.type !== 'RESOLVE_IDLE' &&
           prevState.activeCombat === null &&
           prevState.activeDialogue === null
         ) {
-          const preIdle = settleWallIdleOnState(prevState, nowMs, {});
+          const preIdle = settleWallIdleOnState(prevState, nowMs, {
+            forceFlush: FORCE_FLUSH_COMMANDS.has(command.type),
+          });
           prevState = preIdle.state;
           autoIdleBlocks = preIdle.blocks;
           rollbackNotice = preIdle.rollbackNotice;
+          if (preIdle.deltaPot > 0) flashIdlePotDelta(preIdle.deltaPot);
         }
 
         const wasInCombat = prevState.activeCombat !== null;
@@ -1174,11 +1375,16 @@ export function createGameStore(
             }
           }
         }
-        // Surface real-time Zhoutian speedup right after equipping a sect force heart method
-        if (command.type === 'EQUIP_SKILL' && command.slot === 'force' && res.accepted) {
+        // Surface updated idle rate when force skill changes via EQUIP_SKILL or AUTO_EQUIP_BEST
+        if (
+          res.accepted &&
+          ((command.type === 'EQUIP_SKILL' && command.slot === 'force') ||
+            (command.type === 'AUTO_EQUIP_BEST' &&
+              nextState.player.equippedSkills.force !== prevState.player.equippedSkills.force))
+        ) {
           const rates = computeIdleRates(nextState, registry);
           if (rates.hasActiveSectForce && rates.bonusPct > 0) {
-            const boostNote = `周天运转升至约 +${rates.potPerHour} 潜能/时（+${rates.bonusPct}%）`;
+            const boostNote = `挂机收益升至约 +${rates.potPerHour} 潜能/时（+${rates.bonusPct}%）`;
             feedback = feedback ? `${feedback} · ${boostNote}` : boostNote;
           }
         }
@@ -1202,16 +1408,16 @@ export function createGameStore(
 
         // 1. Combat just started
         if (!wasInCombat && (isNowInCombat || Boolean(startedEv))) {
+          stopAutoCombatInternal();
           // ZHOUTIAN-CR-01B: Capture integer combatEntryRates at battle entry
           if (isNowInCombat) {
             const baseM = ensureWallMeta(prevState, nowMs);
-            wallMeta = {
+            setWallMeta({
               ...baseM,
               eventSeq: nextState.eventSeq,
               combatEntryRates: getRatesTuple(prevState, registry),
               tabId,
-            };
-            writeLocalWallMeta(wallMeta);
+            });
           }
 
           const newId = `battle_${++battleSeq}`;
@@ -1348,8 +1554,13 @@ export function createGameStore(
             ? [makeRoundHeader(actionRound, nextState.eventSeq, note)]
             : get().blocks.filter((b) => b.replaceKey !== COMBAT_INLINE_NOTICE_KEY);
 
+          if (nextState.activeCombat?.phase === 'post_combat_choice') {
+            stopAutoCombatInternal();
+          }
+
           if (!isNowInCombat) {
-            // ZHOUTIAN-CR-01B: Deferred capped post-combat settlement (allowVitalRecovery: false prevents flee-heal exploit)
+            stopAutoCombatInternal();
+            // ZHOUTIAN-CR-01B: Deferred capped post-combat settlement (allowVitalRecovery: false)
             const entryRates = wallMeta?.combatEntryRates;
             const postIdle = settleWallIdleOnState(nextState, nowMs, {
               ...(entryRates ? { maxRates: entryRates } : {}),
@@ -1360,6 +1571,7 @@ export function createGameStore(
             if (postIdle.rollbackNotice) {
               set({ noticeBanner: postIdle.rollbackNotice });
             }
+            if (postIdle.deltaPot > 0) flashIdlePotDelta(postIdle.deltaPot);
 
             const post = buildPostCombatStage(nextState, stepBlocks, replays, battleId, postIdle.blocks);
             if (!animate) {
@@ -1413,10 +1625,10 @@ export function createGameStore(
           nextBlocks = [...autoIdleBlocks, ...stepBlocks];
           nextPostReplay = null;
         } else if (wasInDialogue) {
-          // Deferred dialogue-exit Zhoutian settlement (peaceful scene allows outer vital recovery)
           const postDlgIdle = settleWallIdleOnState(nextState, nowMs, { allowVitalRecovery: true });
           nextState = postDlgIdle.state;
           if (postDlgIdle.rollbackNotice) set({ noticeBanner: postDlgIdle.rollbackNotice });
+          if (postDlgIdle.deltaPot > 0) flashIdlePotDelta(postDlgIdle.deltaPot);
           const roomHdr = stampIds([selectSceneTextView(nextState, registry).headerBlock])[0]!;
           nextBlocks = applyExplorationStageBlocks(
             [roomHdr],
@@ -1520,6 +1732,39 @@ export function createGameStore(
         flushPlaybackQueueSynchronously();
       },
 
+      startAutoCombat() {
+        const cur = get();
+        const st = cur.committedState;
+        if (!st?.activeCombat || st.activeCombat.phase !== 'active') return;
+        if (abortIfStaleTab(st)) return;
+
+        const check = chooseBestCombatDecision(st, registry);
+        if (check.kind === 'soft_pause') {
+          stopAutoCombatInternal(check.reason, true);
+          return;
+        }
+
+        autoCombatRunToken += 1;
+        consecutiveFreeAutoTurns = 0;
+        clearAutoCombatTimer();
+        const token = autoCombatRunToken;
+        set({
+          autoCombatActive: true,
+          autoCombatNotice: null,
+          quickDrawer: null,
+        });
+
+        if (get().isPlayingBeats) {
+          // Will schedule seamlessly in finishBeatPlayback()
+          return;
+        }
+        runSingleAutoCombatStep(token);
+      },
+
+      stopAutoCombat(reason?: string) {
+        stopAutoCombatInternal(reason, Boolean(reason));
+      },
+
       setReviewing(reviewing: boolean) {
         if (get().isReviewing !== reviewing) set({ isReviewing: reviewing });
       },
@@ -1529,7 +1774,6 @@ export function createGameStore(
           get().openReplay();
           return;
         }
-        // ZHOUTIAN-CR-01A: Pre-settle before opening any non-replay overlay so pot===0 disabled buttons unlock!
         if (tab !== null) {
           get().settleIdleNow();
         }
@@ -1537,6 +1781,7 @@ export function createGameStore(
       },
 
       openReplay(battleId?: string) {
+        stopAutoCombatInternal();
         flushPlaybackQueueSynchronously();
         const cur = get();
         set({
@@ -1549,7 +1794,6 @@ export function createGameStore(
       },
 
       toggleQuickDrawer(next: QuickDrawerState) {
-        // ZHOUTIAN-CR-01A: Pre-settle when opening a drawer (cultivate / npc / etc.)
         if (next !== null) {
           get().settleIdleNow();
         }
@@ -1578,10 +1822,11 @@ export function createGameStore(
         let workingState = cur.committedState;
         const incoming: TextBlock[] = [];
         if (workingState.activeCombat === null && workingState.activeDialogue === null) {
-          const preIdle = settleWallIdleOnState(workingState, Date.now(), {});
+          const preIdle = settleWallIdleOnState(workingState, Date.now(), { forceFlush: true });
           workingState = preIdle.state;
           incoming.push(...preIdle.blocks);
           if (preIdle.rollbackNotice) set({ noticeBanner: preIdle.rollbackNotice });
+          if (preIdle.deltaPot > 0) flashIdlePotDelta(preIdle.deltaPot);
         }
 
         const effectiveGranularity = planInput.granularity ?? cur.batchGranularity;
@@ -1633,11 +1878,22 @@ export function createGameStore(
           committedState: res.state,
           blocks: nextBlocks,
         });
+        if (res.deltaPot > 0) flashIdlePotDelta(res.deltaPot);
         persistAutoSave(res.state, false);
       },
 
       resolveOfflineNow(nowUnixMs?: number) {
         get().settleIdleNow(nowUnixMs);
+      },
+
+      getPendingIdlePot(nowUnixMs?: number) {
+        const st = get().committedState;
+        if (!st || st.activeCombat !== null || st.activeDialogue !== null || !wallMeta) return 0;
+        const nowMs = Math.floor(nowUnixMs ?? Date.now());
+        if (nowMs < wallMeta.lastTickWallMs || nowMs < wallMeta.maxSeenWallMs) return 0;
+        const rawSec = Math.floor((nowMs - wallMeta.lastTickWallMs) / 1000);
+        if (rawSec <= 0) return 0;
+        return computeIdleTick(st, registry, rawSec, wallMeta.carry).deltaPot;
       },
 
       getWallIdleMetaForTesting() {
@@ -1660,24 +1916,24 @@ export function createGameStore(
 
       async saveToManualSlot(slotId: SaveSlotId) {
         const st = get().committedState;
-        if (!st) return { ok: false, message: '当前尚无进行中的江湖履历。' };
+        if (!st) return { ok: false, message: '当前尚无进行中的游戏进度。' };
         try {
           await adapter.saveSlot(slotId, st, { contentHash: registry.contentHash });
           await refreshSlotsQuietly();
-          return reply(true, '已提笔录入金石卷宗。');
+          return reply(true, '已保存至本地存档。');
         } catch (err) {
           return reply(
             false,
             err instanceof FutureVersionProtectedError
               ? err.message
-              : `录档失败：${err instanceof Error ? err.message : String(err)}`,
+              : `保存失败：${err instanceof Error ? err.message : String(err)}`,
           );
         }
       },
 
       async loadFromSlot(slotId: SaveSlotId, nowUnixMs?: number) {
         const loaded = await adapter.loadSlot(slotId);
-        if (loaded.status === 'empty') return reply(false, '该卷宗尚为空置。');
+        if (loaded.status === 'empty') return reply(false, '该存档槽尚为空置。');
         if (loaded.status === 'error') return reply(false, loaded.error.message);
         const extra: TextBlock[] =
           loaded.recoveredFromBackup && loaded.warningMessage
@@ -1700,23 +1956,23 @@ export function createGameStore(
         await refreshSlotsQuietly();
         return reply(
           true,
-          loaded.recoveredFromBackup ? (loaded.warningMessage ?? '已从备份卷宗恢复。') : '已展卷重返江湖。',
+          loaded.recoveredFromBackup ? (loaded.warningMessage ?? '已从备份存档恢复。') : '已读取存档，重返江湖。',
         );
       },
 
       importFromWxm1(rawCode: string) {
         return restoreExternalPayload(
           adapter.importWxm1Code(rawCode),
-          '· 江湖密令核验无误，已还原侠客履历。',
-          '江湖密令恢复成功。',
+          '· 存档码核验通过，已恢复角色进度。',
+          '存档码恢复成功。',
         );
       },
 
       importFromJson(rawJson: string) {
         return restoreExternalPayload(
           adapter.importJsonString(rawJson),
-          '· 卷宗 JSON 校验通过，已载入江湖履历。',
-          '卷宗文件导入成功。',
+          '· 存档文件校验通过，已载入角色进度。',
+          '存档文件导入成功。',
         );
       },
 
@@ -1736,6 +1992,9 @@ export function createGameStore(
 
       disposeTimers() {
         clearBeatTimer();
+        clearAutoCombatTimer();
+        clearPotFlashTimer();
+        autoCombatRunToken += 1;
         if (saveDebounceTimer !== null) {
           clearTimeout(saveDebounceTimer);
           saveDebounceTimer = null;
@@ -1749,10 +2008,4 @@ export function createGameStore(
   });
 
   return store;
-}
-
-export const gameStore = createGameStore();
-
-export function useGameStore<T>(selector: (state: GameStoreState) => T): T {
-  return useStore(gameStore, selector);
 }

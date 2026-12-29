@@ -226,7 +226,7 @@ describe('Cultivation Loop (Learn, 0-Pot Practice, 3-Mode Meditate FP, Pure-Wuxi
     expect(b4Full.nextState.player.hp).toBe(125);
     expect(b4Full.nextState.player.fp).toBe(9);
 
-    // Boundary 5: hasActiveSectForce && maxfp === 0 -> uninjured guides to 打坐冲关; internal injury guides to 金创药/客栈/潜能凝气 (W1-D1-02)
+    // Boundary 5: hasActiveSectForce && maxfp === 0 -> uninjured guides to 打坐修内; internal injury guides to 金创药/客栈/潜能修内 (W1-D1-02)
     const sZeroMaxFp = createNewGame(
       { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 503 },
       reg,
@@ -237,8 +237,8 @@ describe('Cultivation Loop (Learn, 0-Pot Practice, 3-Mode Meditate FP, Pure-Wuxi
     sZeroMaxFp.player.hp = 60;
     const b5 = step(sZeroMaxFp, { type: 'AUTO_RECOVER' }, reg);
     expect(b5.accepted).toBe(false);
-    expect(b5.rejectReason).toContain('打坐冲关');
-    expect(selectRestMenuPreview(sZeroMaxFp, reg).autoRecover.disabledReason).toContain('打坐冲关');
+    expect(b5.rejectReason).toContain('打坐修内');
+    expect(selectRestMenuPreview(sZeroMaxFp, reg).autoRecover.disabledReason).toContain('打坐修内');
 
     const sZeroMaxFpInjured = structuredClone(sZeroMaxFp);
     sZeroMaxFpInjured.player.maxhp = 70;
@@ -246,12 +246,12 @@ describe('Cultivation Loop (Learn, 0-Pot Practice, 3-Mode Meditate FP, Pure-Wuxi
     const b5Inj = step(sZeroMaxFpInjured, { type: 'AUTO_RECOVER' }, reg);
     expect(b5Inj.accepted).toBe(false);
     expect(b5Inj.rejectReason).toContain('身负内伤');
-    expect(b5Inj.rejectReason).toContain('潜能凝气');
-    expect(b5Inj.rejectReason).not.toContain('打坐冲关');
+    expect(b5Inj.rejectReason).toContain('潜能修内');
+    expect(b5Inj.rejectReason).not.toContain('打坐修内');
     const previewInj = selectRestMenuPreview(sZeroMaxFpInjured, reg);
     expect(previewInj.autoRecover.enabled).toBe(false);
-    expect(previewInj.autoRecover.disabledReason).toContain('潜能凝气');
-    expect(previewInj.autoRecover.disabledReason).not.toContain('打坐冲关');
+    expect(previewInj.autoRecover.disabledReason).toContain('潜能修内');
+    expect(previewInj.autoRecover.disabledReason).not.toContain('打坐修内');
 
     // Boundary 6 & 7: Uncooled bed with internal injury restores outer HP/FP first, then cures internal injury via inner-force loop in 1 log!
     const sBed = step(sFull, { type: 'TELEPORT', targetNodeId: 'node_secret' }, reg).nextState; // rest_spot: 'bed'
@@ -497,13 +497,13 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
       anping,
     );
 
-    // 1) Newbie without sect force (r=0, int=20, fast): 29 / 37 / 20
+    // 1) Newbie without sect force (r=0, int=20, fast): v0.2.0 decoupled curve -> 369 / 123 / 24
     const rNoForce = computeIdleRates(s0, anping);
     expect(rNoForce.hasActiveSectForce).toBe(false);
     expect(rNoForce.forceMultiplier).toBe(1.0);
-    expect(rNoForce.potPerHour).toBe(29);
-    expect(rNoForce.expPerHour).toBe(37);
-    expect(rNoForce.goldPerHour).toBe(20);
+    expect(rNoForce.potPerHour).toBe(369);
+    expect(rNoForce.expPerHour).toBe(123);
+    expect(rNoForce.goldPerHour).toBe(24);
 
     // 2) ZHOUTIAN-CR-02: equipping basic_force ONLY MUST NOT grant sect force multiplier!
     s0.player.skills['basic_force'] = { level: 80, progress: 0 };
@@ -511,9 +511,9 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     const rBasicOnly = computeIdleRates(s0, anping);
     expect(rBasicOnly.hasActiveSectForce).toBe(false);
     expect(rBasicOnly.forceMultiplier).toBe(1.0);
-    expect(rBasicOnly.potPerHour).toBe(29);
+    expect(rBasicOnly.potPerHour).toBe(369);
 
-    // 3) Newbie with 归元吐纳功 Lv5 (r=0, eff=5, +0.15, int=20, fast): 33 / 43 / 20
+    // 3) Newbie with 归元吐纳功 Lv5 (r=0, eff=5, +0.15, int=20, fast): 429 / 143 / 24
     s0.player.skills['basic_force'] = { level: 0, progress: 0 };
     s0.player.skills['skill_guiyuan_force'] = { level: 5, progress: 0 };
     s0.player.equippedSkills.force = 'skill_guiyuan_force';
@@ -521,19 +521,20 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     expect(rGuiyuan5.hasActiveSectForce).toBe(true);
     expect(rGuiyuan5.activeForceName).toBe('归元吐纳功');
     expect(rGuiyuan5.bonusPct).toBe(19);
-    expect(rGuiyuan5.potPerHour).toBe(33);
-    expect(rGuiyuan5.expPerHour).toBe(43);
-    expect(rGuiyuan5.goldPerHour).toBe(20); // Gold strictly isolated from M_idle!
+    expect(rGuiyuan5.potPerHour).toBe(429);
+    expect(rGuiyuan5.expPerHour).toBe(143);
+    expect(rGuiyuan5.goldPerHour).toBe(24); // Gold strictly isolated from M_idle!
 
-    // 4) 2h15m (8100s) return -> exact +74 pot, +96 exp, +45 gold & expected summary prose
+    // 4) 2h15m (8100s) return -> exact +965 pot, +321 exp, +54 gold & plain Chinese summary prose
     const res2h15m = step(s0, { type: 'RESOLVE_IDLE', elapsedSec: 8100 }, anping);
     expect(res2h15m.accepted).toBe(true);
-    expect(res2h15m.nextState.player.potential - s0.player.potential).toBe(74);
-    expect(res2h15m.nextState.player.exp - s0.player.exp).toBe(96);
-    expect(res2h15m.nextState.player.gold - s0.player.gold).toBe(45);
-    expect(res2h15m.nextState.player.age).toBe(s0.player.age); // offline_advances_age: false
+    expect(res2h15m.nextState.player.potential - s0.player.potential).toBe(965);
+    expect(res2h15m.nextState.player.exp - s0.player.exp).toBe(321);
+    expect(res2h15m.nextState.player.gold - s0.player.gold).toBe(54);
+    expect(res2h15m.nextState.player.age).toBe(s0.player.age); // offline_advances_age: false on anping-demo
     const summaryText = res2h15m.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(summaryText).toContain('周天运转（2时15分）：潜能 +74 · 经验 +96 · 银两 +45两（归元吐纳功 +19% · 不增年岁）');
+    expect(summaryText).toContain('挂机收益（2时15分）：潜能 +965 · 经验 +321 · 银两 +54两（归元吐纳功 +19% · 离线不限时）');
+    expect(summaryText).not.toContain('不增年岁');
   });
 
   it('enforces mod-3600 zero drift, unlimited duration with 10-year overflow guardrail, combat/maxRates guards, vital recovery notes & legacy offlineSession clear', () => {
@@ -564,14 +565,14 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     expect(carry).toEqual(oneShot.nextCarry);
     expect(carry.every((r) => r >= 0 && r < IDLE_DENOMINATOR)).toBe(true);
 
-    // 2) Unlimited offline_cap_sec === 0: 30 days (2,592,000s) pays full 720h without 8h cap & 0 aging!
+    // 2) Unlimited offline_cap_sec === 0: 30 days (2,592,000s) pays full 720h without 8h cap!
     const thirtyDaysSec = 30 * 86_400;
     const tick30d = computeIdleTick(s, anping, thirtyDaysSec);
     expect(tick30d.reachedCap).toBe(false);
     expect(tick30d.cappedSec).toBe(thirtyDaysSec);
-    expect(tick30d.deltaPot).toBe(33 * 720);
-    expect(tick30d.deltaExp).toBe(43 * 720);
-    expect(tick30d.deltaGold).toBe(20 * 720);
+    expect(tick30d.deltaPot).toBe(429 * 720);
+    expect(tick30d.deltaExp).toBe(143 * 720);
+    expect(tick30d.deltaGold).toBe(24 * 720);
 
     // 20-year extreme value bounded cleanly by 10-year MAX_SAFE_IDLE_SEC guardrail (zero overflow!)
     const tick20y = computeIdleTick(s, anping, MAX_SAFE_IDLE_SEC * 2);
@@ -580,10 +581,10 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     expect(Number.isSafeInteger(tick20y.deltaExp)).toBe(true);
 
     // 3) maxRates (ZHOUTIAN-CR-01B) takes element-wise Math.min
-    const tickCapped = computeIdleTick(s, anping, 3600, [0, 0, 0], [29, 37, 20]);
-    expect(tickCapped.deltaPot).toBe(29);
-    expect(tickCapped.deltaExp).toBe(37);
-    expect(tickCapped.deltaGold).toBe(20);
+    const tickCapped = computeIdleTick(s, anping, 3600, [0, 0, 0], [369, 123, 24]);
+    expect(tickCapped.deltaPot).toBe(369);
+    expect(tickCapped.deltaExp).toBe(123);
+    expect(tickCapped.deltaGold).toBe(24);
 
     // 4) Vital recovery tail notes: restores outer hp/fp ONLY, NEVER cures internal injury!
     const sInj = structuredClone(s);
@@ -597,16 +598,16 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     expect(injIdle.nextState.player.maxhp).toBe(80); // internal injury untouched!
     expect(injIdle.nextState.player.fp).toBe(50);
     const injText = injIdle.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(injText).toContain('气血内息已调匀');
-    expect(injText).toContain('尚余内伤');
+    expect(injText).toContain('气血内力已回满');
+    expect(injText).toContain('尚有内伤');
 
-    // Uninjured outer damage -> only '气血内息已调匀' (no '尚余内伤')
+    // Uninjured outer damage -> only '气血内力已回满' (no '尚有内伤')
     const sOuter = structuredClone(s);
     sOuter.player.hp = 50;
     const outerIdle = step(sOuter, { type: 'RESOLVE_IDLE', elapsedSec: 3600, allowVitalRecovery: true }, anping);
     const outerText = outerIdle.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(outerText).toContain('气血内息已调匀');
-    expect(outerText).not.toContain('尚余内伤');
+    expect(outerText).toContain('气血内力已回满');
+    expect(outerText).not.toContain('尚有内伤');
 
     // Quiet foreground micro-tick (< 60s) -> 0 textBlocks & 0 recentLogs!
     const logsBeforeQuiet = s.recentLogs.length;

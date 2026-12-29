@@ -4,6 +4,7 @@ import {
   deserializeSaveEnvelope,
   encodeSaveCode,
   formatShichen,
+  reconcileStateWithRegistry,
   selectCharacterTextSheet,
   serializeSaveEnvelope,
   type DeserializeSaveError,
@@ -23,10 +24,10 @@ export const ALL_SAVE_SLOT_IDS: readonly SaveSlotId[] = [
 ] as const;
 
 export const SLOT_DISPLAY_LABELS: Record<SaveSlotId, string> = {
-  auto: '自动卷宗',
-  slot_1: '卷宗其一',
-  slot_2: '卷宗其二',
-  slot_3: '卷宗其三',
+  auto: '自动存档',
+  slot_1: '手动档1',
+  slot_2: '手动档2',
+  slot_3: '手动档3',
 };
 
 export type ThemeId = 'paper' | 'night' | 'terminal';
@@ -346,7 +347,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
                 status: 'ok',
                 envelope: bRes.envelope,
                 recoveredFromBackup: true,
-                warningMessage: '主卷宗校验异常，已自动回退至上一份完好备份卷宗（.bak）。',
+                warningMessage: '主存档校验异常，已自动从备份恢复。',
               };
             }
           }
@@ -359,7 +360,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
               status: 'ok',
               envelope: bRes.envelope,
               recoveredFromBackup: true,
-              warningMessage: '主卷宗缺失，已自动从备份卷宗（.bak）恢复。',
+              warningMessage: '主存档缺失，已自动从备份恢复。',
             }
           : { status: 'error', error: bRes };
       })(),
@@ -383,7 +384,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
           warningMessage: loaded.error.message,
         });
       } else {
-        const st = loaded.envelope.state;
+        const st = reconcileStateWithRegistry(loaded.envelope.state, reg);
         const charVm = selectCharacterTextSheet(st, reg);
         out.push({
           slotId,

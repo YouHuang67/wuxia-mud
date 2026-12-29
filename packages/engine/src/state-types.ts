@@ -27,6 +27,7 @@ export interface InnateStats {
 export interface LearnedSkillState {
   level: number;
   progress: number;
+  tuitionPaidLevel?: number;
 }
 
 export interface InventoryEntry {
@@ -70,6 +71,7 @@ export interface ActiveCombatState {
     maxhp: number;
     fp: number;
     mp: number;
+    fpPlus?: number;
   };
 }
 
@@ -90,7 +92,7 @@ export interface PlayerState {
   name: string;
   gender: GenderCode;
   age: number;
-  ageProgressSec: number;
+  ageProgressSec?: number;
   baseStr: number;
   baseAgi: number;
   baseInt: number;
@@ -122,6 +124,7 @@ export interface PlayerState {
 export interface RumorEntry {
   id: string;
   text: string;
+  status?: 'active' | 'resolved';
 }
 
 export interface GameState {
@@ -132,6 +135,7 @@ export interface GameState {
   cultivationClockRemSec: number;
   cultivationTimeFracSec: number;
   restCooldownUntilSec?: number;
+  cooldowns?: Record<string, number>;
   currentNodeId: string;
   previousNodeId: string | null;
   homeNodeId: string;

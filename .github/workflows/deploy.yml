@@ -27,14 +27,19 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Verify content, types, tests, and redlines
+      - name: Verify content, types, lint, tests, redlines, and bundles
         run: |
+          pnpm content:lint
           pnpm content:build
           pnpm -r typecheck
+          pnpm lint
           pnpm -r test
           pnpm check:cleanroom
           pnpm check:zero-graphics
           pnpm build:pwa
+          node scripts/check-pwa-artifacts.mjs --pwa
+          pnpm build:cap
+          node scripts/check-pwa-artifacts.mjs --cap
       - name: Prepare Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: touch apps/mobile-web/dist-pwa/.nojekyll

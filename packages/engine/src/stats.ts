@@ -15,10 +15,12 @@ import {
   computeFullHp,
   computeFullMp,
   computeHitWeightIndex,
+  computeKfPower,
   computeMaxFood,
   computeMaxWater,
   computeRealmIndex,
 } from './formulas.js';
+import type { NpcThreatLevel } from './protocol-types.js';
 import type { GameState, PlayerState, SkillSlotKey } from './state-types.js';
 
 export interface EffectiveSlotSkill {
@@ -549,5 +551,128 @@ export function deriveNpcCombatProfile(npc: NpcDef, reg: ContentRegistry): NpcCo
     compositeRealmScore,
     realmIndex,
     realmTitle,
+  };
+}
+
+export interface PerceivedNpcRealm {
+  known: boolean;
+  threatLevel: NpcThreatLevel;
+  displayLabel: string;
+  /** Real NPC realmIndex when known === true; strictly null when concealed ([FOG-E-03]). */
+  perceivedRealmIndex: number | null;
+  detailHint?: string;
+  duelWarning?: string;
+}
+
+/**
+ * Pure single-source-of-truth NPC realm fog resolver (#411 / #412 [FOG-E-01..E-03]):
+ * - Guards against low-tier civilian false positives (powerRatio branches require realmGap >= 2).
+ * - Protects experienced martial artists from sudden blindness when unequipping weapons
+ *   via an O(|skills|) learned-skill insight floor.
+ * - Strictly conceals true realmIndex (returns null) and never exposes raw NPC combat power.
+ * - Labels avoid all 50-tier real realm titles (never collides with #47 深藏不露 / #48 深不可测).
+ */
+export function resolvePerceivedNpcRealm(
+  player: PlayerState,
+  npc: NpcDef,
+  reg: ContentRegistry,
+): PerceivedNpcRealm {
+  const d = derivePlayerStats(player, reg);
+  const profile = deriveNpcCombatProfile(npc, reg);
+
+  let bestAttackEff = d.attackSlot.effectiveLevel;
+  let bestDodgeEff = d.slots.dodge.effectiveLevel;
+  const basicParrySkill = reg.getBasicSkillForSlot('parry');
+  const basicParryLv = basicParrySkill ? (player.skills[basicParrySkill.id]?.level ?? 0) : 0;
+  let bestParryEff = Math.max(
+    d.slots.parry.effectiveLevel,
+    computeEffectiveSkillLevel(basicParryLv, 0),
+  );
+
+  for (const [skillId, learned] of Object.entries(player.skills)) {
+    if (learned.level < 1) continue;
+    const sk = reg.getSkill(skillId);
+    if (!sk) continue;
+
+    if (sk.slot_category === 'unarmed' || sk.slot_category === 'weapon') {
+      const eff = sk.is_basic
+        ? computeEffectiveSkillLevel(learned.level, 0)
+        : computeEffectiveSkillLevel(
+            sk.required_basic ? (player.skills[sk.required_basic]?.level ?? 0) : 0,
+            learned.level,
+          );
+      if (eff > bestAttackEff) bestAttackEff = eff;
+    } else if (sk.slot_category === 'dodge') {
+      const eff = sk.is_basic
+        ? computeEffectiveSkillLevel(learned.level, 0)
+        : computeEffectiveSkillLevel(
+            sk.required_basic ? (player.skills[sk.required_basic]?.level ?? 0) : 0,
+            learned.level,
+          );
+      if (eff > bestDodgeEff) bestDodgeEff = eff;
+    }
+
+    if (!sk.is_basic && isSkillAllowedInSlot(sk, 'parry')) {
+      const parryEff = computeEffectiveSkillLevel(basicParryLv, learned.level);
+      if (parryEff > bestParryEff) bestParryEff = parryEff;
+    }
+  }
+
+  const insightComposite = computeCompositeRealmScore(bestAttackEff, bestDodgeEff, bestParryEff);
+  const observerRealmIndex = Math.max(d.realmIndex, computeRealmIndex(insightComposite));
+
+  const div = reg.balance.combat.kf_power_divisor;
+  const cs = npc.combat_stats;
+  const npcPower =
+    (computeKfPower(profile.attackEffLv, cs.agi, cs.exp, div) +
+      computeKfPower(profile.dodgeEffLv, cs.int, cs.exp, div) +
+      computeKfPower(profile.parryEffLv, cs.str, cs.exp, div)) /
+    3;
+  const currentAvgPower =
+    (computeKfPower(d.attackSlot.effectiveLevel, d.agi, player.exp, div) +
+      computeKfPower(d.slots.dodge.effectiveLevel, d.int, player.exp, div) +
+      computeKfPower(d.slots.parry.effectiveLevel, d.str, player.exp, div)) /
+    3;
+  const insightAvgPower =
+    (computeKfPower(bestAttackEff, d.agi, player.exp, div) +
+      computeKfPower(bestDodgeEff, d.int, player.exp, div) +
+      computeKfPower(bestParryEff, d.str, player.exp, div)) /
+    3;
+
+  const playerPower = Math.max(1, currentAvgPower, insightAvgPower);
+  const powerRatio = npcPower / playerPower;
+  const hpRatio = cs.full_hp / Math.max(1, d.fullHp);
+  const realmGap = profile.realmIndex - observerRealmIndex;
+
+  if (realmGap >= 12 || (realmGap >= 2 && powerRatio >= 50)) {
+    return {
+      known: false,
+      threatLevel: 'overwhelming',
+      displayLabel: '不可估量',
+      perceivedRealmIndex: null,
+      detailHint: '实力悬殊，远非敌手',
+      duelWarning: '对方实力与你悬殊过大，生死决斗几乎必败，建议先切磋试探或继续练功。',
+    };
+  }
+
+  if (
+    realmGap >= 5 ||
+    (realmGap >= 2 && (powerRatio >= 12 || (powerRatio >= 8 && hpRatio >= 1.5)))
+  ) {
+    return {
+      known: false,
+      threatLevel: 'high_gap',
+      displayLabel: '看不透深浅',
+      perceivedRealmIndex: null,
+      detailHint: '实力远高于你',
+      duelWarning: '对方实力远高于你，生死决斗胜算极低，建议先切磋试探或继续练功。',
+    };
+  }
+
+  return {
+    known: true,
+    threatLevel: 'normal',
+    displayLabel: profile.realmTitle,
+    perceivedRealmIndex: profile.realmIndex,
   };
 }

@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_v020_web_plain_ux_auto_shop",
+  "rev": 6,
+  "title": "v020_web_plain_ux_auto_shop",
+  "goal": "v0.2.0 Wave 3: externalize wuxia-world.<hash12>.json under dist-pwa/content/ via virtual:wuxia-world-url (0 Zod, <link rel=preload> without crossorigin, Workbox 4 MiB 6/6 sha256 SRI, dist-cap 0 sw.js), async worldLoader+main.tsx placeholder/retry (remove eager gameStore singleton), gameStore reconcileStateWithRegistry + 1s read-only pot preview + no-carry-eat micro-click + forceFlush (incl. TALK_NPC >=1s) + auto-combat loop & full stopAutoCombat(), 6-screen plain-language UI overhaul, 1-line selectNextStepHint, skills auto-equip/hide-empty-granularity/mentor shortcut, NPC drawer shop buy & 70% pawn + TwoStepConfirmPrompt duel warning + PureTextStatusHeader perceived realm fog, character aging/youth display, 5-card help, update-check dynamic version, upgraded 12-node viewport-smoke & 6 360x780@2x screenshots (#394/#399/#402-#406/#411/#412/#430/#431)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.2.0",
+    "wave3",
+    "mobile-web"
+  ],
+  "created_at": "2026-12-29T23:25:03+08:00",
+  "updated_at": "2026-12-30T00:09:16+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/vite.config.ts",
+    "apps/mobile-web/vitest.config.ts",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "apps/mobile-web/coverage"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_v020_web_plain_ux_auto_shop",
+  "progress": {
+    "step": "Completed all v0.2.0 Wave 3 implementation, 4-package gates (23/23 files, 149/149 tests), PWA/Cap builds (152,229 B gzip-9, 29,463 B external world, 6/6 sha256 SRI, 0 Zod, 0 cap SW), 12-node test:viewport (VIEWPORT_SMOKE_OK, worldBundleRequests=1, consoleErrors=0), and 6 verified 360x780@2x screenshots.",
+    "next_action": "Concurrent independent Dual-CR by cr-domain and cr-engineering (including visual review of all 6 real 360x780@2x screenshots).",
+    "evidence": [
+      "pnpm -r typecheck/lint/test: 4/4 pkgs, 23/23 files, 149/149 tests passed; build:pwa app gzip-9 SUM=152,229B CONCAT=152,197B (<153,600B), world gzip-9=29,463B (<=61,440B), sw.js 6/6 sha256 SRI 0 mismatch, zod_in_js=0; build:cap 0 sw.js; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0, pageExceptions=0); cleanroom=0, zero-graphics=0, hygiene 0 BOM/CRLF/Emoji/any/jargon, NO_ORPHAN_PROCESSES; 6x 360x780@2x PNGs visually inspected.",
+      "4-pkg pnpm -r typecheck/lint/test green (23/23 files, 149/149 tests); build:pwa SUM=152,229B gzip-9, world=29,463B gzip-9, 6/6 sha256 SRI; build:cap 0 sw.js; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0); cleanroom=0; zero-graphics=0; 6 PNGs saved to both brain dirs.",
+      "docs/reviews/v0.2.0/cr-domain-wave3.md (Gemini Neon Round 1 SIGN-OFF: PASS, P0=0, P1=0, 6/6 screenshots inspected)",
+      "docs/reviews/v0.2.0/cr-engineering-wave3.md (Carbon High Round 1 SIGN-OFF: PASS, 149/149 tests, code 152,266 B, world 29,493 B, 6/6 SRI, 0 sw.js cap, VIEWPORT_SMOKE_OK)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/vitest.config.ts",
+      "apps/mobile-web/src/platform/worldLoader.ts",
+      "apps/mobile-web/src/main.tsx",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/ui/ContextQuickTextRow.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/tests/v020-plain-ux-auto-shop.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "mobile-architect",
+    "to": "cr-domain,cr-engineering",
+    "handed_off_at": "2026-12-30T00:01:05+08:00",
+    "summary": "Wave 3 v0.2.0 Mobile-Web plain-language 6-screen UX, externalized zero-Zod wuxia-world bundle (6/6 SRI, <150 KiB gzip-9), #394 auto-combat, #399 lossless idle & 1s read-only pot preview, [FOG-E-04] realm fog + duel confirm, NPC shop buy & 70% pawnshop, and 6 real 360x780@2x screenshots complete and verified.",
+    "next_action": "Concurrent independent Dual-CR by cr-domain and cr-engineering (including visual review of all 6 real 360x780@2x screenshots).",
+    "evidence": [
+      "4-pkg pnpm -r typecheck/lint/test green (23/23 files, 149/149 tests); build:pwa SUM=152,229B gzip-9, world=29,463B gzip-9, 6/6 sha256 SRI; build:cap 0 sw.js; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0); cleanroom=0; zero-graphics=0; 6 PNGs saved to both brain dirs."
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "83aca67fd6c7a68965b08777c16c788d6ad3ceeb",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T00:09:16+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v0.2.0 Wave 3 complete & dual-model Round 1 SIGN-OFF: PASS (P0=0, P1=0). Externalized wuxia-world.<hash12>.json under dist-pwa/content/ via virtual:wuxia-world-url (0 Zod, <link rel=preload> without crossorigin, Workbox 4 MiB 6/6 sha256 SRI 0 mismatch, dist-cap 0 sw.js), async worldLoader+main.tsx placeholder/retry, gameStore reconcileStateWithRegistry + 1s read-only pot preview + no-carry-eat micro-click + forceFlush + auto-combat loop & full stopAutoCombat(), 6-screen plain-language UI overhaul, 1-line selectNextStepHint, skills auto-equip/hide-empty-granularity/mentor shortcut, NPC drawer shop buy & 70% pawn + TwoStepConfirmPrompt duel warning + PureTextStatusHeader perceived realm fog, character aging/youth display, 5-card help, update-check dynamic version, upgraded 12-node viewport-smoke (VIEWPORT_SMOKE_OK) & 6 360x780@2x real screenshots all verified (4-pkg 149/149 tests PASS, code gzip-9=152,266 B < 153,600 B, world gzip-9=29,493 B <= 61,440 B).",
+    "evidence": [
+      "pnpm -r typecheck/lint/test: 4/4 pkgs, 23/23 files, 149/149 tests passed; build:pwa app gzip-9 SUM=152,229B CONCAT=152,197B (<153,600B), world gzip-9=29,463B (<=61,440B), sw.js 6/6 sha256 SRI 0 mismatch, zod_in_js=0; build:cap 0 sw.js; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0, pageExceptions=0); cleanroom=0, zero-graphics=0, hygiene 0 BOM/CRLF/Emoji/any/jargon, NO_ORPHAN_PROCESSES; 6x 360x780@2x PNGs visually inspected.",
+      "4-pkg pnpm -r typecheck/lint/test green (23/23 files, 149/149 tests); build:pwa SUM=152,229B gzip-9, world=29,463B gzip-9, 6/6 sha256 SRI; build:cap 0 sw.js; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0); cleanroom=0; zero-graphics=0; 6 PNGs saved to both brain dirs.",
+      "docs/reviews/v0.2.0/cr-domain-wave3.md (Gemini Neon Round 1 SIGN-OFF: PASS, P0=0, P1=0, 6/6 screenshots inspected)",
+      "docs/reviews/v0.2.0/cr-engineering-wave3.md (Carbon High Round 1 SIGN-OFF: PASS, 149/149 tests, code 152,266 B, world 29,493 B, 6/6 SRI, 0 sw.js cap, VIEWPORT_SMOKE_OK)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/vitest.config.ts",
+      "apps/mobile-web/src/platform/worldLoader.ts",
+      "apps/mobile-web/src/main.tsx",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/ui/ContextQuickTextRow.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/tests/v020-plain-ux-auto-shop.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs"
+    ],
+    "git_head": "83aca67fd6c7a68965b08777c16c788d6ad3ceeb",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T23:25:03+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T23:25:30+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T23:49:58+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "mobile-architect",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-30T00:01:05+08:00",
+      "rev": 4,
+      "op": "update",
+      "actor": "mobile-architect",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-30T00:01:05+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain,cr-engineering (open): Wave 3 v0.2.0 Mobile-Web plain-language 6-screen UX, externalized zero-Zod wuxia-world bundle (6/6 SRI, <150 KiB gzip-9), #394 auto-combat, #399 lossless idle & 1s read-only pot preview, [FOG-E-04] realm fog + duel confirm, NPC shop buy & 70% pawnshop, and 6 real 360x780@2x screenshots complete and verified."
+    },
+    {
+      "ts": "2026-12-30T00:09:16+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v0.2.0 Wave 3 complete & dual-model Round 1 SIGN-OFF: PASS (P0=0, P1=0). Externalized wuxia-world.<hash12>.json under dist-pwa/content/ via virtual:wuxia-world-url (0 Zod, <link rel=preload> without crossorigin, Workbox 4 MiB 6/6 sha256 SRI 0 mismatch, dist-cap 0 sw.js), async worldLoader+main.tsx placeholder/retry, gameStore reconcileStateWithRegistry + 1s read-only pot preview + no-carry-eat micro-click + forceFlush + auto-combat loop & full stopAutoCombat(), 6-screen plain-language UI overhaul, 1-line selectNextStepHint, skills auto-equip/hide-empty-granularity/mentor shortcut, NPC drawer shop buy & 70% pawn + TwoStepConfirmPrompt duel warning + PureTextStatusHeader perceived realm fog, character aging/youth display, 5-card help, update-check dynamic version, upgraded 12-node viewport-smoke (VIEWPORT_SMOKE_OK) & 6 360x780@2x real screenshots all verified (4-pkg 149/149 tests PASS, code gzip-9=152,266 B < 153,600 B, world gzip-9=29,493 B <= 61,440 B)."
+    }
+  ],
+  "extensions": {}
+}

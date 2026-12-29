@@ -63,24 +63,24 @@ function buildCultivationBatchSummary(
     const endMaxFp = state.player.maxfp;
     const endFp = state.player.fp;
     if (plan.meditateMode === 'condense') {
-      return `潜能凝气 ${executedSteps} 次：内力上限 ${startMaxFp} → ${endMaxFp}（不增年岁）。`;
+      return `潜能修内完成（${executedSteps} 次）：内力上限 ${startMaxFp} → ${endMaxFp}，气血上限升至 ${state.player.fullHp}。`;
     }
     if (endMaxFp > startMaxFp) {
-      return `打坐 ${executedSteps} 次：内力上限 ${startMaxFp} → ${endMaxFp}（当前 ${endFp}/${endMaxFp}）。`;
+      return `打坐修内完成：内力上限 ${startMaxFp} → ${endMaxFp}，气血上限升至 ${state.player.fullHp}。`;
     }
     if (endFp > endMaxFp) {
       const target = Math.max(
         10,
         endMaxFp * reg.balance.cultivation.meditate_breakthrough_multiplier,
       );
-      return `打坐 ${executedSteps} 次：蓄力冲关 ${endFp} / 破境需 ${target}（内力上限 ${endMaxFp}）。`;
+      return `打坐聚气：已蓄 ${endFp}/${target}，满后上限 +1。`;
     }
-    return `打坐 ${executedSteps} 次：内力 ${startFp} → ${endFp}/${endMaxFp}。`;
+    return `打坐回气 ${executedSteps} 次：内力 ${startFp} → ${endFp}/${endMaxFp}。`;
   }
 
-  const skillName = plan.skillId ? (reg.getSkill(plan.skillId)?.name ?? plan.skillId) : '武学';
+  const skillName = plan.skillId ? (reg.getSkill(plan.skillId)?.name ?? plan.skillId) : '武功';
   const endLv = plan.skillId ? (state.player.skills[plan.skillId]?.level ?? 0) : 0;
-  const verb = plan.kind === 'learn' ? '请教' : plan.kind === 'study_pot' ? '研习' : '演练';
+  const verb = plan.kind === 'learn' ? '学武' : plan.kind === 'study_pot' ? '潜能速练' : '免费自练';
   if (endLv > startSkillLv) {
     return `${verb}【${skillName}】${executedSteps} 次：升至第 ${endLv} 级（+${endLv - startSkillLv} 级）。`;
   }
@@ -122,7 +122,7 @@ function runSingleCultivationTickInPlace(
     if (!plan.skillId) {
       return {
         accepted: false,
-        rejectReason: '缺少研习目标武学。',
+        rejectReason: '缺少速练目标武学。',
         breakthrough: false,
         summary: '',
         events: [],
@@ -185,7 +185,7 @@ export function createBatchStepper(
   return {
     nextStep(): BatchTickResult {
       if (finished) {
-        const msg = '本次批量行动已结束。';
+        const msg = '本次连续修炼已结束。';
         return {
           nextState: cloneState(currentState),
           events: [],
@@ -494,7 +494,7 @@ export function stepBatch(
           accumulateCultivationTime(workState, fillSec + breakSec, reg);
           executedSteps += ticksToBreak;
           anyBreakthrough = true;
-          lastTickSummary = `你运起【${forceSlot.activeSkill!.name}】周天搬运，丹田一震，内力上限突破至 ${workState.player.maxfp}/${derived.fullFp}！`;
+          lastTickSummary = `打坐修内完成：内力上限 ${oldMaxFp} → ${workState.player.maxfp}，气血上限升至 ${workState.player.fullHp}！`;
           if (stopPolicy.stopOnBreakthrough || plan.granularity === 'one_step') {
             stoppedBy = 'breakthrough';
             break;
@@ -515,10 +515,7 @@ export function stepBatch(
         workState.player.fp += totalGain;
         accumulateCultivationTime(workState, fillSec + breakSec, reg);
         executedSteps += remainingTicks;
-        lastTickSummary =
-          workState.player.fp > workState.player.maxfp
-            ? `你盘膝运起【${forceSlot.activeSkill!.name}】蓄力冲关：当前真气 ${workState.player.fp} / 破境需 ${targetBreakthrough}（内力上限 ${workState.player.maxfp}，满 ${targetBreakthrough} 破境 +1）。`
-            : `你盘膝运起【${forceSlot.activeSkill!.name}】聚气蓄力：当前内力 ${workState.player.fp}/${workState.player.maxfp}（蓄满 ${targetBreakthrough} 可破境 +1）。`;
+        lastTickSummary = `打坐聚气：已蓄 ${workState.player.fp}/${targetBreakthrough}，满后上限 +1。`;
         stoppedBy = 'completed';
         break;
       }

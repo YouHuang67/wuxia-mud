@@ -18,7 +18,11 @@ export const MAX_RECENT_LOGS = 50;
 export function cloneState(state: GameState): GameState {
   const skillsCopy: Record<string, LearnedSkillState> = {};
   for (const [k, v] of Object.entries(state.player.skills)) {
-    skillsCopy[k] = { level: v.level, progress: v.progress };
+    skillsCopy[k] = {
+      level: v.level,
+      progress: v.progress,
+      ...(v.tuitionPaidLevel !== undefined ? { tuitionPaidLevel: v.tuitionPaidLevel } : {}),
+    };
   }
 
   const npcOverridesCopy: Record<string, NpcRuntimeOverride> = {};
@@ -36,6 +40,7 @@ export function cloneState(state: GameState): GameState {
     ...(state.restCooldownUntilSec !== undefined
       ? { restCooldownUntilSec: state.restCooldownUntilSec }
       : {}),
+    ...(state.cooldowns !== undefined ? { cooldowns: { ...state.cooldowns } } : {}),
     currentNodeId: state.currentNodeId,
     previousNodeId: state.previousNodeId,
     homeNodeId: state.homeNodeId,

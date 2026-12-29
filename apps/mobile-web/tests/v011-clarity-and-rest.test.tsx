@@ -98,12 +98,12 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     const drawer = screen.getByTestId('quick-cultivate-drawer');
     expect(drawer).toBeInTheDocument();
 
-    // 1) 一键调息 enabled even without equipped sect force when fp > 0 and hp < maxhp
+    // 1) 一键恢复 enabled even without equipped sect force when fp > 0 and hp < maxhp
     const autoRecoverBtn = screen.getByTestId('quick-auto-recover-btn');
     expect(autoRecoverBtn).not.toBeDisabled();
-    expect(autoRecoverBtn.textContent).toContain('一键调息');
+    expect(autoRecoverBtn.textContent).toContain('一键恢复');
 
-    // 2) 打坐冲关 MUST NOT appear while sect force is unequipped (AUD-08); legacy 闭关 MUST NOT exist
+    // 2) 打坐修内 MUST NOT appear while sect force is unequipped (AUD-08); legacy 闭关 MUST NOT exist
     expect(screen.queryByTestId('quick-meditate-fp-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('quick-offline-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('offline-seclusion-bar')).not.toBeInTheDocument();
@@ -111,11 +111,10 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     // 3) 歇息 MUST NOT appear on 安平镇西街 (no rest_spot, AUD-07)
     expect(screen.queryByTestId('quick-rest-inn-btn')).not.toBeInTheDocument();
 
-    // 4) Real-time Zhoutian rate note shows unlimited duration + frozen age
+    // 4) Real-time idle rate note shows plain-language unlimited duration
     const rateNote = screen.getByTestId('rest-idle-rate-note');
-    expect(rateNote.textContent).toContain('周天运转');
-    expect(rateNote.textContent).toContain('不限时长');
-    expect(rateNote.textContent).toContain('不增年岁');
+    expect(rateNote.textContent).toContain('挂机收益');
+    expect(rateNote.textContent).toContain('离线不限时');
 
     // Click 一键调息 -> inhales outer HP immediately (15 -> 29)!
     fireEvent.click(autoRecoverBtn);
@@ -136,24 +135,24 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
       store.getState().toggleQuickDrawer({ kind: 'cultivate' });
     });
 
-    // Injured -> 打坐 automatically recommends 潜能凝气; 客栈宿歇 visible & enabled
-    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('潜能凝气');
+    // Injured -> 打坐 automatically recommends 潜能修内; 客栈休息 visible & enabled
+    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('潜能修内');
     expect(screen.getByTestId('quick-rest-inn-btn')).not.toBeDisabled();
-    expect(screen.getByTestId('quick-rest-inn-btn').textContent).toContain('客栈宿歇');
+    expect(screen.getByTestId('quick-rest-inn-btn').textContent).toContain('客栈休息');
     expect(screen.getByTestId('rest-idle-rate-note').textContent).toContain('归元吐纳功');
 
-    // Click 客栈宿歇 -> restores fullHp & inner injury at inn!
+    // Click 客栈休息 -> restores fullHp & inner injury at inn!
     fireEvent.click(screen.getByTestId('quick-rest-inn-btn'));
     const afterRest = store.getState().committedState!;
     expect(afterRest.player.maxhp).toBe(afterRest.player.fullHp);
     expect(afterRest.player.hp).toBe(afterRest.player.fullHp);
 
-    // Now uninjured in safe zone -> 打坐冲关 (0 potential, 1-tap full breakthrough to fullFp!)
+    // Now uninjured in safe zone -> 打坐修内 (0 potential, 1-tap full breakthrough to fullFp!)
     const prevPot = afterRest.player.potential;
     act(() => {
       store.getState().toggleQuickDrawer({ kind: 'cultivate' });
     });
-    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('打坐冲关');
+    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('打坐修内');
     fireEvent.click(screen.getByTestId('quick-meditate-fp-btn'));
     const afterMeditate = store.getState().committedState!;
     expect(afterMeditate.player.maxfp).toBeGreaterThan(afterRest.player.maxfp);
@@ -308,19 +307,19 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     const importRes = await store.getState().importFromWxm1(wxmWithOffline);
     expect(importRes.ok).toBe(true);
 
-    // Immediately after load: blocks[0] MUST be room_header, followed by migrated Zhoutian settlement (and offlineSession cleared!)
+    // Immediately after load: blocks[0] MUST be room_header, followed by migrated idle settlement (and offlineSession cleared!)
     const afterLoad = store.getState().blocks;
     expect(store.getState().committedState!.offlineSession).toBeNull();
     expect(afterLoad[0]?.kind).toBe('room_header');
     expect(afterLoad.filter((b) => b.kind === 'room_header')).toHaveLength(1);
-    expect(afterLoad.slice(1).some((b) => b.spans.some((sp) => sp.text.includes('周天运转（3分）')))).toBe(true);
+    expect(afterLoad.slice(1).some((b) => b.spans.some((sp) => sp.text.includes('挂机收益（3分）')))).toBe(true);
 
     // Subsequent in-place action (RECOVER_HP) MUST preserve single room_header and NOT drop settlement!
     store.getState().dispatchCommand({ type: 'RECOVER_HP' });
     const afterAction = store.getState().blocks;
     expect(afterAction[0]?.kind).toBe('room_header');
     expect(afterAction.filter((b) => b.kind === 'room_header')).toHaveLength(1);
-    expect(afterAction.slice(1).some((b) => b.spans.some((sp) => sp.text.includes('周天运转（3分）')))).toBe(true);
+    expect(afterAction.slice(1).some((b) => b.spans.some((sp) => sp.text.includes('挂机收益（3分）')))).toBe(true);
 
     store.getState().disposeTimers();
     await adapter.close();

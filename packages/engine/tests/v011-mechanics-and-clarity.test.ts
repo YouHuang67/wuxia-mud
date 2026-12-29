@@ -246,7 +246,7 @@ describe('v0.1.1 AUD-01, AUD-09 & AUD-13: 3-Beat Newline Combat Prose, Multi-Hit
     const spBlock = sp.textBlocks.find(
       (b) => b.kind === 'combat_turn' && b.spans.some((t) => t.text.includes('疾风连刺')),
     );
-    expect(spBlock?.frameSnapshot?.activeStatusLabels.some((l) => l.includes('自身僵直'))).toBe(true);
+    expect(spBlock?.frameSnapshot?.activeStatusLabels.some((l) => l.includes('自身定身'))).toBe(true);
 
     s = sp.nextState;
     expect(s.activeCombat).not.toBeNull();
@@ -259,9 +259,9 @@ describe('v0.1.1 AUD-01, AUD-09 & AUD-13: 3-Beat Newline Combat Prose, Multi-Hit
     // Deck marks both flee & balanced inhale disabled due to stun
     const deck = selectCombatTextDeck(s, reg);
     expect(deck?.fleeAction.enabled).toBe(false);
-    expect(deck?.fleeAction.disabledReason).toBe('自身僵直中');
+    expect(deck?.fleeAction.disabledReason).toBe('定身中');
     expect(deck?.inhaleAction.enabled).toBe(false);
-    expect(deck?.inhaleAction.disabledReason).toBe('自身僵直中');
+    expect(deck?.inhaleAction.disabledReason).toBe('定身中');
 
     // Engine rejects both COMBAT_FLEE and balanced COMBAT_INHALE!
     expect(step(s, { type: 'COMBAT_FLEE' }, reg).accepted).toBe(false);
@@ -395,7 +395,7 @@ describe('v0.1.1 AUD-04, AUD-05 & AUD-07: Out-of-Combat RECOVER_HP, Lowered HEAL
     advanceVirtualTime(bedRest.nextState, 200, { consumeSurvival: false, advanceAge: false }, reg);
     const bedReject = step(bedRest.nextState, { type: 'REST_AT_INN', duration: 'nap' }, reg);
     expect(bedReject.accepted).toBe(false);
-    expect(bedReject.rejectReason).toContain('卧榻小憩无法治愈内伤');
+    expect(bedReject.rejectReason).toContain('床榻小憩无法治愈内伤');
   });
 });
 
@@ -416,12 +416,13 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     s.player.maxhp = 115;
     s.player.hp = 115;
 
-    // 1) Non-breakthrough overcharge prose explicitly says 蓄力冲关 / 破境需
+    // 1) Non-breakthrough overcharge prose uses plain Chinese 打坐聚气 / 满后上限 +1
     const singleMed = step(s, { type: 'MEDITATE_FP' }, reg);
     expect(singleMed.accepted).toBe(true);
     const medText = singleMed.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(medText).toContain('蓄力冲关');
-    expect(medText).toContain('破境需 120');
+    expect(medText).toContain('打坐聚气');
+    expect(medText).toContain('/120');
+    expect(medText).toContain('满后上限 +1');
 
     // 2) Batch meditation writes EXACTLY 1 summary entry to recentLogs (NOT 10!) & respects maxSteps=10
     const logsBefore = s.recentLogs.length;
@@ -613,7 +614,7 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     expect(potStopRes.stoppedBy).toBe('bottleneck');
     const lastPotBlock = potStopRes.textBlocks[potStopRes.textBlocks.length - 1];
     const potText = lastPotBlock?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(potText).toContain('请教');
+    expect(potText).toContain('学武');
     expect(potText).toContain('随后中断');
 
     // 3) V11-W1-D-02b: maxfp > derived.fullFp (after AUD-11 switching to lower force) uses clear phrasing instead of "(240/100)"

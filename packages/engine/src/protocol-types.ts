@@ -138,6 +138,10 @@ export type GameCommand =
   | { type: 'COMBAT_SWITCH_SKILL'; slot: SkillSlotKey; skillId: string | null }
   | { type: 'COMBAT_FLEE' }
   | { type: 'COMBAT_POST_CHOICE'; decision: 'spare' | 'kill' }
+  | { type: 'COMBAT_AUTO_TURN' }
+  | { type: 'AUTO_EQUIP_BEST' }
+  | { type: 'BUY_ITEM'; npcId: string; itemId: string; count?: number }
+  | { type: 'SELL_ITEM'; npcId: string; itemId: string; count?: number }
   | { type: 'SET_FP_PLUS'; value: number }
   | { type: 'SET_MP_PLUS'; value: number }
   | { type: 'LEARN_SKILL'; npcId: string; skillId: string }
@@ -282,11 +286,16 @@ export interface RoomQuickExitItem {
   disabledReason?: string;
 }
 
+export type NpcThreatLevel = 'normal' | 'high_gap' | 'overwhelming';
+
 export interface RoomQuickNpcItem {
   npcId: string;
   name: string;
   title?: string;
   realmName: string;
+  realmKnown?: boolean;
+  realmHint?: string;
+  threatLevel?: NpcThreatLevel;
   killed: boolean;
   roleGroup: 'teacher' | 'merchant' | 'resident' | 'hostile';
 }
@@ -308,18 +317,46 @@ export interface SceneTextVM {
   quickSummary: RoomQuickSummaryVM;
 }
 
+export interface NpcShopBuyItemVM {
+  itemId: string;
+  name: string;
+  effectBrief: string;
+  unitPrice: number;
+  stackable: boolean;
+  canBuy: boolean;
+  disabledReason?: string;
+}
+
+export interface NpcShopPawnItemVM {
+  itemId: string;
+  name: string;
+  quantity: number;
+  unitSellPrice: number;
+}
+
+export interface NpcShopVM {
+  mode: 'buy' | 'pawn' | 'both';
+  buyItems: NpcShopBuyItemVM[];
+  canPawnSell: boolean;
+  pawnItems: NpcShopPawnItemVM[];
+}
+
 export interface NpcTextVM {
   npcId: string;
   name: string;
   title?: string;
   alignment: 'righteous' | 'neutral' | 'evil';
   realmName: string;
+  realmKnown?: boolean;
+  realmHint?: string;
+  threatLevel?: NpcThreatLevel;
   lookDesc: string;
   killed: boolean;
   actions: Array<{
     label: string;
     command: GameCommand;
     disabledReason?: string;
+    confirmSpec?: ConfirmSpec;
   }>;
   teachableSkills: Array<{
     skillId: string;
@@ -329,6 +366,7 @@ export interface NpcTextVM {
     canLearn: boolean;
     disabledReason?: string;
   }>;
+  shop?: NpcShopVM;
 }
 
 export interface ConditionExplanation {
@@ -396,6 +434,10 @@ export interface CharacterTextSheetVM {
   name: string;
   genderLabel: string;
   age: number;
+  apparentAge: number;
+  apparentAgeLabel: string;
+  agelessTag: string | null;
+  ageDisplayText: string;
   sectName: string;
   morals: number;
   moralsLabel: string;

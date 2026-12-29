@@ -3,6 +3,7 @@ import { evaluateCondition } from './conditions.js';
 import { getVisibleNodeExits, getVisibleNodeNpcs } from './formatter.js';
 import type { GameCommand } from './protocol-types.js';
 import type { GameState } from './state-types.js';
+import { isNpcKilled } from './state-utils.js';
 
 const DIR_ALIASES: Record<string, Direction> = {
   n: 'north',
@@ -114,7 +115,7 @@ export function parseTextCommand(
     return { ok: true, command: { type: 'SHOW_MAP', scope } };
   }
 
-  if (verb === 'tiaoxi' || verb === '调息') {
+  if (verb === 'tiaoxi' || verb === '调息' || verb === 'huifu' || verb === '恢复') {
     return { ok: true, command: { type: 'AUTO_RECOVER' } };
   }
   if (verb === 'dazuo' || verb === '打坐') {
@@ -123,11 +124,107 @@ export function parseTextCommand(
   if (verb === 'ningqi' || verb === '凝气') {
     return { ok: true, command: { type: 'MEDITATE_FP', mode: 'condense' } };
   }
-  if (verb === 'yanxi' || verb === '研习') {
-    if (!arg) return { ok: false, error: '请指明要研习的武学名称，例如：研习 清风剑法。' };
+  if (verb === 'yanxi' || verb === '研习' || verb === '速练') {
+    if (!arg) return { ok: false, error: '请指明要速练的武功名称，例如：速练 清风剑法。' };
     const matched = reg.skills.find((sk) => sk.id === arg || sk.name === arg);
-    if (!matched) return { ok: false, error: `未找到武学「${arg}」。` };
+    if (!matched) return { ok: false, error: `未找到武功「${arg}」。` };
     return { ok: true, command: { type: 'STUDY_POT_SKILL', skillId: matched.id } };
+  }
+  if (verb === 'autoequip' || verb === '自动配招' || (verb === '配招' && !arg)) {
+    return { ok: true, command: { type: 'AUTO_EQUIP_BEST' } };
+  }
+  if (verb === 'auto' || verb === '自动') {
+    return { ok: true, command: { type: 'COMBAT_AUTO_TURN' } };
+  }
+  if (verb === 'buy' || verb === '买' || verb === '购买') {
+    const tokens = parts.slice(1);
+    if (tokens.length === 0) {
+      return { ok: false, error: '用法：买 <物品名> [数量] 或 买 <商人名> <物品名> [数量]。' };
+    }
+    const node = reg.getNode(state.currentNodeId);
+    const merchants = node
+      ? getVisibleNodeNpcs(state, node, reg).filter(
+          (n) =>
+            !isNpcKilled(state, n.id) &&
+            (n.shop?.mode === 'buy' || n.shop?.mode === 'both'),
+        )
+      : [];
+    if (merchants.length === 0) {
+      return { ok: false, error: '此处并无商铺可购买物品。' };
+    }
+    let count = 1;
+    const work = [...tokens];
+    const lastTok = work[work.length - 1];
+    if (work.length >= 2 && lastTok !== undefined && /^\d+$/.test(lastTok)) {
+      count = Math.max(1, Number(work.pop()));
+    }
+    let npc = merchants.find((m) => m.name === work[0] || m.id === work[0]);
+    let itemToken: string;
+    if (npc && work.length >= 2) {
+      itemToken = work.slice(1).join(' ');
+    } else {
+      npc = undefined;
+      itemToken = work.join(' ');
+    }
+    const candidates = npc ? [npc] : merchants;
+    for (const merchant of candidates) {
+      const stockEntry = merchant.shop?.stock?.find((s) => {
+        const def = reg.getItem(s.item_id);
+        return s.item_id === itemToken || def?.name === itemToken;
+      });
+      if (stockEntry) {
+        return {
+          ok: true,
+          command: { type: 'BUY_ITEM', npcId: merchant.id, itemId: stockEntry.item_id, count },
+        };
+      }
+    }
+    return { ok: false, error: `此处货架未找到「${itemToken}」。` };
+  }
+  if (verb === 'sell' || verb === 'pawn' || verb === '卖' || verb === '当' || verb === '典当') {
+    const tokens = parts.slice(1);
+    if (tokens.length === 0) {
+      return { ok: false, error: '用法：卖 <物品名> [数量] 或 卖 <掌柜名> <物品名> [数量]。' };
+    }
+    const node = reg.getNode(state.currentNodeId);
+    const pawners = node
+      ? getVisibleNodeNpcs(state, node, reg).filter(
+          (n) =>
+            !isNpcKilled(state, n.id) &&
+            (n.shop?.mode === 'pawn' || n.shop?.mode === 'both'),
+        )
+      : [];
+    if (pawners.length === 0) {
+      return { ok: false, error: '此处并无当铺可典当物品。' };
+    }
+    let count = 1;
+    const work = [...tokens];
+    const lastTok = work[work.length - 1];
+    if (work.length >= 2 && lastTok !== undefined && /^\d+$/.test(lastTok)) {
+      count = Math.max(1, Number(work.pop()));
+    }
+    let npc = pawners.find((m) => m.name === work[0] || m.id === work[0]);
+    let itemToken: string;
+    if (npc && work.length >= 2) {
+      itemToken = work.slice(1).join(' ');
+    } else {
+      npc = pawners[0];
+      itemToken = work.join(' ');
+    }
+    if (!npc) {
+      return { ok: false, error: '此处并无当铺可典当物品。' };
+    }
+    const invEntry = state.inventory.find((entry) => {
+      const def = reg.getItem(entry.itemId);
+      return entry.itemId === itemToken || def?.name === itemToken;
+    });
+    if (!invEntry) {
+      return { ok: false, error: `背包中未找到「${itemToken}」。` };
+    }
+    return {
+      ok: true,
+      command: { type: 'SELL_ITEM', npcId: npc.id, itemId: invEntry.itemId, count },
+    };
   }
   if (verb === 'liaoshang' || verb === '疗伤') {
     return { ok: true, command: { type: 'HEAL_INJURY' } };
@@ -184,6 +281,6 @@ export function parseTextCommand(
 
   return {
     ok: false,
-    error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、舆图、调息、吸气、打坐、凝气、疗伤、研习、交谈、切磋。`,
+    error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、地图、恢复、吸气、打坐、疗伤、交谈、切磋、买、卖、配招、自动。`,
   };
 }

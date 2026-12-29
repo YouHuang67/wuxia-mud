@@ -40,17 +40,17 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
     store.getState().settleIdleNow();
 
     const st = store.getState().committedState!;
-    // At r=0, int=20, fast pace (1.0x), potPerHour=29 -> 48h = 1,392 pot; goldPerHour=20 -> 48h = 960 gold!
-    expect(st.player.potential - initPot).toBe(29 * 48);
-    expect(st.player.gold - initGold).toBe(20 * 48);
-    expect(st.player.age).toBe(initAge); // Age strictly frozen!
+    // v0.2.0 decoupled curve at r=0, int=20, fast (1.0x): potPerHour=369 -> 48h=17,712 pot; goldPerHour=24 -> 48h=1,152 gold!
+    expect(st.player.potential - initPot).toBe(369 * 48);
+    expect(st.player.gold - initGold).toBe(24 * 48);
+    expect(st.player.age).toBe(initAge); // anping-demo keeps offline_advances_age: false!
 
     const summaryText = store
       .getState()
       .blocks.map((b) => b.spans.map((s) => s.text).join(''))
       .join('\n');
-    expect(summaryText).toContain('周天运转（2日）');
-    expect(summaryText).toContain('不增年岁');
+    expect(summaryText).toContain('挂机收益（2日）');
+    expect(summaryText).toContain('离线不限时');
     expect(summaryText).not.toContain('封顶');
 
     store.getState().disposeTimers();
@@ -133,7 +133,7 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
       mode: 'duel',
     });
     expect(store.getState().committedState!.activeCombat).not.toBeNull();
-    expect(store.getState().getWallIdleMetaForTesting()?.combatEntryRates).toEqual([29, 37, 20]);
+    expect(store.getState().getWallIdleMetaForTesting()?.combatEntryRates).toEqual([369, 123, 24]);
 
     // Advance 1 hour mid-combat & switch to 归元吐纳功 mid-battle (exploit attempt!)
     nowSpy.mockReturnValue(t0 + 3600 * 1000);
@@ -156,9 +156,9 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
     }
     expect(store.getState().committedState!.activeCombat).toBeNull();
 
-    // Deferred post-combat payout MUST be capped at combatEntryRates (29, NOT 33!) and MUST NOT auto-heal outer HP!
+    // Deferred post-combat payout MUST be capped at combatEntryRates (369, NOT boosted rate!) and MUST NOT auto-heal outer HP!
     const afterFlee = store.getState().committedState!;
-    expect(afterFlee.player.potential - potInCombatBefore).toBe(29);
+    expect(afterFlee.player.potential - potInCombatBefore).toBe(369);
     expect(afterFlee.player.hp).toBeLessThanOrEqual(60);
     expect(store.getState().getWallIdleMetaForTesting()?.combatEntryRates).toBeUndefined();
 
@@ -190,7 +190,7 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
     const seqBefore = stateRefBefore.eventSeq;
     const vTimeBefore = stateRefBefore.virtualTimeSec;
 
-    // 1 second micro-tick at 29/37/20 per hour -> delta is [0,0,0] -> MUST NOT clone, bump eventSeq, or write IDB!
+    // 1 second micro-tick at 369/123/24 per hour -> delta is [0,0,0] -> #399 Redline 2 keeps lastTickWallMs & carry intact (0 step/clone/IDB)!
     nowSpy.mockReturnValue(t0 + 1000);
     store.getState().settleIdleNow();
 
@@ -198,17 +198,17 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
     expect(store.getState().committedState!.eventSeq).toBe(seqBefore);
     expect(store.getState().committedState!.virtualTimeSec).toBe(vTimeBefore);
     expect(saveSpy).not.toHaveBeenCalled();
-    expect(store.getState().getWallIdleMetaForTesting()?.carry).toEqual([29, 37, 20]);
+    expect(store.getState().getWallIdleMetaForTesting()?.carry).toEqual([0, 0, 0]);
 
-    // Step 1 second at a time for 3599 more seconds (total 3600s = 1h) -> exact 0 drift: +29/+37/+20!
+    // Step 1 second at a time for 3599 more seconds (total 3600s = 1h) -> exact 0 drift: +369/+123/+24!
     for (let s = 2; s <= 3600; s += 1) {
       nowSpy.mockReturnValue(t0 + s * 1000);
       store.getState().settleIdleNow();
     }
     const after1h = store.getState().committedState!;
-    expect(after1h.player.potential - initPot).toBe(29);
-    expect(after1h.player.exp - initExp).toBe(37);
-    expect(after1h.player.gold - initGold).toBe(20);
+    expect(after1h.player.potential - initPot).toBe(369);
+    expect(after1h.player.exp - initExp).toBe(123);
+    expect(after1h.player.gold - initGold).toBe(24);
     expect(store.getState().getWallIdleMetaForTesting()?.carry).toEqual([0, 0, 0]);
 
     store.getState().disposeTimers();
@@ -271,7 +271,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
         slotSummaries={[
           {
             slotId: 'auto',
-            slotLabel: '自动卷宗',
+            slotLabel: '自动存档',
             status: 'ok',
             recoveredFromBackup: false,
             savedAt: '2026-12-29T00:00:00.000Z',
@@ -281,7 +281,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
           },
           {
             slotId: 'slot_1',
-            slotLabel: '卷宗其一',
+            slotLabel: '手动档1',
             status: 'ok',
             recoveredFromBackup: false,
             savedAt: '2026-12-29T00:00:00.000Z',
@@ -299,16 +299,16 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     );
 
     const view = screen.getByTestId('character-create-view');
-    expect(view.textContent).toContain('外攻·招架');
+    expect(view.textContent).toContain('伤害·格挡');
     expect(view.textContent).not.toContain('外攻·负重');
     expect(view.textContent).not.toContain('命数');
-    expect(view.textContent).toContain('【自动卷宗】');
-    expect(view.textContent).toContain('卷宗其一（定格）');
+    expect(view.textContent).toContain('【自动存档】');
+    expect(view.textContent).toContain('手动档1（手动）');
     expect(view.textContent).not.toContain('万兽山庄');
     expect(view.textContent).not.toContain('天师道');
 
-    // Preset 颖悟 sets {16, 18, 25, 21}
-    fireEvent.click(screen.getByText('颖悟'));
+    // Preset 高悟 sets {16, 18, 25, 21}
+    fireEvent.click(screen.getByText('高悟'));
     expect(screen.getByTestId('stat-val-str')).toHaveTextContent('16');
     expect(screen.getByTestId('stat-val-agi')).toHaveTextContent('18');
     expect(screen.getByTestId('stat-val-int')).toHaveTextContent('25');
@@ -365,34 +365,34 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     expect(charSheet.textContent).not.toContain('法力');
     expect(charSheet.textContent).toContain('经验 5000 · 潜能 50 · 银两 0 两');
     expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('归元吐纳功');
-    expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('不限时长');
+    expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('离线不限时');
 
-    // 3) 更多 -> 江湖指南 (help sub-tab): 5 cards, 0 graphics, back-to-more works, 4 bottom tabs still 4
+    // 3) 更多 -> 新手帮助 (help sub-tab): 5 plain-language cards, 0 graphics, back-to-more works, 4 bottom tabs still 4
     fireEvent.click(screen.getByTestId('tab-more'));
     fireEvent.click(await screen.findByTestId('more-open-help'));
     const helpSheet = await screen.findByTestId('overlay-sheet-help');
-    expect(helpSheet.textContent).toContain('五项资粮与内伤');
-    expect(helpSheet.textContent).toContain('持续周天（不限时长 · 不增岁）');
-    expect(helpSheet.textContent).toContain('切磋试招 vs 生死决斗');
+    expect(helpSheet.textContent).toContain('怎么玩（极简上手）');
+    expect(helpSheet.textContent).toContain('打坐修内、免费自练与自动配招');
+    expect(helpSheet.textContent).toContain('切磋、决斗、自动战斗与境界迷雾');
     expect(screen.getByTestId('back-to-more-btn')).toBeInTheDocument();
     expect(container.querySelectorAll('svg, canvas, img')).toHaveLength(0);
 
-    // 4) Skills sheet: 0 静修与闭关, 0 magic slot, 归元吐纳功 shows 须向师长请教, 清风剑法 shows 演武练功 (0 pot!)
+    // 4) Skills sheet: 0 静修与闭关, 0 magic slot, 归元吐纳功 shows 需找师父学, 清风剑法 shows 免费自练 (0 pot!)
     fireEvent.click(screen.getByTestId('tab-skills'));
     const skillsSheet = await screen.findByTestId('overlay-sheet-skills');
     expect(skillsSheet.textContent).not.toContain('静修与闭关');
     expect(screen.queryByTestId('skill-slot-row-magic')).not.toBeInTheDocument();
     expect(screen.queryByTestId('practice-skill-skill_guiyuan_force')).not.toBeInTheDocument();
-    expect(skillsSheet.textContent).toContain('须向师长请教');
+    expect(skillsSheet.textContent).toContain('需找师父学');
 
     const practiceBtn = screen.getByTestId('practice-skill-skill_qingfeng_sword');
-    expect(practiceBtn).toHaveTextContent('演武练功');
+    expect(practiceBtn).toHaveTextContent('免费自练');
     const potBeforePractice = store.getState().committedState!.player.potential;
     fireEvent.click(practiceBtn);
     expect(store.getState().committedState!.player.potential).toBe(potBeforePractice); // Strictly 0 pot!
     expect(store.getState().committedState!.player.skills['skill_qingfeng_sword']!.level).toBeGreaterThan(10);
 
-    // Injure player -> 清风剑法 switches to 潜能研习 (STUDY_POT_SKILL) so player is never hard-blocked
+    // Injure player -> 清风剑法 switches to 潜能速练 (STUDY_POT_SKILL) so player is never hard-blocked
     const inj = cloneState(store.getState().committedState!);
     inj.player.skills['skill_qingfeng_sword'] = { level: 10, progress: 0 };
     inj.player.maxhp = Math.max(10, inj.player.fullHp - 20);
@@ -402,7 +402,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     });
     fireEvent.click(screen.getByTestId('tab-skills'));
     const studyBtn = await screen.findByTestId('study-pot-skill-skill_qingfeng_sword');
-    expect(studyBtn).toHaveTextContent('潜能研习');
+    expect(studyBtn).toHaveTextContent('潜能速练');
     fireEvent.click(studyBtn);
     expect(store.getState().committedState!.player.skills['skill_qingfeng_sword']!.level).toBeGreaterThan(10);
 
@@ -468,7 +468,8 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     unmountEb();
     errSpy.mockRestore();
 
-    // 3) W2-E1-02 + W2-D1-01: skills-batch-cycle & potential remain visible beside 所习武学 even when activeSlotRows === 0
+    // 3) W2-E1-02 / #394 / #399: when activeSlotRows === 0, skills-auto-equip-btn & potential stay visible;
+    //    skills-batch-cycle appears with '单次' prefix ONLY when a skill is actionable (basic_sword > skill_qingfeng_sword)
     const reg = loadAnpingDemoRegistry();
     const adapter = new WebPlatformAdapter(`test_v012_w2e102_${Date.now()}`);
     const store = createGameStore(adapter, reg);
@@ -480,7 +481,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
       seed: 20261228,
     });
     const st = cloneState(store.getState().committedState!);
-    // Only a sect skill unequipped (0 basic skills -> activeSlotRows.length === 0!)
+    // Only a sect skill unequipped (0 basic skills -> activeSlotRows.length === 0, not actionable yet!)
     st.player.skills['skill_qingfeng_sword'] = { level: 3, progress: 0 };
     st.player.equippedSkills.weapon = null;
     st.player.equippedSkills.parry = null;
@@ -497,8 +498,9 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     fireEvent.click(screen.getByTestId('tab-skills'));
     const skillsSheet = await screen.findByTestId('overlay-sheet-skills');
     expect(screen.queryByTestId('equipped-skill-slots')).not.toBeInTheDocument();
-    expect(screen.getByTestId('skills-batch-cycle')).toBeInTheDocument();
-    expect(skillsSheet.textContent).toContain('所习武学（1）· 潜能 77');
+    expect(screen.getByTestId('skills-auto-equip-btn')).toHaveTextContent('自动配招');
+    expect(screen.queryByTestId('skills-batch-cycle')).not.toBeInTheDocument();
+    expect(skillsSheet.textContent).toContain('已学武功（1）· 潜能 77');
 
     store.getState().disposeTimers();
     await adapter.close();

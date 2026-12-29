@@ -99,6 +99,8 @@ export function readStatValue(state: GameState, key: StatKey, reg: ContentRegist
       return d.hit;
     case 'eva':
       return d.eva;
+    case 'realm_index':
+      return d.realmIndex;
   }
 }
 
@@ -184,6 +186,21 @@ export function evaluateCondition(
       const expected = cond.value ?? true;
       return isNpcKilled(state, cond.npc_id) === expected;
     }
+    case 'has_rumor': {
+      const entry = state.rumors.find((r) => r.id === cond.rumor_id);
+      if (!entry) return false;
+      if (cond.status === undefined) return true;
+      return (entry.status ?? 'active') === cond.status;
+    }
+    case 'npc_defeated': {
+      const ov = state.npcOverrides[cond.npc_id];
+      const count = Math.max(ov?.defeatedCount ?? 0, ov?.killed ? 1 : 0);
+      return count >= (cond.min_count ?? 1);
+    }
+    case 'cooldown_ready': {
+      const until = state.cooldowns?.[cond.key] ?? 0;
+      return state.virtualTimeSec >= until;
+    }
   }
 }
 
@@ -204,22 +221,23 @@ const STAT_LABELS: Record<StatKey, string> = {
   exp: '江湖经验',
   pot: '潜能',
   gold: '银两',
-  morals: '侠义道德',
-  age: '年岁',
-  str: '后天臂力',
-  agi: '后天敏捷',
-  int: '后天悟性',
-  bon: '后天根骨',
-  base_str: '先天臂力',
-  base_agi: '先天敏捷',
-  base_int: '先天悟性',
-  base_bon: '先天根骨',
+  morals: '道德',
+  age: '年龄',
+  str: '臂力',
+  agi: '敏捷',
+  int: '悟性',
+  bon: '根骨',
+  base_str: '初始臂力',
+  base_agi: '初始敏捷',
+  base_int: '初始悟性',
+  base_bon: '初始根骨',
   face: '容貌',
   luck: '福缘',
   atk: '攻击力',
   pdef: '防御力',
   hit: '命中',
   eva: '闪避',
+  realm_index: '武学境界',
 };
 
 const OP_LABELS: Record<ComparisonOp, string> = {
@@ -297,7 +315,26 @@ export function explainConditions(
     }
     case 'npc_killed': {
       const npcName = reg.getNpc(cond.npc_id)?.name ?? cond.npc_id;
-      return [{ met, label: cond.value === false ? `${npcName}仍在世` : `已斩杀${npcName}` }];
+      return [{ met, label: cond.value === false ? `${npcName}仍在世` : `已击杀${npcName}` }];
+    }
+    case 'has_rumor':
+      return [
+        {
+          met,
+          label: cond.status === 'resolved' ? '需先完成对应江湖传闻' : '需先打听到相关江湖传闻',
+        },
+      ];
+    case 'npc_defeated': {
+      const npcName = reg.getNpc(cond.npc_id)?.name ?? cond.npc_id;
+      const need = cond.min_count ?? 1;
+      const ov = state.npcOverrides[cond.npc_id];
+      const cur = Math.max(ov?.defeatedCount ?? 0, ov?.killed ? 1 : 0);
+      return [{ met, label: `需击败【${npcName}】至少 ${need} 次（当前 ${cur} 次）` }];
+    }
+    case 'cooldown_ready': {
+      const until = state.cooldowns?.[cond.key] ?? 0;
+      const remain = Math.max(0, until - state.virtualTimeSec);
+      return [{ met, label: remain > 0 ? `冷却中，还需等待 ${remain} 秒` : '冷却已就绪' }];
     }
   }
 }

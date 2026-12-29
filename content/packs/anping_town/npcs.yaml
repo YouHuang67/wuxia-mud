@@ -1,0 +1,812 @@
+npcs:
+  - id: npc_anping_wang_apo
+    name: 王阿婆
+    title: 邻院慈媪
+    gender: female
+    role_tag: villager
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -12
+    look_desc: 头发花白、衣衫洗得发白却一尘不染的慈祥老妇，正拎着竹扫帚在院口忙碌，见人便笑眯眯打招呼。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_wang_apo
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 62
+      str: 10
+      agi: 10
+      int: 14
+      bon: 12
+      hp: 60
+      maxhp: 60
+      full_hp: 60
+      fp: 0
+      maxfp: 0
+      fp_plus: 0
+      exp: 10
+      atk: 2
+      pdef: 1
+      hit: 1
+      eva: 1
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 2
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: null
+        force: null
+        parry: null
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_mingxin
+    name: 明心禅师
+    title: 云游苦行僧
+    gender: male
+    role_tag: quest
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -25
+    look_desc: 身披补丁灰布僧衣的中年僧人，手持紫檀念珠端立老井旁，双目澄明如镜，周身气息含而不露。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_mingxin
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 48
+      str: 32
+      agi: 30
+      int: 34
+      bon: 36
+      hp: 1400
+      maxhp: 1400
+      full_hp: 1400
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 35
+      exp: 90000
+      atk: 24
+      pdef: 24
+      hit: 20
+      eva: 20
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 80
+        basic_dodge: 80
+        basic_parry: 80
+        basic_force: 80
+        skill_wuguan_changquan: 75
+        skill_wuguan_yanhui_step: 75
+        skill_guiyuan_force: 75
+      equipped_skills:
+        unarmed: skill_wuguan_changquan
+        weapon: null
+        dodge: skill_wuguan_yanhui_step
+        force: skill_guiyuan_force
+        parry: skill_wuguan_changquan
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_wu_instructor
+    name: 周教头
+    title: 安平武馆总教习
+    gender: male
+    role_tag: teacher
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -10
+    look_desc: 年约四旬，身穿深青劲装短打，虎口满是常年握剑磨出的厚茧，眉目沉稳仁厚，专司指点镇上后生习武筑基。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_wu_instructor
+    teachable_skills:
+      - { skill_id: basic_force,              max_level: 60 }
+      - { skill_id: basic_unarmed,            max_level: 60 }
+      - { skill_id: basic_sword,              max_level: 60 }
+      - { skill_id: basic_blade,              max_level: 60 }
+      - { skill_id: basic_staff,              max_level: 60 }
+      - { skill_id: basic_whip,               max_level: 60 }
+      - { skill_id: basic_dodge,              max_level: 60 }
+      - { skill_id: basic_parry,              max_level: 60 }
+      - { skill_id: skill_guiyuan_force,      max_level: 60 }
+      - { skill_id: skill_qingfeng_sword,     max_level: 60 }
+      - { skill_id: skill_wuguan_changquan,   max_level: 60 }
+      - { skill_id: skill_wuguan_yanhui_step, max_level: 60 }
+    drops: []
+    combat_stats:
+      age: 42
+      str: 30
+      agi: 28
+      int: 26
+      bon: 30
+      hp: 680
+      maxhp: 680
+      full_hp: 680
+      fp: 540
+      maxfp: 540
+      fp_plus: 20
+      exp: 28000
+      atk: 20
+      pdef: 16
+      hit: 14
+      eva: 12
+      equipped_weapon_id: item_long_sword
+      skill_levels:
+        basic_force: 60
+        basic_unarmed: 60
+        basic_sword: 60
+        basic_blade: 60
+        basic_staff: 60
+        basic_whip: 60
+        basic_dodge: 60
+        basic_parry: 60
+        skill_guiyuan_force: 40
+        skill_qingfeng_sword: 40
+        skill_wuguan_changquan: 40
+        skill_wuguan_yanhui_step: 40
+      equipped_skills:
+        unarmed: skill_wuguan_changquan
+        weapon: skill_qingfeng_sword
+        dodge: skill_wuguan_yanhui_step
+        force: skill_guiyuan_force
+        parry: skill_qingfeng_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_tie_laohan
+    name: 铁老汉
+    title: 百炼铁铺掌柜
+    gender: male
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -6
+    look_desc: 袒着古铜色臂膀的健硕老匠人，满脸烟灰与络腮胡，抡起铁锤时筋骨贲张，手艺在安平镇首屈一指。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_tie_laohan
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_long_sword }
+        - { item_id: item_iron_blade }
+        - { item_id: item_oak_staff }
+        - { item_id: item_leather_whip }
+        - { item_id: item_iron_bracer }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 54
+      str: 24
+      agi: 14
+      int: 16
+      bon: 22
+      hp: 150
+      maxhp: 150
+      full_hp: 150
+      fp: 0
+      maxfp: 0
+      fp_plus: 0
+      exp: 350
+      atk: 10
+      pdef: 6
+      hit: 4
+      eva: 2
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 16
+        basic_dodge: 10
+        basic_parry: 14
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: basic_parry
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_bai_yaoshi
+    name: 白药师
+    title: 回春药铺坐堂
+    gender: male
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -10
+    look_desc: 穿一袭素白布袍的清瘦老者，胡须整洁，指节带着淡淡药渍，配药行医一丝不苟，极看重医德。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_bai_yaoshi
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_jinchuang_yao }
+        - { item_id: item_ningqi_powder }
+        - { item_id: item_xuming_dan }
+        - { item_id: item_clear_water }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 56
+      str: 12
+      agi: 14
+      int: 24
+      bon: 18
+      hp: 110
+      maxhp: 110
+      full_hp: 110
+      fp: 40
+      maxfp: 40
+      fp_plus: 0
+      exp: 160
+      atk: 4
+      pdef: 4
+      hit: 3
+      eva: 4
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 8
+        basic_dodge: 10
+        basic_parry: 8
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: basic_parry
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_zhang_tailor
+    name: 张裁缝
+    title: 锦绣成衣掌柜
+    gender: male
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -6
+    look_desc: 颈间搭着一根布软尺的老裁缝，正眯着眼费力穿针引线，案头叠放着各式布衫、布鞋与夹棉护甲。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_zhang_tailor
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_linen_gown }
+        - { item_id: item_cotton_vest }
+        - { item_id: item_cloth_shoes }
+        - { item_id: item_leather_belt }
+        - { item_id: item_travel_cloak }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 58
+      str: 11
+      agi: 13
+      int: 18
+      bon: 13
+      hp: 80
+      maxhp: 80
+      full_hp: 80
+      fp: 0
+      maxfp: 0
+      fp_plus: 0
+      exp: 40
+      atk: 3
+      pdef: 3
+      hit: 2
+      eva: 2
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 4
+        basic_dodge: 4
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: null
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_sun_butcher
+    name: 孙二屠夫
+    title: 集市肉铺老板
+    gender: male
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -4
+    look_desc: 腰系油亮皮围裙的豪爽壮汉，案板剁得咚咚作响，一身蛮力惊人，闲暇时总爱找武馆后生比划两招。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_sun_butcher
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_fresh_pork }
+        - { item_id: item_spiced_beef }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 35
+      str: 24
+      agi: 16
+      int: 14
+      bon: 22
+      hp: 160
+      maxhp: 160
+      full_hp: 160
+      fp: 0
+      maxfp: 0
+      fp_plus: 0
+      exp: 420
+      atk: 10
+      pdef: 6
+      hit: 4
+      eva: 3
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 18
+        basic_dodge: 14
+        basic_parry: 16
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: basic_parry
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_pawn_boss
+    name: 钱掌柜
+    title: 聚宝当铺掌柜
+    gender: male
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -4
+    look_desc: 戴瓜皮小帽、拨弄黄铜算盘的精明掌柜，见货眼神贼亮，凡是闲置物品皆按七折痛快现结。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_pawn_boss
+    shop:
+      mode: pawn
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 46
+      str: 12
+      agi: 14
+      int: 22
+      bon: 14
+      hp: 90
+      maxhp: 90
+      full_hp: 90
+      fp: 0
+      maxfp: 0
+      fp_plus: 0
+      exp: 60
+      atk: 3
+      pdef: 3
+      hit: 2
+      eva: 3
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 4
+        basic_dodge: 6
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: null
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_liu_sanniang
+    name: 柳三娘
+    title: 悦来客栈掌柜
+    gender: female
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -6
+    look_desc: 利落盘着青丝、腰系细布围裙的干练掌柜，一手端茶盘一手拨算盘，南北商旅的新鲜风声都瞒不过她。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_liu_sanniang
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_steamed_bun }
+        - { item_id: item_clear_water }
+        - { item_id: item_osmanthus_cake }
+        - { item_id: item_yuntai_tea }
+        - { item_id: item_tanghulu }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 34
+      str: 15
+      agi: 18
+      int: 22
+      bon: 16
+      hp: 130
+      maxhp: 130
+      full_hp: 130
+      fp: 30
+      maxfp: 30
+      fp_plus: 0
+      exp: 260
+      atk: 6
+      pdef: 5
+      hit: 5
+      eva: 6
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 14
+        basic_dodge: 16
+        basic_parry: 14
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: basic_parry
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_mysterious_guest
+    name: 黑衣神秘客
+    title: 斗笠游侠
+    gender: male
+    role_tag: quest
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: 0
+    look_desc: 独坐客栈角落的玄衣旅人，竹笠压得很低，桌畔横放一柄缠满黑布的长剑，举杯独饮时气势如渊。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_mysterious_guest
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 38
+      str: 36
+      agi: 38
+      int: 34
+      bon: 36
+      hp: 1800
+      maxhp: 1800
+      full_hp: 1800
+      fp: 1400
+      maxfp: 1400
+      fp_plus: 45
+      exp: 120000
+      atk: 32
+      pdef: 28
+      hit: 26
+      eva: 26
+      equipped_weapon_id: item_qiushui_sword
+      skill_levels:
+        basic_sword: 90
+        basic_dodge: 90
+        basic_parry: 90
+        basic_force: 90
+        skill_qingfeng_sword: 85
+        skill_wuguan_yanhui_step: 85
+        skill_guiyuan_force: 85
+      equipped_skills:
+        unarmed: null
+        weapon: skill_qingfeng_sword
+        dodge: skill_wuguan_yanhui_step
+        force: skill_guiyuan_force
+        parry: skill_qingfeng_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_gu_xiansheng
+    name: 顾先生
+    title: 安平书院先生
+    gender: male
+    role_tag: teacher
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -10
+    look_desc: 身着洗旧青衫的儒雅老先生，手持戒尺轻点案卷，讲起经义字句条理分明，颇爱甜口零嘴。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_gu_xiansheng
+    teachable_skills:
+      - { skill_id: skill_literacy, max_level: 60 }
+    drops: []
+    combat_stats:
+      age: 52
+      str: 10
+      agi: 12
+      int: 28
+      bon: 14
+      hp: 85
+      maxhp: 85
+      full_hp: 85
+      fp: 0
+      maxfp: 0
+      fp_plus: 0
+      exp: 50
+      atk: 2
+      pdef: 2
+      hit: 2
+      eva: 2
+      equipped_weapon_id: null
+      skill_levels:
+        skill_literacy: 80
+        basic_unarmed: 4
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: null
+        force: null
+        parry: null
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_chen_butou
+    name: 陈捕头
+    title: 安平县衙总捕头
+    gender: male
+    role_tag: quest
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -12
+    look_desc: 身材魁梧、腰佩铁尺的县衙总捕头，面色刚毅，专司镇境治安与缉拿北郊作乱匪徒。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_chen_butou
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 39
+      str: 28
+      agi: 26
+      int: 24
+      bon: 28
+      hp: 520
+      maxhp: 520
+      full_hp: 520
+      fp: 360
+      maxfp: 360
+      fp_plus: 16
+      exp: 15000
+      atk: 18
+      pdef: 15
+      hit: 12
+      eva: 10
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 50
+        basic_dodge: 50
+        basic_parry: 50
+        basic_force: 50
+        skill_wuguan_changquan: 30
+        skill_wuguan_yanhui_step: 30
+        skill_guiyuan_force: 30
+      equipped_skills:
+        unarmed: skill_wuguan_changquan
+        weapon: null
+        dodge: skill_wuguan_yanhui_step
+        force: skill_guiyuan_force
+        parry: skill_wuguan_changquan
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_anping_old_angler
+    name: 钓叟老沈
+    title: 芦苇塘闲翁
+    gender: male
+    role_tag: quest
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -6
+    look_desc: 头戴斗笠、脚穿草鞋的瘦削老翁，守着鱼篓坐在清塘石墩上垂钓，偶尔望向芦苇深处轻叹。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_old_angler
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 64
+      str: 22
+      agi: 24
+      int: 24
+      bon: 24
+      hp: 360
+      maxhp: 360
+      full_hp: 360
+      fp: 220
+      maxfp: 220
+      fp_plus: 10
+      exp: 8000
+      atk: 14
+      pdef: 10
+      hit: 10
+      eva: 12
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 40
+        basic_dodge: 40
+        basic_parry: 40
+        basic_force: 40
+        skill_wuguan_changquan: 20
+        skill_wuguan_yanhui_step: 20
+        skill_guiyuan_force: 20
+      equipped_skills:
+        unarmed: skill_wuguan_changquan
+        weapon: null
+        dodge: skill_wuguan_yanhui_step
+        force: skill_guiyuan_force
+        parry: skill_wuguan_changquan
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_evil_ruffian
+    name: 疤面恶徒
+    title: 黑风口拦路匪
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 4
+    look_desc: 左颊横着一道暗红刀疤，粗布衣襟敞开，目光凶戾地在林道口打转，专门劫掠落单的行脚商旅。
+    killable: true
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_evil_ruffian
+    teachable_skills: []
+    drops:
+      - { item_id: item_steamed_bun, chance: 0.7, min: 1, max: 1 }
+      - { item_id: item_jinchuang_yao, chance: 0.35, min: 1, max: 1 }
+    combat_stats:
+      age: 29
+      str: 16
+      agi: 14
+      int: 12
+      bon: 15
+      hp: 90
+      maxhp: 90
+      full_hp: 90
+      fp: 0
+      maxfp: 0
+      fp_plus: 0
+      exp: 120
+      atk: 6
+      pdef: 3
+      hit: 2
+      eva: 2
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 6
+        basic_dodge: 4
+        basic_parry: 4
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: basic_parry
+        magic: null
+      gold_drop: 45
+      exp_reward: 65
+      pot_reward: 35
+
+  - id: npc_anping_heifeng_bandit
+    name: 黑风悍匪
+    title: 黑风岭悍盗
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 8
+    look_desc: 满脸横肉、肩扛宽背钢刀的黑风岭悍盗，步履沉稳狠辣，绝非寻常毛贼可比，专在北郊深处伏击过客。
+    killable: true
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_anping_heifeng_bandit
+    teachable_skills: []
+    drops:
+      - { item_id: item_jinchuang_yao, chance: 0.8, min: 1, max: 1 }
+      - { item_id: item_spiced_beef, chance: 0.4, min: 1, max: 1 }
+    combat_stats:
+      age: 34
+      str: 24
+      agi: 22
+      int: 18
+      bon: 24
+      hp: 320
+      maxhp: 320
+      full_hp: 320
+      fp: 180
+      maxfp: 180
+      fp_plus: 10
+      exp: 6000
+      atk: 16
+      pdef: 12
+      hit: 8
+      eva: 6
+      equipped_weapon_id: item_iron_blade
+      skill_levels:
+        basic_blade: 60
+        basic_unarmed: 40
+        basic_dodge: 60
+        basic_parry: 60
+        basic_force: 40
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: basic_blade
+        dodge: basic_dodge
+        force: basic_force
+        parry: basic_parry
+        magic: null
+      gold_drop: 180
+      exp_reward: 420
+      pot_reward: 200

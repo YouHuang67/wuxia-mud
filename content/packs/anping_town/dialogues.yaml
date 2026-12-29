@@ -1,0 +1,889 @@
+dialogues:
+  - id: dlg_anping_wang_apo
+    speaker: npc_anping_wang_apo
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "王阿婆停下扫帚笑眯眯打量你：「出门闯荡别着急，先打好底子最要紧。」" }
+          - { text: "「往东经西街就是安平武馆，周教头热心肠；要挣点零花和潜能，也可以帮阿婆干点杂活。」" }
+        choices:
+          - id: chore_sweep
+            label: 帮阿婆清扫院落（日常义工）
+            enable_condition: { type: cooldown_ready, key: cd_anping_chores }
+            next_node: chore_done
+            effects:
+              - { type: advance_time, duration_sec: 90 }
+              - { type: mark_cooldown, key: cd_anping_chores, duration_sec: 120 }
+              - type: random_branch
+                branches:
+                  - weight: 65
+                    effects:
+                      - { type: add_stat, key: gold, delta: 16 }
+                      - { type: add_stat, key: pot, delta: 18 }
+                      - { type: add_stat, key: exp, delta: 18 }
+                      - { type: narrative, text: "你将青砖院落扫得干干净净，王阿婆塞给你 16 两工钱，干活时步法也更利索了些。" }
+                  - weight: 35
+                    effects:
+                      - { type: add_stat, key: gold, delta: 24 }
+                      - { type: add_stat, key: pot, delta: 25 }
+                      - { type: add_stat, key: exp, delta: 24 }
+                      - { type: add_stat, key: morals, delta: 1 }
+                      - { type: narrative, text: "你顺手把墙角积叶也清得一干二净，王阿婆夸你手脚勤快，多塞了些碎银。" }
+
+          - id: chore_water
+            label: 帮阿婆挑水蓄缸（日常义工）
+            enable_condition: { type: cooldown_ready, key: cd_anping_chores }
+            next_node: chore_done
+            effects:
+              - { type: advance_time, duration_sec: 90 }
+              - { type: mark_cooldown, key: cd_anping_chores, duration_sec: 120 }
+              - type: random_branch
+                branches:
+                  - weight: 65
+                    effects:
+                      - { type: add_stat, key: gold, delta: 18 }
+                      - { type: add_stat, key: pot, delta: 20 }
+                      - { type: add_stat, key: exp, delta: 20 }
+                      - { type: narrative, text: "你稳稳挑来两担清冽井水倒满石缸，肩背筋骨舒展，得了 18 两工钱与不少潜能。" }
+                  - weight: 35
+                    effects:
+                      - { type: add_stat, key: gold, delta: 26 }
+                      - { type: add_stat, key: pot, delta: 26 }
+                      - { type: add_stat, key: exp, delta: 26 }
+                      - { type: narrative, text: "你一口气连挑三担井水，滴水未洒，挑水换肩间悟出几分稳步发力的门道。" }
+
+          - id: chore_chop
+            label: 帮阿婆劈柴码垛（日常义工）
+            enable_condition: { type: cooldown_ready, key: cd_anping_chores }
+            next_node: chore_done
+            effects:
+              - { type: advance_time, duration_sec: 90 }
+              - { type: mark_cooldown, key: cd_anping_chores, duration_sec: 120 }
+              - type: random_branch
+                branches:
+                  - weight: 65
+                    effects:
+                      - { type: add_stat, key: gold, delta: 20 }
+                      - { type: add_stat, key: pot, delta: 22 }
+                      - { type: add_stat, key: exp, delta: 22 }
+                      - { type: narrative, text: "你挥斧将硬柴劈得整整齐齐，手腕运劲愈发纯熟，领了 20 两工钱与潜能。" }
+                  - weight: 35
+                    effects:
+                      - { type: add_stat, key: gold, delta: 28 }
+                      - { type: add_stat, key: pot, delta: 28 }
+                      - { type: add_stat, key: exp, delta: 28 }
+                      - { type: narrative, text: "你找准木纹落斧，一斧两半干净利落，王阿婆欢喜地多给了一小把碎银。" }
+
+          - id: ask_town_guide
+            label: 打听安平镇各处去向
+            next_node: town_guide
+
+          - id: leave
+            label: 告辞出门
+            end: true
+
+      chore_done:
+        lines:
+          - { text: "王阿婆递来一条擦汗粗布巾：「好孩子，歇口气再走，常来院里坐坐。」" }
+        choices:
+          - id: back_start
+            label: 谢过阿婆
+            end: true
+
+      town_guide:
+        lines:
+          - { text: "王阿婆掰着指头数道：「东边武馆学武，再往北是铁铺；南边集市能买衣肉、当旧物。」" }
+          - { text: "「集市西边是药铺，东边是客栈；再往南有书院、县衙和南郊水塘，北郊外头却常有匪徒。」" }
+        choices:
+          - id: back_from_guide
+            label: 记下了，多谢阿婆
+            next_node: start
+
+  - id: dlg_anping_mingxin
+    speaker: npc_anping_mingxin
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "明心禅师合十微揖：「阿弥陀佛。施主步履轻健，正是初入江湖的年纪。」" }
+          - { text: "「施主眉宇间杀伐之气略重，莫忘行事留有余地。」", condition: { type: stat, key: morals, op: "<", value: 128 } }
+          - { text: "「江湖虽大，善恶二字常在一念之间。施主今日有何见教？」" }
+        choices:
+          - id: donate_merit
+            label: 布施二十两银子结缘（+2 道德）
+            enable_condition:
+              all:
+                - { type: stat, key: gold, op: ">=", value: 20 }
+                - { type: cooldown_ready, key: cd_anping_donate }
+            next_node: donated
+            effects:
+              - { type: add_stat, key: gold, delta: -20 }
+              - { type: add_stat, key: morals, delta: 2 }
+              - { type: add_stat, key: luck, delta: 1 }
+              - { type: mark_cooldown, key: cd_anping_donate, duration_sec: 240 }
+              - { type: add_rumor, rumor_id: rumor_anping_mingxin_merit, text: "西街明心禅师言，行侠仗义可积道德，日后闯荡六大门派自有回响。" }
+
+          - id: ask_morals
+            label: 请教江湖道德善恶之道
+            next_node: morals_talk
+
+          - id: spar_mingxin
+            label: 请禅师切磋指点一二（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_anping_mingxin, mode: spar }
+
+          - id: leave
+            label: 合十告辞
+            end: true
+
+      donated:
+        lines:
+          - { text: "明心禅师双手接过银两，微笑颔首：「善哉，此银老衲定悉数济助镇外孤老。」" }
+          - { text: "「你心境微明，道德略有增长，福缘也仿佛添了一丝。」" }
+        choices:
+          - id: finish_donate
+            label: 愿众生安康
+            end: true
+
+      morals_talk:
+        lines:
+          - { text: "明心禅师轻拨念珠：「除暴安良、助人解困则道德渐高；若滥杀无辜，名声便会坠入邪途。」" }
+          - { text: "「纵是面对恶徒，胜负已分后是饶命还是斩杀，皆在少侠一念之间。」" }
+        choices:
+          - id: back_start
+            label: 晚辈受教了
+            next_node: start
+
+  - id: dlg_wu_instructor
+    speaker: npc_wu_instructor
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "周教头收剑入鞘，抬袖拭去额角微汗，温言打量了你一番。" }
+          - { text: "「你气血有损，莫带伤强练武功，先吃药、调息或回客栈歇歇。」", condition: { type: stat_ratio, key: hp_to_maxhp, op: "<", value: 0.8 } }
+          - { text: "「武馆里拳脚、剑刀棍鞭、轻功招架与内功皆可学，今日所为何事？」" }
+        choices:
+          - id: claim_starter_gear
+            label: 领受武馆木牌与练手青钢剑
+            visibility_condition:
+              not: { type: flag, key: flag_got_wuguan_starter, value: true }
+            next_node: starter_granted
+            effects:
+              - { type: set_flag, key: flag_got_wuguan_starter, value: true }
+              - { type: give_item, item_id: item_long_sword, count: 1 }
+              - { type: give_item, item_id: key_wuguan_badge, count: 1 }
+              - { type: add_rumor, rumor_id: rumor_wuguan_badge, text: "持安平武馆木牌可向周教头请教归元吐纳内功心诀。" }
+
+          - id: ask_sword_essence
+            label: 请教「清风剑法」入门剑招
+            visibility_condition:
+              not: { type: flag, key: flag_qingfeng_essence_taught, value: true }
+            enable_condition:
+              type: skill
+              skill_id: basic_sword
+              op: ">="
+              value: 5
+            next_node: sword_essence_taught
+            effects:
+              - { type: set_flag, key: flag_qingfeng_essence_taught, value: true }
+              - { type: learn_skill, skill_id: skill_qingfeng_sword, level: 5 }
+              - { type: add_stat, key: exp, delta: 50 }
+              - { type: add_stat, key: pot, delta: 40 }
+
+          - id: review_sword_essence
+            label: 重温「清风剑法」配招要旨
+            visibility_condition:
+              type: flag
+              key: flag_qingfeng_essence_taught
+              value: true
+            next_node: sword_essence_taught
+
+          - id: show_badge_secret
+            label: 出示「武馆木牌」请教归元吐纳心诀
+            visibility_condition:
+              all:
+                - { type: has_key_item, item_id: key_wuguan_badge }
+                - { not: { type: flag, key: flag_guiyuan_secret_taught, value: true } }
+            next_node: secret_breathing_taught
+            effects:
+              - { type: set_flag, key: flag_guiyuan_secret_taught, value: true }
+              - { type: learn_skill, skill_id: skill_guiyuan_force, level: 5 }
+              - { type: add_stat, key: pot, delta: 30 }
+              - { type: add_rumor, rumor_id: rumor_wuguan_badge, text: "持安平武馆木牌可向周教头请教归元吐纳内功心诀。" }
+              - { type: resolve_rumor, rumor_id: rumor_wuguan_badge }
+
+          - id: request_spar
+            label: 请周教头喂招切磋（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_wu_instructor, mode: spar }
+
+          - id: leave
+            label: 抱拳告辞
+            end: true
+
+      starter_granted:
+        lines:
+          - { text: "周教头自兵器架取下一柄青钢长剑，又递来一枚刻着「习武修身」的枣木腰牌。" }
+          - { text: "「先装备长剑，再把基本剑法学到五级，或亮出木牌再来找我，自会传你入门心法与剑招。」" }
+        choices:
+          - id: back_to_start
+            label: 多谢教头赐剑
+            next_node: start
+
+      sword_essence_taught:
+        lines:
+          - { text: "周教头缓步演示三式清风剑路，将出剑角度与招架卸力拆解得明明白白。" }
+          - { text: "「记得去武学页点『自动配招』把清风剑法装进兵刃与招架槽；绝招『流云疾刺』收招会停一合，莫要贪刀。」" }
+        choices:
+          - id: finish_sword_talk
+            label: 谨记教诲
+            end: true
+
+      secret_breathing_taught:
+        lines:
+          - { text: "周教头见你出示武馆木牌，欣然颔首，轻声传授了归元吐纳功的行气口诀。" }
+          - { text: "「将它装配到内功槽后，在安全区点『休整 → 打坐修内』，就能免费把内力与气血上限拉满。」" }
+        choices:
+          - id: finish_secret_talk
+            label: 拜谢教头传功
+            end: true
+
+  - id: dlg_anping_tie_laohan
+    speaker: npc_anping_tie_laohan
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "铁老汉把烧红的铁胚浸进冷水，嗤啦一声白雾腾起，扭头大笑。" }
+          - { text: "「要挑顺手兵刃直接看货架！剑、刀、棍、鞭和熟铁护腕全有现货。」" }
+          - { text: "「就是今儿忙得脱不开身，馋死集市孙二肉铺那口鲜猪肉了。」", condition: { not: { type: flag, key: flag_anping_q2_blade, value: true } } }
+        choices:
+          - id: ask_pork_quest
+            label: 打听鲜猪肉与墙上厚背好刀
+            visibility_condition:
+              not: { type: flag, key: flag_anping_q2_blade, value: true }
+            next_node: pork_hint
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_q2_pork, text: "百炼铁铺的铁老汉嘴馋孙二肉铺的鲜猪肉，若有人顺路捎去，愿以精钢厚背刀相酬。" }
+
+          - id: deliver_fresh_pork
+            label: 递上刚买的「鲜猪肉」
+            visibility_condition:
+              not: { type: flag, key: flag_anping_q2_blade, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_fresh_pork
+              count: 1
+            next_node: blade_reward
+            effects:
+              - { type: remove_item, item_id: item_fresh_pork, count: 1 }
+              - { type: give_item, item_id: item_steel_blade, count: 1 }
+              - { type: add_stat, key: exp, delta: 80 }
+              - { type: add_stat, key: pot, delta: 50 }
+              - { type: set_flag, key: flag_anping_q2_blade, value: true }
+              - { type: add_rumor, rumor_id: rumor_anping_q2_pork, text: "百炼铁铺的铁老汉嘴馋孙二肉铺的鲜猪肉，若有人顺路捎去，愿以精钢厚背刀相酬。" }
+              - { type: resolve_rumor, rumor_id: rumor_anping_q2_pork }
+
+          - id: leave
+            label: 告辞
+            end: true
+
+      pork_hint:
+        lines:
+          - { text: "铁老汉咂咂嘴：「你若顺路去集市孙二肉铺买块鲜猪肉捎来，墙上那口精钢厚背刀我就送你防身！」" }
+        choices:
+          - id: back_from_hint
+            label: 包在我身上
+            end: true
+
+      blade_reward:
+        lines:
+          - { text: "铁老汉接过荷叶包的鲜猪肉，眉开眼笑，转身取下墙上寒光凛冽的精钢厚背刀递来。" }
+          - { text: "「爽快！这口刀背厚锋利，配上周教头的基本刀法，北郊毛贼见了都得绕着走！」" }
+        choices:
+          - id: finish_blade
+            label: 多谢老丈赐刀
+            end: true
+
+  - id: dlg_anping_bai_yaoshi
+    speaker: npc_anping_bai_yaoshi
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "白药师放下药碾，温声道：「行走江湖难免磕碰，金创药、凝气散与续命丹药柜皆备。」" }
+          - { text: "「若是手头宽裕有闲，也可帮老朽翻晒院中草药，挣点工钱顺带明辨药性。」" }
+        choices:
+          - id: dry_herbs
+            label: 帮白药师翻晒药材（日常义工）
+            enable_condition: { type: cooldown_ready, key: cd_anping_herb_dry }
+            next_node: herbs_done
+            effects:
+              - { type: advance_time, duration_sec: 120 }
+              - { type: mark_cooldown, key: cd_anping_herb_dry, duration_sec: 180 }
+              - { type: add_stat, key: gold, delta: 25 }
+              - { type: add_stat, key: pot, delta: 22 }
+              - { type: add_stat, key: morals, delta: 1 }
+              - { type: narrative, text: "你将几大匾当归与金银花翻晒匀整，白药师付你 25 两酬银，还夸你心细仁厚。" }
+
+          - id: ask_injury_tip
+            label: 请教外伤与内伤的区别
+            next_node: injury_tip
+
+          - id: leave
+            label: 告辞
+            end: true
+
+      herbs_done:
+        lines:
+          - { text: "白药师捋须微笑：「辛苦少侠了，这包草药晒得恰到好处。」" }
+        choices:
+          - id: finish_herbs
+            label: 举手之劳
+            end: true
+
+      injury_tip:
+        lines:
+          - { text: "白药师指了指脉枕：「寻常掉血是外伤，吃肉包或吸气就能补；上限变红则是内伤。」" }
+          - { text: "「内伤必须服金创药、九转续命丹、运功疗伤，或回悦来客栈免费休息才能痊愈。」" }
+        choices:
+          - id: back_start
+            label: 明白了，多谢药师
+            next_node: start
+
+  - id: dlg_anping_zhang_tailor
+    speaker: npc_anping_zhang_tailor
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "张裁缝眯着眼把针线凑到窗前，轻轻叹了口气。" }
+          - { text: "「少侠要置办长衫、布鞋还是护心甲，直接从货架挑便是，针脚包您结实。」" }
+          - { text: "「哎，前些天我的旧老花镜落在书院那边了，没它连细绸暗纹都看不真切。」", condition: { not: { type: flag, key: flag_anping_q1_robe, value: true } } }
+        choices:
+          - id: ask_glasses_quest
+            label: 打听旧老花镜的下落
+            visibility_condition:
+              not: { type: flag, key: flag_anping_q1_robe, value: true }
+            next_node: glasses_hint
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_q1_glasses, text: "集市张裁缝丢了旧老花镜，书院顾先生案头似有一副，偏又惦记客栈的冰糖葫芦。" }
+
+          - id: return_glasses
+            label: 归还寻回的「旧老花镜」
+            visibility_condition:
+              not: { type: flag, key: flag_anping_q1_robe, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_old_glasses
+              count: 1
+            next_node: robe_reward
+            effects:
+              - { type: remove_item, item_id: item_old_glasses, count: 1 }
+              - { type: give_item, item_id: item_qingchou_robe, count: 1 }
+              - { type: add_stat, key: morals, delta: 3 }
+              - { type: add_stat, key: exp, delta: 80 }
+              - { type: add_stat, key: pot, delta: 50 }
+              - { type: set_flag, key: flag_anping_q1_robe, value: true }
+              - { type: add_rumor, rumor_id: rumor_anping_q1_glasses, text: "集市张裁缝丢了旧老花镜，书院顾先生案头似有一副，偏又惦记客栈的冰糖葫芦。" }
+              - { type: resolve_rumor, rumor_id: rumor_anping_q1_glasses }
+
+          - id: leave
+            label: 告辞
+            end: true
+
+      glasses_hint:
+        lines:
+          - { text: "张裁缝搓搓手：「听人说书院顾先生捡了副铜框老花镜。少侠若能帮老汉寻回来，这件细织青绸劲装定当相谢！」" }
+        choices:
+          - id: back_from_hint
+            label: 我这就去书院问问
+            end: true
+
+      robe_reward:
+        lines:
+          - { text: "张裁缝戴上旧老花镜，眼前豁然一亮，喜得连连拱手，自柜底捧出一件细织青绸劲装。" }
+          - { text: "「太好了！这件青绸劲装轻巧又耐砍，少侠穿上它走江湖准能多护几分周全！」" }
+        choices:
+          - id: finish_robe
+            label: 多谢张师傅厚礼
+            end: true
+
+  - id: dlg_anping_sun_butcher
+    speaker: npc_anping_sun_butcher
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "孙二屠夫手起刀落切下一块五花肉，哈哈大笑：「刚出摊的鲜猪肉和老卤酱牛肉，童叟无欺！」" }
+          - { text: "「酱牛肉出门打架前揣两包，脱战一口回一大截血！想活动筋骨也能跟老孙切磋几招。」" }
+        choices:
+          - id: ask_tie_gossip
+            label: 问问镇上谁最常买肉
+            next_node: tie_gossip
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_q2_pork, text: "百炼铁铺的铁老汉嘴馋孙二肉铺的鲜猪肉，若有人顺路捎去，愿以精钢厚背刀相酬。" }
+
+          - id: spar_sun
+            label: 和孙二过两招试试力气（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_anping_sun_butcher, mode: spar }
+
+          - id: leave
+            label: 告辞
+            end: true
+
+      tie_gossip:
+        lines:
+          - { text: "孙二拍着案板笑道：「要说馋肉，数北边铁铺的铁老汉头一号！你拎块鲜猪肉给他，准有好东西换。」" }
+        choices:
+          - id: back_from_gossip
+            label: 原来如此，谢了
+            end: true
+
+  - id: dlg_anping_pawn_boss
+    speaker: npc_anping_pawn_boss
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "钱掌柜把算盘珠子拨得噼啪作响，笑道：「客官请看，聚宝当铺全镇独一家！」" }
+          - { text: "「闲置兵器、衣甲、青鲤一律按七折现收；身上穿着的、贵重信物和私物老朽可不敢误收。」" }
+        choices:
+          - id: ask_pawn_rule
+            label: 打听典当价钱规矩
+            next_node: pawn_rule
+
+          - id: leave
+            label: 改日再来
+            end: true
+
+      pawn_rule:
+        lines:
+          - { text: "钱掌柜笑眯眯伸出七根指头：「官价七折，童叟无欺！比如南郊钓上来的青鲤，一条现结十四两。」" }
+          - { text: "「不过听说南郊老沈正收十五尾青鲤换宝剑，客官自己掂量是换银子还是换神兵吧。」" }
+        choices:
+          - id: back_start
+            label: 明白了，多谢掌柜
+            end: true
+
+  - id: dlg_anping_liu_sanniang
+    speaker: npc_anping_liu_sanniang
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "柳三娘麻利地擦净红木柜台，抬眼笑道：「客官来啦？打尖歇脚、买吃食还是听点江湖风声？」" }
+          - { text: "「刚出笼的热肉包和云台清露茶脱战就能回血回内，累了点休整还能在客栈免费睡一觉。」" }
+        choices:
+          - id: gossip_academy
+            label: 打听书院与集市近来的趣事
+            next_node: gossip_q1
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_q1_glasses, text: "集市张裁缝丢了旧老花镜，书院顾先生案头似有一副，偏又惦记客栈的冰糖葫芦。" }
+
+          - id: gossip_north
+            label: 打听北郊林道与客栈角上的黑衣客
+            next_node: gossip_north_node
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_bounty_ruffian, text: "北郊林道疤面恶徒拦路伤人，击败后可赴安平县衙向陈捕头领赏。" }
+
+          - id: leave
+            label: 稍后再聊
+            end: true
+
+      gossip_q1:
+        lines:
+          - { text: "柳三娘掩唇一笑：「书院顾先生嘴上严肃，其实最馋我摊上的冰糖葫芦。」" }
+          - { text: "「昨儿还听张裁缝念叨丢了老花镜，多半落在书院里了，你买串糖葫芦去问问准有收获。」" }
+        choices:
+          - id: back_q1
+            label: 多谢三娘指点
+            next_node: start
+
+      gossip_north_node:
+        lines:
+          - { text: "柳三娘压低嗓音：「北郊最近不太平，疤面恶徒之外又窜出个黑风悍匪，出镇可得多备伤药。」" }
+          - { text: "「至于堂里角上那位黑衣客，气度吓人得很，逢人便提什么六块古碑，大有来头。」" }
+        choices:
+          - id: back_north
+            label: 我心里有数了
+            next_node: start
+
+  - id: dlg_anping_mysterious_guest
+    speaker: npc_anping_mysterious_guest
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "黑衣神秘客指节轻叩酒碗，斗笠阴影下目光淡淡扫过你。" }
+          - { text: "「安平镇虽小，却紧挨着外头七大武林流派的商道。少侠根基尚浅，先在镇里磨好刀剑吧。」", condition: { type: stat, key: realm_index, op: "<", value: 10 } }
+          - { text: "「嗯？气息凝实了些许，倒有几分初露锋芒的意思。想听点镇外的旧事，还是试一试剑？」", condition: { type: stat, key: realm_index, op: ">=", value: 10 } }
+        choices:
+          - id: ask_six_steles
+            label: 请教「玄岳古碑」与六大门派旧闻
+            next_node: six_steles_lore
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_six_steles, text: "客栈黑衣神秘客提及，十年前江湖六大宗派曾围绕「六块玄岳古碑」立下秘约。" }
+
+          - id: spar_mysterious
+            label: 请前辈指点剑法（需武学境界达到平淡无奇）
+            enable_condition:
+              type: stat
+              key: realm_index
+              op: ">="
+              value: 10
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_anping_mysterious_guest, mode: spar }
+
+          - id: leave
+            label: 拱手退开
+            end: true
+
+      six_steles_lore:
+        lines:
+          - { text: "黑衣客饮尽碗中清酒，声音低沉：「北境八卦、栖霞花间、五指赤莲、东海玄影、云台玄真、寒玉凌雪……」" }
+          - { text: "「十年前六派围绕六块玄岳古碑立下秘约。待你日后走出安平镇，自然会明白这江湖有多深。」" }
+        choices:
+          - id: finish_lore
+            label: 谨记此言
+            end: true
+
+  - id: dlg_anping_gu_xiansheng
+    speaker: npc_anping_gu_xiansheng
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "顾先生合上手中书卷，温和点头：「读书明理可长悟性，每升十级便添一点后天悟性。」" }
+          - { text: "「书院规矩公道，读书识字每一级只收一次学费。少侠是来求学，还是有别的事？」" }
+        choices:
+          - id: trade_tanghulu_glasses
+            label: 奉上「冰糖葫芦」，打听案头旧老花镜
+            visibility_condition:
+              not: { type: flag, key: flag_anping_q1_glasses, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_tanghulu
+              count: 1
+            next_node: glasses_given
+            effects:
+              - { type: remove_item, item_id: item_tanghulu, count: 1 }
+              - { type: give_item, item_id: item_old_glasses, count: 1 }
+              - { type: set_flag, key: flag_anping_q1_glasses, value: true }
+              - { type: add_rumor, rumor_id: rumor_anping_q1_glasses, text: "集市张裁缝丢了旧老花镜，书院顾先生案头似有一副，偏又惦记客栈的冰糖葫芦。" }
+
+          - id: copy_books_job
+            label: 帮书院代抄蒙学课本（需读书识字 ≥ 5 级）
+            enable_condition:
+              all:
+                - { type: skill, skill_id: skill_literacy, op: ">=", value: 5 }
+                - { type: cooldown_ready, key: cd_anping_copy_book }
+            next_node: copy_done
+            effects:
+              - { type: advance_time, duration_sec: 120 }
+              - { type: mark_cooldown, key: cd_anping_copy_book, duration_sec: 180 }
+              - { type: add_stat, key: gold, delta: 35 }
+              - { type: add_stat, key: pot, delta: 30 }
+              - { type: add_stat, key: exp, delta: 20 }
+              - { type: narrative, text: "你工整抄完两册蒙学课本，墨迹清爽，顾先生欣然付了 35 两润笔银。" }
+
+          - id: leave
+            label: 躬身告辞
+            end: true
+
+      glasses_given:
+        lines:
+          - { text: "顾先生见了冰糖葫芦忍俊不禁，连忙从书匣里取出那副擦得锃亮的铜框旧老花镜。" }
+          - { text: "「哈哈，被你看穿老夫馋嘴了！这副眼镜正是前日集市张裁缝遗落的，烦劳少侠代我物归原主。」" }
+        choices:
+          - id: finish_glasses
+            label: 晚辈这就送去集市
+            end: true
+
+      copy_done:
+        lines:
+          - { text: "顾先生端详着你抄写的字迹，赞道：「笔锋稳健，假以时日定成大器。」" }
+        choices:
+          - id: finish_copy
+            label: 谢过先生谬赞
+            end: true
+
+  - id: dlg_anping_chen_butou
+    speaker: npc_anping_chen_butou
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "陈捕头按剑起身，目光如炬：「安平县衙专管除暴安良。北郊匪患正需江湖侠士援手。」" }
+          - { text: "「无论切磋打服还是决斗击退，只要真本事压服北郊匪徒，县衙一律照章领赏！」" }
+        choices:
+          - id: claim_bounty_ruffian
+            label: 领取「疤面恶徒」除暴悬赏
+            visibility_condition:
+              not: { type: flag, key: flag_anping_bounty_ruffian_done, value: true }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_evil_ruffian
+              min_count: 1
+            next_node: bounty_ruffian_done
+            effects:
+              - { type: add_stat, key: gold, delta: 120 }
+              - { type: add_stat, key: pot, delta: 80 }
+              - { type: add_stat, key: exp, delta: 100 }
+              - { type: add_stat, key: morals, delta: 4 }
+              - { type: set_flag, key: flag_anping_bounty_ruffian_done, value: true }
+              - { type: add_rumor, rumor_id: rumor_anping_bounty_ruffian, text: "北郊林道疤面恶徒拦路伤人，击败后可赴安平县衙向陈捕头领赏。" }
+              - { type: resolve_rumor, rumor_id: rumor_anping_bounty_ruffian }
+
+          - id: claim_bounty_heifeng
+            label: 领取「黑风悍匪」重金悬赏
+            visibility_condition:
+              not: { type: flag, key: flag_anping_bounty_heifeng_done, value: true }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_anping_heifeng_bandit
+              min_count: 1
+            next_node: bounty_heifeng_done
+            effects:
+              - { type: add_stat, key: gold, delta: 350 }
+              - { type: add_stat, key: pot, delta: 240 }
+              - { type: add_stat, key: exp, delta: 300 }
+              - { type: add_stat, key: morals, delta: 8 }
+              - { type: set_flag, key: flag_anping_bounty_heifeng_done, value: true }
+              - { type: add_rumor, rumor_id: rumor_anping_bounty_heifeng, text: "北郊近来又有黑风悍匪出没，若能将其击退，县衙陈捕头必有重赏。" }
+              - { type: resolve_rumor, rumor_id: rumor_anping_bounty_heifeng }
+
+          - id: ask_bounty_info
+            label: 打听北郊悬赏细情
+            next_node: bounty_info
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_bounty_ruffian, text: "北郊林道疤面恶徒拦路伤人，击败后可赴安平县衙向陈捕头领赏。" }
+              - { type: add_rumor, rumor_id: rumor_anping_bounty_heifeng, text: "北郊近来又有黑风悍匪出没，若能将其击退，县衙陈捕头必有重赏。" }
+
+          - id: spar_chen
+            label: 请陈捕头切磋过招（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_anping_chen_butou, mode: spar }
+
+          - id: leave
+            label: 抱拳告辞
+            end: true
+
+      bounty_info:
+        lines:
+          - { text: "陈捕头沉声道：「疤面恶徒武功低微，正适合初出茅庐练手；黑风悍匪刀法凌厉，须先学好武功再上。」" }
+        choices:
+          - id: back_from_info
+            label: 明白，我这就去北郊
+            end: true
+
+      bounty_ruffian_done:
+        lines:
+          - { text: "陈捕头拍案叫好，取出一封官银递来：「干得漂亮！疤面恶徒这一败，北郊商旅总算安心些了。」" }
+        choices:
+          - id: finish_b1
+            label: 份内之事
+            end: true
+
+      bounty_heifeng_done:
+        lines:
+          - { text: "陈捕头肃然抱拳，奉上沉甸甸的重赏银封：「连黑风悍匪都被少侠压服，安平镇上下感念大德！」" }
+        choices:
+          - id: finish_b2
+            label: 侠之本分，告辞
+            end: true
+
+  - id: dlg_anping_old_angler
+    speaker: npc_anping_old_angler
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "钓叟老沈眯眼望着浮漂，慢悠悠道：「塘里青鲤肥得很，年轻人肯静下心来也能钓个痛快。」" }
+          - { text: "「凑齐十五尾青鲤拿来，老汉压箱底的秋水青锋剑便归你；要挣工钱也可去堤岸帮着搬石头。」" }
+        choices:
+          - id: claim_free_rod
+            label: 向老沈领一根青竹钓竿（免费）
+            visibility_condition:
+              not: { type: flag, key: flag_anping_got_rod, value: true }
+            next_node: rod_given
+            effects:
+              - { type: set_flag, key: flag_anping_got_rod, value: true }
+              - { type: give_item, item_id: item_bamboo_rod, count: 1 }
+              - { type: add_rumor, rumor_id: rumor_anping_q3_qingli, text: "南郊清塘钓叟老沈愿以旧藏秋水青锋剑，换取十五尾鲜活青鲤。" }
+
+          - id: rebuy_rod
+            label: 花 25 两补买一根青竹钓竿
+            visibility_condition:
+              all:
+                - { type: flag, key: flag_anping_got_rod, value: true }
+                - { not: { type: has_item, item_id: item_bamboo_rod, count: 1 } }
+            enable_condition:
+              type: stat
+              key: gold
+              op: ">="
+              value: 25
+            next_node: rod_given
+            effects:
+              - { type: add_stat, key: gold, delta: -25 }
+              - { type: give_item, item_id: item_bamboo_rod, count: 1 }
+
+          - id: go_fishing
+            label: 在芦苇塘甩竿垂钓青鲤
+            enable_condition:
+              all:
+                - { type: has_item, item_id: item_bamboo_rod, count: 1 }
+                - { type: cooldown_ready, key: cd_anping_fishing }
+            next_node: fish_done
+            effects:
+              - { type: advance_time, duration_sec: 45 }
+              - { type: mark_cooldown, key: cd_anping_fishing, duration_sec: 30 }
+              - type: random_branch
+                branches:
+                  - weight: 55
+                    effects:
+                      - { type: give_item, item_id: item_qingli, count: 1 }
+                      - { type: add_stat, key: exp, delta: 8 }
+                      - { type: add_stat, key: pot, delta: 6 }
+                      - { type: narrative, text: "浮漂猛然一沉！你顺势提竿，一尾鳞色青亮的活蹦青鲤跃出水面落入鱼篓。" }
+                  - weight: 15
+                    effects:
+                      - { type: add_stat, key: gold, delta: 12 }
+                      - { type: add_stat, key: pot, delta: 4 }
+                      - { type: narrative, text: "鱼钩挂住塘底一只破荷包，提上来竟倒出 12 两前人遗落的碎银。" }
+                  - weight: 30
+                    effects:
+                      - { type: add_stat, key: pot, delta: 2 }
+                      - { type: narrative, text: "水面泛起几圈涟漪，鱼儿咬掉饵料溜走了，不过静坐调息间倒添了几分定力。" }
+
+          - id: carry_stones
+            label: 在碎石滩搬石修堤（日常打工）
+            enable_condition: { type: cooldown_ready, key: cd_anping_carry_stone }
+            next_node: stone_done
+            effects:
+              - { type: advance_time, duration_sec: 120 }
+              - { type: mark_cooldown, key: cd_anping_carry_stone, duration_sec: 120 }
+              - { type: add_stat, key: gold, delta: 22 }
+              - { type: add_stat, key: exp, delta: 30 }
+              - { type: add_stat, key: pot, delta: 25 }
+              - { type: narrative, text: "你扛着沉实青石往返堤岸，汗透衣背却觉筋骨愈发紧实，领得 22 两工钱与不少潜能。" }
+
+          - id: trade_qingli_sword
+            label: 交出十五尾「活蹦青鲤」换取秋水青锋剑
+            visibility_condition:
+              not: { type: flag, key: flag_anping_q3_sword, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_qingli
+              count: 15
+            next_node: sword_reward
+            effects:
+              - { type: remove_item, item_id: item_qingli, count: 15 }
+              - { type: give_item, item_id: item_qiushui_sword, count: 1 }
+              - { type: add_stat, key: exp, delta: 160 }
+              - { type: add_stat, key: pot, delta: 100 }
+              - { type: set_flag, key: flag_anping_q3_sword, value: true }
+              - { type: add_rumor, rumor_id: rumor_anping_q3_qingli, text: "南郊清塘钓叟老沈愿以旧藏秋水青锋剑，换取十五尾鲜活青鲤。" }
+              - { type: resolve_rumor, rumor_id: rumor_anping_q3_qingli }
+
+          - id: leave
+            label: 告辞
+            end: true
+
+      rod_given:
+        lines:
+          - { text: "老沈递来一根青翠柔韧的青竹钓竿：「拿去用吧，钓上的青鲤既能卖当铺，也能攒十五尾找我换剑。」" }
+        choices:
+          - id: back_from_rod
+            label: 多谢老丈
+            next_node: start
+
+      fish_done:
+        lines:
+          - { text: "老沈抿口粗茶笑道：「钓鱼同练武一样，急不得，稳住心神再抛下一竿。」" }
+        choices:
+          - id: back_from_fish
+            label: 歇息片刻，再抛一竿
+            next_node: start
+            effects:
+              - { type: advance_time, duration_sec: 30 }
+
+      stone_done:
+        lines:
+          - { text: "老沈望向修整整齐的堤坡点点头：「好力气！过会儿歇足了还能再来搭把手。」" }
+        choices:
+          - id: back_from_stone
+            label: 谢过老丈
+            end: true
+
+      sword_reward:
+        lines:
+          - { text: "老沈清点完十五尾活蹦青鲤，大笑一声，自芦苇棚中捧出一柄寒光如水的青锋长剑。" }
+          - { text: "「年轻人有这份耐性，这柄秋水青锋剑配你正好！去闯荡江湖吧！」" }
+        choices:
+          - id: finish_sword
+            label: 拜谢老丈赐剑
+            end: true
+
+  - id: dlg_evil_ruffian
+    speaker: npc_evil_ruffian
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "疤面恶徒斜跨一步拦在林道路口，冷笑着摩拳擦掌。" }
+          - { text: "「此山松林归爷爷管！识相的留下买路银两，否则叫你躺着回安平镇！」" }
+          - { text: "（暗自掂量：赤手空拳颇为吃亏，不妨先回武馆找周教头领柄青钢长剑再来除恶。）", condition: { not: { type: has_item, item_id: item_long_sword } } }
+        choices:
+          - id: fight_duel
+            label: 拔刃除恶（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_evil_ruffian, mode: duel }
+
+          - id: fight_spar
+            label: 先试探其深浅（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_evil_ruffian, mode: spar }
+
+          - id: retreat
+            label: 暂不理会，转身退开
+            end: true
+
+  - id: dlg_anping_heifeng_bandit
+    speaker: npc_anping_heifeng_bandit
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - { text: "黑风悍匪将宽背钢刀往肩头一架，咧嘴冷笑，浑身杀气逼人。" }
+          - { text: "「区区镇里小辈也敢往北郊深处钻？先问问爷爷手里这口钢刀答不答应！」" }
+        choices:
+          - id: fight_heifeng_duel
+            label: 迎战悍匪（生死决斗）
+            requires_confirm: true
+            confirm_warning: "黑风悍匪刀法凶悍，实力远胜寻常毛贼，生死决斗落败性命堪忧，建议先无损切磋试手。是否仍要生死决斗？"
+            confirm_label: 仍要决斗
+            cancel_label: 暂且作罢
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_anping_heifeng_bandit, mode: duel }
+
+          - id: fight_heifeng_spar
+            label: 试探刀法深浅（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_anping_heifeng_bandit, mode: spar }
+
+          - id: retreat
+            label: 暂避锋芒，转身退开
+            end: true

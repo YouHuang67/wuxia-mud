@@ -20,17 +20,17 @@ export interface CharacterCreateViewProps {
 }
 
 const STAT_META: ReadonlyArray<readonly [keyof InnateStats, string, string]> = [
-  ['str', '膂力', '外攻·招架'],
-  ['agi', '敏捷', '出手·身法'],
-  ['int', '悟性', '参悟·拆招'],
-  ['bon', '根骨', '气血·内息'],
+  ['str', '膂力', '伤害·格挡'],
+  ['agi', '敏捷', '命中·先手'],
+  ['int', '悟性', '练功快·闪避'],
+  ['bon', '根骨', '气血·内力'],
 ];
 
 const PRESETS: ReadonlyArray<readonly [string, InnateStats]> = [
   ['均衡', { str: 20, agi: 20, int: 20, bon: 20 }],
   ['刚猛', { str: 26, agi: 20, int: 14, bon: 20 }],
   ['轻灵', { str: 16, agi: 22, int: 22, bon: 20 }],
-  ['颖悟', { str: 16, agi: 18, int: 25, bon: 21 }],
+  ['高悟', { str: 16, agi: 18, int: 25, bon: 21 }],
 ];
 
 export function isSectCompatibleWithGender(
@@ -126,7 +126,7 @@ export function CharacterCreateView({
             <div key={slot.slotId} className="row-between sub-note">
               <span>
                 <span className="dim-sm">
-                  {slot.slotId === 'auto' ? '【自动卷宗】' : `${slot.slotLabel}（定格）`}
+                  {slot.slotId === 'auto' ? '【自动存档】' : `${slot.slotLabel}（手动）`}
                 </span>{' '}
                 <strong>{slot.playerName}</strong> · {slot.locationName} · {slot.realmName}
               </span>
@@ -136,7 +136,7 @@ export function CharacterCreateView({
                 data-testid={`resume-slot-${slot.slotId}`}
                 onClick={() => void onLoadSlot(slot.slotId)}
               >
-                续游
+                继续
               </button>
             </div>
           ))}
@@ -147,7 +147,7 @@ export function CharacterCreateView({
         <div className="row-between" style={{ marginBottom: '10px', fontSize: '14px' }}>
           <div className="inline-row">
             <label htmlFor="hero-name-input" className="sub-note">
-              名号
+              侠名
             </label>
             <input
               id="hero-name-input"
@@ -177,7 +177,7 @@ export function CharacterCreateView({
 
         <div className="row-between dim-sm">
           <span>
-            先天禀赋 {currentSum}/{targetSum}
+            初始属性 {currentSum}/{targetSum}
             {remaining > 0 ? `（余 ${remaining}）` : ''}
           </span>
           <div className="inline-row">
@@ -227,10 +227,10 @@ export function CharacterCreateView({
         <div className="meta-sm" style={{ marginBottom: '12px' }} data-testid="sect-affinity-section">
           {idealHints.length > 0 ? (
             <div className="span-heal" data-testid="sect-affinity-ideal">
-              相契流派：{idealHints.map((h) => h.sectName).join('、')}
+              推荐门派：{idealHints.map((h) => h.sectName).join('、')}
             </div>
           ) : (
-            <div data-testid="sect-affinity-neutral">四维平正，百家武学皆可涉猎</div>
+            <div data-testid="sect-affinity-neutral">属性均衡，各门派都适合</div>
           )}
           {gateWarnings.map((w) => (
             <div key={w.sectId} className="dim-sm" data-testid={`sect-gate-warn-${w.sectId}`}>
@@ -255,7 +255,7 @@ export function CharacterCreateView({
             data-testid="toggle-wxm1-entry-btn"
             onClick={() => setShowCodeRestore((v) => !v)}
           >
-            {showCodeRestore ? '收起密令' : '粘贴密令恢复'}
+            {showCodeRestore ? '收起导入' : '导入存档码'}
           </button>
         </div>
       </form>
@@ -266,8 +266,8 @@ export function CharacterCreateView({
             rows={2}
             value={wxm1Input}
             onChange={(e) => setWxm1Input(e.target.value)}
-            placeholder="粘贴 WXM1.<载荷>.<校验> 江湖密令"
-            aria-label="江湖密令输入框"
+            placeholder="粘贴 WXM1.<载荷>.<校验> 存档码"
+            aria-label="存档码输入框"
             data-testid="create-wxm1-textarea"
             className="code-textarea"
           />
@@ -280,7 +280,7 @@ export function CharacterCreateView({
               if (!res.ok) setLocalMsg(res.message);
             }}
           >
-            核验入局
+            读取存档
           </button>
         </div>
       ) : null}

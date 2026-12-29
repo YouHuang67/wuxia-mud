@@ -1,0 +1,396 @@
+items:
+  - id: item_tanghulu
+    name: 冰糖葫芦
+    desc: 竹签串着晶莹透亮的冰糖山楂，酸甜脆口，脱战食用可略复气血（+25 气血）。
+    type: food
+    key_item: false
+    stackable: true
+    price: 15
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: hp, delta: 25 }
+      - { type: narrative, text: "你咬下一颗脆甜的冰糖葫芦，酸甜生津，疲惫与轻伤随之缓和。" }
+
+  - id: item_osmanthus_cake
+    name: 桂花米糕
+    desc: 悦来客栈新蒸的桂花糯米糕，清甜松软，脱战食用可温补气血（+35 气血）。
+    type: food
+    key_item: false
+    stackable: true
+    price: 18
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: hp, delta: 35 }
+      - { type: narrative, text: "你细细嚼完一块桂花米糕，满口清香，受损气血略微平复。" }
+
+  - id: item_spiced_beef
+    name: 行军酱牛肉
+    desc: 孙二肉铺用老卤慢炖的酱牛肉，紧实耐嚼，脱战食用可大幅回复气血（+120 气血）。
+    type: food
+    key_item: false
+    stackable: true
+    price: 45
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: hp, delta: 120 }
+      - { type: narrative, text: "你大口吃下厚切酱牛肉，浑身暖劲升腾，外伤气血大为好转。" }
+
+  - id: item_yuntai_tea
+    name: 云台清露茶
+    desc: 采自云台山麓的明前清茶，茶汤澄澈回甘，脱战饮用可大幅调匀内力（+110 内力）。
+    type: drink
+    key_item: false
+    stackable: true
+    price: 36
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: fp, delta: 110 }
+      - { type: narrative, text: "你轻啜一壶云台清露茶，清气直入丹田，耗损的内力顺畅回涌。" }
+
+  - id: item_ningqi_powder
+    name: 凝气散
+    desc: 回春药铺配制的调气散剂，战时或平时吞服皆可迅速回补内力（+90 内力）。
+    type: medicine
+    key_item: false
+    stackable: true
+    price: 60
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: true
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: fp, delta: 90 }
+      - { type: narrative, text: "你服下一包凝气散，一股温润药劲汇入气海，内力迅速回升。" }
+
+  - id: item_xuming_dan
+    name: 九转续命丹
+    desc: 珍贵疗伤大药，战时或平时服下皆可大幅稳住内外重伤（+50% 内外伤气血）。
+    type: medicine
+    key_item: false
+    stackable: true
+    price: 220
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: true
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: heal_pct, target: maxhp, pct_of_full_hp: 0.5 }
+      - { type: heal_pct, target: hp, pct_of_full_hp: 0.5 }
+      - { type: narrative, text: "你吞下一粒九转续命丹，醇厚药力游走周身，内外重伤立见起色。" }
+
+  - id: item_iron_blade
+    name: 百炼钢刀
+    desc: 百炼铁铺千锤百炼打出的单刀，背厚刃利，挥劈之间虎虎生风。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 130
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: blade
+    damage_category: slash
+    equip_stats:
+      atk: 13
+      hit: 3
+
+  - id: item_oak_staff
+    name: 熟铁齐眉棍
+    desc: 包箍熟铁的硬木齐眉长棍，份量趁手，横扫架格俱见沉稳。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 120
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: staff
+    damage_category: blunt
+    equip_stats:
+      atk: 12
+      pdef: 2
+
+  - id: item_leather_whip
+    name: 牛筋软鞭
+    desc: 浸泡桐油编就的七尺牛筋长鞭，甩动时脆响惊人，极便远距掣肘。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 125
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: whip
+    damage_category: slash
+    equip_stats:
+      atk: 11
+      hit: 6
+
+  - id: item_iron_bracer
+    name: 熟铁护腕
+    desc: 铁铺打造的精巧熟铁护腕，绑于小臂既能护腕卸力，亦添出招份量。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 90
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: accessory
+    weapon_type: null
+    equip_stats:
+      atk: 2
+      pdef: 5
+
+  - id: item_linen_gown
+    name: 青布长衫
+    desc: 锦绣成衣铺细密缝制的青布练功长衫，剪裁合体，比粗布衣耐挡得多。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 80
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: clothes
+    weapon_type: null
+    equip_stats:
+      pdef: 9
+      eva: 1
+
+  - id: item_cotton_vest
+    name: 夹棉护心甲
+    desc: 暗衬熟牛皮与厚棉的护心坎肩，穿在衫内不显臃肿，却能护住胸腹要害。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 100
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: vest
+    weapon_type: null
+    equip_stats:
+      pdef: 8
+      bon: 1
+
+  - id: item_cloth_shoes
+    name: 千层底布鞋
+    desc: 细针密线纳出的轻便布鞋，抓地稳当，跑跳闪躲甚是利索。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 70
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: shoes
+    weapon_type: null
+    equip_stats:
+      pdef: 3
+      eva: 4
+
+  - id: item_leather_belt
+    name: 牛皮束腰带
+    desc: 宽厚熟牛皮制成的束腰宽带，系紧后稳固腰腹发力，颇受江湖客喜爱。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 75
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: belt
+    weapon_type: null
+    equip_stats:
+      pdef: 4
+      str: 1
+
+  - id: item_travel_cloak
+    name: 挡风青布斗篷
+    desc: 行走江湖常披的厚实青布斗篷，既遮风尘雨露，又能在翻飞间迷惑对手视线。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 110
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: cloak
+    weapon_type: null
+    equip_stats:
+      pdef: 6
+      eva: 2
+
+  - id: item_bamboo_rod
+    name: 青竹钓竿
+    desc: 韧性极佳的青竹长竿，系着细麻钓线与弯钩，适合在南郊清塘垂钓青鲤。
+    type: misc
+    key_item: false
+    stackable: false
+    price: 25
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: rod
+    weapon_type: null
+    equip_stats:
+      hit: 1
+
+  - id: item_fresh_pork
+    name: 鲜猪肉
+    desc: 孙二肉铺清晨现割的肥瘦相间好猪肉，荷叶包得严实，铁铺铁老汉最馋这一口。
+    type: misc
+    key_item: false
+    stackable: true
+    price: 30
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: item_old_glasses
+    name: 旧老花镜
+    desc: 铜框磨得发亮的旧老花镜，镜片擦得一尘不染，似乎是集市张裁缝遗失的物件。
+    type: misc
+    key_item: false
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: item_qingli
+    name: 活蹦青鲤
+    desc: 南郊芦苇清塘钓起的肥美青鲤，鳞色青亮，既可去当铺换银，也可攒足十五尾交给老沈。
+    type: misc
+    key_item: false
+    stackable: true
+    price: 20
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: item_qingchou_robe
+    name: 细织青绸劲装
+    desc: 张裁缝压箱底的手艺，以韧丝青绸双层织就，轻盈贴身而刀剑难划，尽显侠客风姿。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 260
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: clothes
+    weapon_type: null
+    equip_stats:
+      pdef: 16
+      eva: 4
+
+  - id: item_steel_blade
+    name: 精钢厚背刀
+    desc: 铁老汉早年亲手锻就的镇铺好刀，刀背沉厚、刃口寒光如霜，劈砍威力远胜寻常钢刀。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 320
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: blade
+    damage_category: slash
+    equip_stats:
+      atk: 22
+      hit: 4
+
+  - id: item_qiushui_sword
+    name: 秋水青锋剑
+    desc: 剑身狭长清透，寒光隐隐如一泓秋水，挥舞间轻灵迅疾，乃安平镇难得一见的良剑。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 380
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: sword
+    damage_category: pierce
+    equip_stats:
+      atk: 24
+      hit: 8

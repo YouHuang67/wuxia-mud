@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_v020_content_anping_town",
+  "rev": 8,
+  "title": "v020_content_anping_town",
+  "goal": "v0.2.0 Wave 2: dual-target content/bundles.yaml (frozen anping-demo + wuxia-world w/ balance_overrides), +3 basic weapon skills (basic_blade/basic_staff/basic_whip), full 12-node 14-col anping_town pack (15 NPCs <=3/room, 1<=exits<=4, 4-tier realm fog progression, shops + 70% pawn, daily chores/fishing random_branch, 3 barter quests, 0 hunger/thirst/tipsy, cleanroom 100%), compile both bundles (wuxia-world gzip-9 <= 60 KiB), add anping-town-bundle.test.ts & anping-town-integration.test.ts incl. v0.1.2 save reconcile migration (#403-#406/#411/#412/#419)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.2.0",
+    "wave2",
+    "content"
+  ],
+  "created_at": "2026-12-29T22:54:28+08:00",
+  "updated_at": "2026-12-29T23:25:02+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "content/bundles.yaml",
+    "content/core/balance.yaml",
+    "content/core/basic-skills.yaml",
+    "content/packs/anping_town",
+    "packages/content-schema/dist",
+    "packages/content-schema/tests/anping-town-bundle.test.ts",
+    "packages/engine/tests/anping-town-integration.test.ts"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_v020_content_anping_town",
+  "progress": {
+    "step": "Fixed all Wave 2 CR Round 1 findings: [V020-W2-D1-01] badge & out-of-order rumor resolution (idempotent add_rumor + resolve_rumor on all 6 actionable endpoints), [W2-E1-01] in-dialogue fishing back_from_fish advance_time(30), [W2-E1-02] Heifeng Bandit dialogue duel requires_confirm + confirm_warning; rebuilt wuxia-world.bundle.json (sha256=a212aada7d71, gzip-9=32875 B) and added regression tests",
+    "next_action": "Verify Round 2 fixes and sign off PASS",
+    "evidence": [
+      "content:lint/build PASS (anping-demo sha256=9a356704a90a unchanged; wuxia-world sha256=4cd082e4a33e, gzip-9=32672 B <= 61440 B); 3-pkg typecheck/lint/test 97/97 PASS (17+74+6); mobile-web typecheck PASS; check:cleanroom 0 violations; check:zero-graphics 0 violations; play:cli --bundle world smoke PASS; 0 BOM/0 CRLF/0 Emoji",
+      "97/97 tests PASS; mobile-web typecheck PASS; cleanroom=0; zero-graphics=0; wuxia-world gzip-9=32672 B; anping-demo frozen bit-for-bit (9a356704a90a); play:cli --bundle world PASS",
+      "content:lint/build PASS (anping-demo 9a356704a90a frozen; wuxia-world a212aada7d71 gzip-9=32875 B <= 61440 B); 4-pkg typecheck PASS; 3-pkg lint PASS; 98/98 tests PASS (17+75+6); cleanroom=0; zero-graphics=0; play:cli --bundle world PASS; 0 BOM/0 CRLF",
+      "98/98 tests PASS; wuxia-world gzip-9=32875 B (32.10 KiB); anping-demo frozen bit-for-bit; cleanroom=0; zero-graphics=0",
+      "docs/reviews/v0.2.0/cr-domain-wave2.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=1 memo)",
+      "docs/reviews/v0.2.0/cr-engineering-wave2.md (Carbon High Round 2 SIGN-OFF: PASS, FROZEN_DIFF=0, wuxia-world gzip-9 32,875 B, 98/98 tests PASS)"
+    ],
+    "artifacts": [
+      "content/bundles.yaml",
+      "content/packs/anping_town/maps.yaml",
+      "content/packs/anping_town/npcs.yaml",
+      "content/packs/anping_town/dialogues.yaml",
+      "content/packs/anping_town/skills.yaml",
+      "content/packs/anping_town/items.yaml",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "packages/content-schema/tests/anping-town-bundle.test.ts",
+      "packages/engine/tests/anping-town-integration.test.ts"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "content-v020-dev",
+    "to": "cr-domain,cr-engineering",
+    "handed_off_at": "2026-12-29T23:19:10+08:00",
+    "summary": "Wave 2 Round 2 ready: closed [V020-W2-D1-01] (all 6 actionable rumor endpoints idempotent add+resolve), [W2-E1-01] (in-dialogue continuous fishing loop), and [W2-E1-02] (Heifeng Bandit duel confirmation) with full regression tests & 98/98 green gates",
+    "next_action": "Verify Round 2 fixes and sign off PASS",
+    "evidence": [
+      "98/98 tests PASS; wuxia-world gzip-9=32875 B (32.10 KiB); anping-demo frozen bit-for-bit; cleanroom=0; zero-graphics=0"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "83aca67fd6c7a68965b08777c16c788d6ad3ceeb",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-29T23:25:02+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v0.2.0 Wave 2 complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0). Dual-target content/bundles.yaml (anping-demo frozen bit-identical hash=9a356704a90a + wuxia-world hash=a212aada7d71 GNU gzip -9 = 32,875 B <= 60 KiB), full 12-node 14-col anping_town pack (15 NPCs <=3/room, 1<=exits<=4, 8 basic skills + special skills, 4-tier realm fog progression, shops + 70% pawn, chores/fishing random_branch + advance_time(30), 3 barter quests w/ idempotent add_rumor+resolve_rumor, 0 hunger/thirst/tipsy, cleanroom 100%), anping-town-bundle.test.ts & anping-town-integration.test.ts (incl. v0.1.2 save reconcile migration) all verified (98/98 tests PASS, 4-pkg typecheck PASS).",
+    "evidence": [
+      "content:lint/build PASS (anping-demo sha256=9a356704a90a unchanged; wuxia-world sha256=4cd082e4a33e, gzip-9=32672 B <= 61440 B); 3-pkg typecheck/lint/test 97/97 PASS (17+74+6); mobile-web typecheck PASS; check:cleanroom 0 violations; check:zero-graphics 0 violations; play:cli --bundle world smoke PASS; 0 BOM/0 CRLF/0 Emoji",
+      "97/97 tests PASS; mobile-web typecheck PASS; cleanroom=0; zero-graphics=0; wuxia-world gzip-9=32672 B; anping-demo frozen bit-for-bit (9a356704a90a); play:cli --bundle world PASS",
+      "content:lint/build PASS (anping-demo 9a356704a90a frozen; wuxia-world a212aada7d71 gzip-9=32875 B <= 61440 B); 4-pkg typecheck PASS; 3-pkg lint PASS; 98/98 tests PASS (17+75+6); cleanroom=0; zero-graphics=0; play:cli --bundle world PASS; 0 BOM/0 CRLF",
+      "98/98 tests PASS; wuxia-world gzip-9=32875 B (32.10 KiB); anping-demo frozen bit-for-bit; cleanroom=0; zero-graphics=0",
+      "docs/reviews/v0.2.0/cr-domain-wave2.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=1 memo)",
+      "docs/reviews/v0.2.0/cr-engineering-wave2.md (Carbon High Round 2 SIGN-OFF: PASS, FROZEN_DIFF=0, wuxia-world gzip-9 32,875 B, 98/98 tests PASS)"
+    ],
+    "artifacts": [
+      "content/bundles.yaml",
+      "content/packs/anping_town/maps.yaml",
+      "content/packs/anping_town/npcs.yaml",
+      "content/packs/anping_town/dialogues.yaml",
+      "content/packs/anping_town/skills.yaml",
+      "content/packs/anping_town/items.yaml",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "packages/content-schema/tests/anping-town-bundle.test.ts",
+      "packages/engine/tests/anping-town-integration.test.ts"
+    ],
+    "git_head": "83aca67fd6c7a68965b08777c16c788d6ad3ceeb",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T22:54:28+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T22:55:01+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "content-v020-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T23:09:09+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "content-v020-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T23:09:09+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "content-v020-dev",
+      "note": "handoff -> cr-domain,cr-engineering (open): Wave 2 anping_town 12-node 15-NPC pure-wuxia world pack, dual-target bundles.yaml, compiled wuxia-world.bundle.json (gzip-9 32,672 B = 31.91 KiB), and 2 integration test suites ready for Wave 2 dual-model CR"
+    },
+    {
+      "ts": "2026-12-29T23:15:06+08:00",
+      "rev": 5,
+      "op": "claim",
+      "actor": "content-v020-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T23:19:10+08:00",
+      "rev": 6,
+      "op": "update",
+      "actor": "content-v020-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T23:19:10+08:00",
+      "rev": 7,
+      "op": "handoff",
+      "actor": "content-v020-dev",
+      "note": "handoff -> cr-domain,cr-engineering (open): Wave 2 Round 2 ready: closed [V020-W2-D1-01] (all 6 actionable rumor endpoints idempotent add+resolve), [W2-E1-01] (in-dialogue continuous fishing loop), and [W2-E1-02] (Heifeng Bandit duel confirmation) with full regression tests & 98/98 green gates"
+    },
+    {
+      "ts": "2026-12-29T23:25:02+08:00",
+      "rev": 8,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v0.2.0 Wave 2 complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0). Dual-target content/bundles.yaml (anping-demo frozen bit-identical hash=9a356704a90a + wuxia-world hash=a212aada7d71 GNU gzip -9 = 32,875 B <= 60 KiB), full 12-node 14-col anping_town pack (15 NPCs <=3/room, 1<=exits<=4, 8 basic skills + special skills, 4-tier realm fog progression, shops + 70% pawn, chores/fishing random_branch + advance_time(30), 3 barter quests w/ idempotent add_rumor+resolve_rumor, 0 hunger/thirst/tipsy, cleanroom 100%), anping-town-bundle.test.ts & anping-town-integration.test.ts (incl. v0.1.2 save reconcile migration) all verified (98/98 tests PASS, 4-pkg typecheck PASS)."
+    }
+  ],
+  "extensions": {}
+}

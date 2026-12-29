@@ -2,11 +2,7 @@ import { useCallback, useEffect } from 'react';
 import type React from 'react';
 import type { StoreApi } from 'zustand';
 import { useStore } from 'zustand';
-import {
-  gameStore as defaultGameStore,
-  type GameStoreState,
-  type OverlayTab,
-} from './store/gameStore.js';
+import type { GameStoreState, OverlayTab } from './store/gameStore.js';
 import { AppViewportShell } from './ui/AppViewportShell.js';
 import { CharacterCreateView } from './ui/CharacterCreateView.js';
 import { ContextQuickTextRow } from './ui/ContextQuickTextRow.js';
@@ -15,10 +11,10 @@ import { PureTextScrollStage } from './ui/PureTextScrollStage.js';
 import { PureTextStatusHeader } from './ui/PureTextStatusHeader.js';
 
 export interface AppProps {
-  store?: StoreApi<GameStoreState>;
+  store: StoreApi<GameStoreState>;
 }
 
-export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
+export function App({ store }: AppProps): React.JSX.Element {
   const s = useStore(store);
 
   useEffect(() => {
@@ -27,7 +23,7 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
     }
   }, [s]);
 
-  // Continuous Zhoutian wall-clock auto-settle on foreground return (visibilitychange + pageshow)
+  // Wall-clock idle settlement on foreground return + mandatory auto-combat pause on background/hide (#394)
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const triggerSettle = () => {
@@ -36,14 +32,29 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
         cur.settleIdleNow();
       }
     };
+    const triggerPauseAuto = (reason: string) => {
+      const cur = store.getState();
+      if (cur.autoCombatActive) {
+        cur.stopAutoCombat(reason);
+      }
+    };
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') triggerSettle();
+      if (document.visibilityState === 'visible') {
+        triggerSettle();
+      } else {
+        triggerPauseAuto('已切至后台，自动战斗已暂停。');
+      }
+    };
+    const handlePageHide = () => {
+      triggerPauseAuto('已离开页面，自动战斗已暂停。');
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pageshow', triggerSettle);
+    window.addEventListener('pagehide', handlePageHide);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pageshow', triggerSettle);
+      window.removeEventListener('pagehide', handlePageHide);
     };
   }, [store]);
 
@@ -178,6 +189,8 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
           selectedReplayBattleId={s.selectedReplayBattleId}
           noticeBanner={s.noticeBanner}
           overlayFeedback={s.overlayFeedback}
+          lastIdlePotDelta={s.lastIdlePotDelta}
+          getPendingIdlePot={() => s.getPendingIdlePot()}
           onSelectOverlayTab={(nextTab) => s.setActiveOverlay(nextTab)}
           onOpenReplay={(battleId) => s.openReplay(battleId)}
           onClose={() => s.setActiveOverlay(null)}
@@ -201,6 +214,10 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
           batchGranularity={s.batchGranularity}
           isPlayingBeats={s.isPlayingBeats}
           presentedCombatMeta={s.presentedCombatMeta}
+          autoCombatActive={s.autoCombatActive}
+          autoCombatNotice={s.autoCombatNotice}
+          lastIdlePotDelta={s.lastIdlePotDelta}
+          getPendingIdlePot={() => s.getPendingIdlePot()}
           prefs={s.prefs}
           onDispatchCommand={(cmd, opts) => s.dispatchCommand(cmd, opts)}
           onToggleDrawer={(d) => s.toggleQuickDrawer(d)}
@@ -210,6 +227,8 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
             s.submitTextCommand(raw);
           }}
           onFastForwardBeats={() => s.fastForwardBeats()}
+          onStartAutoCombat={() => s.startAutoCombat()}
+          onStopAutoCombat={(reason) => s.stopAutoCombat(reason)}
         />
       )}
     </AppViewportShell>

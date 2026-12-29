@@ -6,6 +6,7 @@ import { anpingDemoBundle, loadAnpingDemoRegistry } from '../src/bundle.js';
 import {
   DEFAULT_CONTENT_DIR,
   compileContentFromDir,
+  loadBundleTargets,
   runCli,
   writeBundleAtomic,
 } from '../src/cli.js';
@@ -529,5 +530,247 @@ describe('@wuxia/content-schema negative L1 / L2a / E-R2-03 / ascii_layout guard
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('@wuxia/content-schema v0.2.0 multi-target compiler & schema extensions', () => {
+  it('supports content/bundles.yaml multi-target compilation, whitelisted balance_overrides, and strict rejection of illegal overrides/paths', () => {
+    // Fallback when bundles.yaml is absent
+    const tmpFallback = fs.mkdtempSync(path.join(os.tmpdir(), 'wuxia-bundles-fallback-'));
+    const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'wuxia-bundles-out-'));
+    try {
+      fs.cpSync(DEFAULT_CONTENT_DIR, tmpFallback, { recursive: true });
+      const manifestPath = path.join(tmpFallback, 'bundles.yaml');
+      if (fs.existsSync(manifestPath)) {
+        fs.unlinkSync(manifestPath);
+      }
+      const fallbackTargets = loadBundleTargets({ contentDir: tmpFallback, outDir: tmpOut });
+      expect(fallbackTargets).toHaveLength(1);
+      expect(fallbackTargets[0]?.id).toBe('anping-demo');
+      expect(fallbackTargets[0]?.packs).toEqual(['anping_demo']);
+
+      // Multi-target array syntax with whitelisted balance_overrides + repo-relative dist output
+      fs.writeFileSync(
+        manifestPath,
+        [
+          'bundles:',
+          '  - id: anping-demo',
+          '    packs: [anping_demo]',
+          '    output: packages/content-schema/dist/anping-demo.bundle.json',
+          '  - id: wuxia-world',
+          '    packs: [anping_demo]',
+          '    output: wuxia-world.bundle.json',
+          '    balance_overrides:',
+          '      character:',
+          '        starter_node_id: anping_inn',
+          '        respawn_node_id: anping_inn',
+          '        max_learned_skills: 30',
+          '      clock:',
+          '        real_age_year_sec: 6048',
+          '        offline_advances_age: true',
+          '      economy:',
+          '        tuition_mode: per_level',
+          '        literacy_tuition_tiers:',
+          '          - max_level: 30',
+          '            gold_cost: 5',
+          '          - max_level: 255',
+          '            gold_cost: 20',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+
+      const loaded = loadBundleTargets({ contentDir: tmpFallback, outDir: tmpOut });
+      expect(loaded.map((t) => t.id)).toEqual(['anping-demo', 'wuxia-world']);
+      expect(loaded[0]?.outputPath).toBe(path.join(tmpOut, 'anping-demo.bundle.json'));
+      expect(loaded[1]?.outputPath).toBe(path.join(tmpOut, 'wuxia-world.bundle.json'));
+
+      expect(runCli(['lint', '--content-dir', tmpFallback, '--out-dir', tmpOut])).toBe(0);
+      expect(runCli(['build', '--content-dir', tmpFallback, '--out-dir', tmpOut])).toBe(0);
+      expect(runCli(['build', '--content-dir', tmpFallback, '--out-dir', tmpOut, '--bundle', 'wuxia-world'])).toBe(0);
+      expect(runCli(['lint', '--content-dir', tmpFallback, '--out-dir', tmpOut, '--bundle', 'nonexistent'])).toBe(1);
+
+      const demoOut = JSON.parse(
+        fs.readFileSync(path.join(tmpOut, 'anping-demo.bundle.json'), 'utf8'),
+      ) as ContentBundle;
+      const worldOut = JSON.parse(
+        fs.readFileSync(path.join(tmpOut, 'wuxia-world.bundle.json'), 'utf8'),
+      ) as ContentBundle;
+
+      expect(demoOut.bundle_id).toBe('anping-demo');
+      expect(demoOut.balance.clock.real_age_year_sec).toBe(6048);
+      expect(demoOut.balance.economy.tuition_mode).toBe('per_tick');
+      expect(demoOut.balance.clock.offline_advances_age).toBe(false);
+
+      expect(worldOut.bundle_id).toBe('wuxia-world');
+      expect(worldOut.balance.character.starter_node_id).toBe('anping_inn');
+      expect(worldOut.balance.character.respawn_node_id).toBe('anping_inn');
+      expect(worldOut.balance.character.max_learned_skills).toBe(30);
+      expect(worldOut.balance.clock.offline_advances_age).toBe(true);
+      expect(worldOut.balance.economy.tuition_mode).toBe('per_level');
+      expect(worldOut.content_hash).not.toBe(demoOut.content_hash);
+
+      // Map syntax is also supported
+      fs.writeFileSync(
+        manifestPath,
+        [
+          'bundles:',
+          '  anping-demo:',
+          '    packs: [anping_demo]',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      const mapLoaded = loadBundleTargets({ contentDir: tmpFallback, outDir: tmpOut });
+      expect(mapLoaded).toHaveLength(1);
+      expect(mapLoaded[0]?.id).toBe('anping-demo');
+
+      // Rejects non-whitelisted balance_overrides field
+      fs.writeFileSync(
+        manifestPath,
+        [
+          'bundles:',
+          '  - id: bad-override',
+          '    packs: [anping_demo]',
+          '    balance_overrides:',
+          '      character:',
+          '        initial_gold: 99999',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      expect(() => loadBundleTargets({ contentDir: tmpFallback, outDir: tmpOut })).toThrow(/bundles\.yaml/);
+
+      // Rejects escaping output path
+      fs.writeFileSync(
+        manifestPath,
+        [
+          'bundles:',
+          '  - id: bad-path',
+          '    packs: [anping_demo]',
+          '    output: apps/mobile-web/evil.bundle.json',
+          '',
+        ].join('\n'),
+        'utf8',
+      );
+      expect(() => loadBundleTargets({ contentDir: tmpFallback, outDir: tmpOut })).toThrow(/escapes/);
+    } finally {
+      fs.rmSync(tmpFallback, { recursive: true, force: true });
+      fs.rmSync(tmpOut, { recursive: true, force: true });
+    }
+  });
+
+  it('validates v0.2.0 conditions, effects, NpcDef.shop, sellable price >= 2, and L2a checks', () => {
+    const validBundle = cloneBundle(getCompiledAnpingBundle());
+    const dlg = validBundle.dialogues[0];
+    const startNode = dlg?.nodes.start;
+    if (!startNode) throw new Error('Expected startNode');
+
+    startNode.choices.push({
+      id: 'v020_full_expr_choice',
+      label: 'v0.2.0 条件效果合集测试',
+      visibility_condition: {
+        all: [
+          { type: 'stat', key: 'realm_index', op: '>=', value: 0 },
+          { type: 'has_rumor', rumor_id: 'rumor_anping_ruffian', status: 'active' },
+          { type: 'npc_defeated', npc_id: 'npc_evil_ruffian' },
+          { type: 'cooldown_ready', key: 'cd_town_errand' },
+        ],
+      },
+      effects: [
+        { type: 'resolve_rumor', rumor_id: 'rumor_anping_ruffian' },
+        { type: 'mark_cooldown', key: 'cd_town_errand', duration_sec: 120 },
+        { type: 'advance_time', duration_sec: 60 },
+        {
+          type: 'random_branch',
+          branches: [
+            { weight: 2, effects: [{ type: 'give_item', item_id: 'item_steamed_bun', count: 1 }] },
+            { weight: 1, effects: [{ type: 'narrative', text: '一无所获。' }] },
+          ],
+        },
+      ],
+    });
+
+    const npc = validBundle.npcs[0];
+    if (!npc) throw new Error('Expected npc');
+    npc.shop = {
+      mode: 'both',
+      stock: [
+        { item_id: 'item_steamed_bun' },
+        { item_id: 'item_jinchuang_yao', price: 60 },
+      ],
+    };
+
+    expect(validateContentBundle(validBundle).ok).toBe(true);
+
+    // Valid pawn-only shop with no stock passes
+    const pawnOnlyOk = cloneBundle(validBundle);
+    pawnOnlyOk.npcs[0]!.shop = { mode: 'pawn' };
+    expect(validateContentBundle(pawnOnlyOk).ok).toBe(true);
+
+    // [W1-E1-02] Rejects empty stock on buy/both, non-empty stock on pawn, key_item in stock, and below-pawn arbitrage price
+    const emptyBuyShop = cloneBundle(validBundle);
+    emptyBuyShop.npcs[0]!.shop = { mode: 'buy', stock: [] };
+    expect(validateContentBundle(emptyBuyShop).ok).toBe(false);
+
+    const pawnWithStock = cloneBundle(validBundle);
+    pawnWithStock.npcs[0]!.shop = { mode: 'pawn', stock: [{ item_id: 'item_steamed_bun' }] };
+    expect(validateContentBundle(pawnWithStock).ok).toBe(false);
+
+    const keyItemInStock = cloneBundle(validBundle);
+    keyItemInStock.npcs[0]!.shop = { mode: 'buy', stock: [{ item_id: 'key_wuguan_badge', price: 50 }] };
+    const keyRes = validateContentBundle(keyItemInStock);
+    expect(keyRes.ok).toBe(false);
+    expect(keyRes.issues.some((i) => i.message.includes('key_item'))).toBe(true);
+
+    const arbitrageShop = cloneBundle(validBundle);
+    arbitrageShop.npcs[0]!.shop = { mode: 'both', stock: [{ item_id: 'item_jinchuang_yao', price: 35 }] };
+    const arbRes = validateContentBundle(arbitrageShop);
+    expect(arbRes.ok).toBe(false);
+    expect(arbRes.issues.some((i) => i.message.includes('below pawn sell price'))).toBe(true);
+
+    // Rejects sellable === true with price < 2
+    const cheapSellable = cloneBundle(validBundle);
+    const bun = cheapSellable.items.find((i) => i.id === 'item_steamed_bun');
+    if (!bun) throw new Error('Expected item_steamed_bun');
+    bun.sellable = true;
+    bun.price = 1;
+    expect(validateContentBundle(cheapSellable).ok).toBe(false);
+
+    // Rejects advance_time using wrong field `sec` instead of `duration_sec`
+    const badAdvanceTime = cloneBundle(validBundle) as unknown as Record<string, unknown>;
+    const rawDlgs = badAdvanceTime.dialogues as Array<{
+      nodes: Record<string, { choices: Array<{ id: string; effects?: unknown[] }> }>;
+    }>;
+    const testChoice = rawDlgs[0]?.nodes.start?.choices.find((c) => c.id === 'v020_full_expr_choice');
+    if (!testChoice) throw new Error('Expected testChoice');
+    testChoice.effects = [{ type: 'advance_time', sec: 60 }];
+    expect(validateContentBundle(badAdvanceTime).ok).toBe(false);
+
+    // L2a catches dangling npc_defeated, random_branch nested item_id, and shop stock item_id + duplicates
+    const danglingRefs = cloneBundle(validBundle);
+    const badChoice = danglingRefs.dialogues[0]?.nodes.start?.choices.find(
+      (c) => c.id === 'v020_full_expr_choice',
+    );
+    if (!badChoice) throw new Error('Expected badChoice');
+    badChoice.visibility_condition = { type: 'npc_defeated', npc_id: 'npc_nonexistent' };
+    badChoice.effects = [
+      {
+        type: 'random_branch',
+        branches: [{ weight: 1, effects: [{ type: 'give_item', item_id: 'item_ghost', count: 1 }] }],
+      },
+    ];
+    danglingRefs.npcs[0]!.shop = {
+      mode: 'buy',
+      stock: [
+        { item_id: 'item_ghost_merch' },
+        { item_id: 'item_steamed_bun' },
+        { item_id: 'item_steamed_bun' },
+      ],
+    };
+    const badRes = validateContentBundle(danglingRefs);
+    expect(badRes.ok).toBe(false);
+    expect(badRes.issues.filter((i) => i.code === 'L2A_DANGLING_REF').length).toBeGreaterThanOrEqual(3);
+    expect(badRes.issues.some((i) => i.code === 'L1_DUPLICATE_ID')).toBe(true);
   });
 });

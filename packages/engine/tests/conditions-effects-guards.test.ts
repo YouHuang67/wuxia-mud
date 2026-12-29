@@ -225,15 +225,15 @@ describe('Cultivation Guards, Batch Stepper Edge Cases, Aging Clock & Offline Pr
     const t2 = stepperLowHp.nextStep();
     expect(t2.done).toBe(true);
 
-    // Aging up via advanceVirtualTime (+21,600s in fast mode -> +1 year, +20 fullHp)
+    // v0.2.0: advanceVirtualTime NEVER ages (aging is exclusively anchored to real-time RESOLVE_IDLE!)
     const beforeAge = s.player.age;
     const beforeFullHp = s.player.fullHp;
     const clockSummary = advanceVirtualTime(s, 21600, { consumeSurvival: true, advanceAge: true }, reg);
-    expect(clockSummary.agedYears).toBe(1);
-    expect(s.player.age).toBe(beforeAge + 1);
-    expect(s.player.fullHp).toBe(beforeFullHp + 20);
+    expect(clockSummary.agedYears).toBe(0);
+    expect(s.player.age).toBe(beforeAge);
+    expect(s.player.fullHp).toBe(beforeFullHp);
 
-    // Continuous Zhoutian RESOLVE_IDLE awards pot/exp/gold without aging
+    // Continuous RESOLVE_IDLE awards pot/exp/gold (offline_advances_age: false on mock fixture keeps age intact)
     const potBeforeIdle = s.player.potential;
     const ageBeforeIdle = s.player.age;
     const idleRes = step(s, { type: 'RESOLVE_IDLE', elapsedSec: 3600 }, reg);

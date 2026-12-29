@@ -1,4 +1,5 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
+import { applyAutoEquipBestInPlace, resolveCombatAutoTurnInPlace } from './auto.js';
 import { advanceVirtualTime, resolveWallIdleInPlace } from './clock.js';
 import {
   resolveCombatAttackInPlace,
@@ -23,11 +24,14 @@ import {
 } from './cultivation.js';
 import {
   applyEffectsInPlace,
+  canFitInInventory,
   checkItemUseEffectiveness,
   claimOverflowInPlace,
+  computePawnSellPrice,
   equipItemInPlace,
   executeRestAtSpotInPlace,
   giveItemInPlace,
+  isItemPawnable,
   removeItemInPlace,
 } from './effects.js';
 import {
@@ -375,7 +379,7 @@ export function step(
       if (!npc) return rejectStep(next, '此处并无此人。');
       const killed = isNpcKilled(next, npc.id);
       const text = killed
-        ? `你看着地上【${npc.name}】的遗骸，微风吹过，令人唏嘘。`
+        ? `你看着倒地的【${npc.name}】，对方已无生息。`
         : `【${npc.title ? `${npc.title}·` : ''}${npc.name}】${npc.look_desc}`;
       textBlocks.push(createTextBlock(next, 'narration', [{ kind: 'plain', text }]));
       return { nextState: next, events, textBlocks, accepted: true };
@@ -563,6 +567,101 @@ export function step(
       return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
     }
 
+    case 'COMBAT_AUTO_TURN': {
+      const res = resolveCombatAutoTurnInPlace(next, reg);
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '已暂停自动战斗。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
+    case 'AUTO_EQUIP_BEST': {
+      const res = applyAutoEquipBestInPlace(next, reg);
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法自动配招。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
+    case 'BUY_ITEM': {
+      if (next.activeCombat) return rejectStep(next, '战斗中无法买卖物品。');
+      const qty = Math.floor(command.count ?? 1);
+      if (!Number.isFinite(qty) || qty < 1) {
+        return rejectStep(next, '购买数量无效。');
+      }
+      const curNode = reg.getNode(next.currentNodeId);
+      const visible = curNode ? getVisibleNodeNpcs(next, curNode, reg) : [];
+      const npc = visible.find((n) => n.id === command.npcId);
+      if (!npc || isNpcKilled(next, npc.id)) {
+        return rejectStep(next, '此处并无此商人。');
+      }
+      if (!npc.shop || (npc.shop.mode !== 'buy' && npc.shop.mode !== 'both')) {
+        return rejectStep(next, `【${npc.name}】并不出售商品。`);
+      }
+      const stockEntry = npc.shop.stock?.find((entry) => entry.item_id === command.itemId);
+      const itemDef = stockEntry ? reg.getItem(stockEntry.item_id) : undefined;
+      if (!stockEntry || !itemDef) {
+        return rejectStep(next, `【${npc.name}】的货架上并无此商品。`);
+      }
+      const unitPrice = stockEntry.price ?? itemDef.price;
+      const totalCost = unitPrice * qty;
+      if (next.player.gold < totalCost) {
+        return rejectStep(next, `银两不足（需 ${totalCost} 两，现有 ${next.player.gold} 两）。`);
+      }
+      if (!canFitInInventory(next, itemDef, qty, reg)) {
+        return rejectStep(next, '背包已满，请先清理空位后再购买。');
+      }
+      next.player.gold -= totalCost;
+      giveItemInPlace(next, itemDef.id, qty, reg);
+      events.push({ type: 'ITEM_CHANGED', itemId: itemDef.id, delta: qty });
+      events.push({ type: 'STAT_CHANGED', summary: `gold -${totalCost}` });
+      const msg = `花费 ${totalCost} 两，向【${npc.name}】购得【${itemDef.name}】×${qty}（余银 ${next.player.gold} 两）。`;
+      pushRecentLog(next, msg);
+      textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'emphasis', text: msg }]));
+      return { nextState: next, events, textBlocks, accepted: true };
+    }
+
+    case 'SELL_ITEM': {
+      if (next.activeCombat) return rejectStep(next, '战斗中无法典当物品。');
+      const qty = Math.floor(command.count ?? 1);
+      if (!Number.isFinite(qty) || qty < 1) {
+        return rejectStep(next, '典当数量无效。');
+      }
+      const curNode = reg.getNode(next.currentNodeId);
+      const visible = curNode ? getVisibleNodeNpcs(next, curNode, reg) : [];
+      const npc = visible.find((n) => n.id === command.npcId);
+      if (!npc || isNpcKilled(next, npc.id)) {
+        return rejectStep(next, '此处并无此当铺掌柜。');
+      }
+      if (!npc.shop || (npc.shop.mode !== 'pawn' && npc.shop.mode !== 'both')) {
+        return rejectStep(next, `【${npc.name}】不收典当物品。`);
+      }
+      const itemDef = reg.getItem(command.itemId);
+      if (!itemDef) {
+        return rejectStep(next, '未找到该物品。');
+      }
+      const pawnCheck = isItemPawnable(next, itemDef);
+      if (!pawnCheck.ok) {
+        return rejectStep(next, pawnCheck.reason ?? `【${itemDef.name}】不可典当。`);
+      }
+      if (qty > pawnCheck.availableQty) {
+        return rejectStep(
+          next,
+          pawnCheck.equippedCount > 0
+            ? `背包中可典当的闲置【${itemDef.name}】仅余 ${pawnCheck.availableQty} 件（装备中不可典当）。`
+            : `背包中【${itemDef.name}】数量不足。`,
+        );
+      }
+      if (!removeItemInPlace(next, itemDef.id, qty, reg)) {
+        return rejectStep(next, `背包中【${itemDef.name}】数量不足。`);
+      }
+      const unitSellPrice = computePawnSellPrice(itemDef.price, reg);
+      const totalGain = unitSellPrice * qty;
+      next.player.gold += totalGain;
+      events.push({ type: 'ITEM_CHANGED', itemId: itemDef.id, delta: -qty });
+      events.push({ type: 'STAT_CHANGED', summary: `gold +${totalGain}` });
+      const msg = `将【${itemDef.name}】×${qty} 典当给【${npc.name}】，换得 ${totalGain} 两银子（现有 ${next.player.gold} 两）。`;
+      pushRecentLog(next, msg);
+      textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'emphasis', text: msg }]));
+      return { nextState: next, events, textBlocks, accepted: true };
+    }
+
     case 'SET_FP_PLUS': {
       const derived = derivePlayerStats(next.player, reg);
       const maxAllowed = Math.min(next.player.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2));
@@ -595,7 +694,7 @@ export function step(
 
     case 'STUDY_POT_SKILL': {
       const res = studyPotSkillCommandInPlace(next, command.skillId, command.maxSteps, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法研习该武学。');
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法用潜能速练该武学。');
       return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
     }
 
@@ -698,29 +797,29 @@ export function step(
     }
 
     case 'DROP_ITEM': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法整理行囊舍弃物品。');
+      if (next.activeCombat) return rejectStep(next, '战斗中无法整理背包丢弃物品。');
       const item = reg.getItem(command.itemId);
       if (!item) return rejectStep(next, '未找到该物品。');
       if (item.key_item || !item.droppable) {
-        return rejectStep(next, `【${item.name}】为关键信物或不可丢弃之物，无法舍弃。`);
+        return rejectStep(next, `【${item.name}】为重要信物或不可丢弃物品，无法丢弃。`);
       }
       const qty = Math.max(1, Math.floor(command.count ?? 1));
       if (!removeItemInPlace(next, command.itemId, qty, reg)) {
-        return rejectStep(next, `行囊中【${item.name}】数量不足，无法舍弃。`);
+        return rejectStep(next, `背包中【${item.name}】数量不足，无法丢弃。`);
       }
       events.push({ type: 'ITEM_CHANGED', itemId: command.itemId, delta: -qty });
-      const msg = `你舍弃了【${item.name}】×${qty}。`;
+      const msg = `你丢弃了【${item.name}】×${qty}。`;
       pushRecentLog(next, msg);
       textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'plain', text: msg }]));
       return { nextState: next, events, textBlocks, accepted: true };
     }
 
     case 'REST_AT_INN': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法歇息。');
+      if (next.activeCombat) return rejectStep(next, '战斗中无法休息。');
       const curNode = reg.getNode(next.currentNodeId);
       const spot = curNode?.rest_spot;
       if (!spot) {
-        return rejectStep(next, '此处并无床榻客舍可供安歇，请前往客栈或自家卧榻休整。');
+        return rejectStep(next, '此处没有床榻或客栈可供休息，请前往客栈或自家小院。');
       }
       const d = derivePlayerStats(next.player, reg);
       if (spot === 'inn') {
@@ -729,26 +828,26 @@ export function step(
           next.player.maxhp >= d.fullHp &&
           next.player.fp >= next.player.maxfp
         ) {
-          return rejectStep(next, '你气血充盈、内息饱满，无需歇息。');
+          return rejectStep(next, '你气血和内力均已全满，无需休息。');
         }
       } else if (next.player.hp >= next.player.maxhp && next.player.fp >= next.player.maxfp) {
         return rejectStep(
           next,
           next.player.maxhp < d.fullHp
-            ? '你外伤与内力均已充盈，卧榻小憩无法治愈内伤，请运功疗伤、服金创药或赴客栈宿歇。'
-            : '你气血充盈、内息饱满，无需歇息。',
+            ? '外伤与内力均已回满，床榻小憩无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。'
+            : '你气血和内力均已全满，无需休息。',
         );
       }
       const cdUntil = next.restCooldownUntilSec ?? 0;
       if (next.virtualTimeSec < cdUntil) {
         const remain = cdUntil - next.virtualTimeSec;
-        return rejectStep(next, `你方才刚歇息过，尚无睡意（约需再过 ${remain} 秒后方可再歇）。`);
+        return rejectStep(next, `你刚刚休息过，还需等待 ${remain} 秒后才能再休息。`);
       }
 
       const outcome = executeRestAtSpotInPlace(next, spot, reg, events);
       textBlocks.push(
         createTextBlock(next, 'system_notice', [
-          { kind: 'heal', text: outcome.narrations.join('\n') || '休整完毕。' },
+          { kind: 'heal', text: outcome.narrations.join('\n') || '休息完毕。' },
         ]),
       );
       return { nextState: next, events, textBlocks, accepted: true };
@@ -768,7 +867,7 @@ export function step(
         },
         reg,
       );
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '周天结算失败。');
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '挂机结算失败。');
       return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
     }
 
@@ -790,8 +889,8 @@ export function step(
       const res = claimOverflowInPlace(next, reg);
       const msg =
         res.movedCount > 0
-          ? `已从暂存箱取出 ${res.movedCount} 件物品${res.remainingEntries > 0 ? `（仍有 ${res.remainingEntries} 项待取）` : ''}。`
-          : '暂存箱当前为空或行囊仍无空位。';
+          ? `已从临时存放取出 ${res.movedCount} 件物品${res.remainingEntries > 0 ? `（仍有 ${res.remainingEntries} 项待取）` : ''}。`
+          : '临时存放当前为空或背包仍无空位。';
       textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'plain', text: msg }]));
       return { nextState: next, events, textBlocks, accepted: true };
     }

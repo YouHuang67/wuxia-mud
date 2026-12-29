@@ -1,4 +1,4 @@
-import type { ContentRegistry } from '@wuxia/content-schema';
+import type { ContentRegistry, SkillDef } from '@wuxia/content-schema';
 import { advanceVirtualTime, formatIdleDurationZh } from './clock.js';
 import { evaluateCondition, formatUnmetReason } from './conditions.js';
 import { executeRestAtSpotInPlace } from './effects.js';
@@ -42,6 +42,34 @@ function getLiteracyTuitionCost(currentLevel: number, reg: ContentRegistry): num
     }
   }
   return tiers[tiers.length - 1]?.gold_cost ?? 0;
+}
+
+/**
+ * Single-source-of-truth tuition calculator for literacy skills (supports both per_tick & per_level):
+ * - In per_level mode, charges once per level including initial level 0 (tuitionPaidLevel === undefined).
+ */
+export function computeLearnTuitionCost(
+  state: GameState,
+  skillDef: SkillDef,
+  reg: ContentRegistry,
+): { goldCost: number; shouldMarkTuitionLevel: boolean } {
+  if (skillDef.tuition_profile !== 'literacy') {
+    return { goldCost: 0, shouldMarkTuitionLevel: false };
+  }
+  const learned = state.player.skills[skillDef.id];
+  const currentLevel = learned?.level ?? 0;
+  const tuitionMode = reg.balance.economy.tuition_mode ?? 'per_tick';
+  const needsCharge =
+    tuitionMode === 'per_level'
+      ? learned?.tuitionPaidLevel === undefined || currentLevel > learned.tuitionPaidLevel
+      : true;
+  if (!needsCharge) {
+    return { goldCost: 0, shouldMarkTuitionLevel: false };
+  }
+  return {
+    goldCost: getLiteracyTuitionCost(currentLevel, reg),
+    shouldMarkTuitionLevel: tuitionMode === 'per_level',
+  };
 }
 
 /**
@@ -154,11 +182,12 @@ export function learnSkillInPlace(
   }
 
   let learned = state.player.skills[skillId];
+  const isNewSkill = !learned;
   if (!learned) {
     if (Object.keys(state.player.skills).length >= reg.balance.character.max_learned_skills) {
       return {
         accepted: false,
-        rejectReason: `已学武学已达上限（${reg.balance.character.max_learned_skills} 门），无法再学新艺。`,
+        rejectReason: `已学武功已达上限（${reg.balance.character.max_learned_skills} 门），无法再学新武功。`,
         breakthrough: false,
         summary: '',
         events: [],
@@ -166,13 +195,12 @@ export function learnSkillInPlace(
       };
     }
     learned = { level: 0, progress: 0 };
-    state.player.skills[skillId] = learned;
   }
 
   if (learned.level >= teachEntry.max_level || learned.level >= reg.balance.character.max_skill_level) {
     return {
       accepted: false,
-      rejectReason: `你的【${skillDef.name}】已达【${npc.name}】倾囊所能传授之境（${teachEntry.max_level} 级）。`,
+      rejectReason: `你的【${skillDef.name}】已达【${npc.name}】所能传授的上限（${teachEntry.max_level} 级）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -186,7 +214,7 @@ export function learnSkillInPlace(
     if (state.player.exp < expRequired) {
       return {
         accepted: false,
-        rejectReason: `实战经验不足（【${skillDef.name}】精进需经验 ≥ ${expRequired}，当前 ${state.player.exp}）。`,
+        rejectReason: `实战经验不足（【${skillDef.name}】升级需经验 ≥ ${expRequired}，当前 ${state.player.exp}）。`,
         breakthrough: false,
         summary: '',
         events: [],
@@ -195,21 +223,29 @@ export function learnSkillInPlace(
     }
   }
 
-  // Literacy tiered tuition check
-  let tuitionPaid = 0;
-  if (skillDef.tuition_profile === 'literacy') {
-    tuitionPaid = getLiteracyTuitionCost(learned.level, reg);
-    if (state.player.gold < tuitionPaid) {
-      return {
-        accepted: false,
-        rejectReason: `束脩银两不足（当前等级请教需 ${tuitionPaid} 两，身怀 ${state.player.gold} 两）。`,
-        breakthrough: false,
-        summary: '',
-        events: [],
-        textBlocks: [],
-      };
-    }
+  // Literacy tiered tuition check (supports per_tick default for anping-demo & per_level for wuxia-world)
+  const tuitionCheck = computeLearnTuitionCost(state, skillDef, reg);
+  const tuitionPaid = tuitionCheck.goldCost;
+  const shouldMarkTuitionLevel = tuitionCheck.shouldMarkTuitionLevel;
+  if (tuitionPaid > 0 && state.player.gold < tuitionPaid) {
+    return {
+      accepted: false,
+      rejectReason: `学费银两不足（当前等级需 ${tuitionPaid} 两，现有 ${state.player.gold} 两）。`,
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  if (isNewSkill) {
+    state.player.skills[skillId] = learned;
+  }
+  if (tuitionPaid > 0) {
     state.player.gold -= tuitionPaid;
+  }
+  if (shouldMarkTuitionLevel) {
+    learned.tuitionPaidLevel = learned.level;
   }
 
   const derived = derivePlayerStats(state.player, reg);
@@ -246,10 +282,10 @@ export function learnSkillInPlace(
 
   accumulateCultivationTime(state, exactDeltaSec, reg);
 
-  const tuitionNote = tuitionPaid > 0 ? `，付束脩 ${tuitionPaid} 两` : '';
+  const tuitionNote = tuitionPaid > 0 ? `，付学费 ${tuitionPaid} 两` : '';
   const summary = breakthrough
-    ? `你向【${npc.name}】请教【${skillDef.name}】${tuitionNote}，豁然开朗，升至第 ${learned.level} 级！`
-    : `你向【${npc.name}】请教【${skillDef.name}】${tuitionNote}，颇有所得（${learned.level} 级，进度 ${learned.progress}/${computeSkillUpgradeThreshold(learned.level)}）。`;
+    ? `你向【${npc.name}】学武【${skillDef.name}】${tuitionNote}，豁然开朗，升至第 ${learned.level} 级！`
+    : `你向【${npc.name}】学武【${skillDef.name}】${tuitionNote}，颇有所得（${learned.level} 级，进度 ${learned.progress}/${computeSkillUpgradeThreshold(learned.level)}）。`;
 
   if (!options?.silentLog) {
     pushRecentLog(state, summary);
@@ -294,7 +330,7 @@ export function practiceSkillInPlace(
   if (!skillDef.practice_constraints.allow_practice || skillDef.is_basic) {
     return {
       accepted: false,
-      rejectReason: `【${skillDef.name}】无法自行演练，须向师长请教。`,
+      rejectReason: `【${skillDef.name}】无法自行练习，需找师父学。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -335,7 +371,7 @@ export function practiceSkillInPlace(
       const basicName = reg.getSkill(skillDef.required_basic)?.name ?? '对应基本功';
       return {
         accepted: false,
-        rejectReason: `【${skillDef.name}】已追平【${basicName}】（${basicLv} 级），须先提升基本功方可继续练功。`,
+        rejectReason: `【${skillDef.name}】不能超过【${basicName}】（${basicLv} 级），请先学基本功。`,
         breakthrough: false,
         summary: '',
         events: [],
@@ -347,7 +383,7 @@ export function practiceSkillInPlace(
   if (learned.level >= reg.balance.character.max_skill_level) {
     return {
       accepted: false,
-      rejectReason: `【${skillDef.name}】已臻化境（${reg.balance.character.max_skill_level} 级）。`,
+      rejectReason: `【${skillDef.name}】已满级（${reg.balance.character.max_skill_level} 级）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -441,7 +477,7 @@ export function studyPotSkillInPlace(
   if (state.activeCombat) {
     return {
       accepted: false,
-      rejectReason: '战斗中无法静心研习武学。',
+      rejectReason: '战斗中无法静心速练武学。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -453,7 +489,7 @@ export function studyPotSkillInPlace(
   if (!skillDef || !learned || learned.level < 1) {
     return {
       accepted: false,
-      rejectReason: '尚未习得该武学，无法以潜能研习。',
+      rejectReason: '尚未习得该武学，无法用潜能速练。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -464,7 +500,7 @@ export function studyPotSkillInPlace(
   if (!skillDef.practice_constraints.allow_practice || skillDef.is_basic) {
     return {
       accepted: false,
-      rejectReason: `【${skillDef.name}】无法自行研习，须向师长请教。`,
+      rejectReason: `【${skillDef.name}】无法自行练习，需找师父学。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -477,7 +513,7 @@ export function studyPotSkillInPlace(
       const basicName = reg.getSkill(skillDef.required_basic)?.name ?? '对应基本功';
       return {
         accepted: false,
-        rejectReason: `【${skillDef.name}】已追平【${basicName}】（${basicLv} 级），须先提升基本功方可继续研习。`,
+        rejectReason: `【${skillDef.name}】不能超过【${basicName}】（${basicLv} 级），请先学基本功。`,
         breakthrough: false,
         summary: '',
         events: [],
@@ -488,7 +524,7 @@ export function studyPotSkillInPlace(
   if (learned.level >= reg.balance.character.max_skill_level) {
     return {
       accepted: false,
-      rejectReason: `【${skillDef.name}】已臻化境（${reg.balance.character.max_skill_level} 级）。`,
+      rejectReason: `【${skillDef.name}】已满级（${reg.balance.character.max_skill_level} 级）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -509,7 +545,7 @@ export function studyPotSkillInPlace(
   if (state.player.potential < 1) {
     return {
       accepted: false,
-      rejectReason: '潜能不足，请先历练或周天运转积累潜能。',
+      rejectReason: '潜能不足，请先历练或挂机积累潜能。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -547,8 +583,8 @@ export function studyPotSkillInPlace(
   accumulateCultivationTime(state, exactDeltaSec, reg);
 
   const summary = breakthrough
-    ? `你以潜能潜心研习【${skillDef.name}】，融会贯通，升至第 ${learned.level} 级！`
-    : `你以潜能研习【${skillDef.name}】（${learned.level} 级，进度 ${learned.progress}/${computeSkillUpgradeThreshold(learned.level)}）。`;
+    ? `你用潜能速练【${skillDef.name}】，融会贯通，升至第 ${learned.level} 级！`
+    : `你用潜能速练【${skillDef.name}】（${learned.level} 级，进度 ${learned.progress}/${computeSkillUpgradeThreshold(learned.level)}）。`;
 
   if (!options?.silentLog) {
     pushRecentLog(state, summary);
@@ -595,7 +631,7 @@ export function studyPotSkillCommandInPlace(
   if (executed === 0) {
     return {
       accepted: false,
-      rejectReason: stopReason ?? '无法研习该武学。',
+      rejectReason: stopReason ?? '无法用潜能速练该武学。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -609,8 +645,8 @@ export function studyPotSkillCommandInPlace(
     executed === 1
       ? lastSummary
       : endLv > startLv
-        ? `潜能研习【${skillName}】${executed} 次：升至第 ${endLv} 级（+${endLv - startLv} 级）${stopReason ? `（随后停止：${stopReason}）` : ''}。`
-        : `潜能研习【${skillName}】${executed} 次（当前第 ${endLv} 级）${stopReason ? `（随后停止：${stopReason}）` : ''}。`;
+        ? `潜能速练【${skillName}】${executed} 次：升至第 ${endLv} 级（+${endLv - startLv} 级）${stopReason ? `（随后停止：${stopReason}）` : ''}。`
+        : `潜能速练【${skillName}】${executed} 次（当前第 ${endLv} 级）${stopReason ? `（随后停止：${stopReason}）` : ''}。`;
   pushRecentLog(state, summary);
   return {
     accepted: true,
@@ -659,7 +695,7 @@ export function meditateFpInPlace(
     if (state.player.maxfp <= 0) {
       return {
         accepted: false,
-        rejectReason: '尚未凝炼出丹田内力（内力上限为 0），请先在安全区【打坐冲关】筑基。',
+        rejectReason: '尚未修出内力上限（当前上限为 0），请先在安全区「打坐修内」。',
         breakthrough: false,
         summary: '',
         events: [],
@@ -669,7 +705,7 @@ export function meditateFpInPlace(
     if (state.player.fp >= state.player.maxfp) {
       return {
         accepted: false,
-        rejectReason: `当前内力已充盈（${state.player.fp}/${state.player.maxfp}），无需回气。`,
+        rejectReason: `当前内力已满（${state.player.fp}/${state.player.maxfp}），无需回气。`,
         breakthrough: false,
         summary: '',
         events: [],
@@ -680,7 +716,7 @@ export function meditateFpInPlace(
     const exactDeltaSec = (reg.balance.clock.meditate_fill_only_sec * missing) / state.player.maxfp;
     state.player.fp = state.player.maxfp;
     accumulateCultivationTime(state, exactDeltaSec, reg);
-    const summary = `你盘膝运起【${forceSlot.activeSkill.name}】凝神聚气，内力已回复充盈至 ${state.player.fp}/${state.player.maxfp}。`;
+    const summary = `你运转【${forceSlot.activeSkill.name}】打坐回气，内力已回满至 ${state.player.fp}/${state.player.maxfp}。`;
     if (!options?.silentLog) {
       pushRecentLog(state, summary);
     }
@@ -696,7 +732,7 @@ export function meditateFpInPlace(
   if (derived.fullFp <= 0) {
     return {
       accepted: false,
-      rejectReason: '当前内功造诣尚浅，暂无可凝炼的内力空间。',
+      rejectReason: '当前内功等级尚浅，暂无可提升的内力上限。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -704,13 +740,13 @@ export function meditateFpInPlace(
     };
   }
 
-  // Mode 2: 'condense' — Emergency universal potential condense (wilderness/injured allowed, 0s aging!)
+  // Mode 2: 'condense' — Emergency universal potential condense (wilderness/injured allowed, 0s time)
   if (mode === 'condense') {
     if (state.player.maxfp >= derived.fullFp) {
       const rejectReason =
         state.player.maxfp > derived.fullFp
-          ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续突破。`
-          : `当前内力上限已达修为瓶颈（${state.player.maxfp}/${derived.fullFp}），请先精进内功或历练经验。`;
+          ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续提升。`
+          : `当前内力上限已达修为上限（${state.player.maxfp}/${derived.fullFp}），请先升级内功或积累经验。`;
       return {
         accepted: false,
         rejectReason,
@@ -723,7 +759,7 @@ export function meditateFpInPlace(
     if (state.player.potential < 1) {
       return {
         accepted: false,
-        rejectReason: '潜能不足，无法潜能凝气（回安全静地且无内伤可免费打坐冲关）。',
+        rejectReason: '潜能不足，无法潜能修内（回安全区且无内伤可免费打坐修内）。',
         breakthrough: false,
         summary: '',
         events: [],
@@ -747,7 +783,7 @@ export function meditateFpInPlace(
     }
     syncPlayerDerivedCaps(state, reg);
 
-    const summary = `你耗费 1 点潜能以【${forceSlot.activeSkill.name}】凝气归元，内力上限提升 +${actualGain}（现 ${state.player.maxfp}/${derived.fullFp}，不增年岁）！`;
+    const summary = `潜能修内完成：消耗 1 点潜能，内力上限 +${actualGain}（${oldMaxFp} → ${state.player.maxfp}），气血上限升至 ${state.player.fullHp}！`;
     if (!options?.silentLog) {
       pushRecentLog(state, summary);
     }
@@ -760,12 +796,12 @@ export function meditateFpInPlace(
     };
   }
 
-  // Mode 3: 'breakthrough' (default) — Hero's Altar classic 0-potential atomic step
+  // Mode 3: 'breakthrough' (default) — 0-potential atomic step
   if (state.player.maxfp >= derived.fullFp && state.player.fp >= state.player.maxfp) {
     const rejectReason =
       state.player.maxfp > derived.fullFp
-        ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续突破。`
-        : `当前内力已达修为瓶颈（${state.player.maxfp}/${derived.fullFp}），请先精进内功或历练经验。`;
+        ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续提升。`
+        : `当前内力已达修为上限（${state.player.maxfp}/${derived.fullFp}），请先升级内功或积累经验。`;
     return {
       accepted: false,
       rejectReason,
@@ -781,7 +817,7 @@ export function meditateFpInPlace(
     if (!curNode?.safe_zone) {
       return {
         accepted: false,
-        rejectReason: '此地非安全静地，难以安心打坐冲关（可回城镇安全区免费打坐，或以【潜能凝气】就地凝炼）。',
+        rejectReason: '此地非安全区，无法免费打坐修内（回安全区可免费打坐，或用「潜能修内」就地提升）。',
         breakthrough: false,
         summary: '',
         events: [],
@@ -791,7 +827,7 @@ export function meditateFpInPlace(
     if (state.player.maxhp < derived.fullHp) {
       return {
         accepted: false,
-        rejectReason: '身负内伤，难以静坐冲关（请先疗伤或宿歇，或以【潜能凝气】凝炼内力）。',
+        rejectReason: '身负内伤，无法打坐修内（请先疗伤或去客栈休息，或用「潜能修内」提升内力）。',
         breakthrough: false,
         summary: '',
         events: [],
@@ -857,16 +893,13 @@ export function meditateFpInPlace(
 
   let summary: string;
   if (breakthrough && oldMaxFp < derived.fullFp) {
-    summary = `你运起【${forceSlot.activeSkill.name}】周天搬运，丹田一震，内力上限突破至 ${state.player.maxfp}/${derived.fullFp}！`;
+    summary = `打坐修内完成：内力上限 ${oldMaxFp} → ${state.player.maxfp}，气血上限升至 ${state.player.fullHp}！`;
   } else if (breakthrough) {
-    summary = `你盘膝运起【${forceSlot.activeSkill.name}】凝神聚气，内力已回复充盈至 ${state.player.fp}/${state.player.maxfp}。`;
+    summary = `你运转【${forceSlot.activeSkill.name}】打坐回气，内力已回满至 ${state.player.fp}/${state.player.maxfp}。`;
   } else if (oldMaxFp < derived.fullFp) {
-    summary =
-      state.player.fp > state.player.maxfp
-        ? `你盘膝运起【${forceSlot.activeSkill.name}】蓄力冲关：当前真气 ${state.player.fp} / 破境需 ${targetBreakthrough}（内力上限 ${state.player.maxfp}，满 ${targetBreakthrough} 破境 +1）。`
-        : `你盘膝运起【${forceSlot.activeSkill.name}】聚气蓄力：当前内力 ${state.player.fp}/${state.player.maxfp}（蓄满 ${targetBreakthrough} 可破境 +1）。`;
+    summary = `打坐聚气：已蓄 ${state.player.fp}/${targetBreakthrough}，满后上限 +1。`;
   } else {
-    summary = `你盘膝运起【${forceSlot.activeSkill.name}】凝神聚气，内力回复至 ${state.player.fp}/${state.player.maxfp}。`;
+    summary = `你运转【${forceSlot.activeSkill.name}】打坐回气，内力恢复至 ${state.player.fp}/${state.player.maxfp}。`;
   }
 
   if (!options?.silentLog) {
@@ -930,8 +963,8 @@ export function recoverHpOutOfCombatInPlace(
       accepted: false,
       rejectReason:
         state.player.maxhp < derived.fullHp
-          ? '外伤气血已满，吸气无法治愈内伤，请运功疗伤、服金创药或赴客栈宿歇。'
-          : '当前气血充盈，无需吸气补血。',
+          ? '外伤气血已满，吸气无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。'
+          : '当前气血已满，无需吸气补血。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -1019,7 +1052,7 @@ export function healInjuryInPlace(
   if (fpKfLv < cfg.heal_min_force_lv) {
     return {
       accepted: false,
-      rejectReason: `有效内功不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可服金创药或赴客栈宿歇）。`,
+      rejectReason: `有效内功不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可吃金创药或去客栈休息）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -1029,7 +1062,7 @@ export function healInjuryInPlace(
   if (state.player.maxfp < cfg.heal_min_maxfp) {
     return {
       accepted: false,
-      rejectReason: `内力上限不足（需 ≥ ${cfg.heal_min_maxfp}，当前 ${state.player.maxfp}；可服金创药或赴客栈宿歇）。`,
+      rejectReason: `内力上限不足（需 ≥ ${cfg.heal_min_maxfp}，当前 ${state.player.maxfp}；可吃金创药或去客栈休息）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -1039,7 +1072,7 @@ export function healInjuryInPlace(
   if (state.player.maxhp < Math.floor(derived.fullHp * cfg.heal_min_maxhp_ratio)) {
     return {
       accepted: false,
-      rejectReason: '内伤过重（上限不足三成），无法自行运功疗伤，请速服【金创药】或赴客栈宿歇！',
+      rejectReason: '内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息！',
       breakthrough: false,
       summary: '',
       events: [],
@@ -1094,7 +1127,7 @@ export function autoRecoverInPlace(
   if (state.activeCombat) {
     return {
       accepted: false,
-      rejectReason: '战斗中无法一键调息，请使用战内吸气或服药。',
+      rejectReason: '战斗中无法一键恢复，请使用吸气或吃药。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -1109,7 +1142,7 @@ export function autoRecoverInPlace(
   if (p.hp >= d0.fullHp && p.maxhp >= d0.fullHp && p.fp >= p.maxfp) {
     return {
       accepted: false,
-      rejectReason: '你气血充盈、内息饱满，无需调息。',
+      rejectReason: '你气血和内力均已全满，无需恢复。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -1125,7 +1158,7 @@ export function autoRecoverInPlace(
   // Boundary 2: Uncooled inn -> direct inn rest
   if (spot === 'inn' && restCdRem === 0) {
     const restRes = executeRestAtSpotInPlace(state, 'inn', reg, events);
-    const summary = restRes.narrations.join('\n') || '你在客栈安歇片刻，气血、内伤与内力均已全数恢复（未增年岁）。';
+    const summary = restRes.narrations.join('\n') || '你在客栈休息片刻，气血、内伤与内力已全部回满。';
     return {
       accepted: true,
       breakthrough: true,
@@ -1148,7 +1181,7 @@ export function autoRecoverInPlace(
     const dAfterBed = derivePlayerStats(p, reg);
     if (p.maxhp >= dAfterBed.fullHp) {
       const elapsedSec = state.virtualTimeSec - startTimeSec;
-      const summary = `卧榻调息完毕（耗时 ${formatIdleDurationZh(elapsedSec)}）：气血与内力已全数复原，现血 ${p.hp}/${p.maxhp} · 内 ${p.fp}/${p.maxfp}。`;
+      const summary = `床榻休息完毕（耗时 ${formatIdleDurationZh(elapsedSec)}）：气血与内力已全部恢复，现血 ${p.hp}/${p.maxhp} · 内 ${p.fp}/${p.maxfp}。`;
       pushRecentLog(state, summary);
       return {
         accepted: true,
@@ -1171,8 +1204,8 @@ export function autoRecoverInPlace(
   if (!usedBedRest && hasActiveSectForce && p.maxfp === 0) {
     const rejectReason =
       p.maxhp < d0.fullHp
-        ? '身负内伤且内力上限为 0，无法自行调息，请先服【金创药】或赴客栈宿歇治愈内伤（亦可用【潜能凝气】筑基）。'
-        : '尚未凝炼出丹田内力（内力上限为 0），请先在安全区【打坐冲关】筑基，或食用伤药/赴客栈宿歇。';
+        ? '身负内伤且内力上限为 0，无法自行恢复，请先吃【金创药】或去客栈休息治愈内伤（也可用「潜能修内」提升内力）。'
+        : '尚未修出内力上限（当前上限为 0），请先在安全区「打坐修内」，或吃伤药/去客栈休息。';
     return {
       accepted: false,
       rejectReason,
@@ -1269,21 +1302,21 @@ export function autoRecoverInPlace(
   if (!didRecover) {
     let rejectReason: string;
     if (p.maxhp < dEnd.fullHp && p.maxhp < Math.floor(dEnd.fullHp * cfg.heal_min_maxhp_ratio)) {
-      rejectReason = '内伤过重（上限不足三成），无法自行运功疗伤，请速服【金创药】或赴客栈宿歇。';
+      rejectReason = '内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息。';
     } else if (
       p.maxhp < dEnd.fullHp &&
       (fpKfLv < cfg.heal_min_force_lv || p.maxfp < cfg.heal_min_maxfp)
     ) {
       rejectReason =
         spot === 'inn' && restCdRem > 0
-          ? `客栈刚歇息过（还需 ${restCdRem} 秒），且当前内功尚不足以自行疗伤，请服【金创药】或稍候再歇。`
-          : `内功造诣尚浅（疗伤需有效内功 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}），请服【金创药】或赴客栈宿歇。`;
+          ? `客栈刚休息过（还需 ${restCdRem} 秒），且当前内功尚不足以自行疗伤，请吃【金创药】或稍候再歇。`
+          : `内功等级不足（疗伤需有效内功 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}），请吃【金创药】或去客栈休息。`;
     } else if (!hasActiveSectForce && p.fp <= 0) {
-      rejectReason = '尚未激发门派内功且当前内力已空，请先激发心法、服药或赴客栈宿歇。';
+      rejectReason = '尚未装配门派内功且当前内力已空，请先装配内功、吃药或去客栈休息。';
     } else if (!hasActiveSectForce && p.fp < p.maxfp) {
-      rejectReason = '须先激发门派内功心法方可打坐回气，或赴客栈/饮清水补内。';
+      rejectReason = '需先装配门派内功才能打坐回气，或去客栈休息/喝清水补内。';
     } else {
-      rejectReason = '当前状态暂无法通过调息进一步恢复，请服药或赴客栈宿歇。';
+      rejectReason = '当前状态暂无法通过恢复进一步回血，请吃药或去客栈休息。';
     }
     return {
       accepted: false,
@@ -1307,13 +1340,13 @@ export function autoRecoverInPlace(
   const timeTag = elapsedSec > 0 ? `（耗时 ${formatIdleDurationZh(elapsedSec)}）` : '';
   const caveat =
     p.maxhp < dEnd.fullHp
-      ? `；尚余内伤（${p.maxhp}/${dEnd.fullHp}），可服金创药或赴客栈宿歇`
+      ? `；尚有内伤（${p.maxhp}/${dEnd.fullHp}），可吃金创药或去客栈休息`
       : '';
-  const prefix = usedBedRest ? '卧榻调息完毕' : '调息完毕';
+  const prefix = usedBedRest ? '床榻恢复完毕' : '恢复完毕';
   const summary = `${prefix}${timeTag}：${parts.join(' · ')}，现血 ${p.hp}/${p.maxhp} · 内 ${p.fp}/${p.maxfp}${caveat}。`;
 
   pushRecentLog(state, summary);
-  events.push({ type: 'STAT_CHANGED', summary: parts.join(' · ') || '调息完毕' });
+  events.push({ type: 'STAT_CHANGED', summary: parts.join(' · ') || '恢复完毕' });
   const fullyRecovered = p.hp >= dEnd.fullHp && p.maxhp >= dEnd.fullHp && p.fp >= p.maxfp;
   return {
     accepted: true,

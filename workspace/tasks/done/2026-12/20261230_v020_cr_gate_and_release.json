@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v020_cr_gate_and_release",
+  "rev": 4,
+  "title": "v020_cr_gate_and_release",
+  "goal": "v0.2.0 Wave 4 pre-release freeze & verification gate: bump 5 package.json to 0.2.0, update CHANGELOG.md, add scripts/check-pwa-artifacts.mjs & wire full verification gates into .github/workflows/deploy.yml (content:lint/build, 4-pkg typecheck/lint/test, cleanroom, zero-graphics, build:pwa + check-pwa-artifacts dual-budget & 6/6 sha256 SRI, build:cap 0 sw.js), re-run full WSL verification suite at v0.2.0, write docs/reviews/v0.2.0/v020-acceptance-report.md, and hand off to pm-checker & cr-engineering before main merge/tag/deploy (#440)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.2.0",
+    "wave4",
+    "release"
+  ],
+  "created_at": "2026-12-30T00:09:16+08:00",
+  "updated_at": "2026-12-30T00:23:07+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/reviews/v0.2.0",
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "CHANGELOG.md",
+    ".github/workflows/deploy.yml",
+    "scripts/check-pwa-artifacts.mjs"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v020_cr_gate_and_release",
+  "progress": {
+    "step": "Bumped 5 package.json to 0.2.0, updated CHANGELOG.md, added zero-dep scripts/check-pwa-artifacts.mjs & wired full gates into .github/workflows/deploy.yml, re-ran all WSL verification gates at v0.2.0 (all green), and wrote docs/reviews/v0.2.0/v020-acceptance-report.md.",
+    "next_action": "pm-checker & cr-engineering perform concurrent independent Wave 4 pre-release CR and report to coordinator for final seal + main merge/tag/deploy authorization.",
+    "evidence": [
+      "5x package.json version=0.2.0 (aligned w/ ENGINE_VERSION=0.2.0 & built JS APP_VERSION=0.2.0); 0 BOM/0 CRLF",
+      "WSL full gates PASS: content:lint/build (anping-demo 9a356704a90a frozen; wuxia-world a212aada7d71), 4-pkg typecheck, eslint . + -r lint, 23/23 files 149/149 tests PASS, engine coverage Lines 87.46% / Funcs 99.48%",
+      "build:pwa + scripts/check-pwa-artifacts.mjs --pwa PASS: node gzip-9 code=152,868 B (<153,600 B), GNU gzip-9 code=152,266 B (148.70 KiB, +1,334 B), world=29,493 B GNU / 29,876 B node (<=61,440 B), sw_sri=6/6 sha256 verified (0 mismatches), zod_leaks=0",
+      "build:cap + scripts/check-pwa-artifacts.mjs --cap PASS: sw_files=0; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0, pageExceptions=0); play:cli demo & world PASS; check:cleanroom=0, check:zero-graphics=0",
+      "docs/reviews/v0.2.0/v020-acceptance-report.md",
+      "docs/reviews/v0.2.0/v020-acceptance-report.md (Wave 1-4 consolidated acceptance report)",
+      "pm-checker (#444) & cr-engineering (#445) dual-model SIGN-OFF: PASS (P0=0, P1=0, P2=0)"
+    ],
+    "artifacts": [
+      "package.json",
+      "packages/content-schema/package.json",
+      "packages/engine/package.json",
+      "apps/cli-runner/package.json",
+      "apps/mobile-web/package.json",
+      "CHANGELOG.md",
+      "scripts/check-pwa-artifacts.mjs",
+      ".github/workflows/deploy.yml",
+      "docs/reviews/v0.2.0/v020-acceptance-report.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "pm-planner",
+    "to": "pm-checker,cr-engineering",
+    "handed_off_at": "2026-12-30T00:16:53+08:00",
+    "summary": "Wave 4 v0.2.0 pre-release freeze complete: 5x package.json bumped to 0.2.0, CHANGELOG.md updated, zero-dep scripts/check-pwa-artifacts.mjs wired into .github/workflows/deploy.yml, full WSL verification suite re-run green at v0.2.0 (149/149 tests, engine Lines 87.46%, GNU gzip-9 code=152,266 B < 153,600 B, world=29,493 B <= 61,440 B, 6/6 sha256 SRI, cap 0 sw.js, VIEWPORT_SMOKE_OK), and docs/reviews/v0.2.0/v020-acceptance-report.md published. Ready for independent pre-release CR (no git commit/push performed).",
+    "next_action": "pm-checker & cr-engineering perform concurrent independent Wave 4 pre-release CR and report to coordinator for final seal + main merge/tag/deploy authorization.",
+    "evidence": [
+      "docs/reviews/v0.2.0/v020-acceptance-report.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "83aca67fd6c7a68965b08777c16c788d6ad3ceeb",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T00:23:07+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v0.2.0 Wave 4 pre-release freeze & final verification complete with dual-model SIGN-OFF: PASS (P0=0, P1=0, P2=0 from pm-checker #444 & cr-engineering #445). All 5 package.json bumped to 0.2.0 (aligned w/ ENGINE_VERSION=0.2.0 & built JS APP_VERSION=0.2.0), CHANGELOG.md updated, zero-dep scripts/check-pwa-artifacts.mjs wired into .github/workflows/deploy.yml, full WSL verification suite green at v0.2.0 (23/23 files 149/149 tests PASS, engine Lines 87.46%, GNU gzip-9 code=152,266 B < 153,600 B, world=29,493 B <= 61,440 B, 6/6 sha256 SRI 0 mismatches, cap 0 sw.js, VIEWPORT_SMOKE_OK), and docs/reviews/v0.2.0/v020-acceptance-report.md archived.",
+    "evidence": [
+      "5x package.json version=0.2.0 (aligned w/ ENGINE_VERSION=0.2.0 & built JS APP_VERSION=0.2.0); 0 BOM/0 CRLF",
+      "WSL full gates PASS: content:lint/build (anping-demo 9a356704a90a frozen; wuxia-world a212aada7d71), 4-pkg typecheck, eslint . + -r lint, 23/23 files 149/149 tests PASS, engine coverage Lines 87.46% / Funcs 99.48%",
+      "build:pwa + scripts/check-pwa-artifacts.mjs --pwa PASS: node gzip-9 code=152,868 B (<153,600 B), GNU gzip-9 code=152,266 B (148.70 KiB, +1,334 B), world=29,493 B GNU / 29,876 B node (<=61,440 B), sw_sri=6/6 sha256 verified (0 mismatches), zod_leaks=0",
+      "build:cap + scripts/check-pwa-artifacts.mjs --cap PASS: sw_files=0; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0, pageExceptions=0); play:cli demo & world PASS; check:cleanroom=0, check:zero-graphics=0",
+      "docs/reviews/v0.2.0/v020-acceptance-report.md",
+      "docs/reviews/v0.2.0/v020-acceptance-report.md (Wave 1-4 consolidated acceptance report)",
+      "pm-checker (#444) & cr-engineering (#445) dual-model SIGN-OFF: PASS (P0=0, P1=0, P2=0)"
+    ],
+    "artifacts": [
+      "package.json",
+      "packages/content-schema/package.json",
+      "packages/engine/package.json",
+      "apps/cli-runner/package.json",
+      "apps/mobile-web/package.json",
+      "CHANGELOG.md",
+      "scripts/check-pwa-artifacts.mjs",
+      ".github/workflows/deploy.yml",
+      "docs/reviews/v0.2.0/v020-acceptance-report.md"
+    ],
+    "git_head": "83aca67fd6c7a68965b08777c16c788d6ad3ceeb",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T00:09:16+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2026-12-30T00:16:53+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-30T00:16:53+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "pm-planner",
+      "note": "handoff -> pm-checker,cr-engineering (open): Wave 4 v0.2.0 pre-release freeze complete: 5x package.json bumped to 0.2.0, CHANGELOG.md updated, zero-dep scripts/check-pwa-artifacts.mjs wired into .github/workflows/deploy.yml, full WSL verification suite re-run green at v0.2.0 (149/149 tests, engine Lines 87.46%, GNU gzip-9 code=152,266 B < 153,600 B, world=29,493 B <= 61,440 B, 6/6 sha256 SRI, cap 0 sw.js, VIEWPORT_SMOKE_OK), and docs/reviews/v0.2.0/v020-acceptance-report.md published. Ready for independent pre-release CR (no git commit/push performed)."
+    },
+    {
+      "ts": "2026-12-30T00:23:07+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v0.2.0 Wave 4 pre-release freeze & final verification complete with dual-model SIGN-OFF: PASS (P0=0, P1=0, P2=0 from pm-checker #444 & cr-engineering #445). All 5 package.json bumped to 0.2.0 (aligned w/ ENGINE_VERSION=0.2.0 & built JS APP_VERSION=0.2.0), CHANGELOG.md updated, zero-dep scripts/check-pwa-artifacts.mjs wired into .github/workflows/deploy.yml, full WSL verification suite green at v0.2.0 (23/23 files 149/149 tests PASS, engine Lines 87.46%, GNU gzip-9 code=152,266 B < 153,600 B, world=29,493 B <= 61,440 B, 6/6 sha256 SRI 0 mismatches, cap 0 sw.js, VIEWPORT_SMOKE_OK), and docs/reviews/v0.2.0/v020-acceptance-report.md archived."
+    }
+  ],
+  "extensions": {}
+}

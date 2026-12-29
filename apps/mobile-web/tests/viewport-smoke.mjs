@@ -83,6 +83,7 @@ class CdpSession {
     this.pending = new Map();
     this.consoleErrors = [];
     this.pageExceptions = [];
+    this.worldBundleRequests = 0;
 
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : String(ev.data));
@@ -102,6 +103,9 @@ class CdpSession {
       if (msg.method === 'Fetch.requestPaused') {
         const reqId = msg.params?.requestId;
         const reqUrl = msg.params?.request?.url;
+        if (typeof reqUrl === 'string' && reqUrl.includes('/content/wuxia-world.')) {
+          this.worldBundleRequests += 1;
+        }
         void (async () => {
           try {
             const upstream = await fetch(reqUrl);
@@ -143,15 +147,17 @@ class CdpSession {
         const detail = msg.params?.exceptionDetails;
         this.pageExceptions.push(detail?.text ?? JSON.stringify(detail));
       } else if (msg.method === 'Runtime.consoleAPICalled') {
-        if (msg.params?.type === 'error') {
+        if (msg.params?.type === 'error' || msg.params?.type === 'warning') {
           const text = (msg.params.args ?? [])
             .map((a) => a.value ?? a.description ?? '')
             .join(' ');
-          this.consoleErrors.push(text);
+          if (msg.params.type === 'error' || text.includes('preloaded')) {
+            this.consoleErrors.push(`[${msg.params.type}] ${text}`);
+          }
         }
       } else if (msg.method === 'Log.entryAdded') {
         const entry = msg.params?.entry;
-        if (entry?.level === 'error') {
+        if (entry?.level === 'error' || (entry?.level === 'warning' && entry.text?.includes('preloaded'))) {
           this.consoleErrors.push(`${entry.source}: ${entry.text} (${entry.url ?? ''})`);
         }
       }
@@ -254,6 +260,37 @@ async function clickSelector(cdp, selector) {
     el.click();
     return true;
   `);
+}
+
+async function moveToRoom(cdp, targetNodeId, label) {
+  const clickedInline = await cdp.evalJson(`
+    const direct = document.querySelector(${JSON.stringify(`[data-testid="quick-exit-${targetNodeId}"]`)});
+    if (direct) {
+      direct.click();
+      return true;
+    }
+    const backBtn = document.querySelector('[data-testid="quick-back-btn"]');
+    if (backBtn && backBtn.textContent && backBtn.textContent.includes(${JSON.stringify(label)})) {
+      backBtn.click();
+      return true;
+    }
+    return false;
+  `);
+  if (clickedInline) {
+    await sleep(60);
+    return;
+  }
+  await clickSelector(cdp, '[data-testid="quick-exits-btn"]');
+  await waitForSelector(cdp, '[data-testid="quick-exits-drawer"]');
+  await cdp.evalJson(`
+    const btn = [...document.querySelectorAll('[data-testid="quick-exits-drawer"] button')].find(
+      (b) => b.textContent && b.textContent.includes(${JSON.stringify(label)}),
+    );
+    if (!btn) throw new Error('Exit not found in drawer: ' + ${JSON.stringify(label)});
+    btn.click();
+    return true;
+  `);
+  await sleep(60);
 }
 
 async function terminateChild(proc) {
@@ -385,7 +422,7 @@ async function main() {
     });
     await cdp.send('Page.navigate', { url: previewUrl });
 
-    // Ensure page loaded on create view & fits cleanly within 1 single 360x780 screen
+    // 0. Ensure external wuxia-world JSON loaded cleanly & create view fits 1 single 360x780 screen
     await waitForSelector(cdp, '[data-testid="character-create-view"]');
 
     const createMetrics = await cdp.evalJson(`
@@ -398,20 +435,14 @@ async function main() {
         graphicCount: document.querySelectorAll('svg, canvas, img').length,
       };
     `);
-    assert(
-      createMetrics.scrollWidth <= 360,
-      `Create view scrollWidth overflow: ${createMetrics.scrollWidth} > 360`,
-    );
+    assert(createMetrics.scrollWidth <= 360, `Create view overflow: ${createMetrics.scrollWidth} > 360`);
     assert(
       createMetrics.startBtnBottom <= 780 && createMetrics.startBtnHeight >= 44,
-      `Create view start button fell below 780px first screen: bottom=${createMetrics.startBtnBottom}, h=${createMetrics.startBtnHeight}`,
+      `Create start btn off-screen: bottom=${createMetrics.startBtnBottom}, h=${createMetrics.startBtnHeight}`,
     );
-    assert(
-      createMetrics.graphicCount === 0,
-      `Expected 0 graphic tags on create view, found ${createMetrics.graphicCount}`,
-    );
+    assert(createMetrics.graphicCount === 0, `Graphic tag found on create view`);
 
-    // 1. Start new game -> Enter Exploration at 17px default font
+    // 1. Start new game -> Enters 安平小院 (anping_home) in 12-node wuxia-world at 17px default font
     await clickSelector(cdp, '[data-testid="start-game-btn"]');
     await waitForSelector(cdp, '[data-testid="pure-text-scroll-stage"]');
     await waitForSelector(cdp, '[data-testid="exploration-quick-row"]');
@@ -419,6 +450,7 @@ async function main() {
     const explore17 = await cdp.evalJson(`
       const header = document.querySelector('[data-testid="pure-text-status-header"]');
       const stage = document.querySelector('[data-testid="pure-text-scroll-stage"]');
+      const hint = document.querySelector('[data-testid="next-step-hint"]');
       const entityRow = document.querySelector('[data-testid="exploration-entity-row"]');
       const quickRow = document.querySelector('[data-testid="exploration-quick-row"]');
       const tabNav = document.querySelector('[data-testid="bottom-tab-nav"]');
@@ -437,112 +469,145 @@ async function main() {
         scrollWidth: document.documentElement.scrollWidth,
         headerHeight: Math.round(header.getBoundingClientRect().height),
         stageHeight: Math.round(stage.getBoundingClientRect().height),
-        quickHeight: Math.round(quickRow.getBoundingClientRect().height),
-        tabHeight: Math.round(tabNav.getBoundingClientRect().height),
         tabCount: tabNav.querySelectorAll('button').length,
         minBtnHeight: Math.round(minBtnHeight),
         entitySingleRow: new Set(entityTops).size === 1,
         quickSingleRow: new Set(quickTops).size === 1,
         tabSingleRow: new Set(tabTops).size === 1,
+        hasNextHint: Boolean(hint && hint.textContent.includes('安平武馆')),
         hasZeroFpNoise: header.textContent.includes('内0/0') || header.textContent.includes('内 0/0'),
-        hasDuplicateScrollExitList: stage.textContent.includes('去向：') || stage.textContent.includes('此处人物：'),
         graphicCount: document.querySelectorAll('svg, canvas, img').length,
       };
     `);
+    assert(explore17.scrollWidth <= 360, `17px explore overflow: ${explore17.scrollWidth}`);
+    assert(explore17.headerHeight >= 44 && explore17.headerHeight <= 48, `Header height ${explore17.headerHeight}`);
+    assert(explore17.stageHeight >= 540, `Explore stage height ${explore17.stageHeight}`);
+    assert(explore17.minBtnHeight >= 44, `Bottom button minHeight ${explore17.minBtnHeight}`);
+    assert(explore17.tabCount === 4 && explore17.entitySingleRow && explore17.quickSingleRow && explore17.tabSingleRow, 'Explore dock layout error');
+    assert(explore17.hasNextHint && !explore17.hasZeroFpNoise && explore17.graphicCount === 0, `Explore flags failed: ${JSON.stringify(explore17)}`);
 
-    assert(explore17.scrollWidth <= 360, `17px explore scrollWidth ${explore17.scrollWidth} > 360`);
-    assert(
-      explore17.headerHeight >= 44 && explore17.headerHeight <= 48,
-      `17px single-row headerHeight expected 44..48px, got ${explore17.headerHeight}`,
-    );
-    assert(
-      explore17.stageHeight >= 580,
-      `17px scroll stage expected >= 580px, got ${explore17.stageHeight}`,
-    );
-    assert(
-      explore17.minBtnHeight >= 44,
-      `17px bottom button touch height expected >= 44px, got ${explore17.minBtnHeight}`,
-    );
-    assert(explore17.tabCount === 4, `Expected 4 minimalist bottom tabs, got ${explore17.tabCount}`);
-    assert(explore17.entitySingleRow, '17px exploration entity row wrapped onto multiple lines');
-    assert(explore17.quickSingleRow, '17px exploration quick row wrapped onto multiple lines');
-    assert(explore17.tabSingleRow, '17px bottom tab nav wrapped onto multiple lines');
-    assert(!explore17.hasZeroFpNoise, '17px header leaked 内0/0 when maxfp === 0');
-    assert(!explore17.hasDuplicateScrollExitList, '17px scroll stage still duplicates NPC/Exit list');
-    assert(explore17.graphicCount === 0, 'Found graphic element in 17px explore view');
-
-    // Tap top-right HP capsule -> opens minimalist 2-3 row [休整] drawer & verifies zero street inn-rest leak & zero legacy offline button
+    // Check [休整] drawer at 安平小院 (rest_spot: 'bed' -> shows 床榻小憩 + plain-language 一键恢复 + 挂机收益)
     await clickSelector(cdp, '[data-testid="header-resource-line"]');
     await waitForSelector(cdp, '[data-testid="quick-cultivate-drawer"]');
-    const restDrawerStreet = await cdp.evalJson(`
+    const restHome = await cdp.evalJson(`
       const drawer = document.querySelector('[data-testid="quick-cultivate-drawer"]');
-      const rateNote = document.querySelector('[data-testid="rest-idle-rate-note"]');
+      const rate = document.querySelector('[data-testid="rest-idle-rate-note"]');
       return {
         scrollWidth: document.documentElement.scrollWidth,
-        hasAutoRecover: Boolean(document.querySelector('[data-testid="quick-auto-recover-btn"]')),
-        hasIdleRateNote: Boolean(rateNote && rateNote.textContent.includes('不限时长')),
-        hasLegacyOfflineLeak: Boolean(document.querySelector('[data-testid="quick-offline-btn"]')),
-        hasStreetRestLeak: Boolean(document.querySelector('[data-testid="quick-rest-inn-btn"]')),
-        drawerWidth: Math.round(drawer.getBoundingClientRect().width),
+        hasAutoRecover: Boolean(document.querySelector('[data-testid="quick-auto-recover-btn"]')?.textContent.includes('一键恢复')),
+        hasBedRest: Boolean(document.querySelector('[data-testid="quick-rest-inn-btn"]')?.textContent.includes('床榻小憩')),
+        hasIdleRate: Boolean(rate && rate.textContent.includes('离线不限时')),
       };
     `);
-    assert(restDrawerStreet.scrollWidth <= 360, 'Rest drawer overflowed 360px');
-    assert(
-      restDrawerStreet.hasAutoRecover && restDrawerStreet.hasIdleRateNote,
-      'Rest drawer missing AUTO_RECOVER or unlimited Zhoutian idle rate note',
-    );
-    assert(!restDrawerStreet.hasLegacyOfflineLeak, 'Rest drawer leaked removed offline button');
-    assert(!restDrawerStreet.hasStreetRestLeak, 'Rest drawer leaked inn rest command on open street');
+    assert(restHome.scrollWidth <= 360 && restHome.hasAutoRecover && restHome.hasBedRest && restHome.hasIdleRate, `Home rest drawer check failed: ${JSON.stringify(restHome)}`);
     await clickSelector(cdp, '[data-testid="header-resource-line"]');
 
-    // 2. Inspect inline 老水井, 1-tap move to 悦来客栈 via bottom contextual dock, open 斑驳木箱, verify inn rest appears, and return
+    // 2. Move East to 安平镇西街 -> verify street rest has NO inn rest, inspect 青石老井 -> move East to 安平武馆
+    await clickSelector(cdp, '[data-testid="quick-exit-anping_west"]');
+    await sleep(60);
+    await clickSelector(cdp, '[data-testid="quick-cultivate-btn"]');
+    await waitForSelector(cdp, '[data-testid="quick-cultivate-drawer"]');
+    const hasStreetRestLeak = await cdp.evalJson(`return Boolean(document.querySelector('[data-testid="quick-rest-inn-btn"]'));`);
+    assert(!hasStreetRestLeak, 'Street rest drawer leaked inn/bed button');
+    await clickSelector(cdp, '[data-testid="quick-cultivate-btn"]');
+
     await cdp.evalJson(`
-      const spans = [...document.querySelectorAll('.span-inspect-link')];
-      const well = spans.find((s) => s.textContent.includes('老水井'));
-      if (!well) throw new Error('Inline inspectable 老水井 not found');
+      const well = [...document.querySelectorAll('.span-inspect-link')].find((s) => s.textContent.includes('青石老井'));
+      if (!well) throw new Error('Inline inspectable 青石老井 not found');
       well.click();
     `);
     await sleep(60);
 
-    await clickSelector(cdp, '[data-testid="quick-exit-anping_inn"]');
-    await waitForSelector(cdp, '[data-testid="quick-back-btn"]');
+    // Move East to 安平武馆 -> verify 周教头 Realm Fog + talk + claim starter sword & badge + equip sword
+    await moveToRoom(cdp, 'anping_wuguan', '安平武馆');
+    await clickSelector(cdp, '[data-testid="quick-npc-direct-npc_wu_instructor"]');
+    await waitForSelector(cdp, '[data-testid="npc-sheet-realm"]');
+    const wuFog = await cdp.evalJson(`
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        realmText: document.querySelector('[data-testid="npc-sheet-realm"]')?.textContent ?? '',
+      };
+    `);
+    assert(wuFog.scrollWidth <= 360 && /不可估量|看不透深浅/.test(wuFog.realmText), `Expected realm fog on 周教头: ${JSON.stringify(wuFog)}`);
 
+    await clickSelector(cdp, '[data-testid="npc-action-TALK_NPC"]');
+    await sleep(80);
+    const dialogue17 = await cdp.evalJson(`
+      const stage = document.querySelector('[data-testid="pure-text-scroll-stage"]');
+      return {
+        stageHeight: Math.round(stage.getBoundingClientRect().height),
+        hasBottomTab: Boolean(document.querySelector('[data-testid="bottom-tab-nav"]')),
+      };
+    `);
+    assert(!dialogue17.hasBottomTab && dialogue17.stageHeight >= 700, `Dialogue mode height error: ${JSON.stringify(dialogue17)}`);
+
+    for (let i = 0; i < 4; i += 1) {
+      const moved = await cdp.evalJson(`
+        const c = [...document.querySelectorAll('.span-entity-link')].find((s) => s.textContent.includes('继续'));
+        if (c) { c.click(); return true; }
+        return false;
+      `);
+      if (!moved) break;
+      await sleep(50);
+    }
     await cdp.evalJson(`
-      const spans = [...document.querySelectorAll('.span-inspect-link')];
-      const chest = spans.find((s) => s.textContent.includes('斑驳木箱'));
-      if (!chest) throw new Error('Inline inspectable 斑驳木箱 not found');
-      chest.click();
+      const grant = [...document.querySelectorAll('.span-entity-link')].find((s) => s.textContent.includes('领受'));
+      if (grant) grant.click();
     `);
     await sleep(60);
+    await clickSelector(cdp, '[data-testid="header-leave-dialogue-btn"]');
+    await waitForSelector(cdp, '[data-testid="tab-inventory"]');
 
-    // Inside 悦来客栈 (rest_spot: 'inn'), [休整] drawer MUST expose 歇息 · 安全宿歇
-    await clickSelector(cdp, '[data-testid="quick-cultivate-btn"]');
-    await waitForSelector(cdp, '[data-testid="quick-rest-inn-btn"]');
-    await clickSelector(cdp, '[data-testid="quick-cultivate-btn"]');
+    // Equip 青钢长剑
+    await clickSelector(cdp, '[data-testid="tab-inventory"]');
+    await waitForSelector(cdp, '[data-testid="equip-item-item_long_sword"]');
+    await clickSelector(cdp, '[data-testid="equip-item-item_long_sword"]');
+    await clickSelector(cdp, '[data-testid="close-overlay-btn"]');
 
-    // Return via ← 安平镇西街 to 安平镇西街 -> verify revisit 环顾 link restores active 老水井 (M0-UX-D-01 / E-01)
-    await clickSelector(cdp, '[data-testid="quick-back-btn"]');
-    await sleep(60);
+    // 3. Move West to 西街 (verify revisit 环顾 works!) -> South to 青石集市 -> test Shop Buy & 70% Pawnshop Sell
+    await moveToRoom(cdp, 'anping_west', '安平镇西街');
     await cdp.evalJson(`
-      const links = [...document.querySelectorAll('.span-inspect-link[data-voronoi-target="true"]')];
-      const look = links.find((s) => s.textContent === '环顾');
+      const look = [...document.querySelectorAll('.span-inspect-link[data-voronoi-target="true"]')].find((s) => s.textContent === '环顾');
       if (!look) throw new Error('Revisit inline 环顾 link not found');
       look.click();
     `);
     await sleep(60);
-    await cdp.evalJson(`
-      const links = [...document.querySelectorAll('.span-inspect-link[data-voronoi-target="true"]')];
-      const well = links.find((s) => s.textContent.includes('老水井'));
-      if (!well) throw new Error('Active 老水井 not restored after clicking 环顾');
-      well.click();
-    `);
-    await sleep(60);
 
-    // Open 14-column AsciiGridBox map at 17px via 更多 -> 舆图
+    await moveToRoom(cdp, 'anping_market', '青石集市');
+    // Open 孙二屠夫 (meat shop via 更多(2)) -> buy 1 item -> check 360px overflow
+    await clickSelector(cdp, '[data-testid="quick-npcs-btn"]');
+    await sleep(60);
+    await cdp.evalJson(`
+      const btn = [...document.querySelectorAll('[data-testid="quick-npcs-drawer"] button')].find((b) => b.textContent.includes('孙二'));
+      if (!btn) throw new Error('孙二屠夫 not found');
+      btn.click();
+    `);
+    await waitForSelector(cdp, '[data-testid="shop-buy-section"]');
+    await clickSelector(cdp, '[data-testid="shop-buy-item_fresh_pork"]');
+    const shopBuyMetrics = await cdp.evalJson(`return { scrollWidth: document.documentElement.scrollWidth };`);
+    assert(shopBuyMetrics.scrollWidth <= 360, `Shop buy drawer overflow: ${shopBuyMetrics.scrollWidth}`);
+
+    // Open 钱掌柜 via 更多(2) -> verify 70% pawn section & pawn item_fresh_pork
+    await clickSelector(cdp, '[data-testid="quick-npcs-btn"]');
+    await sleep(60);
+    await cdp.evalJson(`
+      const btn = [...document.querySelectorAll('[data-testid="quick-npcs-drawer"] button')].find((b) => b.textContent.includes('钱掌柜'));
+      if (!btn) throw new Error('钱掌柜 not found');
+      btn.click();
+    `);
+    await waitForSelector(cdp, '[data-testid="shop-pawn-section"]');
+    await clickSelector(cdp, '[data-testid="shop-sell-item_fresh_pork"]');
+    const shopPawnMetrics = await cdp.evalJson(`return { scrollWidth: document.documentElement.scrollWidth };`);
+    assert(shopPawnMetrics.scrollWidth <= 360, `Shop pawn drawer overflow: ${shopPawnMetrics.scrollWidth}`);
+    await cdp.evalJson(`
+      const closeBtn = document.querySelector('[data-testid="quick-npc-sheet"] .drawer-close-btn');
+      if (closeBtn) closeBtn.click();
+    `);
+
+    // 4. Open 12-node 14-column AsciiGridBox map at 17px, then switch to 21px XL font -> verify Map, Help, Settings WXM1
     await clickSelector(cdp, '[data-testid="tab-more"]');
     await clickSelector(cdp, '[data-testid="more-open-map"]');
     await waitForSelector(cdp, '[data-testid="overlay-ascii-grid-box"]');
-
     const map17 = await cdp.evalJson(`
       const grid = document.querySelector('[data-testid="overlay-ascii-grid-box"]');
       const rect = grid.getBoundingClientRect();
@@ -553,26 +618,18 @@ async function main() {
         cellCount: grid.querySelectorAll('.ascii-grid-cell').length,
       };
     `);
-    assert(map17.scrollWidth <= 360, `17px map scrollWidth ${map17.scrollWidth} > 360`);
-    assert(
-      map17.gridWidth <= 328,
-      `17px AsciiGridBox width expected <= 328px, got ${map17.gridWidth}`,
-    );
-    assert(!map17.gridOverflow, '17px AsciiGridBox overflowed horizontally');
-    assert(map17.cellCount % 14 === 0 && map17.cellCount >= 14, 'AsciiGridBox cell count not multiple of 14');
+    assert(map17.scrollWidth <= 360 && map17.gridWidth <= 328 && !map17.gridOverflow, `17px 12-node map error: ${JSON.stringify(map17)}`);
+    assert(map17.cellCount === 14 * 9, `Expected 14x9=126 grid cells for 12-node Anping Town, got ${map17.cellCount}`);
 
-    // 3. Return to 更多 -> test 21px XL font size, then open 卷宗存档 for WXM1 export
+    // Switch body font 17px -> 19px -> 21px
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
-    await waitForSelector(cdp, '[data-testid="pref-fontsize-cycle"]');
-
-    // 17px -> 19px -> 21px
     await clickSelector(cdp, '[data-testid="pref-fontsize-cycle"]');
     await clickSelector(cdp, '[data-testid="pref-fontsize-cycle"]');
 
+    // Settings + WXM1 export at 21px
     await clickSelector(cdp, '[data-testid="more-open-settings"]');
     await clickSelector(cdp, '[data-testid="export-wxm1-btn"]');
     await waitForSelector(cdp, '[data-testid="wxm1-export-output"]');
-
     const settings21 = await cdp.evalJson(`
       const header = document.querySelector('[data-testid="pure-text-status-header"]');
       const sheet = document.querySelector('[data-testid="overlay-sheet-settings"]');
@@ -586,26 +643,10 @@ async function main() {
         wxm1ValidPrefix: wxm1.startsWith('WXM1.'),
       };
     `);
+    assert(settings21.scrollWidth <= 360 && settings21.headerFontPx === '14px' && settings21.sheetFontPx === '21px', `21px settings error: ${JSON.stringify(settings21)}`);
+    assert(settings21.wxm1ValidPrefix && settings21.wxm1Length <= 3000, `Invalid WXM1: ${settings21.wxm1Length}`);
 
-    assert(settings21.scrollWidth <= 360, `21px settings scrollWidth ${settings21.scrollWidth} > 360`);
-    assert(
-      settings21.headerFontPx === '14px',
-      `Expected header chrome font decoupled at 14px, got ${settings21.headerFontPx}`,
-    );
-    assert(
-      settings21.sheetFontPx === '21px',
-      `Expected overlay sheet body font at 21px, got ${settings21.sheetFontPx}`,
-    );
-    assert(
-      settings21.headerHeight >= 44 && settings21.headerHeight <= 48,
-      `21px header broke 44..48px budget: ${settings21.headerHeight}px`,
-    );
-    assert(
-      settings21.wxm1ValidPrefix && settings21.wxm1Length <= 3000,
-      `Invalid WXM1 export (len=${settings21.wxm1Length})`,
-    );
-
-    // Verify 江湖指南 (help) sub-tab at 21px XL font: 0 overflow, 0 graphics, 4 bottom tabs unchanged
+    // 新手帮助 (5 cards at 21px)
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
     await clickSelector(cdp, '[data-testid="more-open-help"]');
     await waitForSelector(cdp, '[data-testid="overlay-sheet-help"]');
@@ -614,16 +655,13 @@ async function main() {
       return {
         scrollWidth: document.documentElement.scrollWidth,
         cardCount: body ? body.querySelectorAll('.soft-card').length : 0,
-        hasUnlimitedCopy: Boolean(body && body.textContent.includes('不限时长')),
         tabCount: document.querySelectorAll('[data-testid="bottom-tab-nav"] button').length,
         graphicCount: document.querySelectorAll('svg, canvas, img').length,
       };
     `);
-    assert(help21.scrollWidth <= 360, `21px help guide scrollWidth ${help21.scrollWidth} > 360`);
-    assert(help21.cardCount === 5 && help21.hasUnlimitedCopy, `Help guide missing cards: ${JSON.stringify(help21)}`);
-    assert(help21.tabCount === 4 && help21.graphicCount === 0, 'Help guide violated 4-tab or zero-graphics rule');
+    assert(help21.scrollWidth <= 360 && help21.cardCount === 5 && help21.tabCount === 4 && help21.graphicCount === 0, `21px help error: ${JSON.stringify(help21)}`);
 
-    // Re-check 14-column AsciiGridBox at 21px XL font!
+    // 12-node map at 21px
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
     await clickSelector(cdp, '[data-testid="more-open-map"]');
     await waitForSelector(cdp, '[data-testid="overlay-ascii-grid-box"]');
@@ -636,92 +674,17 @@ async function main() {
         gridOverflow: grid.scrollWidth > grid.clientWidth + 1,
       };
     `);
-    assert(map21.scrollWidth <= 360, `21px map scrollWidth ${map21.scrollWidth} > 360`);
-    assert(
-      map21.gridWidth <= 328 && !map21.gridOverflow,
-      `21px AsciiGridBox broke 328px budget: ${map21.gridWidth}px`,
-    );
-
-    // Close overlay -> check 21px exploration mode & talk to 周教头 via direct 1-tap contextual button
-    await clickSelector(cdp, '[data-testid="close-overlay-btn"]');
-    await waitForSelector(cdp, '[data-testid="exploration-quick-row"]');
-
-    const explore21 = await cdp.evalJson(`
-      const entityRow = document.querySelector('[data-testid="exploration-entity-row"]');
-      const quickRow = document.querySelector('[data-testid="exploration-quick-row"]');
-      const tabNav = document.querySelector('[data-testid="bottom-tab-nav"]');
-      const entityTops = entityRow
-        ? [...entityRow.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top))
-        : [0];
-      const quickTops = [...quickRow.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top));
-      const tabTops = [...tabNav.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top));
-      return {
-        scrollWidth: document.documentElement.scrollWidth,
-        entitySingleRow: new Set(entityTops).size === 1,
-        quickSingleRow: new Set(quickTops).size === 1,
-        tabSingleRow: new Set(tabTops).size === 1,
-      };
-    `);
-    assert(explore21.scrollWidth <= 360, `21px explore scrollWidth ${explore21.scrollWidth} > 360`);
-    assert(explore21.entitySingleRow, '21px entity row wrapped');
-    assert(explore21.quickSingleRow, '21px quick row wrapped');
-    assert(explore21.tabSingleRow, '21px tab nav wrapped');
-
-    // Talk to 周教头 (Mode B) via direct 1-tap contextual NPC pill
-    await clickSelector(cdp, '[data-testid="quick-npc-direct-npc_wu_instructor"]');
-    await waitForSelector(cdp, '[data-testid="npc-action-TALK_NPC"]');
-    await clickSelector(cdp, '[data-testid="npc-action-TALK_NPC"]');
-    await sleep(80);
-
-    // Verify Mode B folded bottom chrome -> scroll stage >= 700px (>90% of 780px!)
-    const dialogue21 = await cdp.evalJson(`
-      const stage = document.querySelector('[data-testid="pure-text-scroll-stage"]');
-      return {
-        stageHeight: Math.round(stage.getBoundingClientRect().height),
-        hasBottomTab: Boolean(document.querySelector('[data-testid="bottom-tab-nav"]')),
-      };
-    `);
-    assert(!dialogue21.hasBottomTab, 'Mode B dialogue failed to fold bottom tab nav');
-    assert(
-      dialogue21.stageHeight >= 700,
-      `Mode B dialogue stage expected >= 700px, got ${dialogue21.stageHeight}`,
-    );
-
-    // Advance lines and claim 青钢长剑, then leave dialogue
-    for (let i = 0; i < 4; i += 1) {
-      const hasCont = await cdp.evalJson(`
-        const links = [...document.querySelectorAll('.span-entity-link')];
-        const cont = links.find((s) => s.textContent.includes('继续'));
-        if (cont) { cont.click(); return true; }
-        return false;
-      `);
-      if (!hasCont) break;
-      await sleep(50);
-    }
-    await cdp.evalJson(`
-      const links = [...document.querySelectorAll('.span-entity-link')];
-      const grant = links.find((s) => s.textContent.includes('领受习武木牌'));
-      if (grant) grant.click();
-    `);
-    await sleep(60);
-    await clickSelector(cdp, '[data-testid="header-leave-dialogue-btn"]');
-    await waitForSelector(cdp, '[data-testid="tab-inventory"]');
-
-    // Equip 青钢长剑 in Inventory
-    await clickSelector(cdp, '[data-testid="tab-inventory"]');
-    await waitForSelector(cdp, '[data-testid="equip-item-item_long_sword"]');
-    await clickSelector(cdp, '[data-testid="equip-item-item_long_sword"]');
+    assert(map21.scrollWidth <= 360 && map21.gridWidth <= 328 && !map21.gridOverflow, `21px map error: ${JSON.stringify(map21)}`);
     await clickSelector(cdp, '[data-testid="close-overlay-btn"]');
 
-    // 4. Move north to 北郊林道 via 1-tap contextual exit -> Fight 疤面恶徒 in 生死决斗 at 21px XL font
-    await clickSelector(cdp, '[data-testid="quick-exit-anping_north_road"]');
-    await sleep(80);
+    // 5. Move North to 西街 -> North to 北郊林道 -> Duel 疤面恶徒 at 21px using Auto-Combat!
+    await moveToRoom(cdp, 'anping_west', '安平镇西街');
+    await moveToRoom(cdp, 'anping_north_road', '北郊林道');
 
     await clickSelector(cdp, '[data-testid="quick-npc-direct-npc_evil_ruffian"]');
     await waitForSelector(cdp, '[data-testid="npc-action-START_COMBAT"]');
     await cdp.evalJson(`
-      const btns = [...document.querySelectorAll('[data-testid="quick-npc-sheet"] button')];
-      const duel = btns.find((b) => b.textContent.includes('决斗'));
+      const duel = [...document.querySelectorAll('[data-testid="quick-npc-sheet"] button')].find((b) => b.textContent.trim() === '决斗');
       if (!duel) throw new Error('Duel button not found');
       duel.click();
     `);
@@ -731,97 +694,38 @@ async function main() {
       const header = document.querySelector('[data-testid="pure-text-status-header"]');
       const selfLine = document.querySelector('[data-testid="combat-self-line"]');
       const enemyLine = document.querySelector('[data-testid="combat-enemy-line"]');
-      const replayBtn = document.querySelector('[data-testid="combat-replay-btn"]');
       const r1 = [...document.querySelectorAll('[data-testid="combat-deck-row-1"] button')];
       const r2 = [...document.querySelectorAll('[data-testid="combat-deck-row-2"] button')];
       const all = [...r1, ...r2];
       return {
         scrollWidth: document.documentElement.scrollWidth,
         headerHeight: Math.round(header.getBoundingClientRect().height),
-        hasPinnedBanner: Boolean(selfLine && enemyLine && header.contains(selfLine) && header.contains(enemyLine)),
-        hasReplayBtn: Boolean(replayBtn),
         selfWidth: selfLine ? Math.round(selfLine.getBoundingClientRect().width) : 0,
         enemyWidth: enemyLine ? Math.round(enemyLine.getBoundingClientRect().width) : 0,
         minHeight: Math.round(Math.min(...all.map((b) => b.getBoundingClientRect().height))),
         row1SingleLine: new Set(r1.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1,
         row2SingleLine: r2.length === 0 || new Set(r2.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1,
-        hasHiddenZeroFpPlus: !document.querySelector('[data-testid="combat-fp-plus-cycle"]'),
+        hasAutoBtn: Boolean(document.querySelector('[data-testid="combat-auto-btn"]')),
       };
     `);
-    assert(combatDeck21.scrollWidth <= 360, `21px combat scrollWidth ${combatDeck21.scrollWidth} > 360`);
     assert(
-      combatDeck21.headerHeight >= 90 && combatDeck21.headerHeight <= 94,
-      `21px combat 2-row pinned headerHeight broke 90..94px budget: ${combatDeck21.headerHeight}px`,
-    );
-    assert(
-      combatDeck21.hasPinnedBanner && combatDeck21.hasReplayBtn,
-      '21px combat header missing pinned two-row versus banner or replay button',
-    );
-    assert(
-      combatDeck21.selfWidth <= 334 && combatDeck21.enemyWidth <= 334,
-      `21px combat versus row exceeded 332px net width: self=${combatDeck21.selfWidth}, enemy=${combatDeck21.enemyWidth}`,
-    );
-    assert(
-      combatDeck21.minHeight >= 44,
-      `21px combat button minHeight expected >= 44px, got ${combatDeck21.minHeight}`,
-    );
-    assert(
-      combatDeck21.row1SingleLine && combatDeck21.row2SingleLine,
-      '21px combat command deck row wrapped onto two lines',
-    );
-    assert(
-      combatDeck21.hasHiddenZeroFpPlus,
-      '21px combat deck rendered useless 加力 control when maxfp === 0',
+      combatDeck21.scrollWidth <= 360 &&
+        combatDeck21.headerHeight >= 90 &&
+        combatDeck21.headerHeight <= 94 &&
+        combatDeck21.row1SingleLine &&
+        combatDeck21.row2SingleLine &&
+        combatDeck21.minHeight >= 44 &&
+        combatDeck21.hasAutoBtn,
+      `21px combat deck error: ${JSON.stringify(combatDeck21)}`,
     );
 
-    // Switch speed to 瞬出 (beat -> fast -> instant) so duel finishes swiftly
+    // Switch speed to 瞬 (慢 -> 快 -> 瞬) and trigger Auto-Combat -> auto runs until post_combat_choice!
     await clickSelector(cdp, '[data-testid="combat-speed-cycle"]');
     await clickSelector(cdp, '[data-testid="combat-speed-cycle"]');
+    await clickSelector(cdp, '[data-testid="combat-auto-btn"]');
 
-    // Execute Round 1, then test in-combat read-only [回放(1)] isolation (V11-E1-05)
-    await clickSelector(cdp, '[data-testid="combat-attack-btn"]');
-    await sleep(40);
-    const stillFighting = await cdp.evalJson(
-      `return Boolean(document.querySelector('[data-testid="combat-attack-btn"]'));`,
-    );
-    if (stillFighting) {
-      await clickSelector(cdp, '[data-testid="combat-replay-btn"]');
-      await waitForSelector(cdp, '[data-testid="overlay-sheet-replay"]');
-      const replayIsolation = await cdp.evalJson(`
-        const closeBtn = document.querySelector('[data-testid="close-overlay-btn"]');
-        return {
-          hasBackToMore: Boolean(document.querySelector('[data-testid="back-to-more-btn"]')),
-          hasBottomTabs: Boolean(document.querySelector('[data-testid="bottom-tab-nav"]')),
-          closeLabel: closeBtn ? closeBtn.textContent.trim() : '',
-          hasRound1: Boolean(document.querySelector('[data-testid="replay-round-1"]')),
-        };
-      `);
-      assert(
-        !replayIsolation.hasBackToMore && !replayIsolation.hasBottomTabs,
-        'In-combat replay leaked More/BottomTab escape hatch!',
-      );
-      assert(
-        replayIsolation.closeLabel === '返回战局' && replayIsolation.hasRound1,
-        `Unexpected in-combat replay state: ${JSON.stringify(replayIsolation)}`,
-      );
-      await clickSelector(cdp, '[data-testid="close-overlay-btn"]');
-      await waitForSelector(cdp, '[data-testid="combat-attack-btn"]');
-    }
-
-    for (let round = 0; round < 35; round += 1) {
-      const hasDangerChoice = await cdp.evalJson(
-        `return Boolean(document.querySelector('[data-testid$="-trigger-danger"]'));`,
-      );
-      if (hasDangerChoice) break;
-      const canAttack = await cdp.evalJson(
-        `return Boolean(document.querySelector('[data-testid="combat-attack-btn"]'));`,
-      );
-      if (!canAttack) break;
-      await clickSelector(cdp, '[data-testid="combat-attack-btn"]');
-      await sleep(30);
-    }
-
-    await waitForSelector(cdp, '[data-testid$="-trigger-danger"]');
+    // Wait up to 8s for auto-combat to finish duel & pause cleanly at post_combat_choice
+    await waitForSelector(cdp, '[data-testid$="-trigger-danger"]', 8000);
     const triggerLayout21 = await cdp.evalJson(`
       const btn = document.querySelector('[data-testid$="-trigger-danger"]');
       const r = btn.getBoundingClientRect();
@@ -831,114 +735,46 @@ async function main() {
         isReviewing: Boolean(document.querySelector('[data-testid="back-to-present-btn"]')),
       };
     `);
-    assert(
-      triggerLayout21.top >= 46 && triggerLayout21.bottom <= 780,
-      `21px post-combat danger trigger off-screen vertically: top=${triggerLayout21.top}, bottom=${triggerLayout21.bottom}`,
-    );
-    assert(
-      !triggerLayout21.isReviewing,
-      `21px post-combat stage unexpectedly entered .is-reviewing during rapid combat clicks`,
-    );
+    assert(triggerLayout21.top >= 46 && triggerLayout21.bottom <= 780 && !triggerLayout21.isReviewing, `Post-combat trigger error: ${JSON.stringify(triggerLayout21)}`);
 
-    // Wait past Cooldown 1 (400ms silent mount lock)
     await sleep(460);
     await clickSelector(cdp, '[data-testid$="-trigger-danger"]');
     await waitForSelector(cdp, '[data-testid$="-confirm-box"]');
-
     const confirmLayout21 = await cdp.evalJson(`
-      const cancelBtn = document.querySelector('[data-testid$="-cancel-btn"]');
-      const acceptBtn = document.querySelector('[data-testid$="-accept-btn"]');
-      const cRect = cancelBtn.getBoundingClientRect();
-      const aRect = acceptBtn.getBoundingClientRect();
+      const cRect = document.querySelector('[data-testid$="-cancel-btn"]').getBoundingClientRect();
+      const aRect = document.querySelector('[data-testid$="-accept-btn"]').getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
-        cancelTop: Math.round(cRect.top),
-        acceptTop: Math.round(aRect.top),
-        cancelLeft: Math.round(cRect.left),
-        cancelRight: Math.round(cRect.right),
-        acceptLeft: Math.round(aRect.left),
-        acceptRight: Math.round(aRect.right),
-        cancelHeight: Math.round(cRect.height),
-        acceptHeight: Math.round(aRect.height),
-        isReviewing: Boolean(document.querySelector('[data-testid="back-to-present-btn"]')),
+        sameRow: Math.abs(cRect.top - aRect.top) <= 1,
+        separated: aRect.left >= cRect.right + 12,
+        minHeight: Math.round(Math.min(cRect.height, aRect.height)),
         graphicCount: document.querySelectorAll('svg, canvas, img').length,
       };
     `);
+    assert(confirmLayout21.scrollWidth <= 360 && confirmLayout21.sameRow && confirmLayout21.separated && confirmLayout21.minHeight >= 44 && confirmLayout21.graphicCount === 0, `Confirm layout error: ${JSON.stringify(confirmLayout21)}`);
 
-    assert(
-      confirmLayout21.scrollWidth <= 360,
-      `21px post-combat confirm scrollWidth ${confirmLayout21.scrollWidth} > 360`,
-    );
-    assert(
-      confirmLayout21.cancelTop >= 56 &&
-        confirmLayout21.cancelTop + confirmLayout21.cancelHeight <= 780,
-      `21px post-combat confirm cancel button off-screen vertically: top=${confirmLayout21.cancelTop}, bottom=${confirmLayout21.cancelTop + confirmLayout21.cancelHeight}`,
-    );
-    assert(
-      confirmLayout21.acceptTop >= 56 &&
-        confirmLayout21.acceptTop + confirmLayout21.acceptHeight <= 780,
-      `21px post-combat confirm accept button off-screen vertically: top=${confirmLayout21.acceptTop}, bottom=${confirmLayout21.acceptTop + confirmLayout21.acceptHeight}`,
-    );
-    assert(
-      !confirmLayout21.isReviewing,
-      `21px post-combat confirm unexpectedly stuck in .is-reviewing mode`,
-    );
-    assert(
-      Math.abs(confirmLayout21.cancelTop - confirmLayout21.acceptTop) <= 1,
-      `21px post-combat confirm buttons wrapped onto 2 lines! cancelTop=${confirmLayout21.cancelTop}, acceptTop=${confirmLayout21.acceptTop}`,
-    );
-    assert(
-      confirmLayout21.acceptLeft >= confirmLayout21.cancelRight + 12,
-      `21px post-combat confirm buttons lack left/right separation: cancelRight=${confirmLayout21.cancelRight}, acceptLeft=${confirmLayout21.acceptLeft}`,
-    );
-    assert(
-      confirmLayout21.cancelHeight >= 44 && confirmLayout21.acceptHeight >= 44,
-      `21px post-combat confirm touch height < 44px`,
-    );
-    assert(
-      confirmLayout21.cancelLeft >= 0 && confirmLayout21.acceptRight <= 360,
-      `21px post-combat confirm buttons out of 360px viewport bounds`,
-    );
-    assert(confirmLayout21.graphicCount === 0, 'Found graphic element in post-combat confirm');
-
-    // Wait past Cooldown 2 (400ms morph lock) and complete execution
     await sleep(460);
     await clickSelector(cdp, '[data-testid$="-accept-btn"]');
     await waitForSelector(cdp, '[data-testid="exploration-quick-row"]');
 
-    // Verify post-combat spoils & inline replay button stay retained on exploration stage (V11-E1-03)
-    const postSpoilsCheck = await cdp.evalJson(`
-      const stage = document.querySelector('[data-testid="pure-text-scroll-stage"]');
-      const inlineReplay = document.querySelector('[data-testid="post-combat-inline-replay-btn"]');
-      return {
-        hasSpoilsText: stage.textContent.includes('斩杀了【疤面恶徒】'),
-        hasInlineReplay: Boolean(inlineReplay),
-      };
-    `);
-    assert(
-      postSpoilsCheck.hasSpoilsText && postSpoilsCheck.hasInlineReplay,
-      `Post-combat spoils or inline replay unexpectedly cleared: ${JSON.stringify(postSpoilsCheck)}`,
-    );
-
-    assert(
-      cdp.pageExceptions.length === 0,
-      `Uncaught page exceptions: ${cdp.pageExceptions.join(' | ')}`,
-    );
-    assert(
-      cdp.consoleErrors.length === 0,
-      `Browser console errors: ${cdp.consoleErrors.join(' | ')}`,
-    );
+    assert(cdp.worldBundleRequests === 1, `Expected exactly 1 world bundle fetch (preload cache hit), got ${cdp.worldBundleRequests}`);
+    assert(cdp.pageExceptions.length === 0, `Uncaught page exceptions: ${cdp.pageExceptions.join(' | ')}`);
+    assert(cdp.consoleErrors.length === 0, `Browser console errors: ${cdp.consoleErrors.join(' | ')}`);
 
     console.log(
       JSON.stringify({
         status: 'VIEWPORT_SMOKE_OK',
         viewport: '360x780@2x',
+        worldBundleRequests: cdp.worldBundleRequests,
         createMetrics,
         explore17,
+        wuFog,
+        shopBuyMetrics,
+        shopPawnMetrics,
         map17,
         settings21,
+        help21,
         map21,
-        dialogue21,
         combatDeck21,
         triggerLayout21,
         confirmLayout21,

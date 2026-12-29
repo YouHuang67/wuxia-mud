@@ -7,6 +7,7 @@ import {
   type ContentValidationIssue,
   type ContentValidationResult,
   type EffectExpr,
+  type ItemDef,
   type NodeDef,
   type SkillDef,
 } from './types.js';
@@ -113,6 +114,7 @@ export const StatKeySchema = z.enum([
   'pdef',
   'hit',
   'eva',
+  'realm_index',
 ]);
 
 export const StatRatioKeySchema = z.enum([
@@ -285,105 +287,161 @@ export const ConditionExprSchema: z.ZodType<ConditionExpr> = z.lazy(() =>
         value: z.boolean().optional(),
       })
       .strict(),
+    z
+      .object({
+        type: z.literal('has_rumor'),
+        rumor_id: NonEmptyIdSchema,
+        status: z.enum(['active', 'resolved']).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('npc_defeated'),
+        npc_id: NonEmptyIdSchema,
+        min_count: z.number().int().min(1).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('cooldown_ready'),
+        key: NonEmptyIdSchema,
+      })
+      .strict(),
   ]),
 );
 
-export const EffectExprSchema: z.ZodType<EffectExpr> = z.union([
-  z.object({ type: z.literal('narrative'), text: NonEmptyTextSchema }).strict(),
-  z
-    .object({
-      type: z.literal('add_stat'),
-      key: MutableResourceKeySchema,
-      delta: z.number().int(),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('set_stat'),
-      key: z.enum(['hp', 'maxhp', 'fp', 'mp', 'food', 'water']),
-      value: z.number().int().min(0).optional(),
-      value_ref: MaxStatRefKeySchema.optional(),
-    })
-    .strict()
-    .refine((v) => v.value !== undefined || v.value_ref !== undefined, {
-      message: 'set_stat requires either value or value_ref',
-    }),
-  z
-    .object({
-      type: z.literal('heal_pct'),
-      target: z.enum(['hp', 'maxhp']),
-      pct_of_full_hp: z.number().gt(0).lte(1),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('give_item'),
-      item_id: NonEmptyIdSchema,
-      count: z.number().int().min(1).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('remove_item'),
-      item_id: NonEmptyIdSchema,
-      count: z.number().int().min(1).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('set_flag'),
-      key: NonEmptyIdSchema,
-      value: z.boolean(),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('add_var'),
-      key: NonEmptyIdSchema,
-      delta: z.number().finite(),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('set_var'),
-      key: NonEmptyIdSchema,
-      value: z.union([z.number().finite(), z.string()]),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('learn_skill'),
-      skill_id: NonEmptyIdSchema,
-      level: z.number().int().min(1).max(255).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('add_rumor'),
-      rumor_id: NonEmptyIdSchema,
-      text: NonEmptyTextSchema,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('start_combat'),
-      npc_id: NonEmptyIdSchema,
-      mode: z.enum(['spar', 'duel']),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('teleport'),
-      target_node_id: NonEmptyIdSchema,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('rest_inn'),
-      duration_sec: z.number().int().min(0),
-    })
-    .strict(),
-]);
+export const EffectExprSchema: z.ZodType<EffectExpr> = z.lazy(() =>
+  z.union([
+    z.object({ type: z.literal('narrative'), text: NonEmptyTextSchema }).strict(),
+    z
+      .object({
+        type: z.literal('add_stat'),
+        key: MutableResourceKeySchema,
+        delta: z.number().int(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('set_stat'),
+        key: z.enum(['hp', 'maxhp', 'fp', 'mp', 'food', 'water']),
+        value: z.number().int().min(0).optional(),
+        value_ref: MaxStatRefKeySchema.optional(),
+      })
+      .strict()
+      .refine((v) => v.value !== undefined || v.value_ref !== undefined, {
+        message: 'set_stat requires either value or value_ref',
+      }),
+    z
+      .object({
+        type: z.literal('heal_pct'),
+        target: z.enum(['hp', 'maxhp']),
+        pct_of_full_hp: z.number().gt(0).lte(1),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('give_item'),
+        item_id: NonEmptyIdSchema,
+        count: z.number().int().min(1).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('remove_item'),
+        item_id: NonEmptyIdSchema,
+        count: z.number().int().min(1).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('set_flag'),
+        key: NonEmptyIdSchema,
+        value: z.boolean(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('add_var'),
+        key: NonEmptyIdSchema,
+        delta: z.number().finite(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('set_var'),
+        key: NonEmptyIdSchema,
+        value: z.union([z.number().finite(), z.string()]),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('learn_skill'),
+        skill_id: NonEmptyIdSchema,
+        level: z.number().int().min(1).max(255).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('add_rumor'),
+        rumor_id: NonEmptyIdSchema,
+        text: NonEmptyTextSchema,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('resolve_rumor'),
+        rumor_id: NonEmptyIdSchema,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('random_branch'),
+        branches: z
+          .array(
+            z
+              .object({
+                weight: z.number().positive().finite(),
+                effects: z.array(EffectExprSchema).min(1),
+              })
+              .strict(),
+          )
+          .min(1),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('mark_cooldown'),
+        key: NonEmptyIdSchema,
+        duration_sec: z.number().int().min(1),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('advance_time'),
+        duration_sec: z.number().int().min(0),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('start_combat'),
+        npc_id: NonEmptyIdSchema,
+        mode: z.enum(['spar', 'duel']),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('teleport'),
+        target_node_id: NonEmptyIdSchema,
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('rest_inn'),
+        duration_sec: z.number().int().min(0),
+      })
+      .strict(),
+  ]),
+);
 
 export const InnateAffinityRuleSchema = z
   .object({
@@ -574,6 +632,7 @@ export const BalanceConfigSchema = z
         shichen_sec: z.number().int().min(1),
         age_year_sec_classic: z.number().int().min(1),
         age_year_sec_fast: z.number().int().min(1),
+        real_age_year_sec: z.number().int().min(1).default(6048),
         offline_cap_sec: z.number().int().min(0),
         offline_freezes_survival: z.boolean(),
         offline_advances_age: z.boolean(),
@@ -582,6 +641,7 @@ export const BalanceConfigSchema = z
     economy: z
       .object({
         pawn_sell_rate: z.number().gt(0).lt(1),
+        tuition_mode: z.enum(['per_tick', 'per_level']).default('per_tick'),
         literacy_tuition_tiers: z
           .array(
             z
@@ -709,6 +769,22 @@ export const RegionMapDefSchema = z
   })
   .strict();
 
+export const NpcShopModeSchema = z.enum(['buy', 'pawn', 'both']);
+
+export const NpcShopStockEntryDefSchema = z
+  .object({
+    item_id: NonEmptyIdSchema,
+    price: z.number().int().min(1).optional(),
+  })
+  .strict();
+
+export const NpcShopDefSchema = z
+  .object({
+    mode: NpcShopModeSchema,
+    stock: z.array(NpcShopStockEntryDefSchema).optional(),
+  })
+  .strict();
+
 export const NpcDefSchema = z
   .object({
     id: NonEmptyIdSchema,
@@ -725,6 +801,7 @@ export const NpcDefSchema = z
     is_boss: z.boolean().optional(),
     spawn_condition: ConditionExprSchema.nullable().optional(),
     dialogue_root: NonEmptyIdSchema.nullable().optional(),
+    shop: NpcShopDefSchema.optional(),
     teachable_skills: z.array(
       z
         .object({
@@ -921,7 +998,10 @@ export const ItemDefSchema = z
     {
       message: 'weapon_type must be specified iff equip_slot === "weapon"',
     },
-  );
+  )
+  .refine((item) => !item.sellable || item.price >= 2, {
+    message: 'sellable=true items must have price >= 2',
+  });
 
 export const DialogueLineDefSchema = z
   .object({
@@ -1389,6 +1469,7 @@ function validateConditionRefs(
       }
       break;
     case 'npc_killed':
+    case 'npc_defeated':
       if (!refs.npcs.has(cond.npc_id)) {
         issues.push({
           level: 'error',
@@ -1450,6 +1531,13 @@ function validateEffectRefs(
           message: `Effect "teleport" references unknown target_node_id "${eff.target_node_id}"`,
         });
       }
+      break;
+    case 'random_branch':
+      eff.branches.forEach((branch, bIdx) => {
+        branch.effects.forEach((subEff, sIdx) =>
+          validateEffectRefs(subEff, `${basePath}.branches[${bIdx}].effects[${sIdx}]`, refs, issues),
+        );
+      });
       break;
     default:
       break;
@@ -1613,6 +1701,7 @@ export function validateContentBundle(rawInput: unknown): ContentValidationResul
   });
 
   const itemMap = new Map<string, { keyItem: boolean; isWeapon: boolean }>();
+  const itemById = new Map<string, ItemDef>();
   bundle.items.forEach((item, idx) => {
     if (itemMap.has(item.id)) {
       issues.push({
@@ -1626,6 +1715,7 @@ export function validateContentBundle(rawInput: unknown): ContentValidationResul
       keyItem: item.key_item,
       isWeapon: item.equip_slot === 'weapon',
     });
+    itemById.set(item.id, item);
   });
 
   const dialogueSet = new Set<string>();
@@ -1803,6 +1893,69 @@ export function validateContentBundle(rawInput: unknown): ContentValidationResul
         });
       }
     });
+
+    if (npc.shop) {
+      const stock = npc.shop.stock ?? [];
+      if ((npc.shop.mode === 'buy' || npc.shop.mode === 'both') && stock.length === 0) {
+        issues.push({
+          level: 'error',
+          code: 'L1_SCHEMA_INVALID',
+          path: `${npcPath}.shop.stock`,
+          message: `NPC "${npc.id}" shop mode "${npc.shop.mode}" requires non-empty stock`,
+        });
+      }
+      if (npc.shop.mode === 'pawn' && stock.length > 0) {
+        issues.push({
+          level: 'error',
+          code: 'L1_SCHEMA_INVALID',
+          path: `${npcPath}.shop.stock`,
+          message: `NPC "${npc.id}" shop mode "pawn" must not declare stock entries`,
+        });
+      }
+      const seenStockItems = new Set<string>();
+      const pawnRate = bundle.balance.economy.pawn_sell_rate;
+      stock.forEach((entry, sIdx) => {
+        if (seenStockItems.has(entry.item_id)) {
+          issues.push({
+            level: 'error',
+            code: 'L1_DUPLICATE_ID',
+            path: `${npcPath}.shop.stock[${sIdx}].item_id`,
+            message: `NPC "${npc.id}" shop.stock contains duplicate item_id "${entry.item_id}"`,
+          });
+        }
+        seenStockItems.add(entry.item_id);
+        const stockItem = itemById.get(entry.item_id);
+        if (!stockItem) {
+          issues.push({
+            level: 'error',
+            code: 'L2A_DANGLING_REF',
+            path: `${npcPath}.shop.stock[${sIdx}].item_id`,
+            message: `NPC "${npc.id}" shop.stock references unknown item_id "${entry.item_id}"`,
+          });
+          return;
+        }
+        if (stockItem.key_item) {
+          issues.push({
+            level: 'error',
+            code: 'L1_SCHEMA_INVALID',
+            path: `${npcPath}.shop.stock[${sIdx}].item_id`,
+            message: `NPC "${npc.id}" shop.stock cannot sell key_item "${entry.item_id}"`,
+          });
+        }
+        if (stockItem.sellable) {
+          const sellPrice = entry.price ?? stockItem.price;
+          const pawnFloor = Math.max(1, Math.floor(stockItem.price * pawnRate));
+          if (sellPrice < pawnFloor) {
+            issues.push({
+              level: 'error',
+              code: 'L1_SCHEMA_INVALID',
+              path: `${npcPath}.shop.stock[${sIdx}].price`,
+              message: `NPC "${npc.id}" shop price (${sellPrice}) for sellable item "${entry.item_id}" is below pawn sell price (${pawnFloor})`,
+            });
+          }
+        }
+      });
+    }
 
     const wId = npc.combat_stats.equipped_weapon_id;
     if (wId) {

@@ -234,7 +234,7 @@ describe('Inline Inspectables, Dialogues, Key Items & Overflow Stash', () => {
     expect(step(s, { type: 'DROP_ITEM', itemId: 'item_key_token', count: 1 }, reg).accepted).toBe(false);
 
     const header = selectStatusHeader(s, reg);
-    expect(header.alerts).toContain('暂存待取');
+    expect(header.alerts).toContain('临时存放');
 
     // Free 2 slots via official DROP_ITEM command and claim overflow!
     const dropped = step(s, { type: 'DROP_ITEM', itemId: 'item_rock', count: 2 }, reg);

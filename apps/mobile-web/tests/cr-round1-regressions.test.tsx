@@ -484,17 +484,17 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
 
     // committedState already recorded playerStunRounds = 1, yet Beat 1 & Beat 2 MUST NOT leak it!
     expect(store.getState().committedState?.activeCombat?.playerStunRounds).toBe(1);
-    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('僵直');
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('停手');
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('僵直');
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('停手');
 
-    // After finishing playback, pinned self line truthfully displays [僵直1合]
+    // After finishing playback, pinned self line truthfully displays [停手1合]
     act(() => {
       store.getState().fastForwardBeats();
     });
-    expect(screen.getByTestId('combat-self-line').textContent).toContain('[僵直1合]');
+    expect(screen.getByTestId('combat-self-line').textContent).toContain('[停手1合]');
 
     // Part B: Move to 北郊林道 and deliver finishing spar blow against 疤面恶徒 (85 HP)
     const finState = cloneState(rich);
@@ -531,7 +531,7 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     // Combat header MUST stay visible, bottom-tab-nav MUST stay hidden, and enemy HP MUST stay preFinishHp!
     expect(store.getState().committedState?.activeCombat).toBeNull();
     expect(store.getState().isPlayingBeats).toBe(true);
-    expect(screen.getByTestId('combat-header-title')).toHaveTextContent('比武切磋');
+    expect(screen.getByTestId('combat-header-title')).toHaveTextContent('切磋');
     expect(screen.queryByTestId('bottom-tab-nav')).not.toBeInTheDocument();
     expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
       `血 ${preFinishHp}/${preFinishMaxHp}`,

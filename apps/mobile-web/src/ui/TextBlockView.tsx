@@ -45,7 +45,7 @@ function declutterRoomHeaderSpans(
   for (let i = 0; i < rawSpans.length; i += 1) {
     const sp = rawSpans[i];
     if (sp?.kind === 'plain') {
-      if (sp.text.startsWith('· 见：')) {
+      if (sp.text.startsWith('· 在场 ') || sp.text.startsWith('· 见：')) {
         isBrief = true;
         cutoff = i;
         break;

@@ -99,7 +99,7 @@ function buildFrameSnapshot(
   const enemyFullHp = c?.enemyFullHp ?? 1;
   const labels: string[] = [];
   if ((c?.playerStunRounds ?? 0) > 0) {
-    labels.push(`自身僵直(${c?.playerStunRounds}合)`);
+    labels.push(`自身定身(${c?.playerStunRounds}合)`);
   }
   if ((c?.enemyStunRounds ?? 0) > 0) {
     labels.push(`${enemyName}定身(${c?.enemyStunRounds}合)`);
@@ -472,6 +472,7 @@ function executeSingleStrike(
   enemyName: string,
   options?: {
     extraFpSpent?: number;
+    extraNotes?: string[];
     afterStrike?: (landedHit: boolean) => string[];
   },
 ): {
@@ -484,7 +485,10 @@ function executeSingleStrike(
   const core = resolveSingleStrikeCore(state, params, reg);
   // U1 Redline #8: Parry chip NEVER triggers stun or any on-hit side effect!
   const landedDirectHit = core.outcome === 'hit' || core.outcome === 'special';
-  const stunNotes = options?.afterStrike ? options.afterStrike(landedDirectHit) : [];
+  const stunNotes = [
+    ...(options?.afterStrike ? options.afterStrike(landedDirectHit) : []),
+    ...(options?.extraNotes ?? []),
+  ];
   const totalFpSpent = core.fpSpent + (options?.extraFpSpent ?? 0);
   const skillLabel =
     params.actorAttackSkill?.name ?? (params.actorHasWeapon ? '兵刃' : '拳脚');
@@ -745,6 +749,9 @@ function restoreSparVitalsInPlace(
     state.player.hp = preSpar.hp;
     state.player.fp = preSpar.fp;
     state.player.mp = preSpar.mp;
+    if (preSpar.fpPlus !== undefined) {
+      state.player.fpPlus = preSpar.fpPlus;
+    }
   } else {
     state.player.hp = Math.max(1, state.player.hp);
   }
@@ -818,7 +825,7 @@ function checkAndResolveCombatEndInPlace(
       state.player.hp = 1;
       state.activeCombat = null;
       advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
-      const msg = `【${npc.name}】见你一身正气，手下留情未取你性命，你勉力撑起身子喘息。`;
+      const msg = `【${npc.name}】见你品行端正、重义守礼，手下留情未取你性命，你勉力撑起身子喘息。`;
       blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: msg }]));
       events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'defeat' });
       pushRecentLog(state, msg);
@@ -933,6 +940,7 @@ export function startCombatInPlace(
             maxhp: state.player.maxhp,
             fp: state.player.fp,
             mp: state.player.mp,
+            fpPlus: state.player.fpPlus,
           },
         }
       : {}),
@@ -961,9 +969,14 @@ export function startCombatInPlace(
   return { accepted: true, events, textBlocks };
 }
 
+export interface CombatStrikeOptions {
+  fpPlusOverride?: number;
+}
+
 export function resolveCombatAttackInPlace(
   state: GameState,
   reg: ContentRegistry,
+  options?: CombatStrikeOptions,
 ): CombatActionOutcome {
   const c = state.activeCombat;
   if (!c || c.phase !== 'active') {
@@ -979,8 +992,8 @@ export function resolveCombatAttackInPlace(
 
   if (c.playerStunRounds > 0) {
     c.playerStunRounds -= 1;
-    const headText = '【你 · 僵直受制】旧力已尽新力未生，本合无法出招、吸气或逃跑。';
-    const impactText = `└ 你：僵直跳过本合（余 ${c.playerStunRounds} 合）`;
+    const headText = '【你 · 无法出招】身形被定住，本合无法出招、吸气或逃跑。';
+    const impactText = `└ 你：定身跳过本合（余 ${c.playerStunRounds} 合）`;
     const beats: CombatBeat[] = [
       { beatKind: 'opening', spans: [{ kind: 'warning', text: headText }] },
       { beatKind: 'impact', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: impactText }] },
@@ -998,6 +1011,16 @@ export function resolveCombatAttackInPlace(
     const cs = npc.combat_stats;
     const weaponName = playerStats.weaponItem?.name ?? '双掌';
 
+    const maxAllowedFpPlus = Math.min(
+      state.player.maxfp,
+      Math.floor(playerStats.slots.force.effectiveLevel / 2),
+    );
+    const useOverride = options?.fpPlusOverride !== undefined;
+    const effectiveFpPlus = useOverride
+      ? clampInt(options.fpPlusOverride ?? 0, 0, Math.max(0, maxAllowedFpPlus))
+      : state.player.fpPlus;
+    const autoNotes = useOverride && effectiveFpPlus > 0 ? [`自动加力 +${effectiveFpPlus}`] : undefined;
+
     const res = executeSingleStrike(
       state,
       {
@@ -1011,7 +1034,7 @@ export function resolveCombatAttackInPlace(
         actorAtk: playerStats.atk,
         actorExp: state.player.exp,
         actorFp: state.player.fp,
-        actorFpPlus: state.player.fpPlus,
+        actorFpPlus: effectiveFpPlus,
         actorHasWeapon: playerStats.hasWeapon,
         actorWeaponName: weaponName,
         actorAttackSkill: playerStats.attackSlot.activeSkill,
@@ -1030,6 +1053,7 @@ export function resolveCombatAttackInPlace(
       },
       reg,
       npc.name,
+      autoNotes ? { extraNotes: autoNotes } : undefined,
     );
     textBlocks.push(res.block);
     events.push({
@@ -1056,13 +1080,14 @@ export function resolveCombatSpecialInPlace(
   state: GameState,
   activeId: string,
   reg: ContentRegistry,
+  options?: CombatStrikeOptions,
 ): CombatActionOutcome {
   const c = state.activeCombat;
   if (!c || c.phase !== 'active') {
     return { accepted: false, rejectReason: '当前不在可施展绝招的战斗状态。', events: [], textBlocks: [] };
   }
   if (c.playerStunRounds > 0) {
-    return { accepted: false, rejectReason: '你正处于僵直之中，无法施展绝招，请先缓过这一合。', events: [], textBlocks: [] };
+    return { accepted: false, rejectReason: '你正被定身，无法施展绝招，请先缓过这一合。', events: [], textBlocks: [] };
   }
   const npc = reg.getNpc(c.enemyId);
   const entry = reg.getActiveMove(activeId);
@@ -1122,10 +1147,20 @@ export function resolveCombatSpecialInPlace(
     }
     if (move.self_stun_rounds > 0) {
       c.playerStunRounds = Math.max(c.playerStunRounds, move.self_stun_rounds);
-      notes.push(`自身僵直 ${move.self_stun_rounds} 合`);
+      notes.push(`自身定身 ${move.self_stun_rounds} 合`);
     }
     return notes;
   };
+
+  const maxAllowedFpPlus = Math.min(
+    state.player.maxfp,
+    Math.floor(playerStats.slots.force.effectiveLevel / 2),
+  );
+  const useOverride = options?.fpPlusOverride !== undefined;
+  const effectiveFpPlus = useOverride
+    ? clampInt(options.fpPlusOverride ?? 0, 0, Math.max(0, maxAllowedFpPlus))
+    : state.player.fpPlus;
+  const autoNotes = useOverride && effectiveFpPlus > 0 ? [`自动加力 +${effectiveFpPlus}`] : [];
 
   const strikeParamsBase = {
     actorSide: 'player' as const,
@@ -1137,7 +1172,7 @@ export function resolveCombatSpecialInPlace(
     actorStr: playerStats.str,
     actorAtk: playerStats.atk,
     actorExp: state.player.exp,
-    actorFpPlus: state.player.fpPlus,
+    actorFpPlus: effectiveFpPlus,
     actorHasWeapon: playerStats.hasWeapon,
     actorWeaponName: weaponName,
     actorAttackSkill: skill,
@@ -1165,6 +1200,7 @@ export function resolveCombatSpecialInPlace(
       npc.name,
       {
         extraFpSpent: move.fp_cost,
+        ...(autoNotes.length > 0 ? { extraNotes: autoNotes } : {}),
         afterStrike: (landedHit) => applyMoveStuns(landedHit),
       },
     );
@@ -1240,7 +1276,7 @@ export function resolveCombatSpecialInPlace(
       const fullHint = c.enemyMaxHp < c.enemyFullHp ? `，满${c.enemyFullHp}` : '';
       const metaParts = [`剩 ${c.enemyHp}/${c.enemyMaxHp}${fullHint}`];
       if (totalFpUsed > 0) metaParts.push(`你耗内 ${totalFpUsed}`);
-      metaParts.push(...stunNotes);
+      metaParts.push(...stunNotes, ...autoNotes);
       impactSpans = [
         { kind: 'accent', text: mainText },
         { kind: 'plain', text: `（${metaParts.join(' · ')}）` },
@@ -1248,7 +1284,7 @@ export function resolveCombatSpecialInPlace(
     } else {
       const metaParts: string[] = [];
       if (totalFpUsed > 0) metaParts.push(`你耗内 ${totalFpUsed}`);
-      metaParts.push(...stunNotes);
+      metaParts.push(...stunNotes, ...autoNotes);
       const suffix = metaParts.length > 0 ? `（${metaParts.join(' · ')}）` : '';
       impactSpans = [
         { kind: 'plain', text: `└ 合计：${attemptedCount} 招尽数落空，未伤及${npc.name}${suffix}` },
@@ -1298,7 +1334,7 @@ export function resolveCombatInhaleInPlace(
   if (state.config.combatFreeActionMode === 'balanced' && c.playerStunRounds > 0) {
     return {
       accepted: false,
-      rejectReason: '你正处于僵直之中，真气滞涩，本回合无法吸气！',
+      rejectReason: '你正被定身，真气受阻，本回合无法吸气！',
       events: [],
       textBlocks: [],
     };
@@ -1503,7 +1539,7 @@ export function resolveCombatFleeInPlace(
   if (c.playerStunRounds > 0) {
     return {
       accepted: false,
-      rejectReason: '你正处于僵直之中，步履受阻，无法趁隙逃跑！',
+      rejectReason: '你正被定身，步履受阻，无法趁隙逃跑！',
       events: [],
       textBlocks: [],
     };

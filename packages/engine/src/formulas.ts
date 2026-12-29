@@ -9,6 +9,7 @@ export const MAX_STAT = 255;
 export const MAX_ENERGY = 65535;
 export const MAX_SKILL_LEVEL = 255;
 export const MAX_REALM_INDEX = 49;
+export const AGELESS_LOCK_REALM_INDEX = 43;
 export const MORALS_MIDLINE = 128;
 
 export function clampInt(value: number, min: number, max: number): number {
@@ -302,4 +303,68 @@ export function formatShichen(virtualTimeSec: number): string {
 export function computeInhaleRecoveryCost(missingHp: number, fpKfLv: number): number {
   if (missingHp <= 0) return 0;
   return Math.floor((missingHp * 20) / (10 + Math.floor(Math.max(0, fpKfLv) / 15))) + 1;
+}
+
+/**
+ * Full 3-branch continuous apparent-age formula ([PM-V020-P0-01]):
+ * - r >= 43 (超凡入圣..返璞归真): hard youth-lock at min(age, 22 + (49 - r)) (28 -> 22).
+ * - age <= 28: apparent age equals actual age.
+ * - r < 43 && age > 28: smooth deceleration 28 + (age - 28) * ((43 - r) / 43)^1.4.
+ */
+export function computeApparentAge(actualAge: number, realmIndex: number): number {
+  const age = Math.max(1, Math.floor(actualAge));
+  const r = clampInt(realmIndex, 0, MAX_REALM_INDEX);
+  if (r >= AGELESS_LOCK_REALM_INDEX) {
+    return Math.min(age, 22 + (MAX_REALM_INDEX - r));
+  }
+  if (age <= 28) {
+    return age;
+  }
+  return Math.round(
+    28 + (age - 28) * Math.pow((AGELESS_LOCK_REALM_INDEX - r) / AGELESS_LOCK_REALM_INDEX, 1.4),
+  );
+}
+
+/**
+ * 7-tier apparent age descriptor covering youth to centenarian.
+ */
+export function formatApparentAgeTierLabel(apparentAge: number): string {
+  const a = Math.max(1, Math.floor(apparentAge));
+  if (a < 16) return '青涩少年';
+  if (a <= 24) return '风华弱冠';
+  if (a <= 34) return '英姿青年';
+  if (a <= 49) return '沉稳中年';
+  if (a <= 64) return '霜鬓长者';
+  if (a <= 79) return '银发老者';
+  return '鹤发耄耋';
+}
+
+export function formatAgelessAuraTag(
+  actualAge: number,
+  apparentAge: number,
+  realmIndex: number,
+): string | null {
+  const r = clampInt(realmIndex, 0, MAX_REALM_INDEX);
+  const age = Math.max(1, Math.floor(actualAge));
+  if (r >= MAX_REALM_INDEX) {
+    return '返璞归真';
+  }
+  if (r >= AGELESS_LOCK_REALM_INDEX) {
+    return '驻颜不老';
+  }
+  if (age - apparentAge >= 5) {
+    return '驻颜有术';
+  }
+  return null;
+}
+
+export function formatAgeDisplayText(actualAge: number, realmIndex: number): string {
+  const age = Math.max(1, Math.floor(actualAge));
+  const apparentAge = computeApparentAge(age, realmIndex);
+  const tierLabel = formatApparentAgeTierLabel(apparentAge);
+  const auraTag = formatAgelessAuraTag(age, apparentAge, realmIndex);
+  if (age > apparentAge) {
+    return `${age}岁（貌若${apparentAge}岁${auraTag ? `·${auraTag}` : ''}）`;
+  }
+  return auraTag ? `${age}岁 · ${tierLabel}（${auraTag}）` : `${age}岁 · ${tierLabel}`;
 }

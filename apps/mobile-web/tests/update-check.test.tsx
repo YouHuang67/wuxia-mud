@@ -443,9 +443,9 @@ describe('PureTextOverlaySheet settings tab version & update control', () => {
 
     const { container, rerender, unmount } = render(<PureTextOverlaySheet {...baseProps} />);
 
-    // Zero graphics & version number displayed
+    // Zero graphics & version number displayed dynamically ([ENG-V020-05])
     expect(container.querySelectorAll('svg, canvas, img')).toHaveLength(0);
-    expect(screen.getByTestId('app-version-text')).toHaveTextContent('v0.1.2');
+    expect(screen.getByTestId('app-version-text')).toHaveTextContent(`v${getAppVersion()}`);
 
     // Click 检查更新 -> enters checking state, does NOT auto-reload
     fireEvent.click(screen.getByTestId('check-update-btn'));

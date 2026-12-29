@@ -1,6 +1,7 @@
 import type { ContentRegistry, EffectExpr, ItemDef, MaxStatRefKey, NodeRestSpot } from '@wuxia/content-schema';
 import { advanceVirtualTime } from './clock.js';
 import { clampInt } from './formulas.js';
+import { nextFloat } from './prng.js';
 import type { GameEvent } from './protocol-types.js';
 import type { GameState, GearSlotKey } from './state-types.js';
 import { markNodeVisited, pushRecentLog } from './state-utils.js';
@@ -10,6 +11,71 @@ import {
   isSkillAllowedInSlot,
   syncPlayerDerivedCaps,
 } from './stats.js';
+
+export const MAX_EFFECT_BRANCH_DEPTH = 8;
+
+export function canFitInInventory(
+  state: GameState,
+  itemDef: ItemDef,
+  count: number,
+  reg: ContentRegistry,
+): boolean {
+  const safeCount = Math.max(1, Math.floor(count));
+  if (itemDef.key_item) {
+    return true;
+  }
+  const maxSlots = reg.balance.character.max_inventory_slots;
+  const maxStack = reg.balance.character.max_stack_size;
+  const freeSlots = Math.max(0, maxSlots - state.inventory.length);
+  if (!itemDef.stackable) {
+    return freeSlots >= safeCount;
+  }
+  let roomInExisting = 0;
+  for (const entry of state.inventory) {
+    if (entry.itemId === itemDef.id && entry.quantity < maxStack) {
+      roomInExisting += maxStack - entry.quantity;
+    }
+  }
+  return roomInExisting + freeSlots * maxStack >= safeCount;
+}
+
+export function computePawnSellPrice(itemPrice: number, reg: ContentRegistry): number {
+  return Math.max(1, Math.floor(itemPrice * reg.balance.economy.pawn_sell_rate));
+}
+
+export function isItemPawnable(
+  state: GameState,
+  itemDef: ItemDef,
+): { ok: boolean; availableQty: number; equippedCount: number; reason?: string } {
+  if (itemDef.key_item || !itemDef.sellable || itemDef.price <= 0) {
+    return {
+      ok: false,
+      availableQty: 0,
+      equippedCount: 0,
+      reason: `【${itemDef.name}】属于贵重信物或不可收购物品，无法典当。`,
+    };
+  }
+  let equippedCount = 0;
+  for (const eqId of Object.values(state.player.equippedGear)) {
+    if (eqId === itemDef.id) equippedCount += 1;
+  }
+  let totalQty = 0;
+  for (const entry of state.inventory) {
+    if (entry.itemId === itemDef.id && entry.quantity > 0) {
+      totalQty += entry.quantity;
+    }
+  }
+  const availableQty = Math.max(0, totalQty - equippedCount);
+  if (equippedCount > 0 && availableQty <= 0) {
+    return {
+      ok: false,
+      availableQty: 0,
+      equippedCount,
+      reason: `【${itemDef.name}】正在装备中，请先卸下后再典当。`,
+    };
+  }
+  return { ok: true, availableQty, equippedCount };
+}
 
 export interface GiveItemResult {
   added: number;
@@ -185,7 +251,7 @@ export function equipItemInPlace(
         if (state.player.equippedSkills.parry === null && isSkillAllowedInSlot(matchedDef, 'parry')) {
           state.player.equippedSkills.parry = matchedId;
         }
-        autoSkillSuffix = `，并自动激发【${matchedDef.name}】`;
+        autoSkillSuffix = `，并自动装配【${matchedDef.name}】`;
       }
     }
   }
@@ -451,12 +517,12 @@ export function checkItemUseEffectiveness(
     if (p.maxfp === 0) {
       return {
         effective: false,
-        reason: `你尚未凝炼出丹田内力（内力上限为 0），此刻使用【${item.name}】难有进益，请先习得心法并打坐筑基。`,
+        reason: `你当前内力上限为 0，请先学内功并去安全区「打坐修内」。`,
       };
     }
     return {
       effective: false,
-      reason: `当前内力已充盈（${p.fp}/${p.maxfp}），无需使用【${item.name}】。`,
+      reason: `当前内力已满（${p.fp}/${p.maxfp}），无需使用【${item.name}】。`,
     };
   }
   if (targetKinds.has('hp')) {
@@ -501,14 +567,14 @@ export function executeRestAtSpotInPlace(
 
   const text =
     spot === 'inn'
-      ? '你在客栈安歇片刻，气血、内伤与内力均已全数恢复（未增年岁）。'
-      : '你在卧榻小憩片刻，外伤气血与内力均已恢复（未增年岁；内伤须运功疗伤、服金创药或赴客栈宿歇）。';
+      ? '你在客栈休息片刻，气血、内伤与内力已全部回满。'
+      : '你在床榻小憩片刻，外伤气血与内力已恢复（内伤需运功疗伤、吃金创药或去客栈休息）。';
   if (!silentLog) {
     pushRecentLog(state, text);
   }
   outEvents.push({
     type: 'STAT_CHANGED',
-    summary: spot === 'inn' ? '客栈休整完毕（内外伤与内力全复）' : '卧榻小憩完毕（外伤与内力恢复）',
+    summary: spot === 'inn' ? '客栈休息完毕（气血、内伤与内力全满）' : '床榻小憩完毕（外伤与内力恢复）',
   });
   return { narrations: [text] };
 }
@@ -518,6 +584,7 @@ export function applyEffectsInPlace(
   effects: readonly EffectExpr[] | undefined,
   reg: ContentRegistry,
   outEvents: GameEvent[],
+  depth = 0,
 ): ApplyEffectsOutcome {
   const narrations: string[] = [];
   const recoveryNotes: string[] = [];
@@ -692,7 +759,7 @@ export function applyEffectsInPlace(
           outEvents.push({ type: 'ITEM_CHANGED', itemId: eff.item_id, delta: 1 });
         } else if (res.added > 0 || res.toOverflow > 0) {
           if (res.toOverflow > 0) {
-            narrations.push(`获得【${itemName}】×${cnt}（行囊已满，其中 ${res.toOverflow} 件转入暂存箱）。`);
+            narrations.push(`获得【${itemName}】×${cnt}（背包已满，其中 ${res.toOverflow} 件转入临时存放）。`);
           } else {
             narrations.push(`获得【${itemName}】×${res.added}。`);
           }
@@ -749,9 +816,67 @@ export function applyEffectsInPlace(
       }
       case 'add_rumor': {
         if (!state.rumors.some((r) => r.id === eff.rumor_id)) {
-          state.rumors.push({ id: eff.rumor_id, text: eff.text });
+          state.rumors.push({ id: eff.rumor_id, text: eff.text, status: 'active' });
           narrations.push(`〔江湖传闻〕${eff.text}`);
         }
+        break;
+      }
+      case 'resolve_rumor': {
+        const targetRumor = state.rumors.find((r) => r.id === eff.rumor_id);
+        if (targetRumor) {
+          targetRumor.status = 'resolved';
+        }
+        break;
+      }
+      case 'random_branch': {
+        if (depth >= MAX_EFFECT_BRANCH_DEPTH || eff.branches.length === 0) {
+          break;
+        }
+        let totalWeight = 0;
+        for (const b of eff.branches) {
+          if (Number.isFinite(b.weight) && b.weight > 0) {
+            totalWeight += b.weight;
+          }
+        }
+        if (totalWeight <= 0) break;
+        const roll = nextFloat(state.rngState);
+        state.rngState = roll.next;
+        const targetWeight = roll.value * totalWeight;
+        let acc = 0;
+        let chosen = eff.branches[eff.branches.length - 1];
+        for (const b of eff.branches) {
+          if (!Number.isFinite(b.weight) || b.weight <= 0) continue;
+          acc += b.weight;
+          if (targetWeight < acc) {
+            chosen = b;
+            break;
+          }
+        }
+        if (chosen) {
+          const sub = applyEffectsInPlace(state, chosen.effects, reg, outEvents, depth + 1);
+          narrations.push(...sub.narrations);
+          recoveryNotes.push(...sub.recoveryNotes);
+          if (sub.pendingCombat) pendingCombat = sub.pendingCombat;
+          if (sub.teleportedTo) teleportedTo = sub.teleportedTo;
+        }
+        break;
+      }
+      case 'mark_cooldown': {
+        const pace = reg.balance.pace_presets[state.config.paceMode];
+        const scaledSec = Math.max(1, Math.round(eff.duration_sec * pace.cooldown_scale));
+        if (!state.cooldowns) {
+          state.cooldowns = {};
+        }
+        state.cooldowns[eff.key] = state.virtualTimeSec + scaledSec;
+        break;
+      }
+      case 'advance_time': {
+        advanceVirtualTime(
+          state,
+          eff.duration_sec,
+          { consumeSurvival: false, advanceAge: false },
+          reg,
+        );
         break;
       }
       case 'start_combat': {

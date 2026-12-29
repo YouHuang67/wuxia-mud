@@ -1,8 +1,8 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
 import {
-  deriveNpcCombatProfile,
   derivePlayerStats,
   formatCompactNumber,
+  resolvePerceivedNpcRealm,
   type CombatFrameSnapshot,
   type GameCommand,
   type GameState,
@@ -17,9 +17,9 @@ import {
 import { CyclingTextControl } from './CyclingTextControl.js';
 
 export const COMBAT_SPEED_OPTIONS: ReadonlyArray<{ label: string; value: CombatPlaybackSpeed }> = [
-  { label: '逐句', value: 'beat' },
-  { label: '疾速', value: 'fast' },
-  { label: '瞬出', value: 'instant' },
+  { label: '慢', value: 'beat' },
+  { label: '快', value: 'fast' },
+  { label: '瞬', value: 'instant' },
 ];
 
 export function formatVitalPair(cur: number, max: number): string {
@@ -32,7 +32,7 @@ function extractCompactStunTag(labels: readonly string[], isSelf: boolean): stri
   for (const lb of labels) {
     if (isSelf ? lb.startsWith('自身僵直') : lb.includes('定身')) {
       const m = /(\d+)合/.exec(lb);
-      const word = isSelf ? '僵直' : '定身';
+      const word = isSelf ? '停手' : '定身';
       return m?.[1] ? `[${word}${m[1]}合]` : `[${word}]`;
     }
   }
@@ -83,8 +83,8 @@ export function PureTextStatusHeader({
   if (combatMeta) {
     const enemyNpc = registry.getNpc(combatMeta.enemyId);
     const enemyName = enemyNpc?.name ?? combatMeta.enemyId;
-    const enemyRealm = enemyNpc ? deriveNpcCombatProfile(enemyNpc, registry).realmTitle : '';
-    const modeTitle = combatMeta.mode === 'spar' ? '比武切磋' : '生死决斗';
+    const enemyRealm = enemyNpc ? resolvePerceivedNpcRealm(p, enemyNpc, registry).displayLabel : '';
+    const modeTitle = combatMeta.mode === 'spar' ? '切磋' : '决斗';
     const roundNum = isPlayingBeats && presentedCombatMeta ? presentedCombatMeta.round : combatMeta.round;
 
     const pf = presentedFrame;
@@ -103,7 +103,7 @@ export function PureTextStatusHeader({
     const selfStun = pf
       ? extractCompactStunTag(pf.activeStatusLabels, true)
       : (ac?.playerStunRounds ?? 0) > 0
-        ? `[僵直${ac!.playerStunRounds}合]`
+        ? `[停手${ac!.playerStunRounds}合]`
         : null;
     const enemyStun = pf
       ? extractCompactStunTag(pf.activeStatusLabels, false)
@@ -140,7 +140,7 @@ export function PureTextStatusHeader({
               {replayRoundCount > 0 ? `回放(${replayRoundCount})` : '回放'}
             </button>
             <CyclingTextControl
-              prefixLabel="流速"
+              prefixLabel="速度"
               options={COMBAT_SPEED_OPTIONS}
               currentValue={prefs.combatSpeed}
               testId="combat-speed-cycle"
@@ -221,7 +221,7 @@ export function PureTextStatusHeader({
   const isCriticalHp = derived.fullHp > 0 && p.hp / derived.fullHp < 0.4;
   const hasFp = p.maxfp > 0 || p.fp > 0;
   const hpPrefix = hasFp || isCriticalHp ? '血 ' : '气血 ';
-  const nonInjuryAlert = state.overflowStash.length > 0 ? '暂存待取' : null;
+  const nonInjuryAlert = state.overflowStash.length > 0 ? '临时存放' : null;
 
   return (
     <header className="status-header" data-testid="pure-text-status-header">

@@ -19,9 +19,11 @@ export const IDLE_DENOMINATOR = 3600;
  */
 export const MAX_SAFE_IDLE_SEC = 315_360_000;
 
+export const DEFAULT_REAL_AGE_YEAR_SEC = 6048;
+
 export interface AdvanceTimeOptions {
   consumeSurvival: boolean;
-  advanceAge: boolean;
+  advanceAge?: boolean;
   intervalSec?: number;
   isCultivation?: boolean;
 }
@@ -32,8 +34,9 @@ export interface AdvanceTimeSummary {
 }
 
 /**
- * Advances discrete virtualTimeSec, updates age progress per pace preset, and applies
- * unconditional out-of-combat passive HP/FP recovery (v0.1.2: food/water no longer decrement or gate recovery).
+ * Advances discrete virtualTimeSec and applies unconditional out-of-combat passive HP/FP recovery.
+ * v0.2.0 ([PM-V020-P0-01]): Aging is exclusively anchored to real-time RESOLVE_IDLE;
+ * advanceVirtualTime NEVER increments age or ageProgressSec.
  */
 export function advanceVirtualTime(
   state: GameState,
@@ -47,27 +50,7 @@ export function advanceVirtualTime(
   }
 
   state.virtualTimeSec += safeDelta;
-  let agedYears = 0;
-
-  if (options.advanceAge) {
-    const pacePreset = reg.balance.pace_presets[state.config.paceMode];
-    const ageYearSec = Math.max(1, pacePreset.age_year_sec);
-    state.player.ageProgressSec += safeDelta;
-
-    while (state.player.ageProgressSec >= ageYearSec) {
-      state.player.ageProgressSec -= ageYearSec;
-      const oldFullHp = computeFullHp(state.player.maxfp, state.player.age, 0);
-      state.player.age += 1;
-      agedYears += 1;
-      const newFullHp = computeFullHp(state.player.maxfp, state.player.age, 0);
-      const hpDelta = Math.max(0, newFullHp - oldFullHp);
-      state.player.fullHp = newFullHp;
-      if (hpDelta > 0) {
-        state.player.maxhp = Math.min(newFullHp, state.player.maxhp + hpDelta);
-        state.player.hp = Math.min(state.player.maxhp, state.player.hp + hpDelta);
-      }
-    }
-  }
+  const agedYears = 0;
 
   let hungerTicks = 0;
   if (options.consumeSurvival) {
@@ -124,21 +107,20 @@ export function formatIdleDurationZh(totalSec: number): string {
 }
 
 /**
- * Computes deterministic continuous Zhoutian idle rates (per hour) strictly from current GameState:
- * - basePot/h  = 28 * tier(r) * pace, tier(r) = 1 + 0.45*r + 0.04*r^2
- * - baseExp/h  = 36 * tier(r) * pace
- * - baseGold/h = 20 * (1 + 0.25*r) * pace (STRICTLY isolated from M_idle!)
+ * Computes deterministic continuous idle rates (per hour) strictly from current GameState (v0.2.0 decoupled curve):
+ * - basePot/h  = 360 * (1 + 0.20*r + 0.008*r^2) * pace
+ * - baseExp/h  = 120 * (1 + 0.30*r + 0.020*r^2) * pace
+ * - baseGold/h = 24  * (1 + 0.25*r) * pace (STRICTLY isolated from M_idle!)
  * - ZHOUTIAN-CR-02: M_force requires non-basic sect force with specialLevel > 0.
  */
 export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRateSnapshot {
   const d = derivePlayerStats(state.player, reg);
   const r = d.realmIndex;
-  const tier = 1 + 0.45 * r + 0.04 * r * r;
   const paceScale = state.config.paceMode === 'fast' ? 1.0 : 0.6;
 
-  const basePotPerHour = 28 * tier * paceScale;
-  const baseExpPerHour = 36 * tier * paceScale;
-  const baseGoldPerHour = 20 * (1 + 0.25 * r) * paceScale;
+  const basePotPerHour = 360 * (1 + 0.2 * r + 0.008 * r * r) * paceScale;
+  const baseExpPerHour = 120 * (1 + 0.3 * r + 0.02 * r * r) * paceScale;
+  const baseGoldPerHour = 24 * (1 + 0.25 * r) * paceScale;
 
   const forceSlot = d.slots.force;
   const hasActiveSectForce = Boolean(
@@ -307,7 +289,7 @@ export function resolveWallIdleInPlace(
   if (!Number.isFinite(options.elapsedSec) || options.elapsedSec < 0) {
     return {
       accepted: false,
-      rejectReason: '周天结算时长异常，本次未入账。',
+      rejectReason: '挂机结算时长异常，本次未入账。',
       events: [],
       textBlocks: [],
     };
@@ -315,7 +297,7 @@ export function resolveWallIdleInPlace(
   if (state.activeCombat !== null) {
     return {
       accepted: false,
-      rejectReason: '战斗中暂缓周天结算，待脱战后自动入账。',
+      rejectReason: '战斗中暂缓挂机结算，待脱战后自动入账。',
       events: [],
       textBlocks: [],
     };
@@ -336,16 +318,43 @@ export function resolveWallIdleInPlace(
   state.player.exp += tick.deltaExp;
   state.player.gold += tick.deltaGold;
 
+  let agedYears = 0;
   if (tick.cappedSec > 0) {
     advanceVirtualTime(
       state,
       tick.cappedSec,
       {
         consumeSurvival: false,
-        advanceAge: reg.balance.clock.offline_advances_age,
+        advanceAge: false,
       },
       reg,
     );
+
+    // Real-time O(1) aging exclusively anchored to RESOLVE_IDLE (1 week = 100 years => 6,048s = +1 year)
+    if (reg.balance.clock.offline_advances_age) {
+      const yearSec = Math.max(1, reg.balance.clock.real_age_year_sec ?? DEFAULT_REAL_AGE_YEAR_SEC);
+      const prevProgress =
+        typeof state.player.ageProgressSec === 'number' &&
+        Number.isFinite(state.player.ageProgressSec) &&
+        state.player.ageProgressSec >= 0
+          ? Math.floor(state.player.ageProgressSec)
+          : 0;
+      const totalAgeSec = prevProgress + tick.cappedSec;
+      agedYears = Math.floor(totalAgeSec / yearSec);
+      state.player.ageProgressSec = totalAgeSec % yearSec;
+
+      if (agedYears > 0) {
+        const oldFullHp = computeFullHp(state.player.maxfp, state.player.age, 0);
+        state.player.age += agedYears;
+        const newFullHp = computeFullHp(state.player.maxfp, state.player.age, 0);
+        const hpDelta = Math.max(0, newFullHp - oldFullHp);
+        state.player.fullHp = newFullHp;
+        if (hpDelta > 0) {
+          state.player.maxhp = Math.min(newFullHp, state.player.maxhp + hpDelta);
+          state.player.hp = Math.min(state.player.maxhp, state.player.hp + hpDelta);
+        }
+      }
+    }
   }
 
   const allowVitals = options.allowVitalRecovery ?? tick.cappedSec >= 60;
@@ -377,7 +386,7 @@ export function resolveWallIdleInPlace(
   ];
 
   const textBlocks: TextBlock[] = [];
-  if (!quiet && (tick.hasAnyGain || vitalsRecovered)) {
+  if (!quiet && (tick.hasAnyGain || vitalsRecovered || agedYears > 0)) {
     const metaParts: string[] = [];
     const rateNotCappedBelowCurrent = tick.effectiveRates[0] >= tick.rates.potPerHour;
     if (
@@ -390,16 +399,20 @@ export function resolveWallIdleInPlace(
     }
     if (tick.reachedCap) {
       metaParts.push(`已达 ${Math.floor(tick.capSec / 3600)} 小时封顶`);
+    } else {
+      metaParts.push('离线不限时');
     }
-    metaParts.push('不增年岁');
+    if (agedYears > 0) {
+      metaParts.push(`年长 +${agedYears} 岁`);
+    }
 
     const vitalTail = vitalsRecovered
       ? state.player.maxhp < derivedAfter.fullHp
-        ? ' · 气血内息已调匀 · 尚余内伤'
-        : ' · 气血内息已调匀'
+        ? ' · 气血内力已回满 · 尚有内伤'
+        : ' · 气血内力已回满'
       : '';
 
-    const summary = `周天运转（${formatIdleDurationZh(tick.cappedSec)}）：潜能 +${tick.deltaPot} · 经验 +${tick.deltaExp} · 银两 +${tick.deltaGold}两（${metaParts.join(' · ')}）${vitalTail}`;
+    const summary = `挂机收益（${formatIdleDurationZh(tick.cappedSec)}）：潜能 +${tick.deltaPot} · 经验 +${tick.deltaExp} · 银两 +${tick.deltaGold}两（${metaParts.join(' · ')}）${vitalTail}`;
     pushRecentLog(state, summary);
     textBlocks.push(createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: summary }]));
   }

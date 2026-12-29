@@ -74,7 +74,7 @@ function runEightStepGoldenPlaythrough(saveDir: string): GoldenRunSummary {
 
   const backOut = exec('退回');
   expect(backOut).toContain('安平镇西街');
-  expect(backOut).toContain('见：1人'); // briefMode revisit compact header
+  expect(backOut).toContain('在场 1 人'); // briefMode revisit compact header
 
   const lookFullOut = exec('环顾');
   expect(lookFullOut).toContain('老水井');
@@ -106,7 +106,7 @@ function runEightStepGoldenPlaythrough(saveDir: string): GoldenRunSummary {
   // Equip sword & learn foundation skills (naturally hits exp>=lv^3/10 gate at lv 3 when exp=0!)
   expect(exec('装备 青钢长剑')).toContain('装备了【青钢长剑】');
   const learnInit = exec('请教 周教头 基本剑法 15');
-  expect(learnInit).toContain('批量修炼');
+  expect(learnInit).toContain('连续修炼');
   expect(session.getState().player.skills['basic_sword']?.level).toBe(3);
   exec('请教 周教头 基本内功 10');
   exec('请教 周教头 基本招架 10');
@@ -115,7 +115,7 @@ function runEightStepGoldenPlaythrough(saveDir: string): GoldenRunSummary {
 
   // Step 4: Batch meditate (v0.1.2: 0-potential, no food/water interruption needed!)
   const medOut = exec('打坐 12');
-  expect(medOut).toContain('批量修炼');
+  expect(medOut).toContain('连续修炼');
   expect(session.getState().player.maxfp).toBeGreaterThan(0);
 
   // Step 5: Render 14-column pure-fullwidth ASCII map (region & world)
@@ -245,13 +245,13 @@ function runEightStepGoldenPlaythrough(saveDir: string): GoldenRunSummary {
   exec('环顾');
   const npcSheetOut = exec('2'); // numbered menu #2 = 周教头 -> renders NpcTextVM sheet!
   expect(npcSheetOut).toContain('安平武馆总教习·周教头');
-  expect(npcSheetOut).toContain('可请教武学');
+  expect(npcSheetOut).toContain('向师父学武');
   expect(exec('status')).toContain('陆沉');
   expect(exec('skills')).toContain('清风剑法');
   expect(exec('bag')).toContain('武馆木牌');
   expect(exec('journal')).toContain('疤面恶徒');
   expect(exec('help')).toContain('终端指令表');
-  expect(exec('claim')).toContain('暂存箱');
+  expect(exec('claim')).toContain('临时存放');
 
   // Step 8: Atomic save -> mutate -> load restore + WXM1 export/import roundtrip
   const saveOut = exec('save slot_golden');
@@ -333,5 +333,42 @@ describe('CLI Runner 8-Step Fixed-Seed Golden Replay & Arg Parser', () => {
     expect(parsed2.commands).toEqual(['status', 'bag']);
     expect(parsed2.saveDir).toBe('/tmp/custom');
     expect(parsed2.showHelp).toBe(true);
+
+    const parsedDemo = parseCliArgs(['--bundle', 'demo', '--commands', 'status']);
+    expect(parsedDemo.bundle).toBe('demo');
+    const parsedWorld = parseCliArgs(['--bundle', 'world', '--commands', 'status']);
+    expect(parsedWorld.bundle).toBe('world');
+  });
+
+  it('supports v0.2.0 CLI short commands (配招 auto-equip, 自动 auto-combat) and apparent-age status rendering', () => {
+    const dir = makeTempSaveDir();
+    const session = new CliGameSession({
+      seed: 20261229,
+      playerName: '白话测试',
+      saveDir: dir,
+      clockIso: () => '2026-12-29T12:00:00+08:00',
+    });
+
+    session.open();
+    const statusOut = session.executeInput('status').output;
+    expect(statusOut).toContain('白话测试');
+    expect(statusOut).toContain('道德');
+    expect(statusOut).toContain('岁');
+
+    // 0-arg 配招 triggers AUTO_EQUIP_BEST cleanly
+    const autoEquipOut = session.executeInput('配招').output;
+    expect(autoEquipOut).toContain('最优方案');
+
+    // Novice inspecting 周教头 sees concealed realm fog (看不透深浅) + hint
+    const mentorOut = session.executeInput('看 周教头').output;
+    expect(mentorOut).toContain('看不透深浅');
+    expect(mentorOut).toContain('实力远高于你');
+
+    // Move north and run 自动 2 in spar combat
+    session.executeInput('北');
+    session.executeInput('切磋 疤面恶徒');
+    const autoCombatOut = session.executeInput('自动 2').output;
+    expect(autoCombatOut).toContain('〔起势〕');
+    expect(session.getState().player.fpPlus).toBe(0);
   });
 });

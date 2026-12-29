@@ -484,7 +484,11 @@ describe('v0.1.2 U1 (10:3:2 Hit/Dodge/Parry Chip & Zero-Stun Parry) & U3 (preSpa
     sWin = step(sWin, { type: 'MOVE', targetNodeId: 'node_north' }, reg).nextState;
     const preWinSnap = { hp: sWin.player.hp, maxhp: sWin.player.maxhp, fp: sWin.player.fp };
     sWin = step(sWin, { type: 'START_COMBAT', npcId: 'npc_bandit', mode: 'spar' }, reg).nextState;
-    expect(sWin.activeCombat?.preSpar).toEqual({ ...preWinSnap, mp: sWin.player.mp });
+    expect(sWin.activeCombat?.preSpar).toEqual({
+      ...preWinSnap,
+      mp: sWin.player.mp,
+      fpPlus: sWin.player.fpPlus,
+    });
 
     // Spar politely rejects consumables without deducting inventory
     const pillsBefore = sWin.inventory.find((i) => i.itemId === 'item_heal_pill')?.quantity;

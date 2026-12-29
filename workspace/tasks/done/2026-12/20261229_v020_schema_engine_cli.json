@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_v020_schema_engine_cli",
+  "rev": 8,
+  "title": "v020_schema_engine_cli",
+  "goal": "v0.2.0 Wave 1: multi-target bundles.yaml compiler & schema extensions (StatKey realm_index, 3 conditions, 4 effects incl. duration_sec advance_time, NpcDef.shop, BalanceConfig defaults), SaveEnvelope v1 compat + ENGINE_VERSION=0.2.0 + 5-surface reconcileStateWithRegistry, auto.ts (AUTO_EQUIP_BEST + COMBAT_AUTO_TURN w/ #394 5 locks), shop/70%-pawn (BUY_ITEM/SELL_ITEM), decoupled 360/120/24 idle + O(1) 6048s real-time aging + 3-branch computeApparentAge + per_level tuition, plain-language engine copy + data-driven selectNextStepHint, CLI --bundle demo|world & short commands (#394/#399/#402-#406)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.2.0",
+    "wave1",
+    "engine"
+  ],
+  "created_at": "2026-12-29T22:01:28+08:00",
+  "updated_at": "2026-12-29T22:54:28+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema/src",
+    "packages/content-schema/tests",
+    "packages/engine/src",
+    "packages/engine/tests",
+    "apps/cli-runner/src",
+    "apps/cli-runner/tests"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_v020_schema_engine_cli",
+  "progress": {
+    "step": "Fixed all Round 1 CR items (P1 x2 + P2 x3) and re-verified all 9 gates",
+    "next_action": "Run Wave 1 Round 2 dual-model CR verification.",
+    "evidence": [
+      "content:lint PASS (hash=9a356704a90a)",
+      "typecheck PASS (content-schema/engine/cli-runner/mobile-web)",
+      "eslint PASS (content-schema/engine/cli-runner)",
+      "vitest PASS (14+69+6=89 tests)",
+      "engine coverage Lines=87.05% Funcs=99.48%",
+      "check:cleanroom PASS (95 files, 0 violations)",
+      "check:zero-graphics PASS (5 manifests + 61 files, 0 violations)",
+      "play:cli smoke PASS",
+      "Round 2: all 9 gates PASS (content:lint, 4-pkg typecheck, 3-pkg eslint, 89/89 vitest, engine Lines 87.07%, cleanroom, zero-graphics, play:cli smoke)",
+      "docs/reviews/v0.2.0/cr-domain-wave1.md (Gemini Neon Round 2 SIGN-OFF: PASS, 10/10 probes)",
+      "docs/reviews/v0.2.0/cr-engineering-wave1.md (Carbon High Round 2 SIGN-OFF: PASS, 9/9 WSL gates, 89/89 tests, engine Lines 87.07%)"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {
+      "tests_passed": 89,
+      "engine_line_coverage": "87.07%"
+    }
+  },
+  "handoff": {
+    "from_owner": "engine-v020-dev",
+    "to": "cr-domain,cr-engineering",
+    "handed_off_at": "2026-12-29T22:46:57+08:00",
+    "summary": "Fixed all Wave 1 Round 1 CR findings: [V020-W1-D1-01/W1-E1-01] per_level tuition lv0 charge + single-source computeLearnTuitionCost, [W1-E1-02] L2a shop mode/stock/key_item/arbitrage guards, [W1-E1-03] plain copy 速练 + teachableSkills exp/tuition canLearn sync, [V020-W1-D1-02] journal 【已结】 prefix, [V020-W1-D1-03] spare duplicate gear pawning.",
+    "next_action": "Run Wave 1 Round 2 dual-model CR verification.",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "83aca67fd6c7a68965b08777c16c788d6ad3ceeb",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-29T22:54:28+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v0.2.0 Wave 1 complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Multi-target bundles.yaml compiler, schema/L2a extensions, SaveEnvelope v1 compat + ENGINE_VERSION=0.2.0 + 5-surface reconcileStateWithRegistry, auto.ts (#394 5 locks), shop/70%-pawn, decoupled 360/120/24 idle + O(1) 6048s real-time aging + 3-branch computeApparentAge + per_level tuition, perceived NPC realm fog (#411/#412), plain-language copy + data-driven selectNextStepHint, CLI --bundle demo|world & short commands all verified (89/89 tests PASS, engine Lines 87.07% / Funcs 99.48%, 4-pkg typecheck PASS).",
+    "evidence": [
+      "content:lint PASS (hash=9a356704a90a)",
+      "typecheck PASS (content-schema/engine/cli-runner/mobile-web)",
+      "eslint PASS (content-schema/engine/cli-runner)",
+      "vitest PASS (14+69+6=89 tests)",
+      "engine coverage Lines=87.05% Funcs=99.48%",
+      "check:cleanroom PASS (95 files, 0 violations)",
+      "check:zero-graphics PASS (5 manifests + 61 files, 0 violations)",
+      "play:cli smoke PASS",
+      "Round 2: all 9 gates PASS (content:lint, 4-pkg typecheck, 3-pkg eslint, 89/89 vitest, engine Lines 87.07%, cleanroom, zero-graphics, play:cli smoke)",
+      "docs/reviews/v0.2.0/cr-domain-wave1.md (Gemini Neon Round 2 SIGN-OFF: PASS, 10/10 probes)",
+      "docs/reviews/v0.2.0/cr-engineering-wave1.md (Carbon High Round 2 SIGN-OFF: PASS, 9/9 WSL gates, 89/89 tests, engine Lines 87.07%)"
+    ],
+    "artifacts": [],
+    "git_head": "83aca67fd6c7a68965b08777c16c788d6ad3ceeb",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T22:01:28+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T22:02:08+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "engine-v020-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T22:34:38+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "engine-v020-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T22:34:38+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "engine-v020-dev",
+      "note": "handoff -> cr-domain,cr-engineering (pending_review): Wave 1 (schema multi-target compiler, SaveEnvelope v1 + 5-facet reconcile, auto-equip/auto-combat #394, shop/pawn, decoupled idle + O(1) real-time aging + 3-branch apparent age + per-level tuition, plain Chinese copy + data-driven nextStepHint + CLI, and #411/#412 perceived NPC realm fog) complete and all 9 gates green."
+    },
+    {
+      "ts": "2026-12-29T22:42:32+08:00",
+      "rev": 5,
+      "op": "claim",
+      "actor": "engine-v020-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T22:46:57+08:00",
+      "rev": 6,
+      "op": "update",
+      "actor": "engine-v020-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T22:46:57+08:00",
+      "rev": 7,
+      "op": "handoff",
+      "actor": "engine-v020-dev",
+      "note": "handoff -> cr-domain,cr-engineering (pending_review): Fixed all Wave 1 Round 1 CR findings: [V020-W1-D1-01/W1-E1-01] per_level tuition lv0 charge + single-source computeLearnTuitionCost, [W1-E1-02] L2a shop mode/stock/key_item/arbitrage guards, [W1-E1-03] plain copy 速练 + teachableSkills exp/tuition canLearn sync, [V020-W1-D1-02] journal 【已结】 prefix, [V020-W1-D1-03] spare duplicate gear pawning."
+    },
+    {
+      "ts": "2026-12-29T22:54:28+08:00",
+      "rev": 8,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v0.2.0 Wave 1 complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Multi-target bundles.yaml compiler, schema/L2a extensions, SaveEnvelope v1 compat + ENGINE_VERSION=0.2.0 + 5-surface reconcileStateWithRegistry, auto.ts (#394 5 locks), shop/70%-pawn, decoupled 360/120/24 idle + O(1) 6048s real-time aging + 3-branch computeApparentAge + per_level tuition, perceived NPC realm fog (#411/#412), plain-language copy + data-driven selectNextStepHint, CLI --bundle demo|world & short commands all verified (89/89 tests PASS, engine Lines 87.07% / Funcs 99.48%, 4-pkg typecheck PASS)."
+    }
+  ],
+  "extensions": {}
+}

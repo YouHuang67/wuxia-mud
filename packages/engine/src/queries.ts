@@ -1,4 +1,4 @@
-import type { ContentRegistry } from '@wuxia/content-schema';
+import type { ContentRegistry, Direction, ItemDef, NodeDef, NpcDef } from '@wuxia/content-schema';
 import { computeIdleRates } from './clock.js';
 import { buildPostCombatChoiceBlock } from './combat.js';
 import {
@@ -7,6 +7,8 @@ import {
   explainConditions,
   formatUnmetReason,
 } from './conditions.js';
+import { computeLearnTuitionCost } from './cultivation.js';
+import { canFitInInventory, computePawnSellPrice, isItemPawnable } from './effects.js';
 import {
   CROWD_FOLD_THRESHOLD,
   classifyNpcRoleGroup,
@@ -16,11 +18,15 @@ import {
   getVisibleNodeNpcs,
 } from './formatter.js';
 import {
+  computeApparentAge,
   computeExpGateForSkillLevel,
   computeFaceLevel,
   computeInhaleRecoveryCost,
   computeSingleSkillRealmIndex,
   computeSkillUpgradeThreshold,
+  formatAgeDisplayText,
+  formatAgelessAuraTag,
+  formatApparentAgeTierLabel,
   formatCompactNumber,
   formatShichen,
   MORALS_MIDLINE,
@@ -36,6 +42,9 @@ import type {
   FlyAnchorTextItem,
   InventoryTextVM,
   JournalTextVM,
+  NpcShopBuyItemVM,
+  NpcShopPawnItemVM,
+  NpcShopVM,
   NpcTextVM,
   RestMenuPreviewVM,
   RoomQuickExitItem,
@@ -49,7 +58,7 @@ import type {
 } from './protocol-types.js';
 import type { GameState, InnateStats, SkillSlotKey } from './state-types.js';
 import { genderCodeToLabel, isNpcKilled } from './state-utils.js';
-import { deriveNpcCombatProfile, derivePlayerStats } from './stats.js';
+import { derivePlayerStats, resolvePerceivedNpcRealm } from './stats.js';
 
 export function selectStatusHeader(state: GameState, reg: ContentRegistry): StatusHeaderVM {
   const p = state.player;
@@ -84,7 +93,7 @@ export function selectStatusHeader(state: GameState, reg: ContentRegistry): Stat
     alerts.push('内伤');
   }
   if (state.overflowStash.length > 0) {
-    alerts.push('暂存待取');
+    alerts.push('临时存放');
   }
 
   const vm: StatusHeaderVM = {
@@ -155,22 +164,25 @@ export function selectRoomQuickSummary(state: GameState, reg: ContentRegistry): 
 
   const visibleNpcs = getVisibleNodeNpcs(state, node, reg);
   const npcs: RoomQuickNpcItem[] = visibleNpcs.map((npc) => {
-    const profile = deriveNpcCombatProfile(npc, reg);
+    const perceived = resolvePerceivedNpcRealm(state.player, npc, reg);
     const item: RoomQuickNpcItem = {
       npcId: npc.id,
       name: npc.name,
-      realmName: profile.realmTitle,
+      realmName: perceived.displayLabel,
+      realmKnown: perceived.known,
+      threatLevel: perceived.threatLevel,
       killed: isNpcKilled(state, npc.id),
       roleGroup: classifyNpcRoleGroup(npc),
     };
     if (npc.title) item.title = npc.title;
+    if (perceived.detailHint) item.realmHint = perceived.detailHint;
     return item;
   });
 
   const prevNode = state.previousNodeId ? reg.getNode(state.previousNodeId) : undefined;
   const backLink =
     state.previousNodeId && prevNode
-      ? { targetNodeId: state.previousNodeId, label: `←退回${prevNode.name}` }
+      ? { targetNodeId: state.previousNodeId, label: `← 返回${prevNode.name}` }
       : null;
 
   return {
@@ -273,6 +285,118 @@ export function selectFlyAnchorsTextList(
   return list;
 }
 
+function formatShopItemEffectBrief(item: ItemDef): string {
+  const parts: string[] = [];
+  if (item.equip_stats) {
+    const es = item.equip_stats;
+    if (es.atk) parts.push(`攻击+${es.atk}`);
+    if (es.pdef) parts.push(`防御+${es.pdef}`);
+    if (es.hit) parts.push(`命中+${es.hit}`);
+    if (es.eva) parts.push(`闪避+${es.eva}`);
+    if (es.str) parts.push(`臂力+${es.str}`);
+    if (es.agi) parts.push(`敏捷+${es.agi}`);
+    if (es.int) parts.push(`悟性+${es.int}`);
+    if (es.bon) parts.push(`根骨+${es.bon}`);
+    if (es.face) parts.push(`容貌+${es.face}`);
+  }
+  if (parts.length === 0 && item.use_effects) {
+    let healHpPct = 0;
+    let healMaxHpPct = 0;
+    let addHp = 0;
+    let addFp = 0;
+    for (const eff of item.use_effects) {
+      if (eff.type === 'heal_pct') {
+        if (eff.target === 'hp') healHpPct += eff.pct_of_full_hp;
+        if (eff.target === 'maxhp') healMaxHpPct += eff.pct_of_full_hp;
+      } else if (eff.type === 'add_stat' && eff.delta > 0) {
+        if (eff.key === 'hp') addHp += eff.delta;
+        if (eff.key === 'fp') addFp += eff.delta;
+      }
+    }
+    if (healMaxHpPct > 0 && healHpPct > 0) {
+      parts.push(`内外伤+${Math.round(healMaxHpPct * 100)}%`);
+    } else {
+      if (healMaxHpPct > 0) parts.push(`内伤+${Math.round(healMaxHpPct * 100)}%`);
+      if (healHpPct > 0) parts.push(`气血+${Math.round(healHpPct * 100)}%`);
+    }
+    if (addHp > 0) parts.push(`气血+${addHp}`);
+    if (addFp > 0) parts.push(`内力+${addFp}`);
+  }
+  if (parts.length > 0) {
+    return parts.slice(0, 2).join(' ');
+  }
+  const firstClause = item.desc.split(/[，。！？]/)[0] ?? item.desc;
+  return Array.from(firstClause).slice(0, 14).join('');
+}
+
+function buildNpcShopVM(
+  state: GameState,
+  npc: NpcDef,
+  killed: boolean,
+  reg: ContentRegistry,
+): NpcShopVM | undefined {
+  if (killed || !npc.shop) return undefined;
+  const { mode, stock } = npc.shop;
+  const canBuyMode = mode === 'buy' || mode === 'both';
+  const canPawnSell = mode === 'pawn' || mode === 'both';
+
+  const buyItems: NpcShopBuyItemVM[] = [];
+  if (canBuyMode && stock) {
+    for (const entry of stock) {
+      const itemDef = reg.getItem(entry.item_id);
+      if (!itemDef) continue;
+      const unitPrice = entry.price ?? itemDef.price;
+      let canBuy = true;
+      let disabledReason: string | undefined;
+      if (state.player.gold < unitPrice) {
+        canBuy = false;
+        disabledReason = '银两不足';
+      } else if (!canFitInInventory(state, itemDef, 1, reg)) {
+        canBuy = false;
+        disabledReason = '背包已满';
+      }
+      const vmItem: NpcShopBuyItemVM = {
+        itemId: itemDef.id,
+        name: itemDef.name,
+        effectBrief: formatShopItemEffectBrief(itemDef),
+        unitPrice,
+        stackable: itemDef.stackable,
+        canBuy,
+      };
+      if (disabledReason) vmItem.disabledReason = disabledReason;
+      buyItems.push(vmItem);
+    }
+  }
+
+  const pawnItems: NpcShopPawnItemVM[] = [];
+  if (canPawnSell) {
+    const qtyByItem = new Map<string, number>();
+    for (const invEntry of state.inventory) {
+      if (invEntry.quantity <= 0) continue;
+      qtyByItem.set(invEntry.itemId, (qtyByItem.get(invEntry.itemId) ?? 0) + invEntry.quantity);
+    }
+    for (const [itemId] of qtyByItem.entries()) {
+      const itemDef = reg.getItem(itemId);
+      if (!itemDef) continue;
+      const pawnCheck = isItemPawnable(state, itemDef);
+      if (!pawnCheck.ok || pawnCheck.availableQty <= 0) continue;
+      pawnItems.push({
+        itemId: itemDef.id,
+        name: itemDef.name,
+        quantity: pawnCheck.availableQty,
+        unitSellPrice: computePawnSellPrice(itemDef.price, reg),
+      });
+    }
+  }
+
+  return {
+    mode,
+    buyItems,
+    canPawnSell,
+    pawnItems,
+  };
+}
+
 export function selectNpcTextSheet(
   state: GameState,
   npcId: string,
@@ -281,7 +405,16 @@ export function selectNpcTextSheet(
   const npc = reg.getNpc(npcId);
   if (!npc) return null;
   const killed = isNpcKilled(state, npcId);
-  const profile = deriveNpcCombatProfile(npc, reg);
+  const perceived = resolvePerceivedNpcRealm(state.player, npc, reg);
+  const duelConfirmSpec: ConfirmSpec | undefined =
+    !perceived.known && perceived.duelWarning
+      ? {
+          warningText: perceived.duelWarning,
+          confirmLabel: '仍要决斗',
+          cancelLabel: '暂且作罢',
+          cooldownMs: 400,
+        }
+      : undefined;
 
   const actions: NpcTextVM['actions'] = [];
   if (!killed) {
@@ -292,9 +425,17 @@ export function selectNpcTextSheet(
       if (npc.can_spar !== false) {
         actions.push({ label: '切磋', command: { type: 'START_COMBAT', npcId: npc.id, mode: 'spar' } });
       }
-      actions.push({ label: '决斗', command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' } });
+      actions.push({
+        label: '决斗',
+        command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' },
+        ...(duelConfirmSpec ? { confirmSpec: duelConfirmSpec } : {}),
+      });
     } else {
-      actions.push({ label: '战斗', command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' } });
+      actions.push({
+        label: '战斗',
+        command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' },
+        ...(duelConfirmSpec ? { confirmSpec: duelConfirmSpec } : {}),
+      });
     }
   }
 
@@ -311,10 +452,23 @@ export function selectNpcTextSheet(
           disabledReason = formatUnmetReason(state, t.condition, reg);
         } else if (currentLevel >= t.max_level) {
           canLearn = false;
-          disabledReason = `已达师长传授上限（${t.max_level} 级）`;
+          disabledReason = `已达师父传授上限（${t.max_level} 级）`;
         } else if (state.player.potential < 1) {
           canLearn = false;
           disabledReason = '潜能不足';
+        } else if (skillDef && skillDef.slot_category !== 'knowledge') {
+          const expReq = computeExpGateForSkillLevel(currentLevel);
+          if (state.player.exp < expReq) {
+            canLearn = false;
+            disabledReason = `实战经验需 ≥ ${expReq}`;
+          }
+        }
+        if (canLearn && skillDef) {
+          const tuition = computeLearnTuitionCost(state, skillDef, reg);
+          if (tuition.goldCost > 0 && state.player.gold < tuition.goldCost) {
+            canLearn = false;
+            disabledReason = `学费需 ${tuition.goldCost} 两（现有 ${state.player.gold} 两）`;
+          }
         }
 
         const item: NpcTextVM['teachableSkills'][number] = {
@@ -328,17 +482,22 @@ export function selectNpcTextSheet(
         return item;
       });
 
+  const shop = buildNpcShopVM(state, npc, killed, reg);
   const vm: NpcTextVM = {
     npcId: npc.id,
     name: npc.name,
     alignment: npc.alignment,
-    realmName: profile.realmTitle,
-    lookDesc: killed ? `地上只余【${npc.name}】一具冰冷遗骸。` : npc.look_desc,
+    realmName: perceived.displayLabel,
+    realmKnown: perceived.known,
+    threatLevel: perceived.threatLevel,
+    lookDesc: killed ? `【${npc.name}】已倒地不起。` : npc.look_desc,
     killed,
     actions,
     teachableSkills,
   };
   if (npc.title) vm.title = npc.title;
+  if (perceived.detailHint) vm.realmHint = perceived.detailHint;
+  if (shop) vm.shop = shop;
   return vm;
 }
 
@@ -465,7 +624,7 @@ export function selectCombatTextDeck(
 
       if (c.playerStunRounds > 0) {
         enabled = false;
-        disabledReason = '自身僵直中';
+        disabledReason = '定身中';
       } else if (learnedLv < move.unlock_level) {
         enabled = false;
         disabledReason = `需${move.unlock_level}级`;
@@ -492,7 +651,7 @@ export function selectCombatTextDeck(
   const inhaleBlockedByStun = isBalanced && c.playerStunRounds > 0;
   const inhaleEnabled = !inhaleBlockedByStun && state.player.hp < state.player.maxhp && state.player.fp > 0;
   const inhaleDisabledReason = inhaleBlockedByStun
-    ? '自身僵直中'
+    ? '定身中'
     : state.player.hp >= state.player.maxhp
       ? '外伤已满'
       : state.player.fp <= 0
@@ -507,7 +666,7 @@ export function selectCombatTextDeck(
     : npc.is_boss
       ? 'Boss战不可逃跑'
       : fleeBlockedByStun
-        ? '自身僵直中'
+        ? '定身中'
         : undefined;
 
   const maxFpPlus = Math.min(state.player.maxfp, Math.floor(d.slots.force.effectiveLevel / 2));
@@ -522,7 +681,7 @@ export function selectCombatTextDeck(
     playerStunRounds: c.playerStunRounds,
     enemyStunRounds: c.enemyStunRounds,
     attackAction: {
-      label: c.playerStunRounds > 0 ? '僵直受制' : '普攻',
+      label: c.playerStunRounds > 0 ? '无法出招' : '普攻',
       costTag: '耗合',
       command: { type: 'COMBAT_ATTACK' },
     },
@@ -579,6 +738,11 @@ export function selectCharacterTextSheet(
 
   const hitWeightLabel = reg.realms.force_levels[d.hitWeightIndex] ?? '极轻';
 
+  const apparentAge = computeApparentAge(p.age, d.realmIndex);
+  const apparentAgeLabel = formatApparentAgeTierLabel(apparentAge);
+  const agelessTag = formatAgelessAuraTag(p.age, apparentAge, d.realmIndex);
+  const ageDisplayText = formatAgeDisplayText(p.age, d.realmIndex);
+
   const faceInfo = computeFaceLevel(d.face, p.age);
   const faceLabel = faceInfo.isChild
     ? reg.realms.appearance.youth_desc
@@ -590,6 +754,10 @@ export function selectCharacterTextSheet(
     name: p.name,
     genderLabel: genderCodeToLabel(p.gender),
     age: p.age,
+    apparentAge,
+    apparentAgeLabel,
+    agelessTag,
+    ageDisplayText,
     sectName,
     morals: p.morals,
     moralsLabel,
@@ -668,19 +836,19 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
     let practiceBlockedReason: string | undefined;
     if (!allowPractice) {
       canPractice = false;
-      practiceBlockedReason = '须向师长请教';
+      practiceBlockedReason = '需找师父学';
     } else if (def.practice_constraints.require_no_internal_injury && p.maxhp < d.fullHp) {
       canPractice = false;
-      practiceBlockedReason = '身负内伤，须先疗伤';
+      practiceBlockedReason = '有内伤，请先疗伤';
     } else if (def.slot_category === 'weapon' && (!d.hasWeapon || d.weaponType !== def.weapon_type)) {
       canPractice = false;
-      practiceBlockedReason = '须装备对应类型兵器';
+      practiceBlockedReason = '需先装备对应兵器';
     } else if (def.required_basic && learned.level >= reqBasicLv) {
       canPractice = false;
-      practiceBlockedReason = '已追平对应基本功';
+      practiceBlockedReason = '不能超过基本功，请先学基本功';
     } else if (learned.level >= reg.balance.character.max_skill_level) {
       canPractice = false;
-      practiceBlockedReason = '已臻化境上限';
+      practiceBlockedReason = '已满级';
     } else if (p.exp < expRequired) {
       canPractice = false;
       practiceBlockedReason = `实战经验需 ≥ ${expRequired}`;
@@ -693,16 +861,16 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
     let studyPotBlockedReason: string | undefined;
     if (!allowPractice) {
       canStudyPot = false;
-      studyPotBlockedReason = '须向师长请教';
+      studyPotBlockedReason = '需找师父学';
     } else if (learned.level < 1) {
       canStudyPot = false;
       studyPotBlockedReason = '尚未入门';
     } else if (def.required_basic && learned.level >= reqBasicLv) {
       canStudyPot = false;
-      studyPotBlockedReason = '已追平对应基本功';
+      studyPotBlockedReason = '不能超过基本功，请先学基本功';
     } else if (learned.level >= reg.balance.character.max_skill_level) {
       canStudyPot = false;
-      studyPotBlockedReason = '已臻化境上限';
+      studyPotBlockedReason = '已满级';
     } else if (p.exp < expRequired) {
       canStudyPot = false;
       studyPotBlockedReason = `实战经验需 ≥ ${expRequired}`;
@@ -829,7 +997,7 @@ export function selectInventoryTextList(
 
 export function selectJournalTextList(state: GameState): JournalTextVM {
   return {
-    rumors: state.rumors.map((r) => r.text),
+    rumors: state.rumors.map((r) => (r.status === 'resolved' ? `【已结】${r.text}` : r.text)),
     recentLogs: [...state.recentLogs],
     visitedCount: state.visitedNodeIds.length,
   };
@@ -944,11 +1112,11 @@ export function selectRestMenuPreview(
   } else if (!hasInternalInjury) {
     healDisabledReason = '无内伤';
   } else if (fpKfLv < cfg.heal_min_force_lv || p.maxfp < cfg.heal_min_maxfp) {
-    healDisabledReason = `需有效内功${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}（可服金创药或赴客栈宿歇）`;
+    healDisabledReason = `需有效内功${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}（可吃金创药或去客栈休息）`;
   } else if (p.maxhp < Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio)) {
-    healDisabledReason = '内伤过重（上限不足三成），请速服【金创药】或赴客栈宿歇';
+    healDisabledReason = '内伤过重（上限不足三成），请快吃【金创药】或去客栈休息';
   } else if (p.fp < cfg.heal_min_fp) {
-    healDisabledReason = `当前内力不足${cfg.heal_min_fp}（请先打坐聚气）`;
+    healDisabledReason = `当前内力不足${cfg.heal_min_fp}（请先打坐回气）`;
   } else {
     healEnabled = true;
   }
@@ -957,17 +1125,17 @@ export function selectRestMenuPreview(
   let restEnabled = false;
   let restDisabledReason: string | undefined;
   if (inCombat) {
-    restDisabledReason = '战中不可歇息';
+    restDisabledReason = '战中不可休息';
   } else if (!spot) {
-    restDisabledReason = '需赴客栈或卧榻';
+    restDisabledReason = '需去客栈或床榻';
   } else if (spot === 'inn' && p.hp >= d.fullHp && p.maxhp >= d.fullHp && p.fp >= p.maxfp) {
-    restDisabledReason = '气血与内力充盈，无需歇息';
+    restDisabledReason = '气血与内力已满，无需休息';
   } else if (spot === 'bed' && p.hp >= p.maxhp && p.fp >= p.maxfp) {
     restDisabledReason = hasInternalInjury
-      ? '卧榻仅复外伤与内力，内伤请疗伤或宿客栈'
-      : '气血与内力充盈，无需歇息';
+      ? '床榻仅复外伤与内力，内伤请疗伤或去客栈休息'
+      : '气血与内力已满，无需休息';
   } else if (cooldownRemainingSec > 0) {
-    restDisabledReason = `刚歇息过，还需 ${cooldownRemainingSec} 秒`;
+    restDisabledReason = `刚休息过，还需 ${cooldownRemainingSec} 秒`;
   } else {
     restEnabled = true;
   }
@@ -978,9 +1146,9 @@ export function selectRestMenuPreview(
   let autoRecoverDisabledReason: string | undefined;
   const isFullVitals = p.hp >= d.fullHp && p.maxhp >= d.fullHp && p.fp >= p.maxfp;
   if (inCombat) {
-    autoRecoverDisabledReason = '战中请用吸气或服药';
+    autoRecoverDisabledReason = '战中请用吸气或吃药';
   } else if (isFullVitals) {
-    autoRecoverDisabledReason = '气血与内力均已充盈';
+    autoRecoverDisabledReason = '气血与内力均已全满';
   } else if (spot === 'inn' && cooldownRemainingSec === 0) {
     autoRecoverEnabled = true;
     autoRecoverSpot = 'inn';
@@ -989,8 +1157,8 @@ export function selectRestMenuPreview(
     autoRecoverSpot = 'bed';
   } else if (hasActiveSectForce && p.maxfp === 0) {
     autoRecoverDisabledReason = hasInternalInjury
-      ? '内伤且内力上限为 0，请服药/宿客栈或潜能凝气'
-      : '内力上限为 0，请先打坐冲关筑基';
+      ? '有内伤且内力上限为 0，请吃药/去客栈休息或潜能修内'
+      : '内力上限为 0，请先打坐修内';
   } else {
     const canHealLoop =
       hasInternalInjury &&
@@ -1004,11 +1172,11 @@ export function selectRestMenuPreview(
     if (canHealLoop || canInhaleLoop || canRefillLoop) {
       autoRecoverEnabled = true;
     } else if (hasInternalInjury && p.maxhp < Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio)) {
-      autoRecoverDisabledReason = '内伤过重，请服【金创药】或赴客栈宿歇';
+      autoRecoverDisabledReason = '内伤过重，请吃【金创药】或去客栈休息';
     } else if (hasInternalInjury) {
       autoRecoverDisabledReason = `疗伤需有效内功${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}`;
     } else {
-      autoRecoverDisabledReason = '须激发门派内功或赴客栈休整';
+      autoRecoverDisabledReason = '需装配门派内功或去客栈休息';
     }
   }
 
@@ -1027,9 +1195,9 @@ export function selectRestMenuPreview(
   if (inCombat) {
     meditateDisabledReason = '战中不可打坐';
   } else if (!hasActiveSectForce) {
-    meditateDisabledReason = '须先激发门派内功心法';
+    meditateDisabledReason = '需先装配门派内功';
   } else if (d.fullFp <= 0) {
-    meditateDisabledReason = '内功造诣尚浅';
+    meditateDisabledReason = '内功等级尚浅';
   } else if (p.maxfp < d.fullFp) {
     canCondense = p.potential >= 1;
     if (isSafeZone && !hasInternalInjury) {
@@ -1040,7 +1208,7 @@ export function selectRestMenuPreview(
       recommendedMode = 'condense';
       meditateEnabled = canCondense;
       if (!canCondense) {
-        meditateDisabledReason = '回安全区无伤可免费打坐';
+        meditateDisabledReason = '回安全区无伤可免费打坐修内';
       }
     }
   } else if (p.fp < p.maxfp && p.maxfp > 0) {
@@ -1049,8 +1217,8 @@ export function selectRestMenuPreview(
   } else {
     meditateDisabledReason =
       p.maxfp > d.fullFp
-        ? `当前所配心法极限为 ${d.fullFp}（已修内力 ${p.maxfp}），暂无法借此心法继续突破`
-        : `已达当前修为瓶颈（${p.maxfp}/${d.fullFp}）`;
+        ? `当前所配心法极限为 ${d.fullFp}（已修内力 ${p.maxfp}），暂无法借此心法继续提升`
+        : `已达当前修为上限（${p.maxfp}/${d.fullFp}）`;
   }
 
   return {
@@ -1097,6 +1265,177 @@ export function selectRestMenuPreview(
     },
     idleRates: computeIdleRates(state, reg),
   };
+}
+
+const DIR_HINT_ZH: Record<Direction, string> = {
+  north: '北',
+  south: '南',
+  east: '东',
+  west: '西',
+  northeast: '东北',
+  northwest: '西北',
+  southeast: '东南',
+  southwest: '西南',
+  up: '上',
+  down: '下',
+  enter: '内',
+  out: '外',
+};
+
+function findPrimaryTeacherNode(
+  state: GameState,
+  reg: ContentRegistry,
+): { node: NodeDef; npc: NpcDef } | null {
+  let fallback: { node: NodeDef; npc: NpcDef } | null = null;
+  for (const node of reg.nodes) {
+    for (const npc of getVisibleNodeNpcs(state, node, reg)) {
+      if (isNpcKilled(state, npc.id)) continue;
+      if (npc.role_tag !== 'teacher') continue;
+      const teachesMartial = npc.teachable_skills.some((ts) => {
+        const sk = reg.getSkill(ts.skill_id);
+        return Boolean(sk && sk.slot_category !== 'knowledge');
+      });
+      if (teachesMartial) {
+        return { node, npc };
+      }
+      if (!fallback) {
+        fallback = { node, npc };
+      }
+    }
+  }
+  return fallback;
+}
+
+function findBfsFirstStep(
+  state: GameState,
+  startNodeId: string,
+  targetNodeId: string,
+  reg: ContentRegistry,
+): { dir: Direction; firstHopNode: NodeDef; hops: number } | null {
+  if (startNodeId === targetNodeId) return null;
+  const visited = new Set<string>([startNodeId]);
+  const queue: Array<{ nodeId: string; firstDir: Direction; firstHopId: string; hops: number }> = [];
+
+  const startNode = reg.getNode(startNodeId);
+  if (!startNode) return null;
+  for (const ex of getVisibleNodeExits(state, startNode, reg)) {
+    if (!evaluateCondition(state, ex.enable_condition, reg)) continue;
+    if (visited.has(ex.target)) continue;
+    if (ex.target === targetNodeId) {
+      const hop = reg.getNode(ex.target);
+      return hop ? { dir: ex.dir, firstHopNode: hop, hops: 1 } : null;
+    }
+    visited.add(ex.target);
+    queue.push({ nodeId: ex.target, firstDir: ex.dir, firstHopId: ex.target, hops: 1 });
+  }
+
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head];
+    head += 1;
+    if (!cur) break;
+    const node = reg.getNode(cur.nodeId);
+    if (!node) continue;
+    for (const ex of getVisibleNodeExits(state, node, reg)) {
+      if (!evaluateCondition(state, ex.enable_condition, reg)) continue;
+      if (visited.has(ex.target)) continue;
+      if (ex.target === targetNodeId) {
+        const firstHopNode = reg.getNode(cur.firstHopId);
+        return firstHopNode
+          ? { dir: cur.firstDir, firstHopNode, hops: cur.hops + 1 }
+          : null;
+      }
+      visited.add(ex.target);
+      queue.push({
+        nodeId: ex.target,
+        firstDir: cur.firstDir,
+        firstHopId: cur.firstHopId,
+        hops: cur.hops + 1,
+      });
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Pure data-driven 1-line next-step exploration hint ([ENG-V020-03], zero hardcoded pack IDs or NPC names).
+ * Self-consistent on both 3-node anping-demo and 12-node wuxia-world maps.
+ */
+export function selectNextStepHint(
+  state: GameState,
+  reg: ContentRegistry,
+): string | null {
+  if (state.activeCombat || state.activeDialogue) {
+    return null;
+  }
+
+  const p = state.player;
+  const d = derivePlayerStats(p, reg);
+  const curNode = reg.getNode(state.currentNodeId);
+
+  // 1) HP or internal injury damaged
+  if (p.hp < d.fullHp || p.maxhp < d.fullHp) {
+    if (curNode?.rest_spot === 'inn') {
+      return '提示：气血有损，点右下「休整 → 客栈休息」免费回满';
+    }
+    const innNode = reg.nodes.find((n) => n.rest_spot === 'inn');
+    return innNode
+      ? `提示：气血有损，点右下「休整」恢复，或去${innNode.name}免费休息`
+      : '提示：气血有损，点右下「休整」恢复气血';
+  }
+
+  // 2) Novice has not learned any martial/force skill yet -> guide dynamically to primary teacher
+  const learnedSkillCount = Object.values(p.skills).filter((s) => s.level > 0).length;
+  if (learnedSkillCount === 0) {
+    const teacherInfo = findPrimaryTeacherNode(state, reg);
+    if (teacherInfo) {
+      if (teacherInfo.node.id === state.currentNodeId) {
+        return `提示：点「${teacherInfo.npc.name}」交谈，领取入门装备并学武`;
+      }
+      const route = findBfsFirstStep(state, state.currentNodeId, teacherInfo.node.id, reg);
+      if (route) {
+        const dirZh = DIR_HINT_ZH[route.dir];
+        if (route.hops === 1) {
+          return `提示：往${dirZh}去「${teacherInfo.node.name}」找${teacherInfo.npc.name}，领入门装备并学武`;
+        }
+        return `提示：往${dirZh}经${route.firstHopNode.name}去「${teacherInfo.node.name}」找${teacherInfo.npc.name}，领入门装备并学武`;
+      }
+      return `提示：去「${teacherInfo.node.name}」找${teacherInfo.npc.name}交谈，领入门装备并学武`;
+    }
+  }
+
+  // 3) Potential >= 20 and a live teacher with learnable skills is in the current room
+  if (p.potential >= 20 && curNode) {
+    const presentTeacher = getVisibleNodeNpcs(state, curNode, reg).find(
+      (npc) =>
+        !isNpcKilled(state, npc.id) &&
+        (npc.role_tag === 'teacher' || npc.teachable_skills.length > 0) &&
+        npc.teachable_skills.some((ts) => (p.skills[ts.skill_id]?.level ?? 0) < ts.max_level),
+    );
+    if (presentTeacher) {
+      return `提示：现有 ${p.potential} 潜能，点「${presentTeacher.name}」可学武升级`;
+    }
+  }
+
+  // 4) Equipped non-basic force with maxfp < fullFp in safe zone -> free meditate
+  const forceSlot = d.slots.force;
+  const hasActiveSectForce = Boolean(
+    forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0,
+  );
+  if (hasActiveSectForce && p.maxfp < d.fullFp && curNode?.safe_zone === true) {
+    return '提示：点右下「休整 → 打坐修内」免费拉满内力与血上限';
+  }
+
+  // 5) Latest unresolved rumor
+  for (let i = state.rumors.length - 1; i >= 0; i -= 1) {
+    const rumor = state.rumors[i];
+    if (rumor && rumor.status !== 'resolved') {
+      return `传闻：${rumor.text}`;
+    }
+  }
+
+  return null;
 }
 
 export { explainConditions };

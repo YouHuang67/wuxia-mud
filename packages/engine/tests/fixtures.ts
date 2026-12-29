@@ -958,7 +958,7 @@ export function createMockBundle(): ContentBundle {
         type: 'misc',
         key_item: false,
         stackable: false,
-        price: 1,
+        price: 2,
         droppable: true,
         sellable: true,
         burnable: false,

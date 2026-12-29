@@ -1,3 +1,4 @@
+import type { ContentRegistry } from '@wuxia/content-schema';
 import { Inflate, deflateSync } from 'fflate';
 import {
   base64UrlToBytes,
@@ -7,10 +8,12 @@ import {
   stringToUtf8Bytes,
   utf8BytesToString,
 } from './hash.js';
-import type { GameState, SaveEnvelope } from './state-types.js';
+import type { GameState, GearSlotKey, SaveEnvelope, SkillSlotKey } from './state-types.js';
+import { cloneState, markNodeVisited } from './state-utils.js';
+import { syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '0.1.2';
+export const ENGINE_VERSION = '0.2.0';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -212,7 +215,6 @@ const REQUIRED_GEAR_SLOTS = [
 
 const REQUIRED_PLAYER_NUMERIC_FIELDS = [
   'age',
-  'ageProgressSec',
   'baseStr',
   'baseAgi',
   'baseInt',
@@ -300,7 +302,8 @@ function isValidActiveCombat(v: unknown): boolean {
       snap['hp'] < 0 ||
       snap['maxhp'] < 1 ||
       snap['fp'] < 0 ||
-      snap['mp'] < 0
+      snap['mp'] < 0 ||
+      (snap['fpPlus'] !== undefined && (!isFiniteNumber(snap['fpPlus']) || snap['fpPlus'] < 0))
     ) {
       return false;
     }
@@ -327,6 +330,13 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
     (!isFiniteNumber(raw['restCooldownUntilSec']) || raw['restCooldownUntilSec'] < 0)
   ) {
     return false;
+  }
+
+  if (raw['cooldowns'] !== undefined) {
+    const cds = raw['cooldowns'];
+    if (!isPlainObject(cds) || !Object.values(cds).every((v) => isFiniteNumber(v) && v >= 0)) {
+      return false;
+    }
   }
 
   const rng = raw['rngState'];
@@ -358,7 +368,13 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
   const rumors = raw['rumors'];
   if (
     !Array.isArray(rumors) ||
-    !rumors.every((r) => isPlainObject(r) && typeof r['id'] === 'string' && typeof r['text'] === 'string')
+    !rumors.every(
+      (r) =>
+        isPlainObject(r) &&
+        typeof r['id'] === 'string' &&
+        typeof r['text'] === 'string' &&
+        (r['status'] === undefined || r['status'] === 'active' || r['status'] === 'resolved'),
+    )
   ) {
     return false;
   }
@@ -396,11 +412,23 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
   for (const field of REQUIRED_PLAYER_NUMERIC_FIELDS) {
     if (!isFiniteNumber(p[field])) return false;
   }
+  if (
+    p['ageProgressSec'] !== undefined &&
+    (!isFiniteNumber(p['ageProgressSec']) || p['ageProgressSec'] < 0)
+  ) {
+    return false;
+  }
 
   const skills = p['skills'];
   if (!isPlainObject(skills)) return false;
   for (const entry of Object.values(skills)) {
-    if (!isPlainObject(entry) || !isFiniteNumber(entry['level']) || !isFiniteNumber(entry['progress'])) {
+    if (
+      !isPlainObject(entry) ||
+      !isFiniteNumber(entry['level']) ||
+      !isFiniteNumber(entry['progress']) ||
+      (entry['tuitionPaidLevel'] !== undefined &&
+        (!isFiniteNumber(entry['tuitionPaidLevel']) || entry['tuitionPaidLevel'] < 0))
+    ) {
       return false;
     }
   }
@@ -587,4 +615,125 @@ export function decodeSaveCode(
   });
 
   return deserializeSaveEnvelope(wrappedEnvelope, migrations);
+}
+
+/**
+ * Pure 5-facet save-state reconciler ([ENG-V020-04]):
+ * Run AFTER SHA-256 verification when loading/importing saves against a newer ContentRegistry
+ * (e.g. migrating v0.1.2 3-node saves into v0.2.0 12-node wuxia-world without crashing or losing progress).
+ */
+export function reconcileStateWithRegistry(
+  state: GameState,
+  reg: ContentRegistry,
+): GameState {
+  const next = cloneState(state);
+
+  // Normalize optional ageProgressSec for legacy saves
+  if (!isFiniteNumber(next.player.ageProgressSec) || next.player.ageProgressSec < 0) {
+    next.player.ageProgressSec = 0;
+  }
+
+  // Facet 1: Nodes & navigation history
+  const starterNodeId = reg.balance.character.starter_node_id;
+  const respawnNodeId = reg.getNode(reg.balance.character.respawn_node_id)
+    ? reg.balance.character.respawn_node_id
+    : starterNodeId;
+
+  if (!reg.getNode(next.currentNodeId)) {
+    next.currentNodeId = starterNodeId;
+    next.previousNodeId = null;
+  }
+  if (!reg.getNode(next.homeNodeId)) {
+    next.homeNodeId = respawnNodeId;
+  }
+  if (next.previousNodeId !== null && !reg.getNode(next.previousNodeId)) {
+    next.previousNodeId = null;
+  }
+  next.visitedNodeIds = next.visitedNodeIds.filter((id) => reg.getNode(id) !== undefined);
+  markNodeVisited(next, next.currentNodeId);
+
+  const validActionIds = new Set<string>();
+  for (const node of reg.nodes) {
+    for (const ins of node.inline_inspectables) {
+      validActionIds.add(ins.action_id);
+    }
+  }
+  next.inspectedOnceIds = next.inspectedOnceIds.filter((aid) => validActionIds.has(aid));
+
+  // Facet 2: Active dialogue (clears if dialogue/node missing OR speaker NPC moved out of current node!)
+  if (next.activeDialogue !== null) {
+    const curNode = reg.getNode(next.currentNodeId);
+    const dlg = reg.getDialogue(next.activeDialogue.dialogueId);
+    const npc = reg.getNpc(next.activeDialogue.npcId);
+    const npcPresentHere = Boolean(curNode && curNode.npcs.includes(next.activeDialogue.npcId));
+    if (!dlg || !dlg.nodes[next.activeDialogue.nodeId] || !npc || !npcPresentHere) {
+      next.activeDialogue = null;
+    }
+  }
+
+  // Facet 3: Active combat
+  if (next.activeCombat !== null) {
+    if (!reg.getNpc(next.activeCombat.enemyId)) {
+      next.activeCombat = null;
+    } else {
+      for (const moveId of Object.keys(next.activeCombat.playerCooldowns)) {
+        if (!reg.getActiveMove(moveId)) {
+          delete next.activeCombat.playerCooldowns[moveId];
+        }
+      }
+    }
+  }
+
+  // Facet 4: Legacy offline session
+  if (next.offlineSession !== null) {
+    if (
+      next.offlineSession.kind === 'practice' &&
+      (!next.offlineSession.skillId || !reg.getSkill(next.offlineSession.skillId))
+    ) {
+      next.offlineSession = null;
+    }
+  }
+
+  // Facet 5: Skills, equipped skills, inventory, keyCollectibles, overflowStash, equippedGear, sect
+  for (const skillId of Object.keys(next.player.skills)) {
+    if (!reg.getSkill(skillId)) {
+      delete next.player.skills[skillId];
+    }
+  }
+  for (const slot of REQUIRED_SKILL_SLOTS as readonly SkillSlotKey[]) {
+    const eqId = next.player.equippedSkills[slot];
+    if (eqId !== null && (!reg.getSkill(eqId) || !next.player.skills[eqId])) {
+      next.player.equippedSkills[slot] = null;
+    }
+  }
+
+  next.inventory = next.inventory.filter(
+    (entry) => reg.getItem(entry.itemId) !== undefined && entry.quantity > 0,
+  );
+  next.overflowStash = next.overflowStash.filter(
+    (entry) => reg.getItem(entry.itemId) !== undefined && entry.quantity > 0,
+  );
+  next.keyCollectibles = next.keyCollectibles.filter((id) => reg.getItem(id) !== undefined);
+
+  const ownedItemIds = new Set(next.inventory.map((entry) => entry.itemId));
+  for (const slot of REQUIRED_GEAR_SLOTS as readonly GearSlotKey[]) {
+    const itemId = next.player.equippedGear[slot];
+    if (itemId !== null) {
+      const def = reg.getItem(itemId);
+      if (!def || def.equip_slot !== slot || !ownedItemIds.has(itemId)) {
+        next.player.equippedGear[slot] = null;
+      }
+    }
+  }
+
+  if (
+    next.player.sectId !== null &&
+    next.player.sectId !== reg.naming.unaffiliated_sect_id &&
+    !reg.getSectMeta(next.player.sectId)
+  ) {
+    next.player.sectId = null;
+  }
+
+  syncPlayerDerivedCaps(next, reg);
+  return next;
 }

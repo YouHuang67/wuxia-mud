@@ -3,9 +3,12 @@ import { stdin, stdout } from 'node:process';
 import { CliGameSession } from './session.js';
 import { DEFAULT_CLI_SAVE_DIR } from './storage.js';
 
+export type CliBundleChoice = 'demo' | 'world';
+
 export interface ParsedCliArgs {
   seed: number;
   playerName: string;
+  bundle: CliBundleChoice;
   nonInteractive: boolean;
   commands: string[];
   saveDir: string;
@@ -23,6 +26,7 @@ export function splitCommandScript(raw: string): string[] {
 export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   let seed = 20261227;
   let playerName = '陆沉';
+  let bundle: CliBundleChoice = 'demo';
   let nonInteractive = false;
   const commands: string[] = [];
   let saveDir = DEFAULT_CLI_SAVE_DIR;
@@ -36,6 +40,12 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       showHelp = true;
     } else if (tok === '--non-interactive') {
       nonInteractive = true;
+    } else if (tok === '--bundle' && i + 1 < args.length) {
+      const val = (args[i + 1] ?? '').toLowerCase();
+      if (val === 'world' || val === 'demo') {
+        bundle = val;
+      }
+      i += 1;
     } else if (tok === '--seed' && i + 1 < args.length) {
       const parsed = Number(args[i + 1]);
       if (Number.isFinite(parsed)) {
@@ -61,6 +71,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
   return {
     seed,
     playerName,
+    bundle,
     nonInteractive,
     commands,
     saveDir,
@@ -71,8 +82,8 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
 
 export function renderCliUsage(): string {
   return [
-    '用法：pnpm play:cli [-- --seed <N>] [--name <名号>] [--non-interactive] [--commands <cmd1,cmd2>] [--script <cmd1;cmd2>] [--save-dir <dir>]',
-    '示例：pnpm play:cli --non-interactive --seed 20261227 --commands look,map,quit',
+    '用法：pnpm play:cli [-- --bundle <demo|world>] [--seed <N>] [--name <侠名>] [--non-interactive] [--commands <cmd1,cmd2>] [--script <cmd1;cmd2>] [--save-dir <dir>]',
+    '示例：pnpm play:cli --non-interactive --bundle demo --seed 20261227 --commands look,map,quit',
   ].join('\n');
 }
 
@@ -84,6 +95,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
   }
 
   const session = new CliGameSession({
+    bundle: parsed.bundle,
     seed: parsed.seed,
     playerName: parsed.playerName,
     saveDir: parsed.saveDir,

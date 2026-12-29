@@ -54,7 +54,8 @@ export type StatKey =
   | 'atk'
   | 'pdef'
   | 'hit'
-  | 'eva';
+  | 'eva'
+  | 'realm_index';
 
 export type StatRatioKey =
   | 'hp_to_maxhp'
@@ -142,7 +143,10 @@ export type ConditionExpr =
   | { type: 'var'; key: string; op: ComparisonOp; value: number | string }
   | { type: 'sect'; op: '==' | '!='; value: string }
   | { type: 'gender'; op: '==' | '!='; value: GenderId }
-  | { type: 'npc_killed'; npc_id: string; value?: boolean };
+  | { type: 'npc_killed'; npc_id: string; value?: boolean }
+  | { type: 'has_rumor'; rumor_id: string; status?: 'active' | 'resolved' }
+  | { type: 'npc_defeated'; npc_id: string; min_count?: number }
+  | { type: 'cooldown_ready'; key: string };
 
 // ============================================================================
 // Declarative Effect AST
@@ -165,6 +169,10 @@ export type EffectExpr =
   | { type: 'set_var'; key: string; value: number | string }
   | { type: 'learn_skill'; skill_id: string; level?: number }
   | { type: 'add_rumor'; rumor_id: string; text: string }
+  | { type: 'resolve_rumor'; rumor_id: string }
+  | { type: 'random_branch'; branches: Array<{ weight: number; effects: EffectExpr[] }> }
+  | { type: 'mark_cooldown'; key: string; duration_sec: number }
+  | { type: 'advance_time'; duration_sec: number }
   | { type: 'start_combat'; npc_id: string; mode: 'spar' | 'duel' }
   | { type: 'teleport'; target_node_id: string }
   | { type: 'rest_inn'; duration_sec: number };
@@ -325,10 +333,13 @@ export interface ClockBalanceConfig {
   shichen_sec: number;
   age_year_sec_classic: number;
   age_year_sec_fast: number;
+  real_age_year_sec?: number;
   offline_cap_sec: number;
   offline_freezes_survival: boolean;
   offline_advances_age: boolean;
 }
+
+export type TuitionMode = 'per_tick' | 'per_level';
 
 export interface LiteracyTuitionTierDef {
   max_level: number;
@@ -337,7 +348,24 @@ export interface LiteracyTuitionTierDef {
 
 export interface EconomyBalanceConfig {
   pawn_sell_rate: number;
+  tuition_mode?: TuitionMode;
   literacy_tuition_tiers: LiteracyTuitionTierDef[];
+}
+
+export interface BalanceOverridesDef {
+  character?: {
+    starter_node_id?: string;
+    respawn_node_id?: string;
+    max_learned_skills?: number;
+  };
+  clock?: {
+    real_age_year_sec?: number;
+    offline_advances_age?: boolean;
+  };
+  economy?: {
+    tuition_mode?: TuitionMode;
+    literacy_tuition_tiers?: LiteracyTuitionTierDef[];
+  };
 }
 
 export interface PacePresetDef {
@@ -493,6 +521,18 @@ export interface NpcCombatStatsDef {
   pot_reward?: number;
 }
 
+export type NpcShopMode = 'buy' | 'pawn' | 'both';
+
+export interface NpcShopStockEntryDef {
+  item_id: string;
+  price?: number;
+}
+
+export interface NpcShopDef {
+  mode: NpcShopMode;
+  stock?: NpcShopStockEntryDef[];
+}
+
 export interface NpcDef {
   id: string;
   name: string;
@@ -508,6 +548,7 @@ export interface NpcDef {
   is_boss?: boolean;
   spawn_condition?: ConditionExpr | null;
   dialogue_root?: string | null;
+  shop?: NpcShopDef;
   teachable_skills: TeachableSkillDef[];
   drops: NpcDropDef[];
   combat_stats: NpcCombatStatsDef;

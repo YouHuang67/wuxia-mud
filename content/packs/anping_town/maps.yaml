@@ -1,0 +1,344 @@
+region_id: anping_town
+region_name: 安平镇
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: anping_north_road, col: 5,  row: 0, label: "北郊", always_visible: true }
+    - { node_id: anping_smithy,     col: 10, row: 0, label: "铁铺", always_visible: true }
+    - { node_id: anping_home,       col: 0,  row: 2, label: "小院", always_visible: true }
+    - { node_id: anping_west,       col: 5,  row: 2, label: "西街", always_visible: true }
+    - { node_id: anping_wuguan,     col: 10, row: 2, label: "武馆", always_visible: true }
+    - { node_id: anping_pharmacy,   col: 0,  row: 4, label: "药铺", always_visible: true }
+    - { node_id: anping_market,     col: 5,  row: 4, label: "集市", always_visible: true }
+    - { node_id: anping_inn,        col: 10, row: 4, label: "客栈", always_visible: true }
+    - { node_id: anping_academy,    col: 0,  row: 6, label: "书院", always_visible: true }
+    - { node_id: anping_east,       col: 5,  row: 6, label: "东街", always_visible: true }
+    - { node_id: anping_yamen,      col: 10, row: 6, label: "县衙", always_visible: true }
+    - { node_id: anping_south_pond, col: 5,  row: 8, label: "南郊", always_visible: true }
+  edges:
+    - { from: anping_north_road, to: anping_west }
+    - { from: anping_smithy,     to: anping_wuguan }
+    - { from: anping_home,       to: anping_west }
+    - { from: anping_west,       to: anping_wuguan }
+    - { from: anping_west,       to: anping_market }
+    - { from: anping_pharmacy,   to: anping_market }
+    - { from: anping_market,     to: anping_inn }
+    - { from: anping_market,     to: anping_east }
+    - { from: anping_academy,    to: anping_east }
+    - { from: anping_east,       to: anping_yamen }
+    - { from: anping_east,       to: anping_south_pond }
+
+nodes:
+  - id: anping_home
+    name: 安平小院
+    outdoor: false
+    safe_zone: true
+    rest_spot: bed
+    fly_anchor: null
+    desc: |
+      青瓦矮墙围起一座清静小院，里屋靠窗摆着一张素净的【旧木榻】，院角榆树下搁着半满雨水的【青石缸】。出院门往东便是热闹的安平镇西街。
+    brief_desc: 居家落脚的清静小院，可免费小憩，东出接西街。
+    inline_inspectables:
+      - keyword: 旧木榻
+        action_id: inspect_home_bed
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "旧木榻铺着干净粗布褥子。点「休整」可在此免费小憩恢复外伤与内力，若有内伤则须疗伤、吃药或去客栈休息。" }
+      - keyword: 青石缸
+        action_id: inspect_home_vat
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "石缸里蓄着清亮雨水，映出瓦檐浮云。邻院王阿婆常在晨间来院口拾掇杂活，不妨与她搭话帮忙。" }
+    exits:
+      - { dir: east, target: anping_west, label: 安平镇西街 }
+    npcs:
+      - npc_anping_wang_apo
+
+  - id: anping_west
+    name: 安平镇西街
+    outdoor: true
+    safe_zone: true
+    fly_anchor:
+      anchor_id: anchor_anping_west
+      label: 安平镇西
+      min_dodge_efflv: 30
+      fp_cost: 200
+    desc: |
+      青石长街旁立着一口青苔斑驳的【青石老井】，往来乡邻偶在此歇脚闲谈。东侧武馆门楼高挑着猎猎作响的【习武幡旗】，南通青石集市，北出便是山野林道。
+    brief_desc: 镇西青石长街，西回小院，东入武馆，南接集市，北通北郊。
+    inline_inspectables:
+      - keyword: 青石老井
+        action_id: inspect_anping_well
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_anping_well, text: "安平镇西街老井水脉通连寒潭，镇上老辈常言早年曾有隐士在此留剑饮马。" }
+          - { type: narrative, text: "你伏在井栏边俯瞰幽深井水，只听路过乡邻闲话当年隐士在此饮马试剑的旧闻。" }
+      - keyword: 习武幡旗
+        action_id: inspect_wuguan_banner
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "布幡上墨书「习武修身」四个大字。往东迈入安平武馆找周教头，即可领入门剑与基础武功。" }
+    exits:
+      - { dir: north, target: anping_north_road, label: 北郊林道 }
+      - { dir: west,  target: anping_home,       label: 安平小院 }
+      - { dir: east,  target: anping_wuguan,     label: 安平武馆 }
+      - { dir: south, target: anping_market,     label: 青石集市 }
+    npcs:
+      - npc_anping_mingxin
+
+  - id: anping_wuguan
+    name: 安平武馆
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      青砖演武场宽敞平整，石阶两侧摆着沉重的【演武石锁】，廊下整齐靠着插满刀剑棍鞭的【兵器架】。场中喝声朗朗，北侧小门直通打铁声不绝的百炼铁铺。
+    brief_desc: 镇上后生习武筑基之处，西出西街，北通百炼铁铺。
+    inline_inspectables:
+      - keyword: 演武石锁
+        action_id: inspect_wuguan_stone
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "石锁把手已被磨得油亮发滑。基本功练得越扎实，对应后天臂力、敏捷、根骨便涨得越快。" }
+      - keyword: 兵器架
+        action_id: inspect_wuguan_rack
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "架上陈列剑、刀、棍、鞭四般兵刃。持对应兵器并配齐同系武功，实战威力方能尽显。" }
+    exits:
+      - { dir: west,  target: anping_west,   label: 安平镇西街 }
+      - { dir: north, target: anping_smithy, label: 百炼铁铺 }
+    npcs:
+      - npc_wu_instructor
+
+  - id: anping_smithy
+    name: 百炼铁铺
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      炭火炽热的铁铺里叮当声不断，屋角烧得通红的【红铁炉】正冒着滚滚热浪，木案上排满新淬火的钢刀、长剑、齐眉棍与护腕。南门紧邻安平武馆。
+    brief_desc: 炭火正旺的兵器作坊，南面通往安平武馆。
+    inline_inspectables:
+      - keyword: 红铁炉
+        action_id: inspect_smithy_furnace
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_anping_q2_pork, text: "百炼铁铺的铁老汉嘴馋孙二肉铺的鲜猪肉，若有人顺路捎去，愿以精钢厚背刀相酬。" }
+          - { type: narrative, text: "炉火映红了墙上挂着的一口厚背好刀。学徒低声念叨，掌柜打完铁最馋集市孙二肉铺的鲜猪肉。" }
+    exits:
+      - { dir: south, target: anping_wuguan, label: 安平武馆 }
+    npcs:
+      - npc_anping_tie_laohan
+
+  - id: anping_north_road
+    name: 北郊林道
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      出镇往北便是苍松夹道的山野土路，荒草丛中斜立着半截风化的【残破界碑】。山风呼啸间隐见匪徒在林荫里游荡窥伺，南归可迅速退回安平镇西街。
+    brief_desc: 出镇北上的荒野林道，常有恶徒悍匪出没，南回西街。
+    inline_inspectables:
+      - keyword: 残破界碑
+        action_id: inspect_north_milestone
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_anping_bounty_ruffian, text: "北郊林道疤面恶徒拦路伤人，击败后可赴安平县衙向陈捕头领赏。" }
+          - { type: narrative, text: "界碑刻着「安平北界」，背面留有新砍的刀痕。官府曾贴告示悬赏讨伐此处作恶的匪徒。" }
+    exits:
+      - { dir: south, target: anping_west, label: 安平镇西街 }
+    npcs:
+      - npc_evil_ruffian
+      - npc_anping_heifeng_bandit
+
+  - id: anping_pharmacy
+    name: 回春药铺
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      满屋盈满当归与艾草清苦药香，靠墙高耸的【百子药柜】密密贴着工整药签，竹匾里晾晒着刚切好的药材。出门往东便是青石集市。
+    brief_desc: 药香浓郁的回春堂，专售疗伤与回内丹药，东通集市。
+    inline_inspectables:
+      - keyword: 百子药柜
+        action_id: inspect_pharmacy_cabinet
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "柜侧贴着白药师手书：皮肉外伤吃肉包或吸气即可，若伤及气血上限须用金创药、运功疗伤或去客栈静养。" }
+    exits:
+      - { dir: east, target: anping_market, label: 青石集市 }
+    npcs:
+      - npc_anping_bai_yaoshi
+
+  - id: anping_market
+    name: 青石集市
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      镇中最喧闹的十字街口高耸着一座【青石牌坊】，四周摊铺鳞次栉比，成衣铺、肉摊与聚宝当铺一字排开。北连西街，西接药铺，东通客栈，南往东街。
+    brief_desc: 商贾云集的镇中集市，四通八达，备有成衣、肉铺与当铺。
+    inline_inspectables:
+      - keyword: 青石牌坊
+        action_id: inspect_market_arch
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "牌坊下人声鼎沸：张裁缝售护身衣鞋，孙二卖鲜肉与酱牛肉，钱掌柜的聚宝当铺按七折敞开收货。" }
+    exits:
+      - { dir: north, target: anping_west,     label: 安平镇西街 }
+      - { dir: west,  target: anping_pharmacy, label: 回春药铺 }
+      - { dir: east,  target: anping_inn,      label: 悦来客栈 }
+      - { dir: south, target: anping_east,     label: 安平镇东街 }
+    npcs:
+      - npc_anping_zhang_tailor
+      - npc_anping_sun_butcher
+      - npc_anping_pawn_boss
+
+  - id: anping_inn
+    name: 悦来客栈
+    outdoor: false
+    safe_zone: true
+    rest_spot: inn
+    fly_anchor: null
+    desc: |
+      大堂里蒸笼热气与清茶幽香交织，柜台旁悬着漆字清晰的【酒水木牌】，几名行商正低声聊着江湖风声，角落暗影处坐着一名压低斗笠的陌生客。西出回青石集市。
+    brief_desc: 茶饭暖香的客栈大堂，可免费休息疗愈内外伤，西通集市。
+    inline_inspectables:
+      - keyword: 酒水木牌
+        action_id: inspect_inn_board
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "木牌列着热肉包、桂花米糕、冰糖葫芦与云台清露茶，都是脱战回血回内好物；客栈休整还可免费回满内外伤。" }
+    exits:
+      - { dir: west, target: anping_market, label: 青石集市 }
+    npcs:
+      - npc_anping_liu_sanniang
+      - npc_anping_mysterious_guest
+
+  - id: anping_academy
+    name: 安平书院
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      墨香静谧的青砖讲堂内书案齐整，庭前古松下立着一方端庄的【青松石碑】，檐下偶有孩童朗朗诵书声飘散。出院门往东即回安平镇东街。
+    brief_desc: 墨香清静的镇中书院，可随顾先生读书识字，东通东街。
+    inline_inspectables:
+      - keyword: 青松石碑
+        action_id: inspect_academy_stele
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "碑文写道「读万卷书，明武学理」。读书识字每升十级增一点后天悟性，学武练功更事半功倍，且每级只收一次学费。" }
+    exits:
+      - { dir: east, target: anping_east, label: 安平镇东街 }
+    npcs:
+      - npc_anping_gu_xiansheng
+
+  - id: anping_east
+    name: 安平镇东街
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      青石东街干净阔朗，街口木栏上贴着盖有红印的【官府告示】，街南浓荫如盖的【古槐树】下常有老人闲话南郊水塘趣闻。西通书院，东接县衙，北回集市，南赴南郊。
+    brief_desc: 镇东宽阔通衢，北回集市，西接书院，东入县衙，南通南郊。
+    inline_inspectables:
+      - keyword: 官府告示
+        action_id: inspect_east_notice
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_anping_bounty_ruffian, text: "北郊林道疤面恶徒拦路伤人，击败后可赴安平县衙向陈捕头领赏。" }
+          - { type: add_rumor, rumor_id: rumor_anping_bounty_heifeng, text: "北郊近来又有黑风悍匪出没，若能将其击退，县衙陈捕头必有重赏。" }
+          - { type: narrative, text: "告示明言北郊林道近来有疤面恶徒与黑风悍匪滋事，侠士若能将其击退，可往东入县衙向陈捕头领赏。" }
+      - keyword: 古槐树
+        action_id: inspect_east_locust
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_anping_q3_qingli, text: "南郊清塘钓叟老沈愿以旧藏秋水青锋剑，换取十五尾鲜活青鲤。" }
+          - { type: narrative, text: "树荫下纳凉乡邻聊得起劲，说南郊芦苇塘的老沈手头藏着一柄好剑，正愁凑不齐十五尾肥美青鲤。" }
+    exits:
+      - { dir: north, target: anping_market,     label: 青石集市 }
+      - { dir: west,  target: anping_academy,    label: 安平书院 }
+      - { dir: east,  target: anping_yamen,      label: 安平县衙 }
+      - { dir: south, target: anping_south_pond, label: 南郊清塘 }
+    npcs: []
+
+  - id: anping_yamen
+    name: 安平县衙
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      朱漆大门庄严肃穆，堂前廊柱下稳立着一面铜钉斑驳的【鸣冤大鼓】，案头公文码放齐整，衙役值守井然。出仪门往西即回安平镇东街。
+    brief_desc: 镇上官府公堂，可向陈捕头领取除暴悬赏，西通东街。
+    inline_inspectables:
+      - keyword: 鸣冤大鼓
+        action_id: inspect_yamen_drum
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "大鼓旁木牌刻着「除暴安良，善恶有报」。讨伐作恶匪徒可提升道德，也能来此领取官府赏银。" }
+    exits:
+      - { dir: west, target: anping_east, label: 安平镇东街 }
+    npcs:
+      - npc_anping_chen_butou
+
+  - id: anping_south_pond
+    name: 南郊清塘
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      微风吹拂着碧波荡漾的【芦苇清塘】，岸边鱼影时隐时现，北侧堤岸铺着一片平整的【碎石滩】，偶有壮汉在此搬运堤石锻打筋骨。沿小径往北可返安平镇东街。
+    brief_desc: 芦苇摇曳的南郊水塘，可垂钓青鲤或搬石练力，北回东街。
+    inline_inspectables:
+      - keyword: 芦苇清塘
+        action_id: inspect_south_pond
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_anping_q3_qingli, text: "南郊清塘钓叟老沈愿以旧藏秋水青锋剑，换取十五尾鲜活青鲤。" }
+          - { type: narrative, text: "清澈塘水里不时有青背鲤鱼摆尾游过。向岸边老沈领一根青竹钓竿，便能在此甩竿垂钓。" }
+      - keyword: 碎石滩
+        action_id: inspect_south_stones
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "修堤堆放的青石块沉实趁手，帮老沈往堤坝搬运石块既能挣工钱，又能顺带涨些实战经验与潜能。" }
+    exits:
+      - { dir: north, target: anping_east, label: 安平镇东街 }
+    npcs:
+      - npc_anping_old_angler
