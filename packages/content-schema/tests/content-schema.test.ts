@@ -48,7 +48,7 @@ describe('@wuxia/content-schema positive compilation & registry contract', () =>
     expect(first.content_hash).toBe(second.content_hash);
   });
 
-  it('enforces M0 vertical-slice scope (3 nodes, 2 clean-room NPCs, 50 realms, 9 sectsMeta, 1 active move)', () => {
+  it('enforces M0 vertical-slice scope (3 nodes, 2 clean-room NPCs, 50 realms, 7 pure-wuxia sectsMeta, 1 active move)', () => {
     const bundle = getCompiledAnpingBundle();
     const reg = createContentRegistry(bundle);
 
@@ -90,16 +90,30 @@ describe('@wuxia/content-schema positive compilation & registry contract', () =>
     expect(reg.getRealmTitle(-5)).toBe('不堪一击');
     expect(reg.getRealmTitle(999)).toBe('返璞归真');
 
-    // Declarative SectMetaDef naming table (D-R2-04 & E-R2-03)
-    expect(reg.sectsMeta).toHaveLength(9);
-    const tianshi = reg.getSectMeta('sect_tianshi');
-    const wanshou = reg.getSectMeta('sect_wanshou');
-    expect(tianshi?.full_title).toBe('茅山·天师道');
-    expect(tianshi?.hard_innate_gate).toBe(true);
-    expect(tianshi?.affinity_rules).toEqual([{ stat: 'int', op: '>=', value: 28 }]);
-    expect(wanshou?.full_title).toBe('长白林海·万兽山庄');
-    expect(wanshou?.hard_innate_gate).toBe(true);
-    expect(wanshou?.affinity_rules).toEqual([{ stat: 'int', op: '<=', value: 18 }]);
+    // Declarative SectMetaDef naming table (v0.1.2 pure-wuxia 6 sects + xiaoyao = 7, traditional gender_lock preserved)
+    expect(reg.sectsMeta).toHaveLength(7);
+    expect(reg.getSectMeta('sect_tianshi')).toBeUndefined();
+    expect(reg.getSectMeta('sect_wanshou')).toBeUndefined();
+    const bagua = reg.getSectMeta('sect_bagua');
+    const huajian = reg.getSectMeta('sect_huajian');
+    expect(bagua?.name).toBe('八卦门');
+    expect(bagua?.gender_lock).toBe('male');
+    expect(bagua?.style_summary).toContain('仅纳男徒');
+    expect(huajian?.name).toBe('花间阁');
+    expect(huajian?.gender_lock).toBe('female');
+    expect(huajian?.style_summary).toContain('女侠');
+    expect(reg.sectsMeta.map((s) => s.id)).toEqual([
+      'sect_bagua',
+      'sect_huajian',
+      'sect_chilian',
+      'sect_xuanying',
+      'sect_xuanzhen',
+      'sect_lingxue',
+      'sect_xiaoyao',
+    ]);
+    expect(reg.balance.clock.offline_cap_sec).toBe(0);
+    expect(reg.balance.clock.offline_advances_age).toBe(false);
+    expect(reg.getSkill('skill_guiyuan_force')?.idle_rate_bonus).toBe(0.15);
 
     // Basic skill slot lookups & active martial move with self_stun_rounds
     expect(reg.getBasicSkillForSlot('unarmed')?.id).toBe('basic_unarmed');
@@ -447,6 +461,43 @@ describe('@wuxia/content-schema negative L1 / L2a / E-R2-03 / ascii_layout guard
     const nodes = badSpotBundle.nodes as Array<Record<string, unknown>>;
     nodes[0] = { ...nodes[0], rest_spot: 'street' };
     expect(validateContentBundle(badSpotBundle).ok).toBe(false);
+  });
+
+  it('validates v0.1.2 SkillDef.idle_rate_bonus refinement and clock.offline_cap_sec >= 0', () => {
+    // Non-basic force skill with idle_rate_bonus in [0, 0.5] passes
+    const validBonusBundle = cloneBundle(getCompiledAnpingBundle());
+    const forceSk = validBonusBundle.skills.find((s) => s.id === 'skill_guiyuan_force');
+    if (!forceSk) throw new Error('Expected skill_guiyuan_force');
+    forceSk.idle_rate_bonus = 0.3;
+    expect(validateContentBundle(validBonusBundle).ok).toBe(true);
+
+    // Reject idle_rate_bonus > 0.5 or < 0
+    const tooHighBundle = cloneBundle(getCompiledAnpingBundle());
+    tooHighBundle.skills.find((s) => s.id === 'skill_guiyuan_force')!.idle_rate_bonus = 0.51;
+    expect(validateContentBundle(tooHighBundle).ok).toBe(false);
+
+    const negBonusBundle = cloneBundle(getCompiledAnpingBundle());
+    negBonusBundle.skills.find((s) => s.id === 'skill_guiyuan_force')!.idle_rate_bonus = -0.05;
+    expect(validateContentBundle(negBonusBundle).ok).toBe(false);
+
+    // Reject idle_rate_bonus on basic force skill (is_basic: true)
+    const basicForceBundle = cloneBundle(getCompiledAnpingBundle());
+    basicForceBundle.skills.find((s) => s.id === 'basic_force')!.idle_rate_bonus = 0.1;
+    expect(validateContentBundle(basicForceBundle).ok).toBe(false);
+
+    // Reject idle_rate_bonus on non-force special skill (weapon)
+    const weaponSkillBundle = cloneBundle(getCompiledAnpingBundle());
+    weaponSkillBundle.skills.find((s) => s.id === 'skill_qingfeng_sword')!.idle_rate_bonus = 0.1;
+    expect(validateContentBundle(weaponSkillBundle).ok).toBe(false);
+
+    // Allow offline_cap_sec === 0 (unlimited) and positive values; reject negative
+    const capZeroBundle = cloneBundle(getCompiledAnpingBundle());
+    capZeroBundle.balance.clock.offline_cap_sec = 0;
+    expect(validateContentBundle(capZeroBundle).ok).toBe(true);
+
+    const capNegBundle = cloneBundle(getCompiledAnpingBundle());
+    capNegBundle.balance.clock.offline_cap_sec = -1;
+    expect(validateContentBundle(capNegBundle).ok).toBe(false);
   });
 
   it('supports atomic bundle write, path traversal guard, and CLI lint entry', () => {

@@ -9,6 +9,7 @@ import {
 import { createRngState } from '../src/prng.js';
 import {
   CURRENT_SAVE_SCHEMA_VERSION,
+  ENGINE_VERSION,
   MAX_RAW_WXM1_INPUT_LENGTH,
   MAX_WXM1_LENGTH,
   WXM1_PREFIX,
@@ -126,10 +127,67 @@ describe('SaveEnvelope Serialization, Integrity, and Migration', () => {
     const loaded = deserializeSaveEnvelope(raw);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
+    expect(loaded.envelope.engine_version).toBe(ENGINE_VERSION);
+    expect(ENGINE_VERSION).toBe('0.1.2');
     expect(loaded.envelope.state.player.name).toBe('陆沉');
     expect(loaded.envelope.state.recentLogs).toHaveLength(50);
     expect(loaded.envelope.extensions['extraMeta']).toBe(42);
     expect(loaded.envelope.state.extensions['customTag']).toBe('keep-me');
+  });
+
+  it('v0.1.2: roundtrips SaveEnvelope.extensions.wallIdle & ActiveCombatState.preSpar while keeping WXM1 free of wall-clock anchors', () => {
+    const state = makeSampleState();
+    state.activeCombat = {
+      enemyId: 'npc_mentor',
+      mode: 'spar',
+      round: 2,
+      turn: 'player',
+      phase: 'active',
+      enemyHp: 200,
+      enemyMaxHp: 260,
+      enemyFullHp: 260,
+      enemyFp: 180,
+      enemyMaxFp: 200,
+      enemyFpPlus: 8,
+      playerStunRounds: 0,
+      enemyStunRounds: 0,
+      playerCooldowns: {},
+      escapeFailCount: 0,
+      usedItemThisRound: false,
+      switchedSkillThisRound: false,
+      preSpar: { hp: 310, maxhp: 340, fp: 520, mp: 0 },
+    };
+
+    const wallIdle = {
+      eventSeq: 88,
+      lastTickWallMs: 1_735_400_000_000,
+      maxSeenWallMs: 1_735_400_000_000,
+      carry: [120, 450, 900],
+      tabId: 'tab_abc',
+    };
+    const raw = serializeSaveEnvelope(state, {
+      slotId: 'auto',
+      contentHash: 'abc1234567890def',
+      savedAtIso: '2026-12-29T08:00:00+08:00',
+      extensions: { wallIdle },
+    });
+    const loaded = deserializeSaveEnvelope(raw);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.envelope.extensions['wallIdle']).toEqual(wallIdle);
+    expect(loaded.envelope.state.activeCombat?.preSpar).toEqual({ hp: 310, maxhp: 340, fp: 520, mp: 0 });
+
+    // WXM1 export strips extensions.wallIdle (returns empty extensions on import) and keeps preSpar cleanly
+    const code = encodeSaveCode(state, {
+      contentHash: 'abc1234567890def',
+      savedAtIso: '2026-12-29T08:00:00+08:00',
+    });
+    expect(code.length).toBeLessThanOrEqual(MAX_WXM1_LENGTH);
+    const decoded = decodeSaveCode(code);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+    expect(decoded.envelope.extensions).toEqual({});
+    expect(decoded.envelope.state.activeCombat?.preSpar).toEqual({ hp: 310, maxhp: 340, fp: 520, mp: 0 });
   });
 
   it('rejects corrupt JSON, tampered state checksum, and future schema versions', () => {

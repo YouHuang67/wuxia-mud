@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBatchStepper, stepBatch } from '../src/batch.js';
-import { advanceVirtualTime, resolveOfflineSession } from '../src/clock.js';
+import { advanceVirtualTime } from '../src/clock.js';
 import {
   evaluateCondition,
   explainConditions,
@@ -211,24 +211,6 @@ describe('Cultivation Guards, Batch Stepper Edge Cases, Aging Clock & Offline Pr
     );
     expect(bMedFp.executedSteps).toBe(2);
 
-    const bMedMpFail = stepBatch(
-      s,
-      { kind: 'meditate_mp', granularity: 'until_stop', maxSteps: 2 },
-      { stopOnEncounter: true, stopOnBreakthrough: false },
-      reg,
-    );
-    expect(bMedMpFail.stoppedBy).toBe('rejected');
-
-    // Thirst low stop
-    const sThirst = { ...s, player: { ...s.player, water: 5 } };
-    const bThirst = stepBatch(
-      sThirst,
-      { kind: 'meditate_fp', granularity: 'until_stop', maxSteps: 5 },
-      { stopOnEncounter: true, stopOnBreakthrough: false, minThirstRatio: 0.2 },
-      reg,
-    );
-    expect(bThirst.stoppedBy).toBe('thirst_low');
-
     // HP low stop & post-done nextStep() idempotency
     const sLowHp = { ...s, player: { ...s.player, hp: 5 } };
     const stepperLowHp = createBatchStepper(
@@ -251,15 +233,13 @@ describe('Cultivation Guards, Batch Stepper Edge Cases, Aging Clock & Offline Pr
     expect(s.player.age).toBe(beforeAge + 1);
     expect(s.player.fullHp).toBe(beforeFullHp + 20);
 
-    // Offline practice session + no-session resolution
-    expect(resolveOfflineSession(s, 1_700_000_000_000, reg).gainedSteps).toBe(0);
-    s = step(
-      s,
-      { type: 'START_OFFLINE', kind: 'practice', skillId: 'skill_wind_sword', startedAtUnixMs: 1_700_000_000_000 },
-      reg,
-    ).nextState;
-    const offPrac = resolveOfflineSession(s, 1_700_000_000_000 + 3600 * 1000, reg);
-    expect(offPrac.gainedSteps).toBeGreaterThan(0);
+    // Continuous Zhoutian RESOLVE_IDLE awards pot/exp/gold without aging
+    const potBeforeIdle = s.player.potential;
+    const ageBeforeIdle = s.player.age;
+    const idleRes = step(s, { type: 'RESOLVE_IDLE', elapsedSec: 3600 }, reg);
+    expect(idleRes.accepted).toBe(true);
+    expect(idleRes.nextState.player.potential).toBeGreaterThan(potBeforeIdle);
+    expect(idleRes.nextState.player.age).toBe(ageBeforeIdle);
   });
 
   it('parses all MUD command aliases and rejects malformed inputs cleanly', () => {
@@ -280,7 +260,17 @@ describe('Cultivation Guards, Batch Stepper Edge Cases, Aging Clock & Offline Pr
       ok: true,
       command: { type: 'SHOW_MAP', scope: 'world' },
     });
-    expect(parseTextCommand('冥思', s, reg)).toEqual({ ok: true, command: { type: 'MEDITATE_MP' } });
+    expect(parseTextCommand('冥思', s, reg).ok).toBe(false);
+    expect(parseTextCommand('闭关', s, reg).ok).toBe(false);
+    expect(parseTextCommand('出关', s, reg).ok).toBe(false);
+    expect(parseTextCommand('调息', s, reg)).toEqual({ ok: true, command: { type: 'AUTO_RECOVER' } });
+    expect(parseTextCommand('凝气', s, reg)).toEqual({ ok: true, command: { type: 'MEDITATE_FP', mode: 'condense' } });
+    expect(parseTextCommand('研习 清风剑诀', s, reg)).toEqual({
+      ok: true,
+      command: { type: 'STUDY_POT_SKILL', skillId: 'skill_wind_sword' },
+    });
+    expect(parseTextCommand('研习', s, reg).ok).toBe(false);
+    expect(parseTextCommand('收手', s, reg)).toEqual({ ok: true, command: { type: 'COMBAT_FLEE' } });
     expect(parseTextCommand('疗伤', s, reg)).toEqual({ ok: true, command: { type: 'HEAL_INJURY' } });
     // AUD-04: xiqi / 吸气 dispatches RECOVER_HP out of combat and COMBAT_INHALE in combat
     expect(parseTextCommand('吸气', s, reg)).toEqual({ ok: true, command: { type: 'RECOVER_HP' } });

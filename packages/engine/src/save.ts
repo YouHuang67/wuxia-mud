@@ -10,7 +10,7 @@ import {
 import type { GameState, SaveEnvelope } from './state-types.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '0.1.0';
+export const ENGINE_VERSION = '0.1.2';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -288,7 +288,24 @@ function isValidActiveCombat(v: unknown): boolean {
   }
   const cds = v['playerCooldowns'];
   if (!isPlainObject(cds)) return false;
-  return Object.values(cds).every((cd) => isFiniteNumber(cd));
+  if (!Object.values(cds).every((cd) => isFiniteNumber(cd))) return false;
+  if (v['preSpar'] !== undefined) {
+    const snap = v['preSpar'];
+    if (
+      !isPlainObject(snap) ||
+      !isFiniteNumber(snap['hp']) ||
+      !isFiniteNumber(snap['maxhp']) ||
+      !isFiniteNumber(snap['fp']) ||
+      !isFiniteNumber(snap['mp']) ||
+      snap['hp'] < 0 ||
+      snap['maxhp'] < 1 ||
+      snap['fp'] < 0 ||
+      snap['mp'] < 0
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function isValidCoreGameState(raw: unknown): raw is GameState {

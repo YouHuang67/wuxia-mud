@@ -138,7 +138,7 @@ describe('Combat Modes, Beats, Free-Action Rules, Active Move & No Combat Qi Hea
     const singleCfg = step(s, { type: 'SET_CONFIG', patch: { npcCombatEntryMode: 'single' } }, reg).nextState;
     expect(selectNpcTextSheet(singleCfg, 'npc_mentor', reg)?.actions.map((a) => a.label)).toEqual(['交谈', '战斗']);
 
-    const started = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg);
+    const started = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'duel' }, reg);
     s = started.nextState;
 
     // 1) Combat Qi healing & invalid parry switch strictly rejected
@@ -292,7 +292,7 @@ describe('Post-Combat Signed kill_morals_delta, Dynamic Confirm Prose, Flee & De
       expect(fleeRes.rejectReason).toContain('无法逃脱');
     }
 
-    // Fight until defeated -> resurrected at homeNodeId with previousNodeId === null, maxhp === fullHp, hp === 1
+    // Fight until defeated -> resurrected at homeNodeId with previousNodeId === null, maxhp === fullHp, hp === fullHp (QoL-3)
     let guard = 0;
     while (s.activeCombat && guard < 20) {
       s = step(s, { type: 'COMBAT_ATTACK' }, reg).nextState;
@@ -301,7 +301,7 @@ describe('Post-Combat Signed kill_morals_delta, Dynamic Confirm Prose, Flee & De
     expect(s.activeCombat).toBeNull();
     expect(s.currentNodeId).toBe(s.homeNodeId);
     expect(s.previousNodeId).toBeNull();
-    expect(s.player.hp).toBe(1);
+    expect(s.player.hp).toBe(s.player.fullHp);
     expect(s.player.maxhp).toBe(s.player.fullHp);
   });
 
@@ -338,5 +338,247 @@ describe('Post-Combat Signed kill_morals_delta, Dynamic Confirm Prose, Flee & De
     expect(s2.activeCombat).toBeNull();
     expect(s2.currentNodeId).toBe('node_crowd');
     expect(s2.player.hp).toBe(1);
+  });
+});
+
+describe('v0.1.2 U1 (10:3:2 Hit/Dodge/Parry Chip & Zero-Stun Parry) & U3 (preSpar 4-Exit Exact Restore)', () => {
+  it('U1: follows 10:3:2 tri-state distribution, deals 25% chip with 0 internal injury & half fpSpent on parry, and NEVER triggers target stun on parry', () => {
+    const reg = createMockRegistry();
+    // 1) Statistical distribution check across ~600 player attacks at equal AP/DP/PP
+    let hitCount = 0;
+    let dodgeCount = 0;
+    let parryCount = 0;
+    let sawEnemyParryChip = false;
+    let sawPlayerParryChip = false;
+
+    for (let seed = 1; seed <= 80; seed += 1) {
+      let s = createNewGame(
+        { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed },
+        reg,
+      );
+      // Equal AP ~= DP ~= PP against npc_mentor (dodgeEffLv=15, parryEffLv=15, eva=5, exp=5000):
+      // Player basic_sword=40 (effLv=20, hit=0) -> attr1=20 matches mentor attr1=20!
+      s.player.exp = 5000;
+      s.player.skills['skill_basic_sword'] = { level: 40, progress: 0 };
+      s.player.skills['skill_basic_dodge'] = { level: 30, progress: 0 };
+      s.player.skills['skill_basic_parry'] = { level: 30, progress: 0 };
+      s.player.skills['skill_basic_force'] = { level: 40, progress: 0 };
+      s.player.skills['skill_inner_qi'] = { level: 30, progress: 0 };
+      s.player.equippedSkills = {
+        unarmed: null,
+        weapon: null,
+        dodge: 'skill_basic_dodge',
+        force: 'skill_inner_qi',
+        parry: 'skill_basic_parry',
+        magic: null,
+      };
+      s.player.maxfp = 400;
+      s.player.fp = 400;
+      s.player.fpPlus = 20;
+      s.player.fullHp = 2000;
+      s.player.maxhp = 2000;
+      s.player.hp = 2000;
+      giveItemInPlace(s, 'item_iron_sword', 1, reg);
+      s = step(s, { type: 'EQUIP_ITEM', itemId: 'item_iron_sword' }, reg).nextState;
+      s = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'duel' }, reg).nextState;
+      if (s.activeCombat) {
+        s.activeCombat.enemyHp = 5000;
+        s.activeCombat.enemyMaxHp = 5000;
+        s.activeCombat.enemyFullHp = 5000;
+      }
+      for (let t = 0; t < 10 && s.activeCombat; t += 1) {
+        s.player.maxhp = s.player.fullHp;
+        s.player.hp = s.player.fullHp;
+        s.player.fp = s.player.maxfp;
+        const res = step(s, { type: 'COMBAT_ATTACK' }, reg);
+        for (const ev of res.events) {
+          if (ev.type === 'COMBAT_TURN' && ev.actor === 'player') {
+            if (ev.outcome === 'hit') hitCount += 1;
+            else if (ev.outcome === 'dodge') {
+              dodgeCount += 1;
+              expect(ev.damage).toBe(0);
+              expect(ev.internalInjury).toBe(0);
+            } else if (ev.outcome === 'parry') {
+              parryCount += 1;
+              expect(ev.damage).toBeGreaterThanOrEqual(1);
+              expect(ev.internalInjury).toBe(0);
+              sawEnemyParryChip = true;
+            }
+          } else if (ev.type === 'COMBAT_TURN' && ev.actor === 'enemy' && ev.outcome === 'parry') {
+            expect(ev.damage).toBeGreaterThanOrEqual(1);
+            expect(ev.internalInjury).toBe(0);
+            sawPlayerParryChip = true;
+          }
+        }
+        // Check dual-color parry spans & applyFrameAtBeat
+        for (const blk of res.textBlocks) {
+          if (blk.kind === 'combat_turn' && blk.beats) {
+            const impact = blk.beats.find((b) => b.beatKind === 'impact');
+            const full = blk.spans.map((sp) => sp.text).join('');
+            if (full.includes('招架卸力')) {
+              expect(impact?.applyFrameAtBeat).toBe(true);
+              const firstSpanKind = impact?.spans[0]?.kind;
+              if (full.includes('【你】招架卸力')) {
+                expect(firstSpanKind).toBe('damage');
+              } else {
+                expect(firstSpanKind).toBe('accent');
+              }
+            }
+          }
+        }
+        s = res.nextState;
+      }
+    }
+
+    const total = hitCount + dodgeCount + parryCount;
+    expect(total).toBeGreaterThan(500);
+    // Theoretical 10:3:2 at AP ~= DP ~= PP -> ~66.7% hit, ~20.0% dodge, ~13.3% parry
+    expect(hitCount / total).toBeGreaterThan(0.58);
+    expect(hitCount / total).toBeLessThan(0.76);
+    expect(dodgeCount / total).toBeGreaterThan(0.13);
+    expect(dodgeCount / total).toBeLessThan(0.28);
+    expect(parryCount / total).toBeGreaterThan(0.08);
+    expect(parryCount / total).toBeLessThan(0.21);
+    expect(sawEnemyParryChip).toBe(true);
+    expect(sawPlayerParryChip).toBe(true);
+
+    // 2) Single-hit active move with target_stun_rounds: 1 MUST NOT stun enemy on parry!
+    let verifiedSingleParryNoStun = false;
+    for (let seed = 1; seed <= 120 && !verifiedSingleParryNoStun; seed += 1) {
+      let s = makeArmedPlayerState(reg, seed);
+      // Lower hit advantage so parry triggers reliably against mentor
+      s.player.skills['skill_basic_sword'] = { level: 15, progress: 0 };
+      s.player.skills['skill_wind_sword'] = { level: 10, progress: 0 };
+      s.player.exp = 1000;
+      s.player.fpPlus = 20;
+      s = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'duel' }, reg).nextState;
+      if (!s.activeCombat) continue;
+      const fpBefore = s.player.fp;
+      const enemyHpBefore = s.activeCombat.enemyHp;
+      const res = step(s, { type: 'COMBAT_SPECIAL', activeId: 'move_swift_thrust' }, reg);
+      if (!res.accepted) continue;
+      const pEv = res.events.find((e) => e.type === 'COMBAT_TURN' && e.actor === 'player');
+      if (pEv && pEv.type === 'COMBAT_TURN' && pEv.outcome === 'parry') {
+        expect(pEv.damage).toBeGreaterThanOrEqual(1);
+        expect(pEv.internalInjury).toBe(0);
+        // Enemy MUST NOT have been stunned (enemy took its counter turn rather than stunned skip!)
+        const enemyStunEv = res.events.find((e) => e.type === 'COMBAT_TURN' && e.actor === 'enemy' && e.outcome === 'stunned');
+        expect(enemyStunEv).toBeUndefined();
+        // Half fpSpent: move.fp_cost (20) + floor(fpPlus / 2) (10) = 30
+        expect(fpBefore - res.nextState.player.fp).toBe(30);
+        expect(enemyHpBefore - (res.nextState.activeCombat?.enemyHp ?? 0)).toBe(pEv.damage);
+        verifiedSingleParryNoStun = true;
+      }
+    }
+    expect(verifiedSingleParryNoStun).toBe(true);
+  });
+
+  it('U3: restores exact preSpar snapshot across all 4 exits, blocks inhale->flee exploit & spar consumables, and guarantees spar withdraw', () => {
+    const reg = createMockRegistry();
+
+    // Exit 1: spar_win restores exact preSpar (even if player spent fp and took damage)
+    let sWin = makeArmedPlayerState(reg, 301);
+    sWin.player.maxhp = 240; // pre-existing internal injury
+    sWin.player.hp = 180;
+    sWin.player.fp = 350;
+    sWin = step(sWin, { type: 'MOVE', targetNodeId: 'node_north' }, reg).nextState;
+    const preWinSnap = { hp: sWin.player.hp, maxhp: sWin.player.maxhp, fp: sWin.player.fp };
+    sWin = step(sWin, { type: 'START_COMBAT', npcId: 'npc_bandit', mode: 'spar' }, reg).nextState;
+    expect(sWin.activeCombat?.preSpar).toEqual({ ...preWinSnap, mp: sWin.player.mp });
+
+    // Spar politely rejects consumables without deducting inventory
+    const pillsBefore = sWin.inventory.find((i) => i.itemId === 'item_heal_pill')?.quantity;
+    const badPill = step(sWin, { type: 'COMBAT_USE_ITEM', itemId: 'item_heal_pill' }, reg);
+    expect(badPill.accepted).toBe(false);
+    expect(badPill.rejectReason).toContain('无需白费丹药');
+    expect(sWin.inventory.find((i) => i.itemId === 'item_heal_pill')?.quantity).toBe(pillsBefore);
+
+    // Spend fp with special or attack until spar_win
+    let guard = 0;
+    while (sWin.activeCombat && guard < 30) {
+      sWin = step(sWin, { type: 'COMBAT_ATTACK' }, reg).nextState;
+      guard += 1;
+    }
+    expect(sWin.activeCombat).toBeNull();
+    expect(sWin.player.hp).toBe(preWinSnap.hp);
+    expect(sWin.player.maxhp).toBe(preWinSnap.maxhp);
+    expect(sWin.player.fp).toBe(preWinSnap.fp);
+
+    // Exit 2: spar_loss restores exact preSpar (not hp=1!)
+    let sLoss = createNewGame(
+      { name: '陆沉', gender: 0, innate: { str: 10, agi: 10, int: 30, bon: 30 }, seed: 302 },
+      reg,
+    );
+    sLoss.player.hp = 65;
+    sLoss.player.maxhp = 90;
+    sLoss = step(sLoss, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).nextState;
+    guard = 0;
+    while (sLoss.activeCombat && guard < 30) {
+      sLoss = step(sLoss, { type: 'COMBAT_ATTACK' }, reg).nextState;
+      guard += 1;
+    }
+    expect(sLoss.activeCombat).toBeNull();
+    expect(sLoss.player.hp).toBe(65);
+    expect(sLoss.player.maxhp).toBe(90);
+
+    // Exit 3: COMBAT_FLEE (收手) — anti-exploit test (wounded -> combat inhale -> withdraw MUST revert DOWN to exact preSpar!)
+    let sExploit = makeArmedPlayerState(reg, 303);
+    sExploit.config.combatFreeActionMode = 'classic_free';
+    sExploit.player.maxhp = 200; // genuine internal injury (< derived.fullHp = 225)
+    sExploit.player.hp = 100;
+    sExploit.player.fp = 400;
+    sExploit = step(sExploit, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).nextState;
+    const snapBefore = { ...sExploit.activeCombat!.preSpar! };
+    // Stun player intentionally and inhale HP up to maxhp (200)
+    if (sExploit.activeCombat) {
+      sExploit.activeCombat.playerStunRounds = 2;
+    }
+    const inhaled = step(sExploit, { type: 'COMBAT_INHALE' }, reg);
+    expect(inhaled.accepted).toBe(true);
+    expect(inhaled.nextState.player.hp).toBe(200);
+    expect(inhaled.nextState.player.fp).toBeLessThan(400);
+
+    // Deck labels flee as 收手 and keeps it enabled even while stunned!
+    const sparDeck = selectCombatTextDeck(inhaled.nextState, reg);
+    expect(sparDeck?.fleeAction.label).toBe('收手');
+    expect(sparDeck?.fleeAction.enabled).toBe(true);
+
+    // Withdraw succeeds 100% despite stun, reverts HP DOWN to 100 & FP UP to 400, emits fled, does NOT add defeatedCount!
+    const fled = step(inhaled.nextState, { type: 'COMBAT_FLEE' }, reg);
+    expect(fled.accepted).toBe(true);
+    expect(fled.events.some((e) => e.type === 'COMBAT_ENDED' && e.result === 'fled')).toBe(true);
+    expect(fled.nextState.activeCombat).toBeNull();
+    expect(fled.nextState.player.hp).toBe(snapBefore.hp);
+    expect(fled.nextState.player.maxhp).toBe(snapBefore.maxhp);
+    expect(fled.nextState.player.fp).toBe(snapBefore.fp);
+    expect(fled.nextState.npcOverrides['npc_mentor']?.defeatedCount ?? 0).toBe(0);
+
+    // Exit 4: max_rounds_draw in spar restores exact preSpar!
+    let sDraw = makeArmedPlayerState(reg, 304);
+    sDraw.player.hp = 150;
+    sDraw.player.fp = 320;
+    sDraw = step(sDraw, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).nextState;
+    if (sDraw.activeCombat) {
+      sDraw.activeCombat.round = reg.balance.combat.max_rounds_draw;
+      sDraw.activeCombat.enemyHp = 9999;
+      sDraw.player.hp = 40;
+      sDraw.player.fp = 10;
+    }
+    const drawRes = step(sDraw, { type: 'COMBAT_ATTACK' }, reg);
+    expect(drawRes.accepted).toBe(true);
+    expect(drawRes.nextState.activeCombat).toBeNull();
+    expect(drawRes.nextState.player.hp).toBe(150);
+    expect(drawRes.nextState.player.fp).toBe(320);
+
+    // Legacy mid-spar save without preSpar falls back safely (hp >= 1)
+    let sLegacy = makeArmedPlayerState(reg, 305);
+    sLegacy = step(sLegacy, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).nextState;
+    if (sLegacy.activeCombat) {
+      delete sLegacy.activeCombat.preSpar;
+      sLegacy.player.hp = 0;
+    }
+    const legacyFlee = step(sLegacy, { type: 'COMBAT_FLEE' }, reg);
+    expect(legacyFlee.accepted).toBe(true);
+    expect(legacyFlee.nextState.player.hp).toBeGreaterThanOrEqual(1);
   });
 });

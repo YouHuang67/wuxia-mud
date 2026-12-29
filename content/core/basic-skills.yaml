@@ -155,6 +155,7 @@ skills:
     parry_requires_matching_attack: false
     passive_stat_bonus: null
     tuition_profile: null
+    idle_rate_bonus: 0.15
     combat_modifiers:
       kf_ap: 0
       kf_dp: 0

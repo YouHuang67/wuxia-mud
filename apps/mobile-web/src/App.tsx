@@ -27,20 +27,23 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
     }
   }, [s]);
 
-  // AUD-06: Seamless offline seclusion auto-resolution when page returns to foreground
+  // Continuous Zhoutian wall-clock auto-settle on foreground return (visibilitychange + pageshow)
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        const cur = store.getState();
-        if (cur.screen === 'playing' && cur.committedState?.offlineSession !== null) {
-          cur.resolveOfflineNow();
-        }
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const triggerSettle = () => {
+      const cur = store.getState();
+      if (cur.screen === 'playing' && cur.committedState !== null) {
+        cur.settleIdleNow();
       }
     };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') triggerSettle();
+    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', triggerSettle);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', triggerSettle);
     };
   }, [store]);
 
@@ -181,7 +184,6 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
           onDispatchCommand={(cmd, opts) => s.dispatchCommand(cmd, opts)}
           onSetBatchGranularity={(g) => s.setBatchGranularity(g)}
           onRunInstantBatch={(plan) => s.runInstantBatch(plan)}
-          onResolveOfflineNow={() => s.resolveOfflineNow()}
           onUpdatePrefs={(patch, opts) => s.updatePreferences(patch, opts)}
           onSaveManualSlot={(slotId) => s.saveToManualSlot(slotId)}
           onLoadSlot={(slotId) => s.loadFromSlot(slotId)}

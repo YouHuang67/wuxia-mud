@@ -93,8 +93,6 @@ export function PureTextStatusHeader({
     const aFullHp = pf ? pf.actorFullHp : derived.fullHp;
     const aFp = pf ? pf.actorFp : p.fp;
     const aMaxFp = pf ? pf.actorMaxFp : p.maxfp;
-    const aMp = pf ? pf.actorMp : p.mp;
-    const aMaxMp = pf ? pf.actorMaxMp : p.maxmp;
 
     const tHp = pf ? pf.targetHp : (ac?.enemyHp ?? 0);
     const tMaxHp = pf ? pf.targetMaxHp : (ac?.enemyMaxHp ?? 1);
@@ -178,7 +176,6 @@ export function PureTextStatusHeader({
                   {p.fpPlus > 0 ? `(+${p.fpPlus})` : ''}
                 </span>
               ) : null}
-              {aMaxMp > 0 ? <span className="meta-sm">法 {formatCompactNumber(aMp)}</span> : null}
               {selfStun ? <span className="span-warning meta-sm">{selfStun}</span> : null}
             </div>
           </div>
@@ -223,22 +220,8 @@ export function PureTextStatusHeader({
   const hasInternalInjury = p.maxhp < derived.fullHp;
   const isCriticalHp = derived.fullHp > 0 && p.hp / derived.fullHp < 0.4;
   const hasFp = p.maxfp > 0 || p.fp > 0;
-  const hasMp = p.maxmp > 0 || derived.fullMp > 0;
-  const hpPrefix = hasFp || hasMp || isCriticalHp ? '血 ' : '气血 ';
-  const minH = registry.balance.cultivation.min_hunger_interrupt_ratio;
-  const minT = registry.balance.cultivation.min_thirst_interrupt_ratio;
-  const nonInjuryAlert =
-    p.food <= 0
-      ? '饥饿'
-      : derived.maxFood > 0 && p.food / derived.maxFood < minH
-        ? '腹饥'
-        : p.water <= 0
-          ? '干渴'
-          : derived.maxWater > 0 && p.water / derived.maxWater < minT
-            ? '口渴'
-            : state.overflowStash.length > 0
-              ? '暂存待取'
-              : null;
+  const hpPrefix = hasFp || isCriticalHp ? '血 ' : '气血 ';
+  const nonInjuryAlert = state.overflowStash.length > 0 ? '暂存待取' : null;
 
   return (
     <header className="status-header" data-testid="pure-text-status-header">
@@ -277,7 +260,6 @@ export function PureTextStatusHeader({
             </span>
           ) : null}
           {hasFp ? <span className="meta-sm">· 内 {formatVitalPair(p.fp, p.maxfp)}</span> : null}
-          {hasMp ? <span className="meta-sm">· 法 {formatCompactNumber(p.mp)}</span> : null}
         </span>
       </button>
     </header>

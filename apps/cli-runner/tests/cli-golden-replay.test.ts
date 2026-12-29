@@ -113,9 +113,7 @@ function runEightStepGoldenPlaythrough(saveDir: string): GoldenRunSummary {
   exec('配招 weapon 基本剑法');
   exec('配招 force 归元吐纳功');
 
-  // Step 4: Eat steamed bun looted from inn chest (replenish hunger above 20% guard!) & batch meditate
-  const eatOut = exec('使用 热肉包');
-  expect(eatOut).toContain('肉包');
+  // Step 4: Batch meditate (v0.1.2: 0-potential, no food/water interruption needed!)
   const medOut = exec('打坐 12');
   expect(medOut).toContain('批量修炼');
   expect(session.getState().player.maxfp).toBeGreaterThan(0);
@@ -133,11 +131,13 @@ function runEightStepGoldenPlaythrough(saveDir: string): GoldenRunSummary {
   const worldMapOut = exec('舆图 九州');
   expect(worldMapOut).toContain('安平镇');
 
-  // Step 6: Walk north to 北郊林道, inspect milestone, spar 疤面恶徒 (4-beat prose, zero kill/drops)
+  // Step 6: Walk north to 北郊林道, inspect milestone, spar 疤面恶徒 (preSpar restores exact vitals, zero kill/drops)
   const northOut = exec('北');
   expect(northOut).toContain('北郊林道');
   exec('看 界石残碑');
 
+  const preSparHp = session.getState().player.hp;
+  const preSparFp = session.getState().player.fp;
   const sparStartOut = exec('切磋 疤面恶徒');
   expect(sparStartOut).toContain('切磋较技');
   let guard = 0;
@@ -152,16 +152,11 @@ function runEightStepGoldenPlaythrough(saveDir: string): GoldenRunSummary {
   }
   expect(session.getState().activeCombat).toBeNull();
   expect(sawFourBeatTag).toBe(true);
+  expect(session.getState().player.hp).toBe(preSparHp);
+  expect(session.getState().player.fp).toBe(preSparFp);
   expect(session.getState().npcOverrides['npc_evil_ruffian']?.killed).not.toBe(true);
 
-  // Step 7: Return to safe-zone inn to rest back to 100% HP/FP, then duel 疤面恶徒!
-  exec('南');
-  exec('东');
-  const restOut = exec('歇息');
-  expect(restOut).toContain('客栈');
-  exec('西');
-  exec('北');
-
+  // Step 7: Duel 疤面恶徒 directly (already at full HP/FP after preSpar restore!)
   const duelStartOut = exec('决斗 疤面恶徒');
   expect(duelStartOut).toContain('生死相搏');
 
@@ -202,8 +197,20 @@ function runEightStepGoldenPlaythrough(saveDir: string): GoldenRunSummary {
   expect(session.getState().player.exp).toBeGreaterThanOrEqual(60);
   expect(session.getState().npcOverrides['npc_evil_ruffian']?.killed).toBe(true);
 
+  // After duel, if outer HP was lost eat steamed bun (+45 hp) & rest/auto-recover at inn
+  if (session.getState().player.hp < session.getState().player.maxhp) {
+    const eatOut = exec('使用 热肉包');
+    expect(eatOut).toContain('肉包');
+  }
+
   // Return to anping_west with real combat XP -> learn basic_sword to >= 5 -> unlock one-shot 清风剑法 -> verify no double reward -> practice!
   exec('南');
+  if (session.getState().player.hp < session.getState().player.fullHp || session.getState().player.maxhp < session.getState().player.fullHp) {
+    exec('东');
+    const restOut = exec('调息');
+    expect(restOut).toContain('客栈');
+    exec('西');
+  }
   exec('请教 周教头 基本剑法 25');
   expect(session.getState().player.skills['basic_sword']?.level ?? 0).toBeGreaterThanOrEqual(5);
 

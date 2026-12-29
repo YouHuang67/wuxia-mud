@@ -1,5 +1,5 @@
 # 《武侠文字坛（wuxia-mud）》英雄坛底层剧情架构与纯武侠内容填充蓝图
-
+> **【文档状态 · 部分过期】**：全项目唯一单一真理源请以 [MASTER-BLUEPRINT.md](file:///D:/projects/wuxia-mud/docs/plans/MASTER-BLUEPRINT.md) 为准；本文仍可查阅六碑三结局、11 评语、10 奇遇与 Pack 1 人设初稿，旧 `42` 节点/无前缀 NPC ID/老水井饮水/食水/`START_OFFLINE`/`GameState.customGear` 已覆盖，逐行核对见 [PLAN-DRIFT-AUDIT.md](file:///D:/projects/wuxia-mud/docs/plans/PLAN-DRIFT-AUDIT.md)。  
 > **文档定位**：针对 `v0.1.0` 试玩反馈（“目前几乎没有人物和地图”“为什么武侠游戏冒出茅山法术”），基于对参考库 `refs/RMXP-Hero`（只读机制研究，严格洁净室隔离）以及本项目现有 Schema、引擎与前端源码的一手核验，产出**100% 纯传统武侠**的世界观主线、门派切割方案、高好玩度事件图谱、奥卡姆剃刀三期 `content/packs/` 填充蓝图，以及与现有引擎的精准能力对齐清单。  
 > **合规红线**：严格遵循 [01-rmxp-hero-analysis.md](file:///D:/projects/wuxia-mud/docs/research/01-rmxp-hero-analysis.md) §1.1 与 [02-ecosystem-references.md](file:///D:/projects/wuxia-mud/docs/research/02-ecosystem-references.md) §5 的洁净室隔离规范——**零拷贝原库脚本/对白/数据表，零引入金庸/古龙/SNK/日漫/欧美第三方版权专名，零成套沿用原库专有武学招式组合**；全部人物、门派、武学、绝招、地名与剧情均为 100% 独立古典武侠原创重构。
 

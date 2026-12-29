@@ -8,7 +8,6 @@ import {
   selectRoomQuickSummary,
   selectSkillsTextList,
   type BatchGranularity,
-  type BatchPlan,
   type GameCommand,
   type GameState,
   type SkillSlotKey,
@@ -16,7 +15,12 @@ import {
 import { Fragment, useState } from 'react';
 import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
-import type { PresentedCombatMeta, QuickDrawerState } from '../store/gameStore.js';
+import {
+  formatIdleRateSummary,
+  type InstantBatchInput,
+  type PresentedCombatMeta,
+  type QuickDrawerState,
+} from '../store/gameStore.js';
 import { CyclingTextControl } from './CyclingTextControl.js';
 
 export interface ContextQuickTextRowProps {
@@ -30,15 +34,14 @@ export interface ContextQuickTextRowProps {
   onDispatchCommand: (command: GameCommand, options?: { debounceSave?: boolean }) => void;
   onToggleDrawer: (drawer: QuickDrawerState) => void;
   onSetBatchGranularity: (granularity: BatchGranularity) => void;
-  onRunInstantBatch: (plan: Omit<BatchPlan, 'granularity'>) => void;
+  onRunInstantBatch: (plan: InstantBatchInput) => void;
   onSubmitTextCommand: (raw: string) => void;
   onFastForwardBeats: () => void;
 }
 
 export const BATCH_GRANULARITY_OPTIONS: ReadonlyArray<{ label: string; value: BatchGranularity }> = [
-  { label: '破境', value: 'one_step' },
-  { label: '单次', value: 'single' },
-  { label: '连修', value: 'until_stop' },
+  { label: '一键学满', value: 'until_stop' },
+  { label: '升1级', value: 'one_step' },
 ];
 
 const ROLE_GROUP_LABELS: Record<'teacher' | 'merchant' | 'resident' | 'hostile', string> = {
@@ -120,8 +123,6 @@ export function ContextQuickTextRow({
 
   if (state.activeDialogue !== null) return null;
 
-  const hasMagicSystem =
-    registry.skills.some((s) => s.slot_category === 'magic') || state.player.maxmp > 0;
   const closeDrawer = () => onToggleDrawer(null);
 
   const cmdInputBar = prefs.showCmdInput ? (
@@ -186,13 +187,17 @@ export function ContextQuickTextRow({
       return Boolean(def && !def.is_basic && s.slotCategory !== 'knowledge');
     });
 
+    const isSparMode = state.activeCombat.mode === 'spar';
     const hasFp = state.player.maxfp > 0 || state.player.fp > 0;
     const hasFpPlus = hasFp && deck.fpPlusCycle.options.length > 1;
-    const hasMpPlus = hasMagicSystem && Boolean(deck.mpPlusCycle && state.player.maxmp > 0);
     const hasSpecials = deck.specials.length > 0;
-    const hasCombatItems = combatItems.length > 0;
+    const singleSpecial =
+      deck.specials.length === 1 && Array.from(deck.specials[0]!.name).length <= 6
+        ? deck.specials[0]!
+        : null;
+    const hasCombatItems = !isSparMode && combatItems.length > 0;
     const hasSwitchSkills = switchableSkills.length > 0;
-    const needsRow2 = hasFpPlus || hasMpPlus || hasCombatItems || hasSwitchSkills || (hasSpecials && hasFp);
+    const needsRow2 = hasFpPlus || hasCombatItems || hasSwitchSkills || (hasSpecials && hasFp);
 
     const toggleCombatSub = (kind: 'combat_specials' | 'combat_items' | 'combat_switch') =>
       onToggleDrawer(quickDrawer?.kind === kind ? null : { kind });
@@ -314,7 +319,18 @@ export function ContextQuickTextRow({
               {deck.attackAction.label}
             </button>
 
-            {hasSpecials ? (
+            {singleSpecial ? (
+              <button
+                type="button"
+                className="chrome-action-btn is-pill"
+                disabled={!singleSpecial.enabled}
+                title={singleSpecial.disabledReason}
+                data-testid="combat-special-direct-btn"
+                onClick={() => onDispatchCommand(singleSpecial.command)}
+              >
+                {singleSpecial.name}
+              </button>
+            ) : hasSpecials ? (
               <button
                 type="button"
                 className={`chrome-action-btn is-pill${quickDrawer?.kind === 'combat_specials' ? ' is-active' : ''}`}
@@ -361,17 +377,6 @@ export function ContextQuickTextRow({
                   testId="combat-fp-plus-cycle"
                   onSelectImmediate={(value) =>
                     onDispatchCommand({ type: 'SET_FP_PLUS', value }, { debounceSave: true })
-                  }
-                />
-              ) : null}
-
-              {hasMpPlus && deck.mpPlusCycle ? (
-                <CyclingTextControl
-                  options={deck.mpPlusCycle.options.map((o) => ({ label: o.label, value: o.value }))}
-                  currentValue={deck.mpPlusCycle.currentValue}
-                  testId="combat-mp-plus-cycle"
-                  onSelectImmediate={(value) =>
-                    onDispatchCommand({ type: 'SET_MP_PLUS', value }, { debounceSave: true })
                   }
                 />
               ) : null}
@@ -452,97 +457,64 @@ export function ContextQuickTextRow({
     onRun: () => void;
   }> = [
     {
-      testId: 'quick-recover-hp-btn',
-      title: '吸气 · 内力补血',
-      enabled: restVm.inhale.enabled,
-      meta: restVm.inhale.enabled
-        ? `${restVm.inhale.partial ? '余内不足：' : ''}耗${restVm.inhale.fpCost}内 → 气血+${restVm.inhale.recoveredHp}`
-        : (restVm.inhale.disabledReason ?? '气血充盈'),
-      onRun: () => onDispatchCommand({ type: 'RECOVER_HP' }),
-    },
-    {
-      testId: 'quick-heal-injury-btn',
-      title: '疗伤 · 修复内伤',
-      enabled: restVm.heal.enabled,
-      meta: restVm.heal.enabled
-        ? `耗${restVm.heal.fpCost}内 → 上限+${restVm.heal.estimatedRecover}`
-        : (restVm.heal.disabledReason ?? '无内伤'),
-      onRun: () => onDispatchCommand({ type: 'HEAL_INJURY' }),
+      testId: 'quick-auto-recover-btn',
+      title: '一键调息',
+      enabled: restVm.autoRecover.enabled,
+      meta: restVm.autoRecover.enabled
+        ? restVm.autoRecover.usesRestSpot === 'inn'
+          ? '客栈宿歇 · 全复气血内伤'
+          : restVm.autoRecover.usesRestSpot === 'bed'
+            ? '卧榻小憩 · 复外伤与内力'
+            : '内功运化 · 自动复伤补内'
+        : (restVm.autoRecover.disabledReason ?? '气血内力充盈'),
+      onRun: () => onDispatchCommand({ type: 'AUTO_RECOVER' }),
     },
   ];
 
   if (restVm.hasActiveSectForce) {
+    const isCondense = restVm.meditate.recommendedMode === 'condense';
     restRows.push({
       testId: 'quick-meditate-fp-btn',
-      title: '打坐 · 修炼内力',
+      title: isCondense ? '潜能凝气' : '打坐冲关',
       enabled: restVm.meditate.enabled,
       meta: restVm.meditate.enabled
-        ? restVm.meditate.maxFp >= restVm.meditate.fullFp
-          ? `回气聚力 ${restVm.meditate.currentFp}/${restVm.meditate.maxFp}`
-          : `蓄力冲关 ${restVm.meditate.currentFp} / 破境需 ${restVm.meditate.breakthroughTarget}`
+        ? isCondense
+          ? `耗潜能凝气 · 1潜+${restVm.meditate.condensePerPot}上限 · 不增岁`
+          : restVm.meditate.recommendedMode === 'refill'
+            ? `免潜聚气 ${restVm.meditate.currentFp}/${restVm.meditate.maxFp}`
+            : `免潜破境 · 上限 ${restVm.meditate.maxFp}→${restVm.meditate.fullFp}`
         : (restVm.meditate.disabledReason ?? ''),
-      onRun: () => onRunInstantBatch({ kind: 'meditate_fp', maxSteps: 80 }),
+      onRun: () =>
+        onRunInstantBatch({
+          kind: 'meditate_fp',
+          meditateMode: restVm.meditate.recommendedMode,
+          maxSteps: isCondense ? 5000 : 50000,
+          granularity: 'until_stop',
+        }),
     });
   }
 
   if (restVm.rest.spot !== null) {
     restRows.push({
       testId: 'quick-rest-inn-btn',
-      title: '歇息 · 安全宿歇',
+      title: restVm.rest.spot === 'inn' ? '客栈宿歇' : '卧榻小憩',
       enabled: restVm.rest.enabled,
       meta: restVm.rest.enabled
         ? restVm.rest.spot === 'inn'
-          ? '客栈宿歇 · 全复气血与内伤'
-          : '卧榻小憩 · 恢复外伤与内力'
+          ? '全复气血与内伤'
+          : '恢复外伤与内力'
         : (restVm.rest.disabledReason ?? ''),
       onRun: () => onDispatchCommand({ type: 'REST_AT_INN', duration: 'nap' }),
     });
   }
 
-  if (restVm.hasActiveSectForce || restVm.offlineActive) {
-    restRows.push({
-      testId: 'quick-offline-btn',
-      title: restVm.offlineActive ? '出关 · 结算修为' : '闭关 · 离线修行',
-      enabled: restVm.offlineActive || restVm.offline.canMeditateFp,
-      meta: restVm.offlineActive
-        ? '闭关中 · 点击即刻出关结算'
-        : restVm.offline.canMeditateFp
-          ? '1m~8h · 冻结食水与年岁'
-          : (restVm.offline.disabledReason ?? ''),
-      onRun: () =>
-        restVm.offlineActive
-          ? onDispatchCommand({ type: 'RESOLVE_OFFLINE', nowUnixMs: Date.now() })
-          : onDispatchCommand({ type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: Date.now() }),
-    });
-  }
-
-  if (hasMagicSystem && p.maxmp > 0) {
-    restRows.push({
-      testId: 'quick-meditate-mp-btn',
-      title: '冥思 · 修炼法力',
-      enabled: true,
-      meta: `法力 ${p.mp}/${p.maxmp}`,
-      onRun: () => onRunInstantBatch({ kind: 'meditate_mp', maxSteps: 40 }),
-    });
-  }
+  const idleRateNote = formatIdleRateSummary(
+    restVm.idleRates,
+    registry.balance.clock.offline_cap_sec,
+  );
 
   return (
     <>
-      {state.offlineSession ? (
-        <div className="quick-drawer-panel" data-testid="offline-seclusion-bar">
-          <div className="row-between">
-            <span className="span-emphasis">闭关修行中（食水与年岁已冻结）</span>
-            <button
-              type="button"
-              className="chrome-action-btn is-pill"
-              data-testid="resolve-offline-btn"
-              onClick={() => onDispatchCommand({ type: 'RESOLVE_OFFLINE', nowUnixMs: Date.now() })}
-            >
-              出关结算
-            </button>
-          </div>
-        </div>
-      ) : null}
 
       {quickDrawer?.kind === 'exits' ? (
         <DrawerPanel testId="quick-exits-drawer" header={<strong>全部去向</strong>} onClose={closeDrawer}>
@@ -633,7 +605,9 @@ export function ContextQuickTextRow({
                   data-testid={`npc-action-${act.command.type}`}
                   onClick={() => onDispatchCommand(act.command)}
                 >
-                  {act.label}
+                  {act.command.type === 'START_COMBAT' && act.command.mode === 'spar'
+                    ? '切磋 · 无损试招'
+                    : act.label}
                 </button>
               ))}
             </div>
@@ -643,7 +617,6 @@ export function ContextQuickTextRow({
               <div className="row-between">
                 <span className="dim-note">请教武艺（潜能 {state.player.potential}）</span>
                 <CyclingTextControl
-                  prefixLabel="粒度"
                   options={BATCH_GRANULARITY_OPTIONS}
                   currentValue={batchGranularity}
                   onSelectImmediate={onSetBatchGranularity}
@@ -663,7 +636,7 @@ export function ContextQuickTextRow({
                         kind: 'learn',
                         npcId: npcSheet.npcId,
                         skillId: sk.skillId,
-                        maxSteps: 40,
+                        maxSteps: 5000,
                       })
                     }
                   >
@@ -680,33 +653,17 @@ export function ContextQuickTextRow({
       {quickDrawer?.kind === 'cultivate' ? (
         <DrawerPanel
           testId="quick-cultivate-drawer"
-          header={<strong>休整与修炼</strong>}
-          extra={
-            restVm.hasActiveSectForce ? (
-              <CyclingTextControl
-                prefixLabel="粒度"
-                options={BATCH_GRANULARITY_OPTIONS}
-                currentValue={batchGranularity}
-                testId="rest-granularity-cycle"
-                onSelectImmediate={onSetBatchGranularity}
-              />
-            ) : null
-          }
+          header={<strong>休整</strong>}
           onClose={closeDrawer}
         >
           <div className="meta-sm">
-            <div>
-              气血 {p.hp}/{p.maxhp}
-              {p.maxhp < derived.fullHp ? (
-                <span className="span-damage">
-                  （健康满值 {derived.fullHp} · 内伤 -{derived.fullHp - p.maxhp}）
-                </span>
-              ) : null}
-            </div>
-            <div>
-              {p.maxfp > 0 || restVm.hasActiveSectForce ? `内力 ${p.fp}/${p.maxfp} · ` : ''}
-              饱食 {p.food}/{derived.maxFood} · 饮水 {p.water}/{derived.maxWater}
-            </div>
+            气血 {p.hp}/{p.maxhp}
+            {p.maxhp < derived.fullHp ? (
+              <span className="span-damage">
+                （满值 {derived.fullHp} · 内伤 -{derived.fullHp - p.maxhp}）
+              </span>
+            ) : null}
+            {p.maxfp > 0 || restVm.hasActiveSectForce ? ` · 内力 ${p.fp}/${p.maxfp}` : ''}
           </div>
 
           <div className="rest-cmd-list">
@@ -726,6 +683,10 @@ export function ContextQuickTextRow({
                 <span className="rest-cmd-meta">{row.meta}</span>
               </button>
             ))}
+          </div>
+
+          <div className="dim-sm" style={{ marginTop: '6px' }} data-testid="rest-idle-rate-note">
+            {idleRateNote}
           </div>
         </DrawerPanel>
       ) : null}

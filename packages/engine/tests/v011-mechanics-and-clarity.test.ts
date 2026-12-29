@@ -6,7 +6,7 @@ import {
 import { loadAnpingDemoRegistry } from '@wuxia/content-schema/bundle';
 import { describe, expect, it } from 'vitest';
 import { stepBatch } from '../src/batch.js';
-import { advanceVirtualTime, resolveOfflineSession } from '../src/clock.js';
+import { advanceVirtualTime, computeIdleTick } from '../src/clock.js';
 import { giveItemInPlace } from '../src/effects.js';
 import { createNewGame, step } from '../src/engine.js';
 import { clampInt } from '../src/formulas.js';
@@ -171,9 +171,57 @@ describe('v0.1.1 AUD-01, AUD-09 & AUD-13: 3-Beat Newline Combat Prose, Multi-Hit
         expect(atk.nextState.activeCombat.playerCooldowns['move_triple_slash']).toBe(0);
       }
     }
+    // 3) U1 Multi-hit all-parry regression: 0 direct hits -> NEVER triggers target_stun_rounds, emits 招架卸力 with real damage & no empty ()
+    let verifiedMultiAllParry = false;
+    for (let seed = 1; seed <= 200 && !verifiedMultiAllParry; seed += 1) {
+      let sm = createNewGame(
+        { name: '陆沉', gender: 0, innate: { str: 20, agi: 18, int: 20, bon: 22 }, seed },
+        reg,
+      );
+      sm.player.exp = 1000;
+      sm.player.skills['skill_basic_sword'] = { level: 12, progress: 0 };
+      sm.player.skills['skill_wind_sword'] = { level: 10, progress: 0 };
+      sm.player.skills['skill_basic_force'] = { level: 40, progress: 0 };
+      sm.player.skills['skill_inner_qi'] = { level: 20, progress: 0 };
+      sm.player.equippedSkills.weapon = 'skill_wind_sword';
+      sm.player.equippedSkills.force = 'skill_inner_qi';
+      sm.player.maxfp = 200;
+      sm.player.fp = 200;
+      sm.player.fullHp = 150;
+      sm.player.maxhp = 150;
+      sm.player.hp = 150;
+      giveItemInPlace(sm, 'item_iron_sword', 1, reg);
+      sm = step(sm, { type: 'EQUIP_ITEM', itemId: 'item_iron_sword' }, reg).nextState;
+      sm = step(sm, { type: 'TELEPORT', targetNodeId: 'node_boss_lair' }, reg).nextState;
+      sm = step(sm, { type: 'START_COMBAT', npcId: 'npc_boss', mode: 'duel' }, reg).nextState;
+      if (!sm.activeCombat) continue;
+      sm.player.hp = 150;
+      const res = step(sm, { type: 'COMBAT_SPECIAL', activeId: 'move_triple_slash' }, reg);
+      if (!res.accepted) continue;
+      const playerTurns = res.events.filter((e) => e.type === 'COMBAT_TURN' && e.actor === 'player');
+      const hasDirectHit = playerTurns.some(
+        (e) => e.type === 'COMBAT_TURN' && (e.outcome === 'hit' || e.outcome === 'special'),
+      );
+      const parryTurns = playerTurns.filter((e) => e.type === 'COMBAT_TURN' && e.outcome === 'parry');
+      if (!hasDirectHit && parryTurns.length > 0) {
+        const enemyStunned = res.events.some(
+          (e) => e.type === 'COMBAT_TURN' && e.actor === 'enemy' && e.outcome === 'stunned',
+        );
+        expect(enemyStunned).toBe(false);
+        const multiBlk = res.textBlocks.find(
+          (b) => b.kind === 'combat_turn' && b.spans.some((sp) => sp.text.includes('清风三连刺')),
+        );
+        const text = multiBlk?.spans.map((sp) => sp.text).join('') ?? '';
+        expect(text).toContain('招架卸力');
+        expect(text).not.toContain('（）');
+        expect(text).not.toContain('()');
+        verifiedMultiAllParry = true;
+      }
+    }
+    expect(verifiedMultiAllParry).toBe(true);
   });
 
-  it('AUD-13: blocks COMBAT_FLEE and balanced COMBAT_INHALE while playerStunRounds > 0, and backfills frameSnapshot stun tags', () => {
+  it('AUD-13: blocks COMBAT_FLEE and balanced COMBAT_INHALE while playerStunRounds > 0 in duel, allows spar withdraw while stunned, and backfills frameSnapshot stun tags', () => {
     const reg = createMockRegistry();
     let s = createNewGame(
       { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 3030 },
@@ -190,7 +238,7 @@ describe('v0.1.1 AUD-01, AUD-09 & AUD-13: 3-Beat Newline Combat Prose, Multi-Hit
     s.player.fp = 300;
     giveItemInPlace(s, 'item_iron_sword', 1, reg);
     s = step(s, { type: 'EQUIP_ITEM', itemId: 'item_iron_sword' }, reg).nextState;
-    s = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).nextState;
+    s = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'duel' }, reg).nextState;
 
     // Cast move_swift_thrust (cooldown_rounds: 2, self_stun_rounds: 1, target_stun_rounds: 1)
     const sp = step(s, { type: 'COMBAT_SPECIAL', activeId: 'move_swift_thrust' }, reg);
@@ -364,6 +412,9 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     s.player.equippedSkills.force = 'skill_inner_qi';
     s.player.maxfp = 60;
     s.player.fp = 60;
+    s.player.fullHp = 115;
+    s.player.maxhp = 115;
+    s.player.hp = 115;
 
     // 1) Non-breakthrough overcharge prose explicitly says 蓄力冲关 / 破境需
     const singleMed = step(s, { type: 'MEDITATE_FP' }, reg);
@@ -372,109 +423,59 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     expect(medText).toContain('蓄力冲关');
     expect(medText).toContain('破境需 120');
 
-    // 2) Batch meditation writes EXACTLY 1 summary entry to recentLogs (NOT 10!)
+    // 2) Batch meditation writes EXACTLY 1 summary entry to recentLogs (NOT 10!) & respects maxSteps=10
     const logsBefore = s.recentLogs.length;
     const batchMed = stepBatch(
       s,
       { kind: 'meditate_fp', granularity: 'until_stop', maxSteps: 10 },
-      { stopOnEncounter: true, stopOnBreakthrough: false, minHungerRatio: 0.2, minThirstRatio: 0.2 },
+      { stopOnEncounter: true, stopOnBreakthrough: false },
       reg,
     );
     expect(batchMed.executedSteps).toBe(10);
     expect(batchMed.nextState.recentLogs.length).toBe(logsBefore + 1);
 
-    // 3) AUD-15: at 15% food (> 0, < 20%), 'single' and 'one_step' SUCCEED while 'until_stop' STOPS!
-    const lowFoodState = structuredClone(s);
-    lowFoodState.player.food = 50; // maxFood = 375 -> 13.3% (< 20%)
-    const singleAtLowFood = stepBatch(
-      lowFoodState,
-      { kind: 'meditate_fp', granularity: 'single', maxSteps: 1 },
-      { stopOnEncounter: true, stopOnBreakthrough: false, minHungerRatio: 0.2, minThirstRatio: 0.2 },
-      reg,
-    );
-    expect(singleAtLowFood.executedSteps).toBe(1);
-
-    const oneStepAtLowFood = stepBatch(
-      lowFoodState,
+    // 3) Zero-potential non-deadlock guarantee: safe-zone breakthrough & wild refill both work at potential === 0!
+    const sZeroPot = structuredClone(s);
+    sZeroPot.player.potential = 0;
+    sZeroPot.player.food = 0;
+    sZeroPot.player.water = 0;
+    const breakAtZero = stepBatch(
+      sZeroPot,
       { kind: 'meditate_fp', granularity: 'one_step', maxSteps: 20 },
-      { stopOnEncounter: true, stopOnBreakthrough: true, minHungerRatio: 0.2, minThirstRatio: 0.2 },
+      { stopOnEncounter: true, stopOnBreakthrough: true },
       reg,
     );
-    expect(oneStepAtLowFood.executedSteps).toBeGreaterThanOrEqual(1);
-    expect(oneStepAtLowFood.stoppedBy).toBe('breakthrough');
+    expect(breakAtZero.executedSteps).toBeGreaterThanOrEqual(1);
+    expect(breakAtZero.stoppedBy).toBe('breakthrough');
+    expect(breakAtZero.nextState.player.maxfp).toBe(61);
 
-    const untilStopAtLowFood = stepBatch(
-      lowFoodState,
-      { kind: 'meditate_fp', granularity: 'until_stop', maxSteps: 20 },
-      { stopOnEncounter: true, stopOnBreakthrough: false, minHungerRatio: 0.2, minThirstRatio: 0.2 },
-      reg,
-    );
-    expect(untilStopAtLowFood.executedSteps).toBe(0);
-    expect(untilStopAtLowFood.stoppedBy).toBe('hunger_low');
+    const sWildRefill = step(sZeroPot, { type: 'MOVE', targetNodeId: 'node_north' }, reg).nextState;
+    sWildRefill.player.fp = 10;
+    const wildRefill = step(sWildRefill, { type: 'MEDITATE_FP', mode: 'refill' }, reg);
+    expect(wildRefill.accepted).toBe(true);
+    expect(wildRefill.nextState.player.fp).toBe(60);
   });
 
-  it('AUD-06: enforces START_OFFLINE pre-qualification, deterministic offline lock, RESOLVE_OFFLINE <60s notice & v1 save compatibility', () => {
+  it('U5 & v1 save compatibility: RESOLVE_IDLE clears legacy offlineSession idempotently and validates restCooldownUntilSec', () => {
     const reg = createMockRegistry();
-    let s = createNewGame(
+    const s = createNewGame(
       { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 6060 },
       reg,
     );
-    const t0 = 1_700_000_000_000;
+    s.offlineSession = { kind: 'meditate_fp', startedAtUnixMs: 1_700_000_000_000 };
 
-    // 1) START_OFFLINE rejected without active sect force (even with basic_force learned!)
-    s.player.skills['skill_basic_force'] = { level: 30, progress: 0 };
-    s.player.equippedSkills.force = 'skill_basic_force';
-    expect(
-      step(s, { type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: t0 }, reg).accepted,
-    ).toBe(false);
-
-    // 2) Equip sect force -> START_OFFLINE accepted!
-    s.player.exp = 10_000;
-    s.player.skills['skill_inner_qi'] = { level: 20, progress: 0 };
-    s.player.equippedSkills.force = 'skill_inner_qi';
-    const started = step(s, { type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: t0 }, reg);
-    expect(started.accepted).toBe(true);
-    s = started.nextState;
-
-    // 3) Re-entry START_OFFLINE & ALL mutating commands are rejected while locked!
-    expect(step(s, { type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: t0 + 1000 }, reg).accepted).toBe(false);
-    expect(step(s, { type: 'MOVE', targetNodeId: 'node_east' }, reg).accepted).toBe(false);
-    expect(step(s, { type: 'TALK_NPC', npcId: 'npc_mentor' }, reg).accepted).toBe(false);
-    expect(step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).accepted).toBe(false);
-    expect(step(s, { type: 'MEDITATE_FP' }, reg).accepted).toBe(false);
-    expect(step(s, { type: 'USE_ITEM', itemId: 'item_mantou' }, reg).accepted).toBe(false);
-    expect(
-      stepBatch(
-        s,
-        { kind: 'meditate_fp', granularity: 'single', maxSteps: 1 },
-        { stopOnEncounter: true, stopOnBreakthrough: false },
-        reg,
-      ).stoppedBy,
-    ).toBe('rejected');
-
-    // Read-only commands remain allowed while offline!
+    // Legacy offlineSession no longer locks normal gameplay commands
     expect(step(s, { type: 'LOOK' }, reg).accepted).toBe(true);
-    expect(step(s, { type: 'SHOW_MAP', scope: 'region' }, reg).accepted).toBe(true);
+    expect(step(s, { type: 'MOVE', targetNodeId: 'node_east' }, reg).accepted).toBe(true);
 
-    // 4) RESOLVE_OFFLINE < 60s clears lock and explains clearly
-    const shortRes = step(s, { type: 'RESOLVE_OFFLINE', nowUnixMs: t0 + 30_000 }, reg);
-    expect(shortRes.accepted).toBe(true);
-    expect(shortRes.nextState.offlineSession).toBeNull();
-    const shortText = shortRes.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(shortText).toContain('未满 1 分钟');
-    expect(shortText).toContain('30 秒');
+    // RESOLVE_IDLE clears offlineSession to null and awards idle resources
+    const settled = step(s, { type: 'RESOLVE_IDLE', elapsedSec: 3600 }, reg);
+    expect(settled.accepted).toBe(true);
+    expect(settled.nextState.offlineSession).toBeNull();
+    expect(settled.nextState.player.potential).toBeGreaterThan(s.player.potential);
 
-    // 5) Mid-charge offline meditation reports 蓄力冲关 X / 破境需 Y (not raw 37/25!)
-    const sMid = structuredClone(shortRes.nextState);
-    sMid.player.maxfp = 25;
-    sMid.player.fp = 25;
-    const sMidOff = step(sMid, { type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: t0 }, reg).nextState;
-    const midRes = resolveOfflineSession(sMidOff, t0 + 60_000, reg);
-    expect(midRes.summaryText).toContain('蓄力冲关');
-    expect(midRes.summaryText).toContain('破境需 50');
-
-    // 6) v1 save compatibility with and without restCooldownUntilSec
-    const withCd = structuredClone(shortRes.nextState);
+    // v1 save compatibility with and without restCooldownUntilSec
+    const withCd = structuredClone(settled.nextState);
     withCd.restCooldownUntilSec = 480;
     const envJson = serializeSaveEnvelope(withCd, {
       slotId: 'slot_cd',
@@ -503,7 +504,7 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     expect(deserializeSaveEnvelope(badJson).ok).toBe(false);
   });
 
-  it('AUD-14: rejects full-state consumables without deducting inventory and reports exact after-before deltas', () => {
+  it('AUD-14 & U2: rejects full-state consumables, caps positive add_stat fp at Math.max(fp, maxfp), and gives dedicated maxfp===0 clear-water hint', () => {
     const reg = createMockRegistry();
     const s = createNewGame(
       { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 7070 },
@@ -529,9 +530,45 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     const text = used.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
     expect(text).toContain('内伤上限 +10');
     expect(text).toContain('气血 +15');
+
+    // U2 Anping real item_clear_water (+35 fp) & item_steamed_bun (+45 hp):
+    const anping = loadAnpingDemoRegistry();
+    const sa = createNewGame(
+      { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 7071 },
+      anping,
+    );
+    giveItemInPlace(sa, 'item_clear_water', 3, anping);
+    giveItemInPlace(sa, 'item_steamed_bun', 2, anping);
+
+    // 1) maxfp === 0 -> dedicated AUD-14 hint (does NOT consume item!)
+    const waterAtZero = step(sa, { type: 'USE_ITEM', itemId: 'item_clear_water' }, anping);
+    expect(waterAtZero.accepted).toBe(false);
+    expect(waterAtZero.rejectReason).toContain('内力上限为 0');
+    expect(sa.inventory.find((e) => e.itemId === 'item_clear_water')?.quantity).toBe(3);
+
+    // 2) Positive add_stat: fp caps strictly at maxfp (never breaks into 2*maxfp overcharge zone!)
+    sa.player.maxfp = 50;
+    sa.player.fp = 40;
+    const waterRefill = step(sa, { type: 'USE_ITEM', itemId: 'item_clear_water' }, anping);
+    expect(waterRefill.accepted).toBe(true);
+    expect(waterRefill.nextState.player.fp).toBe(50); // capped at maxfp, NOT 75!
+
+    // 3) Already full fp (or mid-breakthrough fp > maxfp) -> rejected without wasting water or losing overcharge!
+    expect(step(waterRefill.nextState, { type: 'USE_ITEM', itemId: 'item_clear_water' }, anping).accepted).toBe(false);
+    const saOver = structuredClone(waterRefill.nextState);
+    saOver.player.fp = 80; // mid-breakthrough overcharge > maxfp (50)
+    const waterOver = step(saOver, { type: 'USE_ITEM', itemId: 'item_clear_water' }, anping);
+    expect(waterOver.accepted).toBe(false);
+    expect(waterOver.nextState.player.fp).toBe(80);
+
+    // 4) item_steamed_bun restores outer hp (+45) out of combat!
+    sa.player.hp = 40;
+    const bunRes = step(sa, { type: 'USE_ITEM', itemId: 'item_steamed_bun' }, anping);
+    expect(bunRes.accepted).toBe(true);
+    expect(bunRes.nextState.player.hp).toBe(85);
   });
 
-  it('V11-W1-D-01 & V11-W1-D-02: cap-full refill finishes one_step cleanly, mid-batch stop keeps summary, dialogue blocks offline & maxfp>fullFp message is clear', () => {
+  it('V11-W1-D-01 & V11-W1-D-02: cap-full refill finishes one_step cleanly, mid-batch stop keeps summary & maxfp>fullFp message is clear', () => {
     const anping = loadAnpingDemoRegistry();
     const sCap = createNewGame(
       { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 8080 },
@@ -540,9 +577,12 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     sCap.player.skills['basic_force'] = { level: 10, progress: 0 };
     sCap.player.skills['skill_guiyuan_force'] = { level: 5, progress: 0 };
     sCap.player.equippedSkills.force = 'skill_guiyuan_force';
-    // fullFp = 100; already at maxfp = 100, drained fp = 10 after combat
+    // fullFp = 100; already at maxfp = 100, drained fp = 10 after combat (uninjured: fullHp = 125)
     sCap.player.maxfp = 100;
     sCap.player.fp = 10;
+    sCap.player.fullHp = 125;
+    sCap.player.maxhp = 125;
+    sCap.player.hp = 125;
 
     // 1) V11-W1-D-01a: one_step refills 10 -> 100/100 and ends gracefully (emphasis summary, NOT bottleneck warning!)
     const refillRes = stepBatch(
@@ -560,39 +600,29 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     expect(refillText).not.toContain('瓶颈');
 
     // 2) V11-W1-D-01b: mid-batch interruption after executedSteps >= 1 preserves actual progress summary alongside stop reason
-    const sStarve = structuredClone(sCap);
-    sStarve.player.maxfp = 60;
-    sStarve.player.fp = 60;
-    sStarve.player.food = 1;
-    sStarve.cultivationClockRemSec = 55;
-    const starveRes = stepBatch(
-      sStarve,
-      { kind: 'meditate_fp', granularity: 'one_step', maxSteps: 40 },
-      { stopOnEncounter: true, stopOnBreakthrough: true },
+    const sShortPot = structuredClone(sCap);
+    sShortPot.player.exp = 1000;
+    sShortPot.player.potential = 2;
+    const potStopRes = stepBatch(
+      sShortPot,
+      { kind: 'learn', granularity: 'until_stop', maxSteps: 20, npcId: 'npc_wu_instructor', skillId: 'basic_sword' },
+      { stopOnEncounter: true, stopOnBreakthrough: false },
       anping,
     );
-    expect(starveRes.executedSteps).toBeGreaterThanOrEqual(1);
-    expect(starveRes.stoppedBy).toBe('bottleneck');
-    const lastStarveBlock = starveRes.textBlocks[starveRes.textBlocks.length - 1];
-    const starveText = lastStarveBlock?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(starveText).toContain('打坐');
-    expect(starveText).toContain('随后中断');
+    expect(potStopRes.executedSteps).toBe(2);
+    expect(potStopRes.stoppedBy).toBe('bottleneck');
+    const lastPotBlock = potStopRes.textBlocks[potStopRes.textBlocks.length - 1];
+    const potText = lastPotBlock?.spans.map((sp) => sp.text).join('') ?? '';
+    expect(potText).toContain('请教');
+    expect(potText).toContain('随后中断');
 
-    // 3) V11-W1-D-02a: START_OFFLINE rejected while activeDialogue !== null
-    const talking = step(sCap, { type: 'TALK_NPC', npcId: 'npc_wu_instructor' }, anping).nextState;
-    expect(talking.activeDialogue).not.toBeNull();
-    const offInDlg = step(
-      talking,
-      { type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: 1_700_000_000_000 },
-      anping,
-    );
-    expect(offInDlg.accepted).toBe(false);
-    expect(offInDlg.rejectReason).toContain('交谈进行中');
-
-    // 4) V11-W1-D-02b: maxfp > derived.fullFp (after AUD-11 switching to lower force) uses clear phrasing instead of "(240/100)"
+    // 3) V11-W1-D-02b: maxfp > derived.fullFp (after AUD-11 switching to lower force) uses clear phrasing instead of "(240/100)"
     const sOverCap = structuredClone(sCap);
     sOverCap.player.maxfp = 240;
     sOverCap.player.fp = 240;
+    sOverCap.player.fullHp = 160;
+    sOverCap.player.maxhp = 160;
+    sOverCap.player.hp = 160;
     const medOver = step(sOverCap, { type: 'MEDITATE_FP' }, anping);
     expect(medOver.accepted).toBe(false);
     expect(medOver.rejectReason).toContain('当前所配心法极限为 100');
@@ -601,11 +631,11 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     const previewOver = selectRestMenuPreview(sOverCap, anping);
     expect(previewOver.meditate.enabled).toBe(false);
     expect(previewOver.meditate.disabledReason).toContain('当前所配心法极限为 100');
-    expect(previewOver.offline.canMeditateFp).toBe(false);
-    expect(previewOver.offline.disabledReason).toContain('当前所配心法极限为 100');
+    expect(previewOver.autoRecover.enabled).toBe(false);
+    expect(previewOver.idleRates.potPerHour).toBeGreaterThan(0);
   });
 
-  it('V11-W1-E-01 & V11-W1-E-02: guards clampInt(NaN), rejects NaN offline timestamps & malformed runtime sub-objects in saves, and dual-compacts >=10000 enemy HP', () => {
+  it('V11-W1-E-01 & V11-W1-E-02: guards clampInt(NaN), rejects NaN/negative RESOLVE_IDLE elapsedSec & malformed runtime sub-objects in saves, and dual-compacts >=10000 enemy HP', () => {
     const reg = createMockRegistry();
 
     // 1) clampInt(NaN / Infinity / -Infinity) never leaks NaN
@@ -613,7 +643,7 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     expect(clampInt(Number.POSITIVE_INFINITY, 5, 100)).toBe(5);
     expect(clampInt(Number.NEGATIVE_INFINITY, 5, 100)).toBe(5);
 
-    // 2) START_OFFLINE & RESOLVE_OFFLINE reject non-finite or negative timestamps
+    // 2) RESOLVE_IDLE rejects non-finite or negative elapsedSec & computeIdleTick stays NaN-safe
     const s = createNewGame(
       { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 9091 },
       reg,
@@ -623,31 +653,15 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     s.player.skills['skill_inner_qi'] = { level: 20, progress: 0 };
     s.player.equippedSkills.force = 'skill_inner_qi';
 
-    expect(
-      step(s, { type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: Number.NaN }, reg).accepted,
-    ).toBe(false);
-    expect(
-      step(s, { type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: -100 }, reg).accepted,
-    ).toBe(false);
+    expect(step(s, { type: 'RESOLVE_IDLE', elapsedSec: Number.NaN }, reg).accepted).toBe(false);
+    expect(step(s, { type: 'RESOLVE_IDLE', elapsedSec: Number.POSITIVE_INFINITY }, reg).accepted).toBe(false);
+    expect(step(s, { type: 'RESOLVE_IDLE', elapsedSec: -100 }, reg).accepted).toBe(false);
 
-    const validOff = step(
-      s,
-      { type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: 1_700_000_000_000 },
-      reg,
-    ).nextState;
-    expect(
-      step(validOff, { type: 'RESOLVE_OFFLINE', nowUnixMs: Number.NaN }, reg).accepted,
-    ).toBe(false);
-    expect(
-      step(validOff, { type: 'RESOLVE_OFFLINE', nowUnixMs: Number.POSITIVE_INFINITY }, reg).accepted,
-    ).toBe(false);
-    // Direct resolveOfflineSession call with NaN also stays safe (0 gain, rollbackDetected=true, no "NaN" text)
-    const directNan = resolveOfflineSession(validOff, Number.NaN, reg);
-    expect(directNan.rollbackDetected).toBe(true);
-    expect(directNan.gainedSteps).toBe(0);
-    expect(directNan.summaryText).not.toContain('NaN');
+    const directNan = computeIdleTick(s, reg, Number.NaN, [Number.NaN, -5, 99999]);
+    expect(directNan.deltaPot).toBe(0);
+    expect(directNan.nextCarry).toEqual([0, 0, 3599]);
 
-    // 3) save.ts rejects malformed non-null offlineSession / activeDialogue / activeCombat
+    // 3) save.ts rejects malformed non-null offlineSession / activeDialogue / activeCombat / preSpar
     const wrapSigned = (mutatedState: unknown) =>
       serializeSaveEnvelope(mutatedState as typeof s, {
         slotId: 'slot_malformed',
@@ -671,11 +685,17 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     badCombat['activeCombat'] = {};
     expect(deserializeSaveEnvelope(wrapSigned(badCombat)).ok).toBe(false);
 
-    // Valid non-null offlineSession / activeDialogue / activeCombat roundtrip cleanly
-    expect(deserializeSaveEnvelope(wrapSigned(validOff)).ok).toBe(true);
+    const inCombat = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).nextState;
+    const badPreSpar = structuredClone(inCombat) as unknown as { activeCombat: Record<string, unknown> };
+    badPreSpar.activeCombat['preSpar'] = { hp: -1, maxhp: 100, fp: 0, mp: 0 };
+    expect(deserializeSaveEnvelope(wrapSigned(badPreSpar)).ok).toBe(false);
+
+    // Valid legacy offlineSession / activeDialogue / activeCombat (with preSpar) roundtrip cleanly
+    const validLegacyOff = structuredClone(s);
+    validLegacyOff.offlineSession = { kind: 'meditate_fp', startedAtUnixMs: 1_700_000_000_000 };
+    expect(deserializeSaveEnvelope(wrapSigned(validLegacyOff)).ok).toBe(true);
     const inDlg = step(s, { type: 'TALK_NPC', npcId: 'npc_mentor' }, reg).nextState;
     expect(deserializeSaveEnvelope(wrapSigned(inDlg)).ok).toBe(true);
-    const inCombat = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).nextState;
     expect(deserializeSaveEnvelope(wrapSigned(inCombat)).ok).toBe(true);
 
     // 4) V11-W1-E-02: enemy >= 10000 HP preserves cur/max denominator in combatHeader

@@ -1,87 +1,23 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
-import { clampInt, computeExpGateForSkillLevel, computeFullHp } from './formulas.js';
-import type { OfflineResolutionResult } from './protocol-types.js';
+import { clampInt, computeFullHp } from './formulas.js';
+import type {
+  GameEvent,
+  IdleCarryTuple,
+  IdleRateSnapshot,
+  IdleRateTuple,
+  IdleTickComputation,
+  TextBlock,
+} from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { cloneState, createTextBlock, pushRecentLog } from './state-utils.js';
+import { createTextBlock, pushRecentLog } from './state-utils.js';
 import { derivePlayerStats, syncPlayerDerivedCaps } from './stats.js';
 
+export const IDLE_DENOMINATOR = 3600;
 /**
- * AUD-06: Pre-qualification guard for START_OFFLINE (also reused by UI preview).
- * Returns null if eligible, or a Chinese explanation when ineligible.
+ * 10-year integer overflow guardrail (315,360,000s) when offline_cap_sec === 0 (unlimited):
+ * Even at max realm (r=49, rate ~9,217/h), rate * 315_360_000 ~= 2.9e12 << MAX_SAFE_INTEGER (9.0e15).
  */
-export function validateOfflineStart(
-  state: GameState,
-  kind: 'meditate_fp' | 'practice',
-  skillId: string | undefined,
-  reg: ContentRegistry,
-): string | null {
-  if (state.activeCombat !== null) {
-    return '战斗中无法开启离线闭关。';
-  }
-  if (state.activeDialogue !== null) {
-    return '交谈进行中无法开启离线闭关，请先结束对话。';
-  }
-  if (state.offlineSession !== null) {
-    return '你已在闭关修行中，请先出关结算后再重新开启闭关。';
-  }
-
-  const derived = derivePlayerStats(state.player, reg);
-  if (kind === 'meditate_fp') {
-    const forceSlot = derived.slots.force;
-    if (!forceSlot.activeSkill || forceSlot.activeSkill.is_basic) {
-      return '须先习得并激发一门门派内功心法，方可闭关打坐。';
-    }
-    if (derived.fullFp <= 0) {
-      return '当前内功造诣尚浅，暂无可凝炼的内力空间。';
-    }
-    if (state.player.maxfp >= derived.fullFp && state.player.fp >= state.player.maxfp) {
-      return state.player.maxfp > derived.fullFp
-        ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续突破。`
-        : `当前内力已达修为瓶颈（${state.player.maxfp}/${derived.fullFp}），无需闭关打坐。`;
-    }
-    return null;
-  }
-
-  const skillDef = skillId ? reg.getSkill(skillId) : undefined;
-  const learned = skillId ? state.player.skills[skillId] : undefined;
-  if (!skillId || !skillDef || !learned) {
-    return '尚未习得该武学，无法闭关练功。';
-  }
-  if (!skillDef.practice_constraints.allow_practice || skillDef.is_basic) {
-    return `【${skillDef.name}】无法自行演练（须向师长请教），无法闭关练功。`;
-  }
-  if (
-    skillDef.practice_constraints.require_no_internal_injury &&
-    state.player.maxhp < derived.fullHp
-  ) {
-    return `身负内伤，无法闭关演练【${skillDef.name}】，请先疗伤或服药痊愈。`;
-  }
-  if (
-    skillDef.slot_category === 'weapon' &&
-    (!derived.hasWeapon || derived.weaponType !== skillDef.weapon_type)
-  ) {
-    return `未装备匹配兵器，无法闭关演练【${skillDef.name}】。`;
-  }
-  const basicLv = skillDef.required_basic
-    ? (state.player.skills[skillDef.required_basic]?.level ?? 0)
-    : reg.balance.character.max_skill_level;
-  if (learned.level >= basicLv || learned.level >= reg.balance.character.max_skill_level) {
-    return `【${skillDef.name}】已达当前基本功或化境上限，须先提升基本功后再行闭关。`;
-  }
-  const expNeeded = computeExpGateForSkillLevel(learned.level);
-  if (state.player.exp < expNeeded) {
-    return `实战经验不足（需 ≥ ${expNeeded}，当前 ${state.player.exp}），无法闭关练功。`;
-  }
-  const reqBasicForEff = skillDef.required_basic
-    ? (state.player.skills[skillDef.required_basic]?.level ?? 0)
-    : 0;
-  const effLv = Math.floor(reqBasicForEff / 2) + learned.level;
-  const requiredMaxFp = effLv * skillDef.practice_constraints.require_maxfp_ratio;
-  if (state.player.maxfp < requiredMaxFp) {
-    return `内力修为不足（需内力上限 ≥ ${requiredMaxFp}，当前 ${state.player.maxfp}），无法闭关练功。`;
-  }
-  return null;
-}
+export const MAX_SAFE_IDLE_SEC = 315_360_000;
 
 export interface AdvanceTimeOptions {
   consumeSurvival: boolean;
@@ -96,8 +32,8 @@ export interface AdvanceTimeSummary {
 }
 
 /**
- * Advances discrete virtualTimeSec, updates age progress per pace preset, and applies survival digest ticks.
- * Invariant: food/water reaching 0 NEVER deducts HP and NEVER kills the player.
+ * Advances discrete virtualTimeSec, updates age progress per pace preset, and applies
+ * unconditional out-of-combat passive HP/FP recovery (v0.1.2: food/water no longer decrement or gate recovery).
  */
 export function advanceVirtualTime(
   state: GameState,
@@ -153,22 +89,18 @@ export function advanceVirtualTime(
       state.digestClockRemSec %= interval;
     }
 
-    for (let i = 0; i < hungerTicks; i += 1) {
+    if (hungerTicks > 0 && state.activeCombat === null) {
       const p = state.player;
-      // Passive recovery happens ONLY while fed & hydrated and out of combat.
-      if (p.food > 0 && p.water > 0 && state.activeCombat === null) {
-        p.maxhp = Math.min(p.fullHp, p.maxhp + 1);
-        p.hp = Math.min(p.maxhp, p.hp + Math.max(2, Math.floor(p.fullHp / 40)));
-        if (p.maxfp > 0 && p.fp < p.maxfp) {
-          p.fp = Math.min(p.maxfp, p.fp + Math.max(2, Math.floor(p.maxfp / 30)));
-        }
-        if (p.maxmp > 0 && p.mp < p.maxmp) {
-          p.mp = Math.min(p.maxmp, p.mp + Math.max(2, Math.floor(p.maxmp / 30)));
-        }
+      const maxHpGain = Math.min(p.fullHp - p.maxhp, hungerTicks);
+      if (maxHpGain > 0) {
+        p.maxhp = Math.min(p.fullHp, p.maxhp + maxHpGain);
       }
-      // Decrement food & water to floor 0; zero food/water NEVER harms HP.
-      p.food = Math.max(0, p.food - 1);
-      p.water = Math.max(0, p.water - 1);
+      const hpStep = Math.max(2, Math.floor(p.fullHp / 40));
+      p.hp = Math.min(p.maxhp, p.hp + Math.min(p.maxhp - p.hp, hpStep * hungerTicks));
+      if (p.maxfp > 0 && p.fp < p.maxfp) {
+        const fpStep = Math.max(2, Math.floor(p.maxfp / 30));
+        p.fp = Math.min(p.maxfp, p.fp + Math.min(p.maxfp - p.fp, fpStep * hungerTicks));
+      }
     }
   }
 
@@ -176,206 +108,301 @@ export function advanceVirtualTime(
   return { hungerTicks, agedYears };
 }
 
+export function formatIdleDurationZh(totalSec: number): string {
+  const sec = Math.max(0, Math.floor(totalSec));
+  if (sec < 60) return `${sec}秒`;
+  const days = Math.floor(sec / 86400);
+  const hours = Math.floor((sec % 86400) / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  if (days > 0) {
+    return `${days}日${hours > 0 ? `${hours}时` : ''}${mins > 0 ? `${mins}分` : ''}`;
+  }
+  if (hours > 0) {
+    return `${hours}时${mins > 0 ? `${mins}分` : ''}`;
+  }
+  return `${mins}分`;
+}
+
 /**
- * Resolves an offline meditation / practice session against wall clock nowUnixMs.
- * Enforces:
- * - Rollback guard (nowUnixMs < startedAtUnixMs -> 0 gain + warning)
- * - Hard 8h cap (reg.balance.clock.offline_cap_sec)
- * - Frozen survival (offline_freezes_survival) & frozen age (offline_advances_age)
+ * Computes deterministic continuous Zhoutian idle rates (per hour) strictly from current GameState:
+ * - basePot/h  = 28 * tier(r) * pace, tier(r) = 1 + 0.45*r + 0.04*r^2
+ * - baseExp/h  = 36 * tier(r) * pace
+ * - baseGold/h = 20 * (1 + 0.25*r) * pace (STRICTLY isolated from M_idle!)
+ * - ZHOUTIAN-CR-02: M_force requires non-basic sect force with specialLevel > 0.
  */
-export function resolveOfflineSession(
+export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRateSnapshot {
+  const d = derivePlayerStats(state.player, reg);
+  const r = d.realmIndex;
+  const tier = 1 + 0.45 * r + 0.04 * r * r;
+  const paceScale = state.config.paceMode === 'fast' ? 1.0 : 0.6;
+
+  const basePotPerHour = 28 * tier * paceScale;
+  const baseExpPerHour = 36 * tier * paceScale;
+  const baseGoldPerHour = 20 * (1 + 0.25 * r) * paceScale;
+
+  const forceSlot = d.slots.force;
+  const hasActiveSectForce = Boolean(
+    forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0,
+  );
+  const activeForceName = hasActiveSectForce ? (forceSlot.activeSkill?.name ?? null) : null;
+  const idleRateBonus = hasActiveSectForce ? (forceSlot.activeSkill?.idle_rate_bonus ?? 0) : 0;
+  const forceEffectiveLevel = hasActiveSectForce ? forceSlot.effectiveLevel : 0;
+
+  const forceMultiplier = hasActiveSectForce
+    ? 1 + Math.min(0.95, idleRateBonus + forceEffectiveLevel / 360)
+    : 1.0;
+  const intMultiplier = 1 + Math.min(0.2, Math.max(0, d.int - 14) * 0.004);
+  const totalMultiplier = Math.min(2.15, forceMultiplier * intMultiplier);
+  const bonusPct = Math.round((totalMultiplier - 1) * 100);
+
+  const potPerHour = Math.round(basePotPerHour * totalMultiplier);
+  const expPerHour = Math.round(baseExpPerHour * totalMultiplier);
+  const goldPerHour = Math.round(baseGoldPerHour);
+
+  return {
+    realmIndex: r,
+    paceScale,
+    hasActiveSectForce,
+    activeForceName,
+    idleRateBonus,
+    forceEffectiveLevel,
+    forceMultiplier,
+    intMultiplier,
+    totalMultiplier,
+    bonusPct,
+    basePotPerHour,
+    baseExpPerHour,
+    baseGoldPerHour,
+    potPerHour,
+    expPerHour,
+    goldPerHour,
+  };
+}
+
+function sanitizeCarry(carry?: IdleCarryTuple): [number, number, number] {
+  if (!carry || carry.length !== 3) return [0, 0, 0];
+  return [
+    clampInt(carry[0], 0, IDLE_DENOMINATOR - 1),
+    clampInt(carry[1], 0, IDLE_DENOMINATOR - 1),
+    clampInt(carry[2], 0, IDLE_DENOMINATOR - 1),
+  ];
+}
+
+/**
+ * Pure O(1) mod-3600 fixed-point continuous Zhoutian tick calculation (zero wall-clock calls, zero RNG):
+ * - 60 x 1s ticks and 1 x 60s tick produce strictly 0 rounding drift.
+ * - offline_cap_sec === 0 means unlimited (bounded only by 10-year MAX_SAFE_IDLE_SEC overflow guardrail).
+ * - Optional maxRates (ZHOUTIAN-CR-01B) takes element-wise Math.min to block mid-combat rate inflation.
+ */
+export function computeIdleTick(
+  state: GameState,
+  reg: ContentRegistry,
+  elapsedSec: number,
+  carry?: IdleCarryTuple,
+  maxRates?: IdleRateTuple,
+): IdleTickComputation {
+  const safeCarry = sanitizeCarry(carry);
+  const rates = computeIdleRates(state, reg);
+  const capSec = reg.balance.clock.offline_cap_sec;
+  const effectiveCapSec = capSec > 0 ? Math.min(capSec, MAX_SAFE_IDLE_SEC) : MAX_SAFE_IDLE_SEC;
+
+  const effPotRate =
+    maxRates && Number.isFinite(maxRates[0]) && maxRates[0] >= 0
+      ? Math.min(rates.potPerHour, Math.floor(maxRates[0]))
+      : rates.potPerHour;
+  const effExpRate =
+    maxRates && Number.isFinite(maxRates[1]) && maxRates[1] >= 0
+      ? Math.min(rates.expPerHour, Math.floor(maxRates[1]))
+      : rates.expPerHour;
+  const effGoldRate =
+    maxRates && Number.isFinite(maxRates[2]) && maxRates[2] >= 0
+      ? Math.min(rates.goldPerHour, Math.floor(maxRates[2]))
+      : rates.goldPerHour;
+  const effectiveRates: IdleRateTuple = [effPotRate, effExpRate, effGoldRate];
+
+  if (!Number.isFinite(elapsedSec) || elapsedSec <= 0) {
+    return {
+      rawSec: 0,
+      cappedSec: 0,
+      reachedCap: false,
+      capSec,
+      rates,
+      effectiveRates,
+      deltaPot: 0,
+      deltaExp: 0,
+      deltaGold: 0,
+      nextCarry: safeCarry,
+      hasAnyGain: false,
+    };
+  }
+
+  const rawSec = Math.floor(elapsedSec);
+  const cappedSec = Math.min(rawSec, effectiveCapSec);
+  const reachedCap = capSec > 0 && rawSec >= capSec;
+
+  const accPot = safeCarry[0] + effPotRate * cappedSec;
+  const accExp = safeCarry[1] + effExpRate * cappedSec;
+  const accGold = safeCarry[2] + effGoldRate * cappedSec;
+
+  const deltaPot = Math.floor(accPot / IDLE_DENOMINATOR);
+  const deltaExp = Math.floor(accExp / IDLE_DENOMINATOR);
+  const deltaGold = Math.floor(accGold / IDLE_DENOMINATOR);
+  const nextCarry: [number, number, number] = [
+    accPot % IDLE_DENOMINATOR,
+    accExp % IDLE_DENOMINATOR,
+    accGold % IDLE_DENOMINATOR,
+  ];
+
+  return {
+    rawSec,
+    cappedSec,
+    reachedCap,
+    capSec,
+    rates,
+    effectiveRates,
+    deltaPot,
+    deltaExp,
+    deltaGold,
+    nextCarry,
+    hasAnyGain: deltaPot > 0 || deltaExp > 0 || deltaGold > 0,
+  };
+}
+
+/**
+ * Legacy v0.1.0 / v0.1.1 compatibility shim (~8 lines):
+ * Converts a non-null legacy `state.offlineSession` into elapsed seconds for one-shot RESOLVE_IDLE migration.
+ */
+export function resolveLegacyOfflineSessionSec(
   state: GameState,
   nowUnixMs: number,
+): number | null {
+  const legacy = state.offlineSession;
+  if (!legacy || !Number.isFinite(nowUnixMs) || !Number.isFinite(legacy.startedAtUnixMs)) {
+    return null;
+  }
+  const diffSec = Math.floor((nowUnixMs - legacy.startedAtUnixMs) / 1000);
+  return diffSec > 0 ? diffSec : 0;
+}
+
+export interface ResolveIdleOptions {
+  elapsedSec: number;
+  carry?: IdleCarryTuple;
+  quiet?: boolean;
+  allowVitalRecovery?: boolean;
+  maxRates?: IdleRateTuple;
+}
+
+export interface ResolveIdleOutcome {
+  accepted: boolean;
+  rejectReason?: string;
+  events: GameEvent[];
+  textBlocks: TextBlock[];
+}
+
+export function resolveWallIdleInPlace(
+  state: GameState,
+  options: ResolveIdleOptions,
   reg: ContentRegistry,
-): OfflineResolutionResult {
-  const nextState = cloneState(state);
-  const session = nextState.offlineSession;
-
-  if (!session) {
-    const summaryText = '当前没有进行中的离线闭关。';
+): ResolveIdleOutcome {
+  if (!Number.isFinite(options.elapsedSec) || options.elapsedSec < 0) {
     return {
-      nextState,
-      elapsedSec: 0,
-      cappedSec: 0,
-      rollbackDetected: false,
-      gainedSteps: 0,
-      summaryText,
-      noticeBlock: createTextBlock(nextState, 'system_notice', [{ kind: 'plain', text: summaryText }]),
+      accepted: false,
+      rejectReason: '周天结算时长异常，本次未入账。',
+      events: [],
+      textBlocks: [],
+    };
+  }
+  if (state.activeCombat !== null) {
+    return {
+      accepted: false,
+      rejectReason: '战斗中暂缓周天结算，待脱战后自动入账。',
+      events: [],
+      textBlocks: [],
     };
   }
 
-  nextState.offlineSession = null;
+  // Idempotently clear any legacy v0.1.0/v0.1.1 offlineSession so old saves never double-settle.
+  state.offlineSession = null;
 
-  if (
-    !Number.isFinite(nowUnixMs) ||
-    nowUnixMs < 0 ||
-    !Number.isFinite(session.startedAtUnixMs) ||
-    session.startedAtUnixMs < 0
-  ) {
-    const summaryText = '闭关时间戳异常，本次离线闭关收益已作废，请检查设备时钟。';
-    pushRecentLog(nextState, summaryText);
-    return {
-      nextState,
-      elapsedSec: 0,
-      cappedSec: 0,
-      rollbackDetected: true,
-      gainedSteps: 0,
-      summaryText,
-      noticeBlock: createTextBlock(nextState, 'system_notice', [
-        { kind: 'warning', text: summaryText, meta: { severity: 'warn' } },
-      ]),
-    };
-  }
+  const tick = computeIdleTick(
+    state,
+    reg,
+    options.elapsedSec,
+    options.carry,
+    options.maxRates,
+  );
 
-  const rawElapsedSec = Math.floor((nowUnixMs - session.startedAtUnixMs) / 1000);
+  state.player.potential += tick.deltaPot;
+  state.player.exp += tick.deltaExp;
+  state.player.gold += tick.deltaGold;
 
-  if (rawElapsedSec < 0) {
-    const summaryText = '检测到设备时钟回拨，本次离线闭关收益已作废，请先校准系统时间。';
-    pushRecentLog(nextState, summaryText);
-    return {
-      nextState,
-      elapsedSec: rawElapsedSec,
-      cappedSec: 0,
-      rollbackDetected: true,
-      gainedSteps: 0,
-      summaryText,
-      noticeBlock: createTextBlock(nextState, 'system_notice', [
-        { kind: 'warning', text: summaryText, meta: { severity: 'warn' } },
-      ]),
-    };
-  }
-
-  const capSec = reg.balance.clock.offline_cap_sec;
-  const cappedSec = clampInt(rawElapsedSec, 0, capSec);
-  const consumeSurvival = !reg.balance.clock.offline_freezes_survival;
-  const advanceAge = reg.balance.clock.offline_advances_age;
-
-  let gainedSteps = 0;
-  let detail = '';
-
-  if (cappedSec < 60) {
-    detail = `闭关未满 1 分钟（已静坐 ${cappedSec} 秒），未计入离线修为。`;
-  } else if (session.kind === 'meditate_fp') {
-    const derived = derivePlayerStats(nextState.player, reg);
-    const forceSlot = derived.slots.force;
-    const stepUnitSec = 60;
-    const maxPossibleSteps = Math.floor(cappedSec / stepUnitSec);
-    if (forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && derived.fullFp > 0) {
-      const startMaxFp = nextState.player.maxfp;
-      const gainPerStep = Math.max(1, Math.floor(forceSlot.effectiveLevel / 10) + 1);
-      for (let i = 0; i < maxPossibleSteps; i += 1) {
-        if (nextState.player.maxfp >= derived.fullFp && nextState.player.fp >= nextState.player.maxfp) {
-          break;
-        }
-        gainedSteps += 1;
-        nextState.player.fp += gainPerStep * 4;
-        const threshold = Math.max(10, nextState.player.maxfp * reg.balance.cultivation.meditate_breakthrough_multiplier);
-        if (nextState.player.fp >= threshold && nextState.player.maxfp < derived.fullFp) {
-          nextState.player.maxfp = Math.min(derived.fullFp, nextState.player.maxfp + 1);
-          nextState.player.fp = nextState.player.maxfp;
-        } else if (nextState.player.maxfp >= derived.fullFp) {
-          nextState.player.fp = Math.min(nextState.player.maxfp, nextState.player.fp);
-        }
-      }
-      const gainedMaxFp = nextState.player.maxfp - startMaxFp;
-      const newFullHp = computeFullHp(nextState.player.maxfp, nextState.player.age, 0);
-      const hpGrowth = Math.max(0, newFullHp - derived.fullHp);
-      if (hpGrowth > 0) {
-        nextState.player.fullHp = newFullHp;
-        nextState.player.maxhp = Math.min(newFullHp, nextState.player.maxhp + hpGrowth);
-        nextState.player.hp = Math.min(nextState.player.maxhp, nextState.player.hp + hpGrowth);
-      }
-      const nextThreshold = Math.max(
-        10,
-        nextState.player.maxfp * reg.balance.cultivation.meditate_breakthrough_multiplier,
-      );
-      const fpStatus =
-        nextState.player.fp > nextState.player.maxfp && nextState.player.maxfp < derived.fullFp
-          ? `蓄力冲关 ${nextState.player.fp} / 破境需 ${nextThreshold}（内力上限 ${nextState.player.maxfp}）`
-          : `当前内力 ${nextState.player.fp}/${nextState.player.maxfp}`;
-      detail = `闭关打坐共结算 ${Math.floor(cappedSec / 60)} 分钟（封顶 ${Math.floor(capSec / 3600)} 小时），内力上限提升 +${gainedMaxFp}（${fpStatus}），食水与年岁未受损耗。`;
-    } else {
-      detail = '未装配门派内功，本次离线闭关未能凝炼内力。';
-    }
-  } else {
-    const skillId = session.skillId;
-    const skillDef = skillId ? reg.getSkill(skillId) : undefined;
-    const learned = skillId ? nextState.player.skills[skillId] : undefined;
-    const derived = derivePlayerStats(nextState.player, reg);
-    const stepUnitSec = 60;
-    const maxPossibleSteps = Math.floor(cappedSec / stepUnitSec);
-
-    if (!skillId || !skillDef || !learned) {
-      detail = '离线练功目标无效，未产生额外收益。';
-    } else if (!skillDef.practice_constraints.allow_practice || skillDef.is_basic) {
-      detail = `【${skillDef.name}】无法自行演练（须向师长请教），本次离线练功未产生收益。`;
-    } else if (
-      skillDef.practice_constraints.require_no_internal_injury &&
-      nextState.player.maxhp < derived.fullHp
-    ) {
-      detail = `身负内伤无法演练【${skillDef.name}】，本次离线练功未产生收益。`;
-    } else if (
-      skillDef.slot_category === 'weapon' &&
-      (!derived.hasWeapon || derived.weaponType !== skillDef.weapon_type)
-    ) {
-      detail = `未装备匹配兵器，无法离线演练【${skillDef.name}】。`;
-    } else {
-      const basicLv = skillDef.required_basic
-        ? (nextState.player.skills[skillDef.required_basic]?.level ?? 0)
-        : reg.balance.character.max_skill_level;
-      const startLv = learned.level;
-      for (let i = 0; i < maxPossibleSteps; i += 1) {
-        if (learned.level >= basicLv || learned.level >= reg.balance.character.max_skill_level) {
-          break;
-        }
-        const expNeeded = Math.floor((learned.level ** 3) / reg.balance.cultivation.exp_gate_divisor);
-        if (nextState.player.exp < expNeeded) {
-          break;
-        }
-        const reqBasicForEff = skillDef.required_basic
-          ? (nextState.player.skills[skillDef.required_basic]?.level ?? 0)
-          : 0;
-        const effLv = Math.floor(reqBasicForEff / 2) + learned.level;
-        const requiredMaxFp = effLv * skillDef.practice_constraints.require_maxfp_ratio;
-        if (nextState.player.maxfp < requiredMaxFp) {
-          break;
-        }
-
-        gainedSteps += 1;
-        learned.progress += Math.max(2, Math.floor(derived.int / 4));
-        const threshold = (learned.level + 1) ** 2;
-        if (learned.progress >= threshold) {
-          learned.progress -= threshold;
-          learned.level += 1;
-        }
-      }
-      const gainedLv = learned.level - startLv;
-      detail =
-        gainedSteps > 0
-          ? `闭关练功【${skillDef.name}】共结算 ${Math.floor(cappedSec / 60)} 分钟，精进 +${gainedLv} 级（现 ${learned.level} 级），食水与年岁未受损耗。`
-          : `【${skillDef.name}】受限于当前基本功、经验或内力修为门槛，本次离线练功未产生额外精进。`;
-    }
-  }
-
-  if (cappedSec > 0) {
+  if (tick.cappedSec > 0) {
     advanceVirtualTime(
-      nextState,
-      cappedSec,
-      { consumeSurvival, advanceAge, isCultivation: true },
+      state,
+      tick.cappedSec,
+      {
+        consumeSurvival: false,
+        advanceAge: reg.balance.clock.offline_advances_age,
+      },
       reg,
     );
-  } else {
-    syncPlayerDerivedCaps(nextState, reg);
   }
 
-  pushRecentLog(nextState, detail);
-  return {
-    nextState,
-    elapsedSec: rawElapsedSec,
-    cappedSec,
-    rollbackDetected: false,
-    gainedSteps,
-    summaryText: detail,
-    noticeBlock: createTextBlock(nextState, 'system_notice', [{ kind: 'emphasis', text: detail }]),
-  };
+  const allowVitals = options.allowVitalRecovery ?? tick.cappedSec >= 60;
+  let vitalsRecovered = false;
+  if (allowVitals && tick.cappedSec > 0) {
+    const hpBefore = state.player.hp;
+    const fpBefore = state.player.fp;
+    // Restore ONLY outer HP (hp = maxhp) and current FP (fp = max(fp, maxfp)); NEVER cure internal injury!
+    state.player.hp = state.player.maxhp;
+    state.player.fp = Math.max(state.player.fp, state.player.maxfp);
+    vitalsRecovered = state.player.hp > hpBefore || state.player.fp > fpBefore;
+  }
+
+  const derivedAfter = syncPlayerDerivedCaps(state, reg);
+  const quiet = options.quiet ?? tick.cappedSec < 60;
+
+  const events: GameEvent[] = [
+    {
+      type: 'IDLE_SETTLED',
+      elapsedSec: tick.rawSec,
+      cappedSec: tick.cappedSec,
+      deltaPot: tick.deltaPot,
+      deltaExp: tick.deltaExp,
+      deltaGold: tick.deltaGold,
+      nextCarry: tick.nextCarry,
+      vitalsRecovered,
+      quiet,
+    },
+  ];
+
+  const textBlocks: TextBlock[] = [];
+  if (!quiet && (tick.hasAnyGain || vitalsRecovered)) {
+    const metaParts: string[] = [];
+    const rateNotCappedBelowCurrent = tick.effectiveRates[0] >= tick.rates.potPerHour;
+    if (
+      rateNotCappedBelowCurrent &&
+      tick.rates.hasActiveSectForce &&
+      tick.rates.activeForceName &&
+      tick.rates.bonusPct > 0
+    ) {
+      metaParts.push(`${tick.rates.activeForceName} +${tick.rates.bonusPct}%`);
+    }
+    if (tick.reachedCap) {
+      metaParts.push(`已达 ${Math.floor(tick.capSec / 3600)} 小时封顶`);
+    }
+    metaParts.push('不增年岁');
+
+    const vitalTail = vitalsRecovered
+      ? state.player.maxhp < derivedAfter.fullHp
+        ? ' · 气血内息已调匀 · 尚余内伤'
+        : ' · 气血内息已调匀'
+      : '';
+
+    const summary = `周天运转（${formatIdleDurationZh(tick.cappedSec)}）：潜能 +${tick.deltaPot} · 经验 +${tick.deltaExp} · 银两 +${tick.deltaGold}两（${metaParts.join(' · ')}）${vitalTail}`;
+    pushRecentLog(state, summary);
+    textBlocks.push(createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: summary }]));
+  }
+
+  return { accepted: true, events, textBlocks };
 }

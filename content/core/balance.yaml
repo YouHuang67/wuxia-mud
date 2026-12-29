@@ -62,7 +62,7 @@ clock:
   shichen_sec: 300
   age_year_sec_classic: 43200
   age_year_sec_fast: 21600
-  offline_cap_sec: 28800
+  offline_cap_sec: 0
   offline_freezes_survival: true
   offline_advances_age: false
 

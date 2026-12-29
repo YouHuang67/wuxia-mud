@@ -471,21 +471,27 @@ async function main() {
     assert(!explore17.hasDuplicateScrollExitList, '17px scroll stage still duplicates NPC/Exit list');
     assert(explore17.graphicCount === 0, 'Found graphic element in 17px explore view');
 
-    // Tap top-right HP capsule -> opens [休整] 5-command drawer & verifies zero street inn-rest leak
+    // Tap top-right HP capsule -> opens minimalist 2-3 row [休整] drawer & verifies zero street inn-rest leak & zero legacy offline button
     await clickSelector(cdp, '[data-testid="header-resource-line"]');
     await waitForSelector(cdp, '[data-testid="quick-cultivate-drawer"]');
     const restDrawerStreet = await cdp.evalJson(`
       const drawer = document.querySelector('[data-testid="quick-cultivate-drawer"]');
+      const rateNote = document.querySelector('[data-testid="rest-idle-rate-note"]');
       return {
         scrollWidth: document.documentElement.scrollWidth,
-        hasInhale: Boolean(document.querySelector('[data-testid="quick-recover-hp-btn"]')),
-        hasHeal: Boolean(document.querySelector('[data-testid="quick-heal-injury-btn"]')),
+        hasAutoRecover: Boolean(document.querySelector('[data-testid="quick-auto-recover-btn"]')),
+        hasIdleRateNote: Boolean(rateNote && rateNote.textContent.includes('不限时长')),
+        hasLegacyOfflineLeak: Boolean(document.querySelector('[data-testid="quick-offline-btn"]')),
         hasStreetRestLeak: Boolean(document.querySelector('[data-testid="quick-rest-inn-btn"]')),
         drawerWidth: Math.round(drawer.getBoundingClientRect().width),
       };
     `);
     assert(restDrawerStreet.scrollWidth <= 360, 'Rest drawer overflowed 360px');
-    assert(restDrawerStreet.hasInhale && restDrawerStreet.hasHeal, 'Rest drawer missing inhale/heal commands');
+    assert(
+      restDrawerStreet.hasAutoRecover && restDrawerStreet.hasIdleRateNote,
+      'Rest drawer missing AUTO_RECOVER or unlimited Zhoutian idle rate note',
+    );
+    assert(!restDrawerStreet.hasLegacyOfflineLeak, 'Rest drawer leaked removed offline button');
     assert(!restDrawerStreet.hasStreetRestLeak, 'Rest drawer leaked inn rest command on open street');
     await clickSelector(cdp, '[data-testid="header-resource-line"]');
 
@@ -598,6 +604,24 @@ async function main() {
       settings21.wxm1ValidPrefix && settings21.wxm1Length <= 3000,
       `Invalid WXM1 export (len=${settings21.wxm1Length})`,
     );
+
+    // Verify 江湖指南 (help) sub-tab at 21px XL font: 0 overflow, 0 graphics, 4 bottom tabs unchanged
+    await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
+    await clickSelector(cdp, '[data-testid="more-open-help"]');
+    await waitForSelector(cdp, '[data-testid="overlay-sheet-help"]');
+    const help21 = await cdp.evalJson(`
+      const body = document.querySelector('[data-testid="help-guide-body"]');
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        cardCount: body ? body.querySelectorAll('.soft-card').length : 0,
+        hasUnlimitedCopy: Boolean(body && body.textContent.includes('不限时长')),
+        tabCount: document.querySelectorAll('[data-testid="bottom-tab-nav"] button').length,
+        graphicCount: document.querySelectorAll('svg, canvas, img').length,
+      };
+    `);
+    assert(help21.scrollWidth <= 360, `21px help guide scrollWidth ${help21.scrollWidth} > 360`);
+    assert(help21.cardCount === 5 && help21.hasUnlimitedCopy, `Help guide missing cards: ${JSON.stringify(help21)}`);
+    assert(help21.tabCount === 4 && help21.graphicCount === 0, 'Help guide violated 4-tab or zero-graphics rule');
 
     // Re-check 14-column AsciiGridBox at 21px XL font!
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');

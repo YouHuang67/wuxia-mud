@@ -13,11 +13,15 @@ describe('Real Anping Demo Bundle End-to-End Integration', () => {
   it('runs a full M0 vertical slice against the compiled anping-demo.bundle.json', () => {
     const reg = loadAnpingDemoRegistry();
     expect(reg.nodes.length).toBeGreaterThanOrEqual(3);
-    expect(reg.sectsMeta.length).toBeGreaterThanOrEqual(8);
+    expect(reg.sectsMeta.length).toBe(7);
+    expect(reg.getSectMeta('sect_tianshi')).toBeUndefined();
+    expect(reg.getSectMeta('sect_wanshou')).toBeUndefined();
+    expect(reg.getSectMeta('sect_bagua')?.gender_lock).toBe('male');
+    expect(reg.getSectMeta('sect_huajian')?.gender_lock).toBe('female');
 
-    // 1) Data-driven sect affinity hints on real 9 sects
+    // 1) Data-driven sect affinity hints on real 7 pure-wuxia sects
     const hints = selectSectAffinityHints({ str: 24, agi: 18, int: 20, bon: 18 }, reg);
-    expect(hints.length).toBe(reg.sectsMeta.length);
+    expect(hints.length).toBe(7);
 
     // 2) Create new game at anping_west
     let s = createNewGame(
@@ -38,20 +42,25 @@ describe('Real Anping Demo Bundle End-to-End Integration', () => {
       expect(Array.from(line).length).toBeLessThanOrEqual(14);
     }
 
-    // 4) Inspect well on anping_west (repeatable -> restores water to max_water)
+    // 4) Inspect well on anping_west (v0.1.2 Plan A: pure folklore narrative + rumor, ZERO water/hp/fp mutation)
     s.player.water = 50;
+    const hpBeforeWell = s.player.hp;
+    const fpBeforeWell = s.player.fp;
     const wellRes = step(s, { type: 'INSPECT_SCENE_OBJECT', actionId: 'drink_anping_well' }, reg);
     expect(wellRes.accepted).toBe(true);
-    expect(wellRes.nextState.player.water).toBeGreaterThan(50);
+    expect(wellRes.nextState.player.water).toBe(50);
+    expect(wellRes.nextState.player.hp).toBe(hpBeforeWell);
+    expect(wellRes.nextState.player.fp).toBe(fpBeforeWell);
+    expect(wellRes.nextState.rumors.some((r) => r.id === 'rumor_anping_well')).toBe(true);
 
-    // 5) Move east to anping_inn, inspect banner (adds rumor) & open wooden chest (once: true)
+    // 5) Move east to anping_inn, inspect banner (adds second rumor) & open wooden chest (once: true)
     const moveInn = step(wellRes.nextState, { type: 'MOVE', targetNodeId: 'anping_inn' }, reg);
     expect(moveInn.accepted).toBe(true);
     expect(moveInn.nextState.previousNodeId).toBe('anping_west');
 
     const banner = step(moveInn.nextState, { type: 'INSPECT_SCENE_OBJECT', actionId: 'inspect_inn_banner' }, reg);
     expect(banner.accepted).toBe(true);
-    expect(banner.nextState.rumors.length).toBe(1);
+    expect(banner.nextState.rumors.length).toBe(2);
 
     const chest1 = step(banner.nextState, { type: 'INSPECT_SCENE_OBJECT', actionId: 'open_inn_wooden_chest' }, reg);
     expect(chest1.accepted).toBe(true);
@@ -75,8 +84,17 @@ describe('Real Anping Demo Bundle End-to-End Integration', () => {
     expect(learnRes.accepted).toBe(true);
     s = learnRes.nextState;
 
-    // 7) Walk north to anping_north_road & inspect milestone
+    // 7) Walk north to anping_north_road, verify unarmed novice sword-claim hint in dlg_evil_ruffian, & inspect milestone
     s = step(s, { type: 'MOVE', targetNodeId: 'anping_north_road' }, reg).nextState;
+    const talkRuffianUnarmed = step(s, { type: 'TALK_NPC', npcId: 'npc_evil_ruffian' }, reg);
+    expect(talkRuffianUnarmed.accepted).toBe(true);
+    let ruffianState = talkRuffianUnarmed.nextState;
+    ruffianState = step(ruffianState, { type: 'ADVANCE_DIALOGUE' }, reg).nextState;
+    ruffianState = step(ruffianState, { type: 'ADVANCE_DIALOGUE' }, reg).nextState;
+    const ruffianVm = selectDialogueTextFrame(ruffianState, reg);
+    expect(ruffianVm?.visibleLines.some((line) => line.includes('青钢长剑'))).toBe(true);
+    s = step(ruffianState, { type: 'END_DIALOGUE' }, reg).nextState;
+
     const stone = step(s, { type: 'INSPECT_SCENE_OBJECT', actionId: 'inspect_north_milestone' }, reg);
     expect(stone.accepted).toBe(true);
     s = stone.nextState;

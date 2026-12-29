@@ -114,11 +114,20 @@ export function parseTextCommand(
     return { ok: true, command: { type: 'SHOW_MAP', scope } };
   }
 
+  if (verb === 'tiaoxi' || verb === '调息') {
+    return { ok: true, command: { type: 'AUTO_RECOVER' } };
+  }
   if (verb === 'dazuo' || verb === '打坐') {
     return { ok: true, command: { type: 'MEDITATE_FP' } };
   }
-  if (verb === 'mingsi' || verb === '冥思') {
-    return { ok: true, command: { type: 'MEDITATE_MP' } };
+  if (verb === 'ningqi' || verb === '凝气') {
+    return { ok: true, command: { type: 'MEDITATE_FP', mode: 'condense' } };
+  }
+  if (verb === 'yanxi' || verb === '研习') {
+    if (!arg) return { ok: false, error: '请指明要研习的武学名称，例如：研习 清风剑法。' };
+    const matched = reg.skills.find((sk) => sk.id === arg || sk.name === arg);
+    if (!matched) return { ok: false, error: `未找到武学「${arg}」。` };
+    return { ok: true, command: { type: 'STUDY_POT_SKILL', skillId: matched.id } };
   }
   if (verb === 'liaoshang' || verb === '疗伤') {
     return { ok: true, command: { type: 'HEAL_INJURY' } };
@@ -132,7 +141,7 @@ export function parseTextCommand(
   if (verb === 'attack' || verb === 'a' || verb === '攻' || verb === '普攻') {
     return { ok: true, command: { type: 'COMBAT_ATTACK' } };
   }
-  if (verb === 'flee' || verb === 'run' || verb === '逃' || verb === '逃跑') {
+  if (verb === 'flee' || verb === 'run' || verb === '逃' || verb === '逃跑' || verb === '收手') {
     return { ok: true, command: { type: 'COMBAT_FLEE' } };
   }
   if (verb === 'spare' || verb === '饶命' || verb === '不劈') {
@@ -173,5 +182,8 @@ export function parseTextCommand(
     return { ok: true, command: { type: 'DROP_ITEM', itemId: matched.itemId, count: 1 } };
   }
 
-  return { ok: false, error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、舆图、吸气、打坐、疗伤、交谈、切磋。` };
+  return {
+    ok: false,
+    error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、舆图、调息、吸气、打坐、凝气、疗伤、研习、交谈、切磋。`,
+  };
 }

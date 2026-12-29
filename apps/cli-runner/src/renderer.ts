@@ -148,8 +148,12 @@ export function renderCombatDeckMenu(
     ),
   ];
   lines.push(row2.join('  '));
+  const itemTip =
+    deck.mode === 'spar'
+      ? '切磋无损试招（禁耗伤药，收手必成）'
+      : `服药(${deck.itemActionCostTag})输入 use <物品>`;
   lines.push(
-    `提示：服药(${deck.itemActionCostTag})输入 use <物品> | 加力当前 ${deck.fpPlusCycle.currentLabel}（输入 fpplus <数值> 调整）`,
+    `提示：${itemTip} | 加力当前 ${deck.fpPlusCycle.currentLabel}（输入 fpplus <数值> 调整）`,
   );
 
   return lines.join('\n');
@@ -207,8 +211,7 @@ export function renderCharacterSheet(vm: CharacterTextSheetVM): string {
     `【人物志】${vm.name}（${vm.genderLabel} · ${vm.age} 岁 · ${vm.sectName}）`,
     `武学境界：${vm.realmName}${vm.nextRealmName ? `（下境：${vm.nextRealmName}）` : ''} | 出手：${vm.hitWeightLabel} | 容貌：${vm.faceLabel}`,
     `侠义道德：${vm.morals}（${vm.moralsLabel}） | 经验：${vm.exp} | 潜能：${vm.potential} | 银两：${vm.gold}`,
-    `气血：${vm.hp}/${vm.maxhp}/${vm.fullHp}（健康 ${vm.injuryPct}%） | 内力：${vm.fp}/${vm.maxfp}/${vm.fullFp}${vm.fullMp > 0 || vm.maxmp > 0 ? ` | 法力：${vm.mp}/${vm.maxmp}/${vm.fullMp}` : ''}`,
-    `食水：饱食 ${vm.food}/${vm.maxFood} | 饮水 ${vm.water}/${vm.maxWater}`,
+    `气血：${vm.hp}/${vm.maxhp}/${vm.fullHp}（健康 ${vm.injuryPct}%） | 内力：${vm.fp}/${vm.maxfp}/${vm.fullFp}`,
     `先天四维：臂${vm.innate.str} 敏${vm.innate.agi} 悟${vm.innate.int} 根${vm.innate.bon}（容${vm.innate.fac} 福${vm.innate.luc}）`,
     `后天属性：臂${vm.derived.str} 敏${vm.derived.agi} 悟${vm.derived.int} 根${vm.derived.bon} | 攻${vm.derived.atk} 防${vm.derived.pdef}`,
   ];
@@ -223,7 +226,11 @@ export function renderSkillsList(items: SkillTextItem[]): string {
   for (const sk of items) {
     const eqTag = sk.equippedSlot ? `[已配:${sk.equippedSlot}]` : '';
     const warn = sk.mismatchWarning ? ` 〔警示:${sk.mismatchWarning}〕` : '';
-    const prac = sk.canPractice ? '可自练' : (sk.practiceBlockedReason ?? '不可自练');
+    const prac = sk.canPractice
+      ? '可演武'
+      : sk.canStudyPot
+        ? `可潜能研习（${sk.practiceBlockedReason ?? '未齐演武条件'}）`
+        : (sk.practiceBlockedReason ?? '须向师长请教');
     lines.push(
       `  - ${sk.name}（${sk.skillId}） ${sk.level}级（有效${sk.effectiveLevel} · ${sk.singleRealmName}）进度 ${sk.progress}/${sk.nextThreshold} ${eqTag} | ${prac}${warn}`,
     );
@@ -284,12 +291,14 @@ export function renderHelpText(): string {
     '  look / l / 环顾       : 查看当前完整景物；看 <目标> : 探查行内意象或打量人物',
     '  map / 舆图 [九州]     : 展开 14 列纯全角区域舆图或九州总览',
     '  talk / 交谈 <人名>    : 开启人物对话；spar / 切磋 <人名>；duel / 决斗 <人名>',
-    '  learn / 请教 <师长> <武学> [次数] : 请教武学（支持可中断批量步进）',
-    '  practice / 练功 <武学> [次数]     : 自行演练武学；meditate / 打坐 [次数] : 吐纳蓄内力',
-    '  xiqi / 吸气           : 消耗内力平复外伤气血（战内/脱战均可用）',
-    '  liaoshang / 疗伤      : 脱战运功疗伤；rest / 歇息 : 客栈/卧榻休整',
-    '  equip / 装备 <物品>   : 穿戴或卸下装备；equipskill / 配招 <槽位> <武学|空>',
-    '  use / 使用 <物品>     : 服药或饮食；drop / 舍弃 <物品>；claim / 取回 : 领取暂存箱',
+    '  learn / 请教 <师长> <武学> [次数] : 请教武学（支持单拷贝紧循环批量步进）',
+    '  practice / 练功 <武学> [次数]     : 零潜能演武练功；研习 <武学> [次数] : 潜能应急研习',
+    '  meditate / 打坐 [次数]            : 安全无伤零潜能冲关；凝气 [次数] : 潜能凝气（不增岁）',
+    '  tiaoxi / 调息                     : 一键调息（客栈宿歇/运功疗伤/吸气回内全自动）',
+    '  xiqi / 吸气                       : 消耗内力平复外伤气血（战内/脱战均可用）',
+    '  liaoshang / 疗伤                  : 脱战运功疗伤；rest / 歇息 : 客栈/卧榻休整',
+    '  equip / 装备 <物品>               : 穿戴或卸下装备；equipskill / 配招 <槽位> <武学|空>',
+    '  use / 使用 <物品>                 : 服药或补给；drop / 舍弃 <物品>；claim / 取回 : 领取暂存箱',
     '  status / 人物 | skills / 武学 | bag / 行囊 | journal / 江湖录',
     '  save [槽位] | load [槽位] | export / 密令 | import <WXM1> | quit / 退出',
   ].join('\n');

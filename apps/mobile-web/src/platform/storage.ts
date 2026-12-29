@@ -86,6 +86,7 @@ export interface SlotSummary {
 
 export interface PlatformAdapter {
   readonly sync: SyncAdapter;
+  readonly metaStorageKey?: string;
   initEnv(): Promise<void>;
   saveSlot(
     slotId: SaveSlotId,
@@ -167,6 +168,7 @@ export class FutureVersionProtectedError extends Error {
 
 export class WebPlatformAdapter implements PlatformAdapter {
   readonly sync: SyncAdapter = noopSyncAdapter;
+  readonly metaStorageKey: string;
   private readonly dbName: string;
   private dbPromise: Promise<IDBDatabase> | null = null;
   private readonly inflight = new Set<Promise<unknown>>();
@@ -174,6 +176,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
 
   constructor(dbName = DB_NAME) {
     this.dbName = dbName;
+    this.metaStorageKey = dbName === DB_NAME ? 'wuxia_auto_meta_v1' : `wuxia_auto_meta_v1:${dbName}`;
   }
 
   private trackOp<T>(promise: Promise<T>): Promise<T> {

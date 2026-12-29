@@ -571,6 +571,7 @@ export interface SkillDef {
   parry_requires_matching_attack: boolean;
   passive_stat_bonus?: SkillPassiveStatBonusDef | null;
   tuition_profile?: 'literacy' | null;
+  idle_rate_bonus?: number;
   combat_modifiers: SkillCombatModifiersDef;
   practice_constraints: SkillPracticeConstraintsDef;
   attack_prose?: string[];

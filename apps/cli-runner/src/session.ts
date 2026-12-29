@@ -1,7 +1,6 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
 import { loadAnpingDemoRegistry } from '@wuxia/content-schema/bundle';
 import {
-  createBatchStepper,
   createNewGame,
   decodeSaveCode,
   encodeSaveCode,
@@ -17,11 +16,13 @@ import {
   selectSceneTextView,
   selectSkillsTextList,
   step,
+  stepBatch,
   type ConfirmSpec,
   type GameCommand,
   type GameState,
   type GenderCode,
   type InnateStats,
+  type MeditateFpMode,
   type SkillSlotKey,
 } from '@wuxia/engine';
 import {
@@ -310,10 +311,24 @@ export class CliGameSession {
       return this.handleBatchPractice(restArgs);
     }
 
+    if (verb === 'study' || verb === 'yanxi' || verb === '研习') {
+      return this.handleBatchStudyPot(restArgs);
+    }
+
     if ((verb === 'meditate' || verb === 'dazuo' || verb === '打坐') && restArgs.length > 0) {
-      const count = Math.max(1, Math.min(200, Math.floor(Number(restArgs[0]) || 1)));
+      const count = Math.max(1, Math.min(50_000, Math.floor(Number(restArgs[0]) || 1)));
       return this.runBatchCultivation({
         kind: 'meditate_fp',
+        granularity: count === 1 ? 'single' : 'until_stop',
+        maxSteps: count,
+      });
+    }
+
+    if ((verb === 'ningqi' || verb === '凝气') && restArgs.length > 0) {
+      const count = Math.max(1, Math.min(20_000, Math.floor(Number(restArgs[0]) || 1)));
+      return this.runBatchCultivation({
+        kind: 'meditate_fp',
+        meditateMode: 'condense',
         granularity: count === 1 ? 'single' : 'until_stop',
         maxSteps: count,
       });
@@ -502,7 +517,7 @@ export class CliGameSession {
     if (!skillId) {
       return { output: `未找到武学「${args[1] ?? ''}」。`, shouldExit: false, state: this.state };
     }
-    const maxSteps = Math.max(1, Math.min(200, Math.floor(Number(args[2]) || 1)));
+    const maxSteps = Math.max(1, Math.min(20_000, Math.floor(Number(args[2]) || 1)));
     return this.runBatchCultivation({
       kind: 'learn',
       granularity: maxSteps === 1 ? 'single' : 'until_stop',
@@ -524,7 +539,7 @@ export class CliGameSession {
     if (!skillId) {
       return { output: `未找到武学「${args[0] ?? ''}」。`, shouldExit: false, state: this.state };
     }
-    const maxSteps = Math.max(1, Math.min(200, Math.floor(Number(args[1]) || 1)));
+    const maxSteps = Math.max(1, Math.min(20_000, Math.floor(Number(args[1]) || 1)));
     return this.runBatchCultivation({
       kind: 'practice',
       granularity: maxSteps === 1 ? 'single' : 'until_stop',
@@ -533,37 +548,51 @@ export class CliGameSession {
     });
   }
 
+  private handleBatchStudyPot(args: string[]): CliTurnOutput {
+    if (args.length < 1) {
+      return {
+        output: '用法：研习 <武学名或ID> [次数]',
+        shouldExit: false,
+        state: this.state,
+      };
+    }
+    const skillId = this.resolveSkillId(args[0] ?? '');
+    if (!skillId) {
+      return { output: `未找到武学「${args[0] ?? ''}」。`, shouldExit: false, state: this.state };
+    }
+    const maxSteps = Math.max(1, Math.min(20_000, Math.floor(Number(args[1]) || 1)));
+    return this.runBatchCultivation({
+      kind: 'study_pot',
+      granularity: maxSteps === 1 ? 'single' : 'until_stop',
+      maxSteps,
+      skillId,
+    });
+  }
+
   private runBatchCultivation(plan: {
-    kind: 'learn' | 'practice' | 'meditate_fp' | 'meditate_mp';
+    kind: 'learn' | 'practice' | 'study_pot' | 'meditate_fp';
     granularity: 'single' | 'one_step' | 'until_stop';
     maxSteps: number;
     npcId?: string;
     skillId?: string;
+    meditateMode?: MeditateFpMode;
   }): CliTurnOutput {
-    const stepper = createBatchStepper(
+    const batchRes = stepBatch(
       this.state,
       plan,
       {
         stopOnEncounter: true,
         stopOnBreakthrough: false,
-        minHungerRatio: this.reg.balance.cultivation.min_hunger_interrupt_ratio,
-        minThirstRatio: this.reg.balance.cultivation.min_thirst_interrupt_ratio,
       },
       this.reg,
     );
 
-    let tick = stepper.nextStep();
-    let guard = 0;
-    while (!tick.done && guard < plan.maxSteps + 2) {
-      tick = stepper.nextStep();
-      guard += 1;
-    }
-
-    this.state = tick.nextState;
+    this.state = batchRes.nextState;
+    const lastBlock = batchRes.textBlocks[batchRes.textBlocks.length - 1];
     const lines = [
       formatCliStatusLine(this.state, this.reg),
-      renderTextBlock(tick.textBlock),
-      `（批量修炼共执行 ${tick.executedSteps} 步，停止原因：${tick.stoppedBy ?? 'completed'}）`,
+      ...(lastBlock ? [renderTextBlock(lastBlock)] : []),
+      `（批量修炼共执行 ${batchRes.executedSteps} 步，停止原因：${batchRes.stoppedBy}）`,
     ];
     return { output: lines.join('\n'), shouldExit: false, state: this.state };
   }

@@ -60,6 +60,9 @@ export function cloneState(state: GameState): GameState {
       ? {
           ...state.activeCombat,
           playerCooldowns: { ...state.activeCombat.playerCooldowns },
+          ...(state.activeCombat.preSpar
+            ? { preSpar: { ...state.activeCombat.preSpar } }
+            : {}),
         }
       : null,
     offlineSession: state.offlineSession ? { ...state.offlineSession } : null,

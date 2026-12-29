@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_content_master_plan",
+  "rev": 7,
+  "title": "content_master_plan",
+  "goal": "产出 M1+ 全维度内容扩充双总纲（上篇：生态参考、剧情事件、人物群像、地图空间与内容生产管线；下篇：武学流派、物品与经济体系、数值曲线与 Schema 最小扩展），并完成双模型独立 CR 闭环签收（纯规划文档，不改业务代码）",
+  "status": "sealed",
+  "priority": "p1",
+  "tags": [
+    "m1",
+    "content-plan",
+    "docs"
+  ],
+  "created_at": "2026-12-29T08:16:09+08:00",
+  "updated_at": "2026-12-29T08:49:10+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/plans/m1-content-expansion-master-plan.md",
+    "docs/plans/m1-skills-and-items-design.md",
+    "docs/reviews/m1-content-plan",
+    "docs/plans/m1-extensibility-and-maintenance-architecture.md"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_content_master_plan",
+  "progress": {
+    "step": "三位一体 M1+ 总规划（上篇生态剧情人物地图 + 下篇武学物品经济 + 架构篇分包存档运维）已全量完稿并通过双高阶模型两轮独立 CR 双签 PASS（13/13 Round 1 议题核销，P0=0, P1=0, P2=0）",
+    "next_action": "执行 20261229_content_master_plan 不可变封存（0444）",
+    "evidence": [
+      "cr-domain Round 2 终审 SIGN-OFF=PASS（#270，P0=0, P1=0, P2=0；6/6 议题 M1-D1-01~06 全部 CLOSED；洁净室 0 残留、44 节点全 exits<=4、49 门武学精准对账）",
+      "cr-engineering Round 2 终审 SIGN-OFF=PASS（#271，P0=0, P1=0, P2=0；7/7 议题 M1-PLAN-E-01~07 全部 CLOSED；tuitionPaidLevel 水位、WXM1 静态传闻剥离回填、PlayerState.customWeapon、双模异步加载与 L1-L3 四级质检全面对齐）",
+      "三篇总纲与两份 CR 报告均 0 BOM / 0 CRLF / 0 Emoji，0 业务源码修改，未执行 git commit/push"
+    ],
+    "artifacts": [
+      "docs/plans/m1-content-expansion-master-plan.md",
+      "docs/plans/m1-skills-and-items-design.md",
+      "docs/plans/m1-extensibility-and-maintenance-architecture.md",
+      "docs/reviews/m1-content-plan/cr-domain-plan.md",
+      "docs/reviews/m1-content-plan/cr-engineering-plan.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": null,
+  "sealed": {
+    "sealed_at": "2026-12-29T08:49:10+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 M1+ 三位一体内容扩充与长期演进总规划（上篇 m1-content-expansion-master-plan.md、下篇 m1-skills-and-items-design.md、架构篇 m1-extensibility-and-maintenance-architecture.md），经 cr-domain(#270 Round 2) 与 cr-engineering(#271 Round 2) 双高阶模型两轮独立并发 CR 全部 SIGN-OFF: PASS（P0=0, P1=0, P2=0，13/13 Round 1 议题全部核销 CLOSED），洁净室纯传统武侠 0 违规、跨三篇 44 节点/49 武学/AST(14<=15, 21<=22)/WXM1<=3000 契约 100% 统一，0 BOM/0 CRLF/0 Emoji，纯规划零业务代码改动。",
+    "evidence": [
+      "cr-domain Round 2 终审 SIGN-OFF=PASS（#270，P0=0, P1=0, P2=0；6/6 议题 M1-D1-01~06 全部 CLOSED；洁净室 0 残留、44 节点全 exits<=4、49 门武学精准对账）",
+      "cr-engineering Round 2 终审 SIGN-OFF=PASS（#271，P0=0, P1=0, P2=0；7/7 议题 M1-PLAN-E-01~07 全部 CLOSED；tuitionPaidLevel 水位、WXM1 静态传闻剥离回填、PlayerState.customWeapon、双模异步加载与 L1-L3 四级质检全面对齐）",
+      "三篇总纲与两份 CR 报告均 0 BOM / 0 CRLF / 0 Emoji，0 业务源码修改，未执行 git commit/push"
+    ],
+    "artifacts": [
+      "docs/plans/m1-content-expansion-master-plan.md",
+      "docs/plans/m1-skills-and-items-design.md",
+      "docs/plans/m1-extensibility-and-maintenance-architecture.md",
+      "docs/reviews/m1-content-plan/cr-domain-plan.md",
+      "docs/reviews/m1-content-plan/cr-engineering-plan.md"
+    ],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T08:16:09+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T08:16:41+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "pm-planner",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T08:16:41+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "Added docs/plans/m1-extensibility-and-maintenance-architecture.md per #250"
+    },
+    {
+      "ts": "2026-12-29T08:16:41+08:00",
+      "rev": 4,
+      "op": "release",
+      "actor": "pm-planner",
+      "note": "released -> open"
+    },
+    {
+      "ts": "2026-12-29T08:49:10+08:00",
+      "rev": 5,
+      "op": "claim",
+      "actor": "pm-planner",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T08:49:10+08:00",
+      "rev": 6,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T08:49:10+08:00",
+      "rev": 7,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 M1+ 三位一体内容扩充与长期演进总规划（上篇 m1-content-expansion-master-plan.md、下篇 m1-skills-and-items-design.md、架构篇 m1-extensibility-and-maintenance-architecture.md），经 cr-domain(#270 Round 2) 与 cr-engineering(#271 Round 2) 双高阶模型两轮独立并发 CR 全部 SIGN-OFF: PASS（P0=0, P1=0, P2=0，13/13 Round 1 议题全部核销 CLOSED），洁净室纯传统武侠 0 违规、跨三篇 44 节点/49 武学/AST(14<=15, 21<=22)/WXM1<=3000 契约 100% 统一，0 BOM/0 CRLF/0 Emoji，纯规划零业务代码改动。"
+    }
+  ],
+  "extensions": {}
+}

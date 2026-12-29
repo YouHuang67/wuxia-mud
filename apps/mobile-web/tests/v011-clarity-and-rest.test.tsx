@@ -61,7 +61,7 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     await adapter.close();
   });
 
-  it('enforces [休整] 5 orthogonal commands, strict equippedSkills.force gate, rest_spot visibility, one_step instant batch, and seamless offline auto-resolve', async () => {
+  it('enforces v0.1.2 minimalist 2-3 row [休整] drawer (AUTO_RECOVER, 0-pot MEDITATE_FP, inn rest), strict equippedSkills.force gate, and continuous Zhoutian visibilitychange settlement', async () => {
     const reg = loadAnpingDemoRegistry();
     const adapter = new WebPlatformAdapter(`test_v011_rest_${Date.now()}`);
     const store = createGameStore(adapter, reg);
@@ -73,10 +73,10 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
       seed: 20261229,
     });
 
-    // Default batchGranularity MUST be 'one_step' (0 260ms flashing timers!)
-    expect(store.getState().batchGranularity).toBe('one_step');
+    // Default batchGranularity is 'until_stop' (一键学满)
+    expect(store.getState().batchGranularity).toBe('until_stop');
 
-    // Case A: On 安平镇西街 (no rest_spot), only learned basic_force (unequipped sect force), severe internal injury (<33%)
+    // Case A: On 安平镇西街 (no rest_spot), unequipped sect force, severe internal injury (<33%) + missing outer HP
     const st1 = cloneState(store.getState().committedState!);
     st1.player.skills['basic_force'] = { level: 20, progress: 0 };
     st1.player.skills['skill_guiyuan_force'] = { level: 12, progress: 0 };
@@ -90,33 +90,35 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
 
     render(<App store={store} />);
 
-    // Bottom button is named 休整·伤 (never misleading 疗伤 or 调息)
+    // Bottom button is named 休整·伤
     const restBtn = screen.getByTestId('quick-cultivate-btn');
     expect(restBtn).toHaveTextContent('休整·伤');
     fireEvent.click(restBtn);
 
     const drawer = screen.getByTestId('quick-cultivate-drawer');
     expect(drawer).toBeInTheDocument();
-    // 1) 吸气 enabled with exact partial cost & recovery preview (missing=15, fullCost=31, fp=30 -> +14)
-    const inhaleBtn = screen.getByTestId('quick-recover-hp-btn');
-    expect(inhaleBtn).not.toBeDisabled();
-    expect(inhaleBtn.textContent).toContain('吸气 · 内力补血');
-    expect(inhaleBtn.textContent).toContain('余内不足：耗30内 → 气血+14');
 
-    // 2) 疗伤 disabled with <33% critical reason (because fpKfLv=10 >=10 and maxfp=40 >=30, so hits <33% guard!)
-    const healBtn = screen.getByTestId('quick-heal-injury-btn');
-    expect(healBtn).toBeDisabled();
-    expect(healBtn.textContent).toContain('内伤过重（上限不足三成）');
+    // 1) 一键调息 enabled even without equipped sect force when fp > 0 and hp < maxhp
+    const autoRecoverBtn = screen.getByTestId('quick-auto-recover-btn');
+    expect(autoRecoverBtn).not.toBeDisabled();
+    expect(autoRecoverBtn.textContent).toContain('一键调息');
 
-    // 3) 打坐 & 闭关 MUST NOT appear while sect force is unequipped (AUD-08)
+    // 2) 打坐冲关 MUST NOT appear while sect force is unequipped (AUD-08); legacy 闭关 MUST NOT exist
     expect(screen.queryByTestId('quick-meditate-fp-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('quick-offline-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('offline-seclusion-bar')).not.toBeInTheDocument();
 
-    // 4) 歇息 MUST NOT appear on 安平镇西街 (no rest_spot, AUD-07)
+    // 3) 歇息 MUST NOT appear on 安平镇西街 (no rest_spot, AUD-07)
     expect(screen.queryByTestId('quick-rest-inn-btn')).not.toBeInTheDocument();
 
-    // Click 吸气 -> recovers partial +14 HP (15 -> 29) immediately!
-    fireEvent.click(inhaleBtn);
+    // 4) Real-time Zhoutian rate note shows unlimited duration + frozen age
+    const rateNote = screen.getByTestId('rest-idle-rate-note');
+    expect(rateNote.textContent).toContain('周天运转');
+    expect(rateNote.textContent).toContain('不限时长');
+    expect(rateNote.textContent).toContain('不增年岁');
+
+    // Click 一键调息 -> inhales outer HP immediately (15 -> 29)!
+    fireEvent.click(autoRecoverBtn);
     expect(store.getState().committedState!.player.hp).toBe(29);
 
     // Case B: Equip 归元吐纳功 & move to 悦来客栈 (rest_spot: 'inn')
@@ -134,54 +136,38 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
       store.getState().toggleQuickDrawer({ kind: 'cultivate' });
     });
 
-    // Now all 5 orthogonal commands are visible!
-    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('打坐 · 修炼内力');
-    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('蓄力冲关');
+    // Injured -> 打坐 automatically recommends 潜能凝气; 客栈宿歇 visible & enabled
+    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('潜能凝气');
     expect(screen.getByTestId('quick-rest-inn-btn')).not.toBeDisabled();
-    expect(screen.getByTestId('quick-rest-inn-btn').textContent).toContain('歇息 · 安全宿歇');
-    expect(screen.getByTestId('quick-offline-btn').textContent).toContain('闭关 · 离线修行');
+    expect(screen.getByTestId('quick-rest-inn-btn').textContent).toContain('客栈宿歇');
+    expect(screen.getByTestId('rest-idle-rate-note').textContent).toContain('归元吐纳功');
 
-    // Click 歇息 -> restores fullHp & inner injury at inn!
+    // Click 客栈宿歇 -> restores fullHp & inner injury at inn!
     fireEvent.click(screen.getByTestId('quick-rest-inn-btn'));
     const afterRest = store.getState().committedState!;
     expect(afterRest.player.maxhp).toBe(afterRest.player.fullHp);
     expect(afterRest.player.hp).toBe(afterRest.player.fullHp);
 
-    // Click 打坐 (one_step instant batch) -> breaks through +1 maxfp in 1 single click, 0 active timers!
-    const prevMaxFp = afterRest.player.maxfp;
+    // Now uninjured in safe zone -> 打坐冲关 (0 potential, 1-tap full breakthrough to fullFp!)
+    const prevPot = afterRest.player.potential;
     act(() => {
       store.getState().toggleQuickDrawer({ kind: 'cultivate' });
     });
+    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('打坐冲关');
     fireEvent.click(screen.getByTestId('quick-meditate-fp-btn'));
-    expect(store.getState().committedState!.player.maxfp).toBe(prevMaxFp + 1);
+    const afterMeditate = store.getState().committedState!;
+    expect(afterMeditate.player.maxfp).toBeGreaterThan(afterRest.player.maxfp);
+    expect(afterMeditate.player.potential).toBe(prevPot);
 
-    // Click 闭关 -> shows explicit offline-seclusion-bar; moving or visibilitychange auto-resolves offlineSession first!
-    act(() => {
-      store.getState().toggleQuickDrawer({ kind: 'cultivate' });
-    });
-    fireEvent.click(screen.getByTestId('quick-offline-btn'));
-    expect(store.getState().committedState!.offlineSession).not.toBeNull();
-    expect(screen.getByTestId('offline-seclusion-bar')).toBeInTheDocument();
-
-    // Perform non-read MOVE action directly -> automatically dispatches RESOLVE_OFFLINE first and succeeds!
-    fireEvent.click(screen.getByTestId('quick-back-btn'));
-    expect(store.getState().committedState!.offlineSession).toBeNull();
-    expect(store.getState().committedState!.currentNodeId).toBe('anping_west');
-
-    // Start offline again and verify visibilitychange -> 'visible' auto-resolves
-    act(() => {
-      store.getState().dispatchCommand({
-        type: 'START_OFFLINE',
-        kind: 'meditate_fp',
-        startedAtUnixMs: Date.now() - 125_000,
-      });
-    });
-    expect(store.getState().committedState!.offlineSession).not.toBeNull();
+    // Verify visibilitychange -> 'visible' seamlessly settles continuous Zhoutian elapsed wall time
+    const potBeforeReturn = afterMeditate.player.potential;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3_600_000);
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    expect(store.getState().committedState!.offlineSession).toBeNull();
+    nowSpy.mockRestore();
+    expect(store.getState().committedState!.player.potential).toBeGreaterThan(potBeforeReturn);
 
     store.getState().disposeTimers();
     await adapter.close();
@@ -267,7 +253,7 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     expect(store.getState().committedState?.activeCombat).toBeNull();
 
     // Post-combat spoils guard: stage retains [北郊林道 room header + spar settlement + 回放本战(N合)]!
-    expect(stage.textContent).toContain('切磋点到为止');
+    expect(stage.textContent).toMatch(/点到为止/);
     const inlineReplayBtn = screen.getByTestId('post-combat-inline-replay-btn');
     expect(inlineReplayBtn.textContent).toMatch(/回放本战（\d+合）/);
 
@@ -290,7 +276,7 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
       });
     });
     expect(screen.queryByTestId('post-combat-inline-replay-btn')).not.toBeInTheDocument();
-    expect(stage.textContent).not.toContain('切磋点到为止');
+    expect(stage.textContent).not.toMatch(/点到为止/);
 
     store.getState().disposeTimers();
     await adapter.close();
@@ -322,18 +308,19 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     const importRes = await store.getState().importFromWxm1(wxmWithOffline);
     expect(importRes.ok).toBe(true);
 
-    // Immediately after load: blocks[0] MUST be room_header, followed by offline settlement
+    // Immediately after load: blocks[0] MUST be room_header, followed by migrated Zhoutian settlement (and offlineSession cleared!)
     const afterLoad = store.getState().blocks;
+    expect(store.getState().committedState!.offlineSession).toBeNull();
     expect(afterLoad[0]?.kind).toBe('room_header');
     expect(afterLoad.filter((b) => b.kind === 'room_header')).toHaveLength(1);
-    expect(afterLoad.slice(1).some((b) => b.spans.some((sp) => sp.text.includes('闭关打坐共结算 3 分钟')))).toBe(true);
+    expect(afterLoad.slice(1).some((b) => b.spans.some((sp) => sp.text.includes('周天运转（3分）')))).toBe(true);
 
-    // Subsequent in-place action (RECOVER_HP) MUST preserve single room_header and NOT drop offline settlement!
+    // Subsequent in-place action (RECOVER_HP) MUST preserve single room_header and NOT drop settlement!
     store.getState().dispatchCommand({ type: 'RECOVER_HP' });
     const afterAction = store.getState().blocks;
     expect(afterAction[0]?.kind).toBe('room_header');
     expect(afterAction.filter((b) => b.kind === 'room_header')).toHaveLength(1);
-    expect(afterAction.slice(1).some((b) => b.spans.some((sp) => sp.text.includes('闭关打坐共结算 3 分钟')))).toBe(true);
+    expect(afterAction.slice(1).some((b) => b.spans.some((sp) => sp.text.includes('周天运转（3分）')))).toBe(true);
 
     store.getState().disposeTimers();
     await adapter.close();

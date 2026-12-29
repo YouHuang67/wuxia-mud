@@ -240,7 +240,7 @@ describe('Occam Razor minimalist shell, progressive disclosure, and zero-graphic
     const revisitLook = screen.getByText('环顾');
     expect(revisitLook.getAttribute('data-voronoi-target')).toBe('true');
 
-    // Tap 环顾 -> dispatches LOOK, re-exposes active 老水井 -> tap 老水井 to replenish water!
+    // Tap 环顾 -> dispatches LOOK, re-exposes active 老水井 -> tap 老水井 to record well rumor (v0.1.2 pure flavor + add_rumor)!
     act(() => {
       fireEvent.click(revisitLook);
     });
@@ -251,7 +251,9 @@ describe('Occam Razor minimalist shell, progressive disclosure, and zero-graphic
     act(() => {
       fireEvent.click(activeWells[0]!);
     });
-    expect(store.getState().committedState!.player.water).toBeGreaterThan(40);
+    expect(store.getState().committedState!.rumors.some((r) => r.id === 'rumor_anping_well')).toBe(
+      true,
+    );
     unmount();
 
     // Empty brief_desc node fallback: MUST NOT render 0-char blank room_header

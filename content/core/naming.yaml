@@ -83,32 +83,6 @@ sects:
       - { stat: bon, op: ">=", value: 20 }
     affinity_hint: 身手矫健、耐受寒苦，契合寒玉山寨·凌雪剑派塞外凛冽剑路。
 
-  - id: sect_wanshou
-    name: 万兽山庄
-    full_title: 长白林海·万兽山庄
-    headquarters: 长白林海
-    style_summary: 塞外山林奇门，观百兽搏击而成拳刀奇功，唯收心性质朴未凿之徒。
-    gender_lock: null
-    allow_marriage: true
-    hard_innate_gate: true
-    affinity_rules:
-      - { stat: int, op: "<=", value: 18 }
-    affinity_hint: 心性质朴、不尚机巧，恰合长白林海·万兽山庄返归山野百兽之法。
-    gate_warning_hint: 若先天悟性高于十八，恐难入长白林海·万兽山庄质朴法门。
-
-  - id: sect_tianshi
-    name: 天师道
-    full_title: 茅山·天师道
-    headquarters: 茅山
-    style_summary: 玄门符箓宗派，专修雷、火、冰三系道法咒术，门规清修禁婚，非绝顶颖悟不传。
-    gender_lock: null
-    allow_marriage: false
-    hard_innate_gate: true
-    affinity_rules:
-      - { stat: int, op: ">=", value: 28 }
-    affinity_hint: 灵台澄澈、天资绝顶，深契茅山·天师道玄门符箓三系咒法。
-    gate_warning_hint: 茅山·天师道非先天悟性二十八以上不传真诀。
-
   - id: sect_xiaoyao
     name: 逍遥散人
     full_title: 逍遥散人

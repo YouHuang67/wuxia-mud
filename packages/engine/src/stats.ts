@@ -405,17 +405,75 @@ export function syncPlayerDerivedCaps(state: GameState, reg: ContentRegistry): P
   p.hp = clampInt(p.hp, 0, p.maxhp);
   // AUD-11: Never clamp already-cultivated maxfp/maxmp down to derived.fullFp/fullMp
   // when unequipping or switching inner-force skills; fullFp/fullMp only cap further growth.
+  // W1-D1-01: Align charge ceiling with breakthrough floor (10) when derived.fullFp > 0
+  // so low-bon / Lv-1 meditation at maxfp < 5 never silently wipes accumulated qi.
+  const breakthroughMult = Math.max(2, reg.balance.cultivation.meditate_breakthrough_multiplier);
   p.maxfp = clampInt(p.maxfp, 0, energyCap);
-  p.fp = clampInt(p.fp, 0, Math.max(p.maxfp * 2, p.maxfp));
+  const fpBreakthroughFloor = derived.fullFp > 0 ? 10 : 0;
+  p.fp = clampInt(p.fp, 0, Math.max(fpBreakthroughFloor, p.maxfp * breakthroughMult, p.maxfp));
   const maxFpPlus = Math.min(p.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2));
   p.fpPlus = clampInt(p.fpPlus, 0, Math.max(0, maxFpPlus));
   p.maxmp = clampInt(p.maxmp, 0, energyCap);
-  p.mp = clampInt(p.mp, 0, Math.max(p.maxmp * 2, p.maxmp));
+  const mpBreakthroughFloor = derived.fullMp > 0 ? 10 : 0;
+  p.mp = clampInt(p.mp, 0, Math.max(mpBreakthroughFloor, p.maxmp * breakthroughMult, p.maxmp));
   const maxMpPlus = Math.min(p.maxmp, Math.floor(derived.slots.magic.effectiveLevel / 2));
   p.mpPlus = clampInt(p.mpPlus, 0, Math.max(0, maxMpPlus));
   p.food = clampInt(p.food, 0, derived.maxFood);
   p.water = clampInt(p.water, 0, derived.maxWater);
   return derived;
+}
+
+/**
+ * QoL-1: Automatically equips a newly learned non-basic special skill if its target slot is empty.
+ * - Protects unarmed builds: weapon skills only auto-equip when a matching weapon is currently held.
+ * - Hard lock: only links empty parry slot when THIS call filled an empty weapon/unarmed main slot.
+ */
+export function autoEquipNewSkillIfSlotEmpty(
+  state: GameState,
+  skillId: string,
+  reg: ContentRegistry,
+): SkillSlotKey[] {
+  const skillDef = reg.getSkill(skillId);
+  const learned = state.player.skills[skillId];
+  if (!skillDef || !learned || learned.level < 1 || skillDef.is_basic) {
+    return [];
+  }
+  const cat = skillDef.slot_category;
+  if (cat === 'knowledge' || cat === 'magic') {
+    return [];
+  }
+
+  const eq = state.player.equippedSkills;
+  const derived = derivePlayerStats(state.player, reg);
+  const equippedSlots: SkillSlotKey[] = [];
+
+  if (cat === 'weapon') {
+    if (eq.weapon === null && derived.hasWeapon && derived.weaponType === skillDef.weapon_type) {
+      eq.weapon = skillId;
+      equippedSlots.push('weapon');
+      if (eq.parry === null && isSkillAllowedInSlot(skillDef, 'parry')) {
+        eq.parry = skillId;
+        equippedSlots.push('parry');
+      }
+    }
+  } else if (cat === 'unarmed') {
+    if (eq.unarmed === null) {
+      eq.unarmed = skillId;
+      equippedSlots.push('unarmed');
+      if (!derived.hasWeapon && eq.parry === null && isSkillAllowedInSlot(skillDef, 'parry')) {
+        eq.parry = skillId;
+        equippedSlots.push('parry');
+      }
+    }
+  } else if (eq[cat] === null) {
+    eq[cat] = skillId;
+    equippedSlots.push(cat);
+  }
+
+  if (equippedSlots.length > 0) {
+    syncPlayerDerivedCaps(state, reg);
+  }
+  return equippedSlots;
 }
 
 export function deriveNpcCombatProfile(npc: NpcDef, reg: ContentRegistry): NpcCombatProfile {

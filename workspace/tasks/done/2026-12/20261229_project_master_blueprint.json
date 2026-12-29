@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_project_master_blueprint",
+  "rev": 4,
+  "title": "project_master_blueprint",
+  "goal": "跨全项目 8 份既有规划与 #328–#330 持续周天心法挂机定案完成冲突审计（PLAN-DRIFT-AUDIT.md），统合产出全项目唯一单一真理源总纲（MASTER-BLUEPRINT.md）并同步标注旧文档状态防错读，经双模型独立 CR 闭环签收（纯统合文档，不改业务源码）",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "master-blueprint",
+    "drift-audit",
+    "ssot",
+    "docs"
+  ],
+  "created_at": "2026-12-29T14:21:01+08:00",
+  "updated_at": "2026-12-29T14:57:21+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/plans/PLAN-DRIFT-AUDIT.md",
+    "docs/plans/MASTER-BLUEPRINT.md",
+    "docs/reviews/master-blueprint",
+    "docs/research/08-hero-lore-and-content-blueprint.md",
+    "docs/plans/m1-content-expansion-master-plan.md",
+    "docs/plans/m1-skills-and-items-design.md",
+    "docs/plans/m1-extensibility-and-maintenance-architecture.md",
+    "docs/plans/hero-altar-ops-optimization.md",
+    "docs/plans/v012-ops-engineering-plan.md",
+    "docs/plans/v012-resource-and-idle-convergence.md",
+    "docs/plans/v012-ux-simplicity-and-ops-audit.md"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_project_master_blueprint",
+  "progress": {
+    "step": "全项目唯一单一真理源总纲（MASTER-BLUEPRINT.md）、跨文档冲突台账（PLAN-DRIFT-AUDIT.md）及 8 份历史文档 L2 零偏移顶部状态标记已全部对齐完稿，并通过双高阶模型独立并发 CR 双签 PASS（P0=0, P1=0, P2=0）",
+    "next_action": "执行 20261229_project_master_blueprint 不可变封存（0444）并交 pm-checker 复核 20/20 终局收口审计",
+    "evidence": [
+      "cr-engineering 独立工程终审一次 SIGN-OFF=PASS（#340，P0=0, P1=0, P2=0；实码三态基线 153,584 B / 9 派 / ENGINE_VERSION='0.1.0'、Wave 1 Scope、ZHOUTIAN-CR-01..04、6 档周天算例、152,274~153,324 B 包体区间、88/88 锚点与 8 份 L2 零偏移全绿）",
+      "cr-domain Round 2 独立领域终审 SIGN-OFF=PASS（#344，P0=0, P1=0, P2=0；MB-D1-01..03 全部 CLOSED，性别硬锁联动 naming.yaml#L14-L15,#L26-L27 与 cr-round1-regressions.test.tsx#L566-L578、28*tier 基底 P_spar 四阶段基准值与 effects.ts#L508-L514 一手核实精确对齐）",
+      "全部 12 份文档均 0 BOM / 0 CRLF / 0 Emoji，check:cleanroom 91/91 零违规，0 业务源码改动，未执行 git commit/push"
+    ],
+    "artifacts": [
+      "docs/plans/MASTER-BLUEPRINT.md",
+      "docs/plans/PLAN-DRIFT-AUDIT.md",
+      "docs/reviews/master-blueprint/cr-domain-blueprint.md",
+      "docs/reviews/master-blueprint/cr-engineering-blueprint.md",
+      "docs/research/08-hero-lore-and-content-blueprint.md",
+      "docs/plans/m1-content-expansion-master-plan.md",
+      "docs/plans/m1-skills-and-items-design.md",
+      "docs/plans/m1-extensibility-and-maintenance-architecture.md",
+      "docs/plans/hero-altar-ops-optimization.md",
+      "docs/plans/v012-ops-engineering-plan.md",
+      "docs/plans/v012-resource-and-idle-convergence.md",
+      "docs/plans/v012-ux-simplicity-and-ops-audit.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": null,
+  "sealed": {
+    "sealed_at": "2026-12-29T14:57:21+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成全项目唯一单一真理源全景总纲（MASTER-BLUEPRINT.md）、跨 8 份历史文档冲突与实码漂移审计台账（PLAN-DRIFT-AUDIT.md，清零 DRIFT-01..12）及全部 8 份历史文档 L2 零行偏移顶部状态标记；正式固化三态实码基线、纯武侠 5 元正交资源与 #328–#330 全天候持续周天心法挂机（28/36/20 基底 × 心法 idle_rate_bonus × 悟性 <=2.15x、模 3600 三元 carry、ZHOUTIAN-CR-01..04 四把硬锁）、10:3:2 战斗与招架全周期零副作用、Gate-M5 重校、10 条施工防错读红线、v0.1.2→v0.4.0 四阶段路线图（v0.1.2 预测包体 152,274~153,324 B < 153,600 B）与全项目唯一 5 项轻量用户拍板卡。经 cr-engineering(#340) 与 cr-domain(#344 Round 2) 双高阶模型双签 PASS（P0=0, P1=0, P2=0），/ws 达到 20/20 Sealed (0444) 且 Active=0。",
+    "evidence": [
+      "cr-engineering 独立工程终审一次 SIGN-OFF=PASS（#340，P0=0, P1=0, P2=0；实码三态基线 153,584 B / 9 派 / ENGINE_VERSION='0.1.0'、Wave 1 Scope、ZHOUTIAN-CR-01..04、6 档周天算例、152,274~153,324 B 包体区间、88/88 锚点与 8 份 L2 零偏移全绿）",
+      "cr-domain Round 2 独立领域终审 SIGN-OFF=PASS（#344，P0=0, P1=0, P2=0；MB-D1-01..03 全部 CLOSED，性别硬锁联动 naming.yaml#L14-L15,#L26-L27 与 cr-round1-regressions.test.tsx#L566-L578、28*tier 基底 P_spar 四阶段基准值与 effects.ts#L508-L514 一手核实精确对齐）",
+      "全部 12 份文档均 0 BOM / 0 CRLF / 0 Emoji，check:cleanroom 91/91 零违规，0 业务源码改动，未执行 git commit/push"
+    ],
+    "artifacts": [
+      "docs/plans/MASTER-BLUEPRINT.md",
+      "docs/plans/PLAN-DRIFT-AUDIT.md",
+      "docs/reviews/master-blueprint/cr-domain-blueprint.md",
+      "docs/reviews/master-blueprint/cr-engineering-blueprint.md",
+      "docs/research/08-hero-lore-and-content-blueprint.md",
+      "docs/plans/m1-content-expansion-master-plan.md",
+      "docs/plans/m1-skills-and-items-design.md",
+      "docs/plans/m1-extensibility-and-maintenance-architecture.md",
+      "docs/plans/hero-altar-ops-optimization.md",
+      "docs/plans/v012-ops-engineering-plan.md",
+      "docs/plans/v012-resource-and-idle-convergence.md",
+      "docs/plans/v012-ux-simplicity-and-ops-audit.md"
+    ],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T14:21:01+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T14:57:21+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "pm-planner",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T14:57:21+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T14:57:21+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成全项目唯一单一真理源全景总纲（MASTER-BLUEPRINT.md）、跨 8 份历史文档冲突与实码漂移审计台账（PLAN-DRIFT-AUDIT.md，清零 DRIFT-01..12）及全部 8 份历史文档 L2 零行偏移顶部状态标记；正式固化三态实码基线、纯武侠 5 元正交资源与 #328–#330 全天候持续周天心法挂机（28/36/20 基底 × 心法 idle_rate_bonus × 悟性 <=2.15x、模 3600 三元 carry、ZHOUTIAN-CR-01..04 四把硬锁）、10:3:2 战斗与招架全周期零副作用、Gate-M5 重校、10 条施工防错读红线、v0.1.2→v0.4.0 四阶段路线图（v0.1.2 预测包体 152,274~153,324 B < 153,600 B）与全项目唯一 5 项轻量用户拍板卡。经 cr-engineering(#340) 与 cr-domain(#344 Round 2) 双高阶模型双签 PASS（P0=0, P1=0, P2=0），/ws 达到 20/20 Sealed (0444) 且 Active=0。"
+    }
+  ],
+  "extensions": {}
+}

@@ -574,7 +574,7 @@ export const BalanceConfigSchema = z
         shichen_sec: z.number().int().min(1),
         age_year_sec_classic: z.number().int().min(1),
         age_year_sec_fast: z.number().int().min(1),
-        offline_cap_sec: z.number().int().min(1),
+        offline_cap_sec: z.number().int().min(0),
         offline_freezes_survival: z.boolean(),
         offline_advances_age: z.boolean(),
       })
@@ -834,6 +834,7 @@ export const SkillDefSchema = z
       .nullable()
       .optional(),
     tuition_profile: z.enum(['literacy']).nullable().optional(),
+    idle_rate_bonus: z.number().min(0).max(0.5).optional(),
     combat_modifiers: z
       .object({
         kf_ap: z.number().int(),
@@ -860,6 +861,12 @@ export const SkillDefSchema = z
     (s) => (s.slot_category === 'weapon' ? s.weapon_type !== null : s.weapon_type === null),
     {
       message: 'weapon_type must be non-null iff slot_category === "weapon"',
+    },
+  )
+  .refine(
+    (s) => s.idle_rate_bonus === undefined || (s.slot_category === 'force' && !s.is_basic),
+    {
+      message: 'idle_rate_bonus is only allowed on non-basic force skills',
     },
   );
 

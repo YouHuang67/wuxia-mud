@@ -20,7 +20,7 @@ export interface CharacterCreateViewProps {
 }
 
 const STAT_META: ReadonlyArray<readonly [keyof InnateStats, string, string]> = [
-  ['str', '膂力', '外攻·负重'],
+  ['str', '膂力', '外攻·招架'],
   ['agi', '敏捷', '出手·身法'],
   ['int', '悟性', '参悟·拆招'],
   ['bon', '根骨', '气血·内息'],
@@ -30,7 +30,7 @@ const PRESETS: ReadonlyArray<readonly [string, InnateStats]> = [
   ['均衡', { str: 20, agi: 20, int: 20, bon: 20 }],
   ['刚猛', { str: 26, agi: 20, int: 14, bon: 20 }],
   ['轻灵', { str: 16, agi: 22, int: 22, bon: 20 }],
-  ['颖悟', { str: 14, agi: 18, int: 28, bon: 20 }],
+  ['颖悟', { str: 16, agi: 18, int: 25, bon: 21 }],
 ];
 
 export function isSectCompatibleWithGender(
@@ -56,7 +56,7 @@ export function CharacterCreateView({
   const [name, setName] = useState('陆沉');
   const [gender, setGender] = useState<GenderCode>(0);
   const [innate, setInnate] = useState<InnateStats>({ str: 20, agi: 20, int: 20, bon: 20 });
-  const [seed, setSeed] = useState<number>(20261228);
+  const seed = 20261228;
   const [showCodeRestore, setShowCodeRestore] = useState(false);
   const [wxm1Input, setWxm1Input] = useState('');
   const [localMsg, setLocalMsg] = useState<string | null>(null);
@@ -125,6 +125,9 @@ export function CharacterCreateView({
           {validSaves.map((slot) => (
             <div key={slot.slotId} className="row-between sub-note">
               <span>
+                <span className="dim-sm">
+                  {slot.slotId === 'auto' ? '【自动卷宗】' : `${slot.slotLabel}（定格）`}
+                </span>{' '}
                 <strong>{slot.playerName}</strong> · {slot.locationName} · {slot.realmName}
               </span>
               <button
@@ -253,14 +256,6 @@ export function CharacterCreateView({
             onClick={() => setShowCodeRestore((v) => !v)}
           >
             {showCodeRestore ? '收起密令' : '粘贴密令恢复'}
-          </button>
-
-          <button
-            type="button"
-            className="chrome-action-btn dim-sm"
-            onClick={() => setSeed((s) => (s + 137) % 99999999)}
-          >
-            命数 {seed}
           </button>
         </div>
       </form>

@@ -14,6 +14,7 @@ const MORE_GROUP_TABS = new Set<OverlayTab | null>([
   'character',
   'map',
   'journal',
+  'help',
   'settings',
 ]);
 

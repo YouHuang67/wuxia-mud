@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_first_principles_convergence",
+  "rev": 4,
+  "title": "first_principles_convergence",
+  "goal": "基于第一性原理与奥卡姆剃刀收敛英雄坛纯武侠资源命名分配与零选择无缝本地时间挂机模型（v012-resource-and-idle-convergence.md），并完成逐屏显示简洁性与操作便捷性减法审计及 v0.1.2 终版施工蓝图（v012-ux-simplicity-and-ops-audit.md），经双高阶模型独立 CR 闭环签收（纯规划，不改业务代码）",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.1.2",
+    "first-principles",
+    "idle",
+    "ux-simplicity",
+    "docs"
+  ],
+  "created_at": "2026-12-29T11:34:12+08:00",
+  "updated_at": "2026-12-29T12:14:05+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/plans/v012-resource-and-idle-convergence.md",
+    "docs/plans/v012-ux-simplicity-and-ops-audit.md",
+    "docs/reviews/v012-convergence"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_first_principles_convergence",
+  "progress": {
+    "step": "双支柱第一性原理收敛总纲（v012-resource-and-idle-convergence.md + v012-ux-simplicity-and-ops-audit.md）已 100% 对齐定稿，并通过双高阶模型两轮独立并发 CR 双签 PASS（11/11 Round 1 发现全部 CLOSED，P0=0, P1=0, P2=0）",
+    "next_action": "执行 20261229_first_principles_convergence 不可变封存（0444）并交 pm-checker 复核 19/19 终局收口审计",
+    "evidence": [
+      "cr-domain Round 2 终审 SIGN-OFF=PASS（#321，P0=0, P1=0, P2=0；5/5 项 CONV-D1-01~05 全部 CLOSED；洁净室 0 IP 命中、0 Emoji、0 BOM/CRLF、<=4 字纯武侠短按钮无公式腔）",
+      "cr-engineering Round 2 终审 SIGN-OFF=PASS（#322，P0=0, P1=0, P2=0；6/6 项 CONV-PLAN-E-01~06 全部 CLOSED；MEDITATE_FP 三态默认 0 潜能破境、grantSparMasteryInPlace 同人 300s 虚拟冷却+师长惜败50%心得、前台防双领 4 不变量、6 处编译测试断点与 WSL -1,570 B 实证包体 152.1~153.1 KiB < 153,600 B 全面对齐）",
+      "4 份交付文档均 0 BOM / 0 CRLF / 0 Emoji，0 业务源码改动，未执行 git commit/push"
+    ],
+    "artifacts": [
+      "docs/plans/v012-resource-and-idle-convergence.md",
+      "docs/plans/v012-ux-simplicity-and-ops-audit.md",
+      "docs/reviews/v012-convergence/cr-domain-plan.md",
+      "docs/reviews/v012-convergence/cr-engineering-plan.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": null,
+  "sealed": {
+    "sealed_at": "2026-12-29T12:14:05+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 v0.1.2 第一性原理终版收敛双支柱蓝图：支柱一（v012-resource-and-idle-convergence.md）定案 5 元正交资源（气血/内力/潜能/经验/银两）、零选择无缝本地时间挂机 RESOLVE_IDLE（SaveEnvelope.extensions + <96B 同步水位键、前台防双领 4 不变量、战斗冻结/对话延后、严格下取整不吞零头、8h 封顶不增岁）与「通用潜能 vs 手动高倍专项（0潜能安全打坐冲关 + 演武专练省三成潜能 + 切磋喂招同人 300s 虚拟冷却与师长指点）」数学闭环；支柱二（v012-ux-simplicity-and-ops-audit.md）完成 6 屏奥卡姆剃刀减法审计（清茅山/万兽、去食水与死魔法桩、[休整]瘦身极致 2–3 行、<=4 字纯武侠短钮）与 U1–U8 统一施工清单（预测包体 152.1~153.1 KiB < 153,600 B，SaveEnvelope v1 零升版）。经 cr-domain(#321 Round 2) 与 cr-engineering(#322 Round 2) 双签 PASS（11/11 CLOSED，P0=0, P1=0, P2=0），/ws 达到 19/19 Sealed (0444) 且 Active=0。",
+    "evidence": [
+      "cr-domain Round 2 终审 SIGN-OFF=PASS（#321，P0=0, P1=0, P2=0；5/5 项 CONV-D1-01~05 全部 CLOSED；洁净室 0 IP 命中、0 Emoji、0 BOM/CRLF、<=4 字纯武侠短按钮无公式腔）",
+      "cr-engineering Round 2 终审 SIGN-OFF=PASS（#322，P0=0, P1=0, P2=0；6/6 项 CONV-PLAN-E-01~06 全部 CLOSED；MEDITATE_FP 三态默认 0 潜能破境、grantSparMasteryInPlace 同人 300s 虚拟冷却+师长惜败50%心得、前台防双领 4 不变量、6 处编译测试断点与 WSL -1,570 B 实证包体 152.1~153.1 KiB < 153,600 B 全面对齐）",
+      "4 份交付文档均 0 BOM / 0 CRLF / 0 Emoji，0 业务源码改动，未执行 git commit/push"
+    ],
+    "artifacts": [
+      "docs/plans/v012-resource-and-idle-convergence.md",
+      "docs/plans/v012-ux-simplicity-and-ops-audit.md",
+      "docs/reviews/v012-convergence/cr-domain-plan.md",
+      "docs/reviews/v012-convergence/cr-engineering-plan.md"
+    ],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T11:34:12+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T12:14:05+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "pm-planner",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T12:14:05+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T12:14:05+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 v0.1.2 第一性原理终版收敛双支柱蓝图：支柱一（v012-resource-and-idle-convergence.md）定案 5 元正交资源（气血/内力/潜能/经验/银两）、零选择无缝本地时间挂机 RESOLVE_IDLE（SaveEnvelope.extensions + <96B 同步水位键、前台防双领 4 不变量、战斗冻结/对话延后、严格下取整不吞零头、8h 封顶不增岁）与「通用潜能 vs 手动高倍专项（0潜能安全打坐冲关 + 演武专练省三成潜能 + 切磋喂招同人 300s 虚拟冷却与师长指点）」数学闭环；支柱二（v012-ux-simplicity-and-ops-audit.md）完成 6 屏奥卡姆剃刀减法审计（清茅山/万兽、去食水与死魔法桩、[休整]瘦身极致 2–3 行、<=4 字纯武侠短钮）与 U1–U8 统一施工清单（预测包体 152.1~153.1 KiB < 153,600 B，SaveEnvelope v1 零升版）。经 cr-domain(#321 Round 2) 与 cr-engineering(#322 Round 2) 双签 PASS（11/11 CLOSED，P0=0, P1=0, P2=0），/ws 达到 19/19 Sealed (0444) 且 Active=0。"
+    }
+  ],
+  "extensions": {}
+}

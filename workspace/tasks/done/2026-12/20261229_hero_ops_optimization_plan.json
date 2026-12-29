@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_hero_ops_optimization_plan",
+  "rev": 4,
+  "title": "hero_ops_optimization_plan",
+  "goal": "基于《英雄坛说》经典纯武侠框架产出全流程低开发成本操作优化总分析（hero-altar-ops-optimization.md）与 v0.1.2 工程施工蓝图（v012-ops-engineering-plan.md），经双模型独立 CR 闭环签收（纯规划文档，不改业务代码）",
+  "status": "sealed",
+  "priority": "p1",
+  "tags": [
+    "v0.1.2",
+    "ops-ux",
+    "hero-framework",
+    "docs"
+  ],
+  "created_at": "2026-12-29T09:52:05+08:00",
+  "updated_at": "2026-12-29T10:22:04+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/plans/hero-altar-ops-optimization.md",
+    "docs/plans/v012-ops-engineering-plan.md",
+    "docs/reviews/hero-ops-plan"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_hero_ops_optimization_plan",
+  "progress": {
+    "step": "两篇操作优化与施工蓝图（hero-altar-ops-optimization.md + v012-ops-engineering-plan.md）均已完稿并通过双高阶模型两轮独立并发 CR 双签 PASS（11/11 Round 1 实码发现全部 CLOSED，P0=0, P1=0, P2=0）",
+    "next_action": "执行 20261229_hero_ops_optimization_plan 不可变封存（0444）并交 pm-checker 复核 18/18 收口审计",
+    "evidence": [
+      "cr-domain Round 2 终审 SIGN-OFF=PASS（#298，P0=0, P1=0, P2=0；5/5 项 HO-D1-01~05 全部 CLOSED；洁净室 0 IP 命中、0 Emoji、0 BOM/CRLF）",
+      "cr-engineering Round 2 终审 SIGN-OFF=PASS（#300，P0=0, P1=0, P2=0；6/6 项 OPS-PLAN-E-01~06 全部 CLOSED；parry 独立双色余震与禁定身、preSpar 精确赋值回写、AUTO_RECOVER 全 7 分支、meditate_fp 解析步进、死魔法桩默认减重压包体至 153,004~153,444 B < 153,600 B 全面对齐）",
+      "4 份交付文档均 0 BOM / 0 CRLF / 0 Emoji，0 业务源码改动，未执行 git commit/push"
+    ],
+    "artifacts": [
+      "docs/plans/hero-altar-ops-optimization.md",
+      "docs/plans/v012-ops-engineering-plan.md",
+      "docs/reviews/hero-ops-plan/cr-domain-plan.md",
+      "docs/reviews/hero-ops-plan/cr-engineering-plan.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": null,
+  "sealed": {
+    "sealed_at": "2026-12-29T10:22:04+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成基于《英雄坛说》经典纯武侠框架的全流程低开发成本手机端操作优化总分析（hero-altar-ops-optimization.md）与 v0.1.2 工程施工蓝图（v012-ops-engineering-plan.md），经 cr-domain(#298 Round 2) 与 cr-engineering(#300 Round 2) 双高阶模型两轮独立并发 CR 全部 SIGN-OFF: PASS（P0=0, P1=0, P2=0，11/11 项实码发现全部 CLOSED），确立 Tier A（10:3:2 战斗命中与招架 25% 双色余震、砍食水静默保 v1 存档与纯风物老水井、preSpar 精确赋值回写与收手必成、AUTO_RECOVER 7 态与 meditate_fp 解析步进、QoL-1/2/3 与死魔法桩默认减重稳守 153,004~153,444 B < 153,600 B）、Tier B（M1 内容包联动）与 Tier C（永久砍除复杂化系统）三档边界，/ws 达到 18/18 Sealed (0444) 且 Active=0。",
+    "evidence": [
+      "cr-domain Round 2 终审 SIGN-OFF=PASS（#298，P0=0, P1=0, P2=0；5/5 项 HO-D1-01~05 全部 CLOSED；洁净室 0 IP 命中、0 Emoji、0 BOM/CRLF）",
+      "cr-engineering Round 2 终审 SIGN-OFF=PASS（#300，P0=0, P1=0, P2=0；6/6 项 OPS-PLAN-E-01~06 全部 CLOSED；parry 独立双色余震与禁定身、preSpar 精确赋值回写、AUTO_RECOVER 全 7 分支、meditate_fp 解析步进、死魔法桩默认减重压包体至 153,004~153,444 B < 153,600 B 全面对齐）",
+      "4 份交付文档均 0 BOM / 0 CRLF / 0 Emoji，0 业务源码改动，未执行 git commit/push"
+    ],
+    "artifacts": [
+      "docs/plans/hero-altar-ops-optimization.md",
+      "docs/plans/v012-ops-engineering-plan.md",
+      "docs/reviews/hero-ops-plan/cr-domain-plan.md",
+      "docs/reviews/hero-ops-plan/cr-engineering-plan.md"
+    ],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T09:52:05+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T10:22:03+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "pm-planner",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T10:22:04+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T10:22:04+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成基于《英雄坛说》经典纯武侠框架的全流程低开发成本手机端操作优化总分析（hero-altar-ops-optimization.md）与 v0.1.2 工程施工蓝图（v012-ops-engineering-plan.md），经 cr-domain(#298 Round 2) 与 cr-engineering(#300 Round 2) 双高阶模型两轮独立并发 CR 全部 SIGN-OFF: PASS（P0=0, P1=0, P2=0，11/11 项实码发现全部 CLOSED），确立 Tier A（10:3:2 战斗命中与招架 25% 双色余震、砍食水静默保 v1 存档与纯风物老水井、preSpar 精确赋值回写与收手必成、AUTO_RECOVER 7 态与 meditate_fp 解析步进、QoL-1/2/3 与死魔法桩默认减重稳守 153,004~153,444 B < 153,600 B）、Tier B（M1 内容包联动）与 Tier C（永久砍除复杂化系统）三档边界，/ws 达到 18/18 Sealed (0444) 且 Active=0。"
+    }
+  ],
+  "extensions": {}
+}

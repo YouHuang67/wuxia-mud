@@ -65,6 +65,12 @@ export interface ActiveCombatState {
   escapeFailCount: number;
   usedItemThisRound: boolean;
   switchedSkillThisRound: boolean;
+  preSpar?: {
+    hp: number;
+    maxhp: number;
+    fp: number;
+    mp: number;
+  };
 }
 
 export interface OfflineSessionState {

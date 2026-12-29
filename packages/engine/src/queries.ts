@@ -1,5 +1,5 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
-import { validateOfflineStart } from './clock.js';
+import { computeIdleRates } from './clock.js';
 import { buildPostCombatChoiceBlock } from './combat.js';
 import {
   compareValues,
@@ -16,6 +16,7 @@ import {
   getVisibleNodeNpcs,
 } from './formatter.js';
 import {
+  computeExpGateForSkillLevel,
   computeFaceLevel,
   computeInhaleRecoveryCost,
   computeSingleSkillRealmIndex,
@@ -79,16 +80,6 @@ export function selectStatusHeader(state: GameState, reg: ContentRegistry): Stat
     : undefined;
 
   const alerts: string[] = [];
-  if (p.food <= 0) {
-    alerts.push('饥饿');
-  } else if (d.maxFood > 0 && p.food / d.maxFood < reg.balance.cultivation.min_hunger_interrupt_ratio) {
-    alerts.push('腹饥');
-  }
-  if (p.water <= 0) {
-    alerts.push('干渴');
-  } else if (d.maxWater > 0 && p.water / d.maxWater < reg.balance.cultivation.min_thirst_interrupt_ratio) {
-    alerts.push('口渴');
-  }
   if (p.maxhp < d.fullHp) {
     alerts.push('内伤');
   }
@@ -508,13 +499,16 @@ export function selectCombatTextDeck(
         ? '内力不足'
         : undefined;
 
-  const fleeBlockedByStun = c.playerStunRounds > 0;
-  const fleeEnabled = !npc.is_boss && !fleeBlockedByStun;
-  const fleeDisabledReason = npc.is_boss
-    ? 'Boss战不可逃跑'
-    : fleeBlockedByStun
-      ? '自身僵直中'
-      : undefined;
+  const isSpar = c.mode === 'spar';
+  const fleeBlockedByStun = !isSpar && c.playerStunRounds > 0;
+  const fleeEnabled = isSpar || (!npc.is_boss && !fleeBlockedByStun);
+  const fleeDisabledReason = isSpar
+    ? undefined
+    : npc.is_boss
+      ? 'Boss战不可逃跑'
+      : fleeBlockedByStun
+        ? '自身僵直中'
+        : undefined;
 
   const maxFpPlus = Math.min(state.player.maxfp, Math.floor(d.slots.force.effectiveLevel / 2));
   const fpPlusCycle = buildEnergyPlusCycle(state.player.fpPlus, maxFpPlus, 'SET_FP_PLUS', '加力');
@@ -543,7 +537,7 @@ export function selectCombatTextDeck(
     itemActionCostTag: itemCostTag,
     switchActionCostTag: switchCostTag,
     fleeAction: {
-      label: '逃跑',
+      label: isSpar ? '收手' : '逃跑',
       costTag: '耗合',
       enabled: fleeEnabled,
       command: { type: 'COMBAT_FLEE' },
@@ -551,11 +545,6 @@ export function selectCombatTextDeck(
     },
     fpPlusCycle,
   };
-
-  if (state.player.maxmp > 0) {
-    const maxMpPlus = Math.min(state.player.maxmp, Math.floor(d.slots.magic.effectiveLevel / 2));
-    deck.mpPlusCycle = buildEnergyPlusCycle(state.player.mpPlus, maxMpPlus, 'SET_MP_PLUS', '法点');
-  }
 
   if (c.phase === 'post_combat_choice') {
     deck.postCombatChoices = buildPostCombatChoiceBlock({ ...state, eventSeq: state.eventSeq }, npc);
@@ -672,11 +661,14 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
       mismatchWarning = d.slots[equippedSlot].mismatchWarning;
     }
 
+    const allowPractice = def.practice_constraints.allow_practice && !def.is_basic;
+    const expRequired = computeExpGateForSkillLevel(learned.level);
+
     let canPractice = true;
     let practiceBlockedReason: string | undefined;
-    if (!def.practice_constraints.allow_practice || def.is_basic) {
+    if (!allowPractice) {
       canPractice = false;
-      practiceBlockedReason = '不可自练，须向师长请教';
+      practiceBlockedReason = '须向师长请教';
     } else if (def.practice_constraints.require_no_internal_injury && p.maxhp < d.fullHp) {
       canPractice = false;
       practiceBlockedReason = '身负内伤，须先疗伤';
@@ -686,9 +678,37 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
     } else if (def.required_basic && learned.level >= reqBasicLv) {
       canPractice = false;
       practiceBlockedReason = '已追平对应基本功';
+    } else if (learned.level >= reg.balance.character.max_skill_level) {
+      canPractice = false;
+      practiceBlockedReason = '已臻化境上限';
+    } else if (p.exp < expRequired) {
+      canPractice = false;
+      practiceBlockedReason = `实战经验需 ≥ ${expRequired}`;
     } else if (p.maxfp < effectiveLevel * def.practice_constraints.require_maxfp_ratio) {
       canPractice = false;
       practiceBlockedReason = `内力上限需 ≥ ${effectiveLevel * def.practice_constraints.require_maxfp_ratio}`;
+    }
+
+    let canStudyPot = true;
+    let studyPotBlockedReason: string | undefined;
+    if (!allowPractice) {
+      canStudyPot = false;
+      studyPotBlockedReason = '须向师长请教';
+    } else if (learned.level < 1) {
+      canStudyPot = false;
+      studyPotBlockedReason = '尚未入门';
+    } else if (def.required_basic && learned.level >= reqBasicLv) {
+      canStudyPot = false;
+      studyPotBlockedReason = '已追平对应基本功';
+    } else if (learned.level >= reg.balance.character.max_skill_level) {
+      canStudyPot = false;
+      studyPotBlockedReason = '已臻化境上限';
+    } else if (p.exp < expRequired) {
+      canStudyPot = false;
+      studyPotBlockedReason = `实战经验需 ≥ ${expRequired}`;
+    } else if (p.potential < 1) {
+      canStudyPot = false;
+      studyPotBlockedReason = '潜能不足';
     }
 
     const item: SkillTextItem = {
@@ -701,10 +721,14 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
       effectiveLevel,
       singleRealmName: reg.getRealmTitle(computeSingleSkillRealmIndex(learned.level)),
       equippedSlot,
+      isBasic: def.is_basic,
+      allowPractice,
       canPractice,
+      canStudyPot,
     };
     if (mismatchWarning) item.mismatchWarning = mismatchWarning;
     if (practiceBlockedReason) item.practiceBlockedReason = practiceBlockedReason;
+    if (studyPotBlockedReason) item.studyPotBlockedReason = studyPotBlockedReason;
     items.push(item);
   }
 
@@ -858,8 +882,8 @@ export function selectSectAffinityHints(
 }
 
 /**
- * Single-source-of-truth preview VM for the 5 orthogonal rest/cultivation commands
- * (吸气 / 疗伤 / 打坐 / 歇息 / 闭关) consumed by mobile-web & CLI.
+ * Single-source-of-truth preview VM for rest/cultivation commands
+ * (一键调息 / 三态打坐 / 宿歇 / 周天速率) consumed by mobile-web & CLI.
  */
 export function selectRestMenuPreview(
   state: GameState,
@@ -869,10 +893,16 @@ export function selectRestMenuPreview(
   const d = derivePlayerStats(p, reg);
   const cfg = reg.balance.cultivation;
   const inCombat = state.activeCombat !== null;
-  const offlineActive = state.offlineSession !== null;
   const forceSlot = d.slots.force;
-  const hasActiveSectForce = Boolean(forceSlot.activeSkill && !forceSlot.activeSkill.is_basic);
+  const hasActiveSectForce = Boolean(
+    forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0,
+  );
   const activeForceName = hasActiveSectForce ? (forceSlot.activeSkill?.name ?? null) : null;
+  const curNode = reg.getNode(state.currentNodeId);
+  const spot = curNode?.rest_spot ?? null;
+  const cooldownRemainingSec = Math.max(0, (state.restCooldownUntilSec ?? 0) - state.virtualTimeSec);
+  const isSafeZone = curNode?.safe_zone === true;
+  const hasInternalInjury = p.maxhp < d.fullHp;
 
   // 1) Inhale (RECOVER_HP)
   const missingHp = Math.max(0, p.maxhp - p.hp);
@@ -886,7 +916,7 @@ export function selectRestMenuPreview(
   if (inCombat) {
     inhaleDisabledReason = '请使用战内吸气';
   } else if (missingHp <= 0) {
-    inhaleDisabledReason = p.maxhp < d.fullHp ? '外伤已满（内伤请疗伤或服药）' : '气血充盈';
+    inhaleDisabledReason = hasInternalInjury ? '外伤已满（内伤请疗伤或服药）' : '气血充盈';
   } else if (p.fp <= 0) {
     inhaleDisabledReason = '内力不足';
   } else {
@@ -911,7 +941,7 @@ export function selectRestMenuPreview(
   let healDisabledReason: string | undefined;
   if (inCombat) {
     healDisabledReason = '战中不可运功疗伤';
-  } else if (p.maxhp >= d.fullHp) {
+  } else if (!hasInternalInjury) {
     healDisabledReason = '无内伤';
   } else if (fpKfLv < cfg.heal_min_force_lv || p.maxfp < cfg.heal_min_maxfp) {
     healDisabledReason = `需有效内功${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}（可服金创药或赴客栈宿歇）`;
@@ -923,31 +953,7 @@ export function selectRestMenuPreview(
     healEnabled = true;
   }
 
-  // 3) Meditate FP (MEDITATE_FP)
-  const breakthroughTarget = Math.max(10, p.maxfp * cfg.meditate_breakthrough_multiplier);
-  let meditateEnabled = false;
-  let meditateDisabledReason: string | undefined;
-  if (inCombat) {
-    meditateDisabledReason = '战中不可打坐';
-  } else if (!hasActiveSectForce) {
-    meditateDisabledReason = '须先激发门派内功心法';
-  } else if (d.fullFp <= 0) {
-    meditateDisabledReason = '内功造诣尚浅';
-  } else if (p.maxfp >= d.fullFp && p.fp >= p.maxfp) {
-    meditateDisabledReason =
-      p.maxfp > d.fullFp
-        ? `当前所配心法极限为 ${d.fullFp}（已修内力 ${p.maxfp}），暂无法借此心法继续突破`
-        : `已达当前修为瓶颈（${p.maxfp}/${d.fullFp}）`;
-  } else if (p.food <= 0 || p.water <= 0) {
-    meditateDisabledReason = '食水耗尽，请先补给';
-  } else {
-    meditateEnabled = true;
-  }
-
-  // 4) Rest at inn / bed (REST_AT_INN)
-  const curNode = reg.getNode(state.currentNodeId);
-  const spot = curNode?.rest_spot ?? null;
-  const cooldownRemainingSec = Math.max(0, (state.restCooldownUntilSec ?? 0) - state.virtualTimeSec);
+  // 3) Rest at inn / bed (REST_AT_INN)
   let restEnabled = false;
   let restDisabledReason: string | undefined;
   if (inCombat) {
@@ -957,22 +963,105 @@ export function selectRestMenuPreview(
   } else if (spot === 'inn' && p.hp >= d.fullHp && p.maxhp >= d.fullHp && p.fp >= p.maxfp) {
     restDisabledReason = '气血与内力充盈，无需歇息';
   } else if (spot === 'bed' && p.hp >= p.maxhp && p.fp >= p.maxfp) {
-    restDisabledReason =
-      p.maxhp < d.fullHp ? '卧榻仅复外伤与内力，内伤请疗伤或宿客栈' : '气血与内力充盈，无需歇息';
+    restDisabledReason = hasInternalInjury
+      ? '卧榻仅复外伤与内力，内伤请疗伤或宿客栈'
+      : '气血与内力充盈，无需歇息';
   } else if (cooldownRemainingSec > 0) {
     restDisabledReason = `刚歇息过，还需 ${cooldownRemainingSec} 秒`;
   } else {
     restEnabled = true;
   }
 
-  // 5) Offline meditation eligibility (START_OFFLINE)
-  const offlineErr = validateOfflineStart(state, 'meditate_fp', undefined, reg);
+  // 4) Auto recover (AUTO_RECOVER) preview matching all 7 boundaries
+  let autoRecoverEnabled = false;
+  let autoRecoverSpot: 'inn' | 'bed' | null = null;
+  let autoRecoverDisabledReason: string | undefined;
+  const isFullVitals = p.hp >= d.fullHp && p.maxhp >= d.fullHp && p.fp >= p.maxfp;
+  if (inCombat) {
+    autoRecoverDisabledReason = '战中请用吸气或服药';
+  } else if (isFullVitals) {
+    autoRecoverDisabledReason = '气血与内力均已充盈';
+  } else if (spot === 'inn' && cooldownRemainingSec === 0) {
+    autoRecoverEnabled = true;
+    autoRecoverSpot = 'inn';
+  } else if (spot === 'bed' && cooldownRemainingSec === 0 && (p.hp < p.maxhp || p.fp < p.maxfp)) {
+    autoRecoverEnabled = true;
+    autoRecoverSpot = 'bed';
+  } else if (hasActiveSectForce && p.maxfp === 0) {
+    autoRecoverDisabledReason = hasInternalInjury
+      ? '内伤且内力上限为 0，请服药/宿客栈或潜能凝气'
+      : '内力上限为 0，请先打坐冲关筑基';
+  } else {
+    const canHealLoop =
+      hasInternalInjury &&
+      fpKfLv >= cfg.heal_min_force_lv &&
+      p.maxfp >= cfg.heal_min_maxfp &&
+      p.maxhp >= Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio) &&
+      (p.fp >= cfg.heal_min_fp || (hasActiveSectForce && p.maxfp >= cfg.heal_min_fp));
+    const canInhaleLoop = p.hp < p.maxhp && (p.fp > 0 || (hasActiveSectForce && p.maxfp > 0));
+    const canRefillLoop = hasActiveSectForce && p.maxfp > 0 && p.fp < p.maxfp;
+
+    if (canHealLoop || canInhaleLoop || canRefillLoop) {
+      autoRecoverEnabled = true;
+    } else if (hasInternalInjury && p.maxhp < Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio)) {
+      autoRecoverDisabledReason = '内伤过重，请服【金创药】或赴客栈宿歇';
+    } else if (hasInternalInjury) {
+      autoRecoverDisabledReason = `疗伤需有效内功${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}`;
+    } else {
+      autoRecoverDisabledReason = '须激发门派内功或赴客栈休整';
+    }
+  }
+
+  // 5) Three-mode Meditate FP (MEDITATE_FP)
+  const breakthroughTarget = Math.max(10, p.maxfp * cfg.meditate_breakthrough_multiplier);
+  const condensePerPot = Math.max(3, Math.floor(d.bon / 7));
+  const missingMaxFp = Math.max(0, d.fullFp - p.maxfp);
+  const condenseNeededPot = missingMaxFp > 0 ? Math.ceil(missingMaxFp / condensePerPot) : 0;
+
+  let recommendedMode: RestMenuPreviewVM['meditate']['recommendedMode'] = 'breakthrough';
+  let canBreakthrough = false;
+  let canCondense = false;
+  let meditateEnabled = false;
+  let meditateDisabledReason: string | undefined;
+
+  if (inCombat) {
+    meditateDisabledReason = '战中不可打坐';
+  } else if (!hasActiveSectForce) {
+    meditateDisabledReason = '须先激发门派内功心法';
+  } else if (d.fullFp <= 0) {
+    meditateDisabledReason = '内功造诣尚浅';
+  } else if (p.maxfp < d.fullFp) {
+    canCondense = p.potential >= 1;
+    if (isSafeZone && !hasInternalInjury) {
+      recommendedMode = 'breakthrough';
+      canBreakthrough = true;
+      meditateEnabled = true;
+    } else {
+      recommendedMode = 'condense';
+      meditateEnabled = canCondense;
+      if (!canCondense) {
+        meditateDisabledReason = '回安全区无伤可免费打坐';
+      }
+    }
+  } else if (p.fp < p.maxfp && p.maxfp > 0) {
+    recommendedMode = 'refill';
+    meditateEnabled = true;
+  } else {
+    meditateDisabledReason =
+      p.maxfp > d.fullFp
+        ? `当前所配心法极限为 ${d.fullFp}（已修内力 ${p.maxfp}），暂无法借此心法继续突破`
+        : `已达当前修为瓶颈（${p.maxfp}/${d.fullFp}）`;
+  }
 
   return {
     inCombat,
-    offlineActive,
     hasActiveSectForce,
     activeForceName,
+    autoRecover: {
+      enabled: autoRecoverEnabled,
+      usesRestSpot: autoRecoverSpot,
+      ...(autoRecoverDisabledReason ? { disabledReason: autoRecoverDisabledReason } : {}),
+    },
     inhale: {
       enabled: inhaleEnabled,
       missingHp,
@@ -989,6 +1078,11 @@ export function selectRestMenuPreview(
     },
     meditate: {
       enabled: meditateEnabled,
+      recommendedMode,
+      canBreakthrough,
+      canCondense,
+      condensePerPot,
+      condenseNeededPot,
       currentFp: p.fp,
       maxFp: p.maxfp,
       fullFp: d.fullFp,
@@ -1001,10 +1095,7 @@ export function selectRestMenuPreview(
       cooldownRemainingSec,
       ...(restDisabledReason ? { disabledReason: restDisabledReason } : {}),
     },
-    offline: {
-      canMeditateFp: offlineErr === null,
-      ...(offlineErr ? { disabledReason: offlineErr } : {}),
-    },
+    idleRates: computeIdleRates(state, reg),
   };
 }
 

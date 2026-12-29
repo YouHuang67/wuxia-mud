@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_blueprint_hero_fidelity_prune",
+  "rev": 7,
+  "title": "blueprint_hero_fidelity_prune",
+  "goal": "按用户第一性原理定锚对 MASTER-BLUEPRINT.md 执行手术级减法校准：忠实贴近英雄坛说基础数值框架（回归 0 潜能演武与打坐、砍掉过度发明的切磋喂招 grantSparMasteryInPlace），仅保留持续周天心法挂机 + 游戏性友好设计 + 奥卡姆剃刀纯文字 UI，拍板卡精简为 4 项，经双模型联合复核后封存",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "master-blueprint",
+    "hero-fidelity",
+    "occam-prune",
+    "docs"
+  ],
+  "created_at": "2026-12-29T15:10:34+08:00",
+  "updated_at": "2026-12-29T15:20:28+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/plans/MASTER-BLUEPRINT.md",
+    "docs/reviews/master-blueprint/cr-fidelity-prune.md"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_blueprint_hero_fidelity_prune",
+  "progress": {
+    "step": "MASTER-BLUEPRINT.md 已完成回归《英雄坛说》本源的三层手术级减法校准，并获 cr-domain(#352) 与 cr-engineering(#353) 联合复核双签 PASS（P0=0, P1=0, P2=0）",
+    "next_action": "执行 20261229_blueprint_hero_fidelity_prune 不可变封存（0444）并交 pm-checker 复核 21/21 终局收口审计",
+    "evidence": [
+      "46674B 247L; BOM=False CR=0 EMOJI=0; 42/42 links MISS=0 BADA=0; bundle 152134..153224B (148.6..149.6 KiB)",
+      "42/42 links PASS; BOM=False CR=0 EMOJI=0; zero code/git mutations",
+      "cr-domain 领域本源复核 SIGN-OFF=PASS（#352，P0=0, P1=0, P2=0；三层框架、0潜能演武/打坐回归原版、彻底裁撤切磋喂招与1.5x变形、4项拍板卡与42/42锚点全绿）",
+      "cr-engineering 工程与包体联合复核 SIGN-OFF=PASS（#353，P0=0, P1=0, P2=0；既有演武/打坐单测零破坏、ZHOUTIAN-CR-01..04与SaveEnvelope v1完整保留、v0.1.2预测包体收窄至 152,134~153,224 B < 153,600 B，余量 376~1,466 B）",
+      "MASTER-BLUEPRINT.md 与 cr-fidelity-prune.md 均 0 BOM / 0 CRLF / 0 Emoji，20/20 既有封存文件、业务源码与 Git 零触碰"
+    ],
+    "artifacts": [
+      "docs/plans/MASTER-BLUEPRINT.md",
+      "docs/reviews/master-blueprint/cr-fidelity-prune.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "mobile-architect",
+    "to": "cr-domain",
+    "handed_off_at": "2026-12-29T15:13:43+08:00",
+    "summary": "MASTER-BLUEPRINT.md pruned to 3-layer Hero-Altar fidelity (classic 0-pot practice/meditate, dropped grantSparMasteryInPlace & 1.5x distortion, 4-item decision card, bundle 152134..153224B)",
+    "next_action": "Joint CR by cr-domain + cr-engineering into docs/reviews/master-blueprint/cr-fidelity-prune.md, then report @coordinator [done]",
+    "evidence": [
+      "42/42 links PASS; BOM=False CR=0 EMOJI=0; zero code/git mutations"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-29T15:20:28+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 MASTER-BLUEPRINT.md 回归《英雄坛说》本源手术级减法校准：清晰划定「第一层·英雄坛基础数值总体框架（回归原版 0 潜能演武练功与 0 潜能打坐冲关）→ 第二层·仅补充持续周天心法挂机（ZHOUTIAN-CR-01..04）与游戏性友好设计（彻底裁撤过度发明的 grantSparMasteryInPlace 切磋喂招与 1.5x 演武变形，切磋回归纯粹无损试招 + preSpar 精确满复）→ 第三层·奥卡姆剃刀纯文字 UI」；v0.1.2 预测包体进一步收窄至 152,134~153,224 B（148.6~149.6 KiB < 153,600 B，余量 376~1,466 B），唯一用户拍板卡精简为 4 项极简开关。经 cr-domain(#352) 与 cr-engineering(#353) 联合复核双签 PASS（P0=0, P1=0, P2=0，详见 cr-fidelity-prune.md），/ws 达到 21/21 Sealed (0444) 且 Active=0。",
+    "evidence": [
+      "46674B 247L; BOM=False CR=0 EMOJI=0; 42/42 links MISS=0 BADA=0; bundle 152134..153224B (148.6..149.6 KiB)",
+      "42/42 links PASS; BOM=False CR=0 EMOJI=0; zero code/git mutations",
+      "cr-domain 领域本源复核 SIGN-OFF=PASS（#352，P0=0, P1=0, P2=0；三层框架、0潜能演武/打坐回归原版、彻底裁撤切磋喂招与1.5x变形、4项拍板卡与42/42锚点全绿）",
+      "cr-engineering 工程与包体联合复核 SIGN-OFF=PASS（#353，P0=0, P1=0, P2=0；既有演武/打坐单测零破坏、ZHOUTIAN-CR-01..04与SaveEnvelope v1完整保留、v0.1.2预测包体收窄至 152,134~153,224 B < 153,600 B，余量 376~1,466 B）",
+      "MASTER-BLUEPRINT.md 与 cr-fidelity-prune.md 均 0 BOM / 0 CRLF / 0 Emoji，20/20 既有封存文件、业务源码与 Git 零触碰"
+    ],
+    "artifacts": [
+      "docs/plans/MASTER-BLUEPRINT.md",
+      "docs/reviews/master-blueprint/cr-fidelity-prune.md"
+    ],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T15:10:34+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T15:11:06+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T15:13:43+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "mobile-architect",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T15:13:43+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain (open): MASTER-BLUEPRINT.md pruned to 3-layer Hero-Altar fidelity (classic 0-pot practice/meditate, dropped grantSparMasteryInPlace & 1.5x distortion, 4-item decision card, bundle 152134..153224B)"
+    },
+    {
+      "ts": "2026-12-29T15:20:27+08:00",
+      "rev": 5,
+      "op": "claim",
+      "actor": "pm-planner",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T15:20:27+08:00",
+      "rev": 6,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T15:20:28+08:00",
+      "rev": 7,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 MASTER-BLUEPRINT.md 回归《英雄坛说》本源手术级减法校准：清晰划定「第一层·英雄坛基础数值总体框架（回归原版 0 潜能演武练功与 0 潜能打坐冲关）→ 第二层·仅补充持续周天心法挂机（ZHOUTIAN-CR-01..04）与游戏性友好设计（彻底裁撤过度发明的 grantSparMasteryInPlace 切磋喂招与 1.5x 演武变形，切磋回归纯粹无损试招 + preSpar 精确满复）→ 第三层·奥卡姆剃刀纯文字 UI」；v0.1.2 预测包体进一步收窄至 152,134~153,224 B（148.6~149.6 KiB < 153,600 B，余量 376~1,466 B），唯一用户拍板卡精简为 4 项极简开关。经 cr-domain(#352) 与 cr-engineering(#353) 联合复核双签 PASS（P0=0, P1=0, P2=0，详见 cr-fidelity-prune.md），/ws 达到 21/21 Sealed (0444) 且 Active=0。"
+    }
+  ],
+  "extensions": {}
+}

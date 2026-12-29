@@ -78,7 +78,16 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     unmountDlg();
 
     // 2) Post-combat choice save/load & WXM1 restore verification (zero deadlock!)
+    // Equip starter sword + basic skills so duel reliably wins under 10:3:2 combat model
     store1.getState().dispatchCommand({ type: 'END_DIALOGUE' });
+    const duelReady1 = cloneState(store1.getState().committedState!);
+    duelReady1.inventory.push({ itemId: 'item_long_sword', quantity: 1 });
+    duelReady1.player.equippedGear.weapon = 'item_long_sword';
+    duelReady1.player.skills['basic_sword'] = { level: 15, progress: 0 };
+    duelReady1.player.exp = 3000;
+    syncPlayerDerivedCaps(duelReady1, reg);
+    await store1.getState().importFromWxm1(adapter1.exportWxm1Code(duelReady1, reg.contentHash));
+    store1.getState().updatePreferences({ combatSpeed: 'instant' });
     store1.getState().dispatchCommand({
       type: 'MOVE',
       targetNodeId: 'anping_north_road',
@@ -364,6 +373,13 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
       innate: { str: 28, agi: 22, int: 15, bon: 15 },
       seed: 20261228,
     });
+    const duelReady2 = cloneState(store.getState().committedState!);
+    duelReady2.inventory.push({ itemId: 'item_long_sword', quantity: 1 });
+    duelReady2.player.equippedGear.weapon = 'item_long_sword';
+    duelReady2.player.skills['basic_sword'] = { level: 15, progress: 0 };
+    duelReady2.player.exp = 3000;
+    syncPlayerDerivedCaps(duelReady2, reg);
+    await store.getState().importFromWxm1(adapter.exportWxm1Code(duelReady2, reg.contentHash));
     store.getState().updatePreferences({ combatSpeed: 'instant', showCmdInput: true });
     store.getState().dispatchCommand({
       type: 'MOVE',
@@ -567,9 +583,9 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     expect(idealMale.textContent).not.toContain('花间阁');
     expect(idealMale.textContent).toContain('赤莲教');
 
-    // Genuine hard innate gates (万兽山庄 & 天师道) are BOTH shown; non-hard praise hints (八卦门) are NOT shown as warnings!
-    expect(screen.getByTestId('sect-gate-warn-sect_wanshou')).toBeInTheDocument();
-    expect(screen.getByTestId('sect-gate-warn-sect_tianshi')).toBeInTheDocument();
+    // v0.1.2 pure traditional wuxia: 万兽山庄 & 天师道 are removed; 八卦门(男) & 花间阁(女) keep classic gender locks
+    expect(screen.queryByTestId('sect-gate-warn-sect_wanshou')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sect-gate-warn-sect_tianshi')).not.toBeInTheDocument();
     expect(screen.queryByTestId('sect-gate-warn-sect_bagua')).not.toBeInTheDocument();
 
     // Switch to Female (gender=1 in engine GenderCode) -> 花间阁 is now recommended!

@@ -32,8 +32,8 @@ nodes:
         visibility_condition: null
         enable_condition: null
         effects:
-          - { type: set_stat, key: water, value_ref: max_water }
-          - { type: narrative, text: "你俯身摇起辘轳，掬起一捧甘冽清凉的井水痛饮，旅途燥意一扫而空。" }
+          - { type: add_rumor, rumor_id: rumor_anping_well, text: "安平镇西街老井水脉通连寒潭，镇上老辈常言早年曾有隐士在此留剑饮马。" }
+          - { type: narrative, text: "你伏在青苔斑驳的井栏边俯视，幽深井水映出天光云影，挑水乡邻随口说起早年隐士在此饮马试剑的旧闻。" }
     exits:
       - { dir: east,  target: anping_inn,        label: 悦来客栈 }
       - { dir: north, target: anping_north_road, label: 北郊林道 }

@@ -83,6 +83,43 @@ export interface TextBlock {
   asciiLegend?: string;
 }
 
+export type MeditateFpMode = 'breakthrough' | 'condense' | 'refill';
+export type IdleCarryTuple = readonly [number, number, number];
+export type IdleRateTuple = readonly [number, number, number];
+
+export interface IdleRateSnapshot {
+  realmIndex: number;
+  paceScale: number;
+  hasActiveSectForce: boolean;
+  activeForceName: string | null;
+  idleRateBonus: number;
+  forceEffectiveLevel: number;
+  forceMultiplier: number;
+  intMultiplier: number;
+  totalMultiplier: number;
+  bonusPct: number;
+  basePotPerHour: number;
+  baseExpPerHour: number;
+  baseGoldPerHour: number;
+  potPerHour: number;
+  expPerHour: number;
+  goldPerHour: number;
+}
+
+export interface IdleTickComputation {
+  rawSec: number;
+  cappedSec: number;
+  reachedCap: boolean;
+  capSec: number;
+  rates: IdleRateSnapshot;
+  effectiveRates: IdleRateTuple;
+  deltaPot: number;
+  deltaExp: number;
+  deltaGold: number;
+  nextCarry: [number, number, number];
+  hasAnyGain: boolean;
+}
+
 export type GameCommand =
   | { type: 'LOOK'; expand?: 'npcs' | 'exits' | 'all' }
   | { type: 'MOVE'; targetNodeId: string; dir?: string }
@@ -105,8 +142,10 @@ export type GameCommand =
   | { type: 'SET_MP_PLUS'; value: number }
   | { type: 'LEARN_SKILL'; npcId: string; skillId: string }
   | { type: 'PRACTICE_SKILL'; skillId: string }
-  | { type: 'MEDITATE_FP' }
+  | { type: 'STUDY_POT_SKILL'; skillId: string; maxSteps?: number }
+  | { type: 'MEDITATE_FP'; mode?: MeditateFpMode }
   | { type: 'MEDITATE_MP' }
+  | { type: 'AUTO_RECOVER' }
   | { type: 'RECOVER_HP' }
   | { type: 'HEAL_INJURY' }
   | { type: 'EQUIP_SKILL'; slot: SkillSlotKey; skillId: string | null }
@@ -114,8 +153,14 @@ export type GameCommand =
   | { type: 'USE_ITEM'; itemId: string }
   | { type: 'DROP_ITEM'; itemId: string; count?: number }
   | { type: 'REST_AT_INN'; duration: 'nap' | 'overnight' }
-  | { type: 'START_OFFLINE'; kind: 'meditate_fp' | 'practice'; startedAtUnixMs: number; skillId?: string }
-  | { type: 'RESOLVE_OFFLINE'; nowUnixMs: number }
+  | {
+      type: 'RESOLVE_IDLE';
+      elapsedSec: number;
+      carry?: IdleCarryTuple;
+      quiet?: boolean;
+      allowVitalRecovery?: boolean;
+      maxRates?: IdleRateTuple;
+    }
   | { type: 'SHOW_MAP'; scope: 'region' | 'world' }
   | { type: 'SET_CONFIG'; patch: Partial<{ paceMode: PaceMode; combatFreeActionMode: CombatFreeActionMode; npcCombatEntryMode: NpcCombatEntryMode; briefMode: BriefMode }> }
   | { type: 'CLAIM_OVERFLOW' }
@@ -128,7 +173,18 @@ export type GameEvent =
   | { type: 'COMBAT_STARTED'; enemyId: string; enemyName: string; mode: 'spar' | 'duel'; playerFirst: boolean }
   | { type: 'COMBAT_TURN'; actor: 'player' | 'enemy'; outcome: 'hit' | 'dodge' | 'parry' | 'stunned' | 'special'; damage: number; internalInjury: number }
   | { type: 'COMBAT_ENDED'; enemyId: string; result: 'victory' | 'defeat' | 'fled' | 'spar_win' | 'spar_loss'; killed?: boolean }
-  | { type: 'CULTIVATION_PROGRESS'; kind: 'learn' | 'practice' | 'meditate_fp' | 'meditate_mp'; summary: string; breakthrough: boolean }
+  | { type: 'CULTIVATION_PROGRESS'; kind: 'learn' | 'practice' | 'study_pot' | 'meditate_fp' | 'meditate_mp'; summary: string; breakthrough: boolean }
+  | {
+      type: 'IDLE_SETTLED';
+      elapsedSec: number;
+      cappedSec: number;
+      deltaPot: number;
+      deltaExp: number;
+      deltaGold: number;
+      nextCarry: [number, number, number];
+      vitalsRecovered: boolean;
+      quiet: boolean;
+    }
   | { type: 'ITEM_CHANGED'; itemId: string; delta: number; toOverflow?: boolean }
   | { type: 'STAT_CHANGED'; summary: string }
   | { type: 'SYSTEM_NOTICE'; text: string; severity: 'info' | 'warn' | 'danger' };
@@ -141,7 +197,7 @@ export interface EngineStepResult {
   rejectReason?: string;
 }
 
-export type BatchKind = 'learn' | 'practice' | 'meditate_fp' | 'meditate_mp' | 'walk_path';
+export type BatchKind = 'learn' | 'practice' | 'study_pot' | 'meditate_fp' | 'walk_path';
 export type BatchGranularity = 'single' | 'one_step' | 'until_stop';
 
 export interface BatchPlan {
@@ -150,6 +206,7 @@ export interface BatchPlan {
   maxSteps: number;
   npcId?: string;
   skillId?: string;
+  meditateMode?: MeditateFpMode;
   pathNodeIds?: string[];
 }
 
@@ -191,16 +248,6 @@ export interface BatchStepResult {
 
 export interface BatchStepper {
   nextStep(): BatchTickResult;
-}
-
-export interface OfflineResolutionResult {
-  nextState: GameState;
-  elapsedSec: number;
-  cappedSec: number;
-  rollbackDetected: boolean;
-  gainedSteps: number;
-  summaryText: string;
-  noticeBlock: TextBlock;
 }
 
 export interface FlyAnchorTextItem {
@@ -389,8 +436,12 @@ export interface SkillTextItem {
   singleRealmName: string;
   equippedSlot: SkillSlotKey | null;
   mismatchWarning?: string;
+  isBasic: boolean;
+  allowPractice: boolean;
   canPractice: boolean;
   practiceBlockedReason?: string;
+  canStudyPot: boolean;
+  studyPotBlockedReason?: string;
 }
 
 export interface InventoryTextVM {
@@ -428,9 +479,13 @@ export interface SectAffinityHint {
 
 export interface RestMenuPreviewVM {
   inCombat: boolean;
-  offlineActive: boolean;
   hasActiveSectForce: boolean;
   activeForceName: string | null;
+  autoRecover: {
+    enabled: boolean;
+    usesRestSpot: 'inn' | 'bed' | null;
+    disabledReason?: string;
+  };
   inhale: {
     enabled: boolean;
     missingHp: number;
@@ -447,6 +502,11 @@ export interface RestMenuPreviewVM {
   };
   meditate: {
     enabled: boolean;
+    recommendedMode: MeditateFpMode;
+    canBreakthrough: boolean;
+    canCondense: boolean;
+    condensePerPot: number;
+    condenseNeededPot: number;
     currentFp: number;
     maxFp: number;
     fullFp: number;
@@ -459,10 +519,7 @@ export interface RestMenuPreviewVM {
     cooldownRemainingSec: number;
     disabledReason?: string;
   };
-  offline: {
-    canMeditateFp: boolean;
-    disabledReason?: string;
-  };
+  idleRates: IdleRateSnapshot;
 }
 
 export interface CreateGameOptions {

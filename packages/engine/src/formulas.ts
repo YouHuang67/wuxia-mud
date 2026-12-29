@@ -121,8 +121,9 @@ export function computeKfPower(
   const attr2 = Math.max(10, 100 + Math.floor((Math.floor(modifyingAttr) - 30) / 2));
   const safeExp = Math.max(0, Math.floor(exp));
   const expPower = attr1 === 0 ? Math.floor(safeExp / 200) : Math.floor(safeExp / 100);
+  const linearBase = 12 + 3 * attr1;
   const cubic = Math.floor((attr1 ** 3) / Math.max(1, powerDivisor));
-  return Math.max(1, Math.floor(((cubic + expPower) * attr2) / 100));
+  return Math.max(1, Math.floor(((cubic + linearBase + expPower) * attr2) / 100));
 }
 
 export interface PhysicalStrikeInput {

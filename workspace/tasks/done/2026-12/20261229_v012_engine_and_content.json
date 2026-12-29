@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_v012_engine_and_content",
+  "rev": 5,
+  "title": "v012_engine_and_content",
+  "goal": "落地 v0.1.2 Wave 1（Schema + 引擎 + 内容 + CLI）：10:3:2 战斗命中与招架25%余震、去食水与纯风物老水井、7支原版纯武侠门派（保八卦男/花间女传统门规）、preSpar 4出口精确复原、AUTO_RECOVER/三态打坐/0潜能演武/STUDY_POT_SKILL、不限时长持续周天心法挂机（offline_cap_sec=0，模3600零误差）与 QoL-1/3 + ENGINE_VERSION=0.1.2",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.1.2",
+    "wave1",
+    "engine",
+    "content",
+    "cli"
+  ],
+  "created_at": "2026-12-29T15:36:50+08:00",
+  "updated_at": "2026-12-29T16:46:05+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema",
+    "packages/engine",
+    "content/core/naming.yaml",
+    "content/core/balance.yaml",
+    "content/core/basic-skills.yaml",
+    "content/core/common-items.yaml",
+    "content/packs/anping_demo",
+    "apps/cli-runner"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_v012_engine_and_content",
+  "progress": {
+    "step": "Wave 1 schema/engine/content/cli 源码与 9 组单测全量改造完成，content:lint/build 与三包 typecheck 全绿，正在执行 eslint + vitest + coverage 与全门禁",
+    "next_action": "进入双高阶模型多轮独立 CR 复核 Wave 1，签收封存后启动 Wave 2 (mobile-web)。",
+    "evidence": [
+      "content:lint & content:build PASS (sha256=85ff1c8edfa232dd46bb6dc0726b66dd0770ef0e4081a4240831ea9504bfbe4c)",
+      "typecheck & eslint PASS (0 errors across @wuxia/content-schema, @wuxia/engine, @wuxia/cli-runner)",
+      "vitest PASS: content-schema 12/12, engine 55/55 (v8 coverage Lines=86.4%, Stmts=86.4%, Funcs=99.41%, Branch=75.65%), cli-runner 5/5",
+      "play:cli non-interactive smoke PASS; check:cleanroom 0 violations (91 files); check:zero-graphics 0 violations (5 manifests, 60 files)",
+      "File hygiene PASS (33 modified Wave 1 files: 0 BOM, 0 CRLF, 0 Emoji, 0 any/@ts-ignore, 0 Date.now/Math.random in engine/src, apps/mobile-web untouched, NO_ORPHAN_PROCESSES)",
+      "cr-domain Wave 1 Round 2 终审 SIGN-OFF=PASS（#369，P0=0, P1=0, P2=0；W1-D1-01/02 CLOSED，原17组低根骨死循环矩阵清零为0）",
+      "cr-engineering Wave 1 Round 2 终审 SIGN-OFF=PASS（#371，P0=0, P1=0, P2=0；content-schema 12/12、engine 56/56 [Lines 86.65%]、cli-runner 5/5、cleanroom 0/91、zero-graphics 0/60 全绿）"
+    ],
+    "artifacts": [
+      "packages/content-schema/dist/anping-demo.bundle.json",
+      "docs/reviews/v0.1.2/cr-domain-wave1.md",
+      "docs/reviews/v0.1.2/cr-engineering-wave1.md",
+      "packages/engine/src/clock.ts",
+      "packages/engine/src/combat.ts",
+      "packages/engine/src/cultivation.ts",
+      "packages/engine/src/stats.ts",
+      "packages/engine/src/effects.ts"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "engine-v012-dev",
+    "to": "coordinator",
+    "handed_off_at": "2026-12-29T16:13:00+08:00",
+    "summary": "v0.1.2 Wave 1 (Schema + Engine + Content + CLI) 全量施工与全门禁自验完成：落实用户 2 项最终拍板（offline_cap_sec=0 不限挂机时长配 10 年安全整数护栏；naming.yaml 仅删万兽/天师留 7 支传统纯武侠门派）及 U1-U6 全部改造（10:3:2 命中招架 25% 余震永不定身、去食水与老水井方案甲、preSpar 4 出口精确复原、AUTO_RECOVER 全 7 态、三态打坐、0 潜能练功、STUDY_POT_SKILL、单次 cloneState stepBatch、持续周天 mod-3600 零漂移挂机、QoL-1/3 与 ENGINE_VERSION=0.1.2），严禁项均未触碰。",
+    "next_action": "进入双高阶模型多轮独立 CR 复核 Wave 1，签收封存后启动 Wave 2 (mobile-web)。",
+    "evidence": [
+      "content:lint & content:build PASS (sha256=85ff1c8edfa232dd46bb6dc0726b66dd0770ef0e4081a4240831ea9504bfbe4c)",
+      "typecheck & eslint PASS (0 errors across @wuxia/content-schema, @wuxia/engine, @wuxia/cli-runner)",
+      "vitest PASS: content-schema 12/12, engine 55/55 (v8 coverage Lines=86.4%, Stmts=86.4%, Funcs=99.41%, Branch=75.65%), cli-runner 5/5",
+      "play:cli non-interactive smoke PASS; check:cleanroom 0 violations (91 files); check:zero-graphics 0 violations (5 manifests, 60 files)",
+      "File hygiene PASS (33 modified Wave 1 files: 0 BOM, 0 CRLF, 0 Emoji, 0 any/@ts-ignore, 0 Date.now/Math.random in engine/src, apps/mobile-web untouched, NO_ORPHAN_PROCESSES)"
+    ],
+    "artifacts": [
+      "packages/content-schema/dist/anping-demo.bundle.json"
+    ],
+    "open_questions": [],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-29T16:46:05+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 v0.1.2 Wave 1（Schema + 引擎 + 内容 + CLI）全量施工与两轮独立 CR 闭环：落实用户拍板（offline_cap_sec=0 不限挂机时长配10年安全整数护栏与冻结年岁；naming.yaml 仅删万兽/天师留7支原版纯武侠门派并完整保留八卦男/花间女传统门规与显示名）及 U1–U6（10:3:2 战斗命中与招架25%余震永不定身、去食水与纯风物老水井、preSpar 4出口精确复原与禁药、AUTO_RECOVER 7态/三态打坐/0潜能演武练功/STUDY_POT_SKILL/单拷贝紧循环 stepBatch、不限时模3600持续周天心法挂机与 idle_rate_bonus=0.15、QoL-1/3 与 ENGINE_VERSION=0.1.2）。content-schema 12/12、engine 56/56（v8 Lines 86.65% >= 85%）、cli-runner 5/5、play:cli、cleanroom 0/91、zero-graphics 0/(5+60) 全绿，经 cr-domain(#369 Round 2) 与 cr-engineering(#371 Round 2) 双签 PASS（P0=0, P1=0, P2=0，W1-D1-01/02 CLOSED）。",
+    "evidence": [
+      "content:lint & content:build PASS (sha256=85ff1c8edfa232dd46bb6dc0726b66dd0770ef0e4081a4240831ea9504bfbe4c)",
+      "typecheck & eslint PASS (0 errors across @wuxia/content-schema, @wuxia/engine, @wuxia/cli-runner)",
+      "vitest PASS: content-schema 12/12, engine 55/55 (v8 coverage Lines=86.4%, Stmts=86.4%, Funcs=99.41%, Branch=75.65%), cli-runner 5/5",
+      "play:cli non-interactive smoke PASS; check:cleanroom 0 violations (91 files); check:zero-graphics 0 violations (5 manifests, 60 files)",
+      "File hygiene PASS (33 modified Wave 1 files: 0 BOM, 0 CRLF, 0 Emoji, 0 any/@ts-ignore, 0 Date.now/Math.random in engine/src, apps/mobile-web untouched, NO_ORPHAN_PROCESSES)",
+      "cr-domain Wave 1 Round 2 终审 SIGN-OFF=PASS（#369，P0=0, P1=0, P2=0；W1-D1-01/02 CLOSED，原17组低根骨死循环矩阵清零为0）",
+      "cr-engineering Wave 1 Round 2 终审 SIGN-OFF=PASS（#371，P0=0, P1=0, P2=0；content-schema 12/12、engine 56/56 [Lines 86.65%]、cli-runner 5/5、cleanroom 0/91、zero-graphics 0/60 全绿）"
+    ],
+    "artifacts": [
+      "packages/content-schema/dist/anping-demo.bundle.json",
+      "docs/reviews/v0.1.2/cr-domain-wave1.md",
+      "docs/reviews/v0.1.2/cr-engineering-wave1.md",
+      "packages/engine/src/clock.ts",
+      "packages/engine/src/combat.ts",
+      "packages/engine/src/cultivation.ts",
+      "packages/engine/src/stats.ts",
+      "packages/engine/src/effects.ts"
+    ],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T15:36:50+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T15:37:22+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "engine-v012-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T16:00:02+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "engine-v012-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T16:13:00+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "engine-v012-dev",
+      "note": "handoff -> coordinator (pending_review): v0.1.2 Wave 1 (Schema + Engine + Content + CLI) 全量施工与全门禁自验完成：落实用户 2 项最终拍板（offline_cap_sec=0 不限挂机时长配 10 年安全整数护栏；naming.yaml 仅删万兽/天师留 7 支传统纯武侠门派）及 U1-U6 全部改造（10:3:2 命中招架 25% 余震永不定身、去食水与老水井方案甲、preSpar 4 出口精确复原、AUTO_RECOVER 全 7 态、三态打坐、0 潜能练功、STUDY_POT_SKILL、单次 cloneState stepBatch、持续周天 mod-3600 零漂移挂机、QoL-1/3 与 ENGINE_VERSION=0.1.2），严禁项均未触碰。"
+    },
+    {
+      "ts": "2026-12-29T16:46:05+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 v0.1.2 Wave 1（Schema + 引擎 + 内容 + CLI）全量施工与两轮独立 CR 闭环：落实用户拍板（offline_cap_sec=0 不限挂机时长配10年安全整数护栏与冻结年岁；naming.yaml 仅删万兽/天师留7支原版纯武侠门派并完整保留八卦男/花间女传统门规与显示名）及 U1–U6（10:3:2 战斗命中与招架25%余震永不定身、去食水与纯风物老水井、preSpar 4出口精确复原与禁药、AUTO_RECOVER 7态/三态打坐/0潜能演武练功/STUDY_POT_SKILL/单拷贝紧循环 stepBatch、不限时模3600持续周天心法挂机与 idle_rate_bonus=0.15、QoL-1/3 与 ENGINE_VERSION=0.1.2）。content-schema 12/12、engine 56/56（v8 Lines 86.65% >= 85%）、cli-runner 5/5、play:cli、cleanroom 0/91、zero-graphics 0/(5+60) 全绿，经 cr-domain(#369 Round 2) 与 cr-engineering(#371 Round 2) 双签 PASS（P0=0, P1=0, P2=0，W1-D1-01/02 CLOSED）。"
+    }
+  ],
+  "extensions": {}
+}

@@ -8,6 +8,11 @@ import { defineConfig, type PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const appRootDir = path.dirname(fileURLToPath(import.meta.url));
+const appVersion = (
+  JSON.parse(fs.readFileSync(path.join(appRootDir, 'package.json'), 'utf8')) as {
+    version: string;
+  }
+).version;
 const localRequire = createRequire(import.meta.url);
 const VIRTUAL_BUNDLE_ID = '\0wuxia:prevalidated-bundle';
 const bundleJsonUrl = new URL(
@@ -159,6 +164,183 @@ function toTreeShakeableEsm(src: string): string {
   return transformed + exportStmt;
 }
 
+export const SUPPORTED_REACT_DOM_PRUNE_VERSION = '19.3.1';
+
+function replaceExact(
+  src: string,
+  pattern: string | RegExp,
+  replacement: string | ((match: string) => string),
+  expectedCount: number,
+  ruleName: string,
+): string {
+  let count = 0;
+  const rx =
+    typeof pattern === 'string'
+      ? new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')
+      : new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`);
+  const out = src.replace(rx, (match) => {
+    count += 1;
+    return typeof replacement === 'function' ? replacement(match) : replacement;
+  });
+  if (count !== expectedCount) {
+    throw new Error(
+      `[wuxia-react-client-esm-treeshake:${ruleName}] expected ${expectedCount} matches for react-dom@${SUPPORTED_REACT_DOM_PRUNE_VERSION}, got ${count}`,
+    );
+  }
+  return out;
+}
+
+/**
+ * Pure, version-pinned, match-count-asserted client-only tree-shake transform for
+ * `react-dom/cjs/react-dom-client.production.js`:
+ * - Strictly preserves ClassComponent (<ErrorBoundary>), <Suspense>, <SuspenseList>, and <Offscreen>.
+ * - Only prunes client-createRoot-unreachable SSR hydration dead functions, SVG attribute table,
+ *   <head> hoistable/singleton checks (0 in client JSX), and experimental ViewTransition single-token flags.
+ * - Falls back safely to pure ESM wrapping on any other react-dom version (never emits partial rewrites).
+ */
+export function transformReactDomClientProd(src: string, reactDomVersion: string): string {
+  let s = replaceExact(
+    src,
+    /var Scheduler\s*=\s*require\("scheduler"\),\s*React\s*=\s*require\("react"\),\s*ReactDOM\s*=\s*require\("react-dom"\);/g,
+    'import * as Scheduler from "scheduler";\nimport React from "react";\nimport * as ReactDOM from "react-dom";',
+    1,
+    'esm-imports',
+  );
+
+  if (reactDomVersion !== SUPPORTED_REACT_DOM_PRUNE_VERSION) {
+    return toTreeShakeableEsm(s);
+  }
+
+  // 1) Client-only createRoot: disable SSR hydration roots, findDOMNode, resource preinit dispatcher, DevTools hook
+  s = replaceExact(
+    s,
+    'ReactDOMHydrationRoot.prototype.render = ReactDOMRoot.prototype.render =',
+    'ReactDOMRoot.prototype.render =',
+    1,
+    'hydration-render',
+  );
+  s = replaceExact(
+    s,
+    'ReactDOMHydrationRoot.prototype.unmount = ReactDOMRoot.prototype.unmount =',
+    'ReactDOMRoot.prototype.unmount =',
+    1,
+    'hydration-unmount',
+  );
+  s = replaceExact(
+    s,
+    'ReactDOMHydrationRoot.prototype.unstable_scheduleHydration = function',
+    'var _unusedScheduleHydration = function',
+    1,
+    'hydration-sched',
+  );
+  s = replaceExact(
+    s,
+    'ReactDOMSharedInternals.findDOMNode = function',
+    'var _unusedFindDOMNode = function',
+    1,
+    'findDOMNode',
+  );
+  s = replaceExact(
+    s,
+    /ReactDOMSharedInternals\.d\s*=\s*\{[\s\S]*?M:\s*preinitModuleScript\s*\};/g,
+    'ReactDOMSharedInternals.d = Object.assign({}, previousDispatcher, { f: flushSyncWork });',
+    1,
+    'internals-d',
+  );
+  s = replaceExact(s, '(isHydrating = !0)', '(!1)', 3, 'isHydrating-paren');
+  s = replaceExact(s, /\bisHydrating\s*=\s*!0/g, 'isHydrating = !1', 2, 'isHydrating-assign');
+  s = replaceExact(s, /\bisHydrating\$jscomp\$0\s*=\s*isHydrating\b/g, 'isHydrating$jscomp$0 = !1', 1, 'isHydrating-jscomp');
+  s = replaceExact(s, /if\s*\(isHydrating\)/g, 'if (!1)', 7, 'if-isHydrating');
+  s = replaceExact(s, /if\s*\(!isHydrating\)/g, 'if (!0)', 2, 'if-not-isHydrating');
+  s = replaceExact(s, /if\s*\(isHydrating\$jscomp\$0\)/g, 'if (!1)', 1, 'if-isHydrating-jscomp');
+  s = replaceExact(s, /\bisHydrating\s*&&/g, '!1 &&', 14, 'isHydrating-and');
+  s = replaceExact(s, /\bisHydrating\s*\|\|/g, '!1 ||', 3, 'isHydrating-or');
+  s = replaceExact(s, /\bisHydrating\$jscomp\$0\s*\|\|/g, '!1 ||', 1, 'isHydrating-jscomp-or');
+  s = replaceExact(s, /\bisHydrating\s*\?/g, '!1 ?', 4, 'isHydrating-ternary');
+  s = replaceExact(s, 'if ("undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__)', 'if (!1)', 1, 'devtools-hook');
+  s = replaceExact(s, /[A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*\.isDehydrated\b/g, '!1', 7, 'isDehydrated');
+  s = replaceExact(s, /[A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*\.dehydrated\b/g, 'null', 18, 'dehydrated');
+  s = replaceExact(
+    s,
+    /,\s*\["accentHeight",\s*"accent-height"\][\s\S]*?\["xHeight",\s*"x-height"\]/g,
+    '',
+    1,
+    'svg-attr-table',
+  );
+
+  // 2) Pure SSR Hydration-only & Float HostHoistable/HostSingleton dead functions (0 <html/head/body/link precedence> in SPA JSX; exact return types preserved)
+  s = replaceExact(
+    s,
+    '"html" === type || "head" === type || "body" === type',
+    '!1',
+    1,
+    'host-singleton-tags',
+  );
+  const ssrAndFloatPrunes: ReadonlyArray<readonly [string, string]> = [
+    ['updateDehydratedSuspenseComponent', 'null'],
+    ['canHydrateInstance', 'null'],
+    ['canHydrateTextInstance', 'null'],
+    ['canHydrateHydrationBoundary', 'null'],
+    ['getNextHydratable', 'null'],
+    ['getNextHydratableInstanceAfterHydrationBoundary', 'null'],
+    ['getParentHydrationBoundary', 'null'],
+    ['getHydratableHoistableCache', 'null'],
+    ['createFiberFromDehydratedFragment', 'null'],
+    ['prepareToHydrateHostInstance', '!1'],
+    ['popHydrationState', '!1'],
+    ['clearHydrationBoundary', 'void 0'],
+    ['hideOrUnhideDehydratedBoundary', 'void 0'],
+    ['attemptExplicitHydrationTarget', 'void 0'],
+    ['retryDehydratedSuspenseBoundary', 'void 0'],
+    ['commitActivityHydrationCallbacks', 'void 0'],
+    ['commitSuspenseHydrationCallbacks', 'void 0'],
+    ['isHostHoistableType', '!1'],
+    ['isSingletonScope', '!1'],
+    ['getResource', 'null'],
+    ['acquireResource', 'null'],
+    ['preloadResource', '!0'],
+    ['suspendResource', 'void 0'],
+    ['mountHoistable', 'void 0'],
+    ['createHoistableInstance', 'null'],
+    ['preloadResourceAndSuspendIfNeeded', 'void 0'],
+    ['commitHostSingletonAcquisition', 'void 0'],
+    ['resolveSingletonInstance', 'null'],
+    ['releaseSingletonInstance', 'void 0'],
+    ['clearSingletonPreambleContribution', 'void 0'],
+    ['insertSuspendedStylesheets', 'void 0'],
+  ];
+  for (const [fn, ret] of ssrAndFloatPrunes) {
+    s = replaceExact(
+      s,
+      new RegExp(`function ${fn}\\([^)]*\\) \\{`, 'g'),
+      (m) => `${m}return ${ret};`,
+      1,
+      `dead-fn-${fn}`,
+    );
+  }
+
+  // 3) Experimental ViewTransition single-token boolean folds (Terser AST eliminates unreachable branches safely)
+  s = replaceExact(s, 'shouldStartViewTransition = !0', 'shouldStartViewTransition = !1', 2, 'vt-flag-set');
+  s = replaceExact(
+    s,
+    '  shouldStartViewTransition\n    ? (pendingViewTransition =',
+    '  !1\n    ? (pendingViewTransition =',
+    1,
+    'vt-commit-gate',
+  );
+  s = replaceExact(s, /\([A-Za-z0-9_$]+ & 335544064\) === [A-Za-z0-9_$]+/g, '!1', 7, 'vt-eligible-lanes');
+  s = replaceExact(s, /\b30 === [A-Za-z0-9_$]+\.tag\b/g, '!1', 13, 'vt-tag30');
+  s = replaceExact(
+    s,
+    /0 !== \([A-Za-z0-9_$]+\.(?:subtreeFlags|flags) & (?:33554432|18874368)\)/g,
+    '!1',
+    13,
+    'vt-flags',
+  );
+
+  return toTreeShakeableEsm(s);
+}
+
 export default defineConfig(({ command }) => {
   const buildTarget = process.env['BUILD_TARGET'] === 'cap' ? 'cap' : 'pwa';
   const outDir = buildTarget === 'cap' ? 'dist-cap' : 'dist-pwa';
@@ -166,6 +348,9 @@ export default defineConfig(({ command }) => {
   const isWsl = Boolean(process.env['WSL_DISTRO_NAME']);
   const reactDir = path.dirname(localRequire.resolve('react/package.json'));
   const reactDomPkg = localRequire.resolve('react-dom/package.json');
+  const reactDomVersion = (
+    JSON.parse(fs.readFileSync(reactDomPkg, 'utf8')) as { version: string }
+  ).version;
   const reactDomDir = path.dirname(reactDomPkg);
   const schedulerDir = path.dirname(createRequire(reactDomPkg).resolve('scheduler/package.json'));
 
@@ -248,50 +433,7 @@ export default defineConfig(({ command }) => {
                 return toTreeShakeableEsm(fs.readFileSync(id, 'utf8'));
               }
               if (norm === reactDomClientProdPath) {
-                return toTreeShakeableEsm(
-                  fs
-                    .readFileSync(id, 'utf8')
-                    .replace(
-                      /var Scheduler\s*=\s*require\("scheduler"\),\s*React\s*=\s*require\("react"\),\s*ReactDOM\s*=\s*require\("react-dom"\);/,
-                      'import * as Scheduler from "scheduler";\nimport React from "react";\nimport * as ReactDOM from "react-dom";',
-                    )
-                    .replace(
-                      'ReactDOMHydrationRoot.prototype.render = ReactDOMRoot.prototype.render =',
-                      'ReactDOMRoot.prototype.render =',
-                    )
-                    .replace(
-                      'ReactDOMHydrationRoot.prototype.unmount = ReactDOMRoot.prototype.unmount =',
-                      'ReactDOMRoot.prototype.unmount =',
-                    )
-                    .replace(
-                      /ReactDOMHydrationRoot\.prototype\.unstable_scheduleHydration\s*=\s*function/,
-                      'var _unusedScheduleHydration = function',
-                    )
-                    .replace(
-                      'ReactDOMSharedInternals.findDOMNode = function',
-                      'var _unusedFindDOMNode = function',
-                    )
-                    .replace(
-                      /ReactDOMSharedInternals\.d\s*=\s*\{[\s\S]*?M:\s*preinitModuleScript\s*\};/,
-                      'ReactDOMSharedInternals.d = Object.assign({}, previousDispatcher, { f: flushSyncWork });',
-                    )
-                    .replace(/\(isHydrating\s*=\s*!0\)/g, '(!1)')
-                    .replace(/\bisHydrating\s*=\s*!0/g, 'isHydrating = !1')
-                    .replace(/\bisHydrating\$jscomp\$0\s*=\s*isHydrating\b/g, 'isHydrating$jscomp$0 = !1')
-                    .replace(/if\s*\(isHydrating\)/g, 'if (!1)')
-                    .replace(/if\s*\(!isHydrating\)/g, 'if (!0)')
-                    .replace(/if\s*\(isHydrating\$jscomp\$0\)/g, 'if (!1)')
-                    .replace(/\bisHydrating\s*&&/g, '!1 &&')
-                    .replace(/\bisHydrating\s*\|\|/g, '!1 ||')
-                    .replace(/\bisHydrating\$jscomp\$0\s*\|\|/g, '!1 ||')
-                    .replace(/\bisHydrating\s*\?/g, '!1 ?')
-                    .replace(
-                      'if ("undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__)',
-                      'if (!1)',
-                    )
-                    .replace(/[A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*\.isDehydrated\b/g, '!1')
-                    .replace(/[A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*\.dehydrated\b/g, 'null'),
-                );
+                return transformReactDomClientProd(fs.readFileSync(id, 'utf8'), reactDomVersion);
               }
               if (norm === reactDomProdPath) {
                 return toTreeShakeableEsm(
@@ -341,6 +483,9 @@ export default defineConfig(({ command }) => {
   return {
     base: './',
     cacheDir,
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     resolve: {
       alias: prodReactAliases,
     },

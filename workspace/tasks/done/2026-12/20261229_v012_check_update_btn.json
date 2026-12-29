@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_v012_check_update_btn",
+  "rev": 6,
+  "title": "v012_check_update_btn",
+  "goal": "在「更多 → 系统设置」末尾落地极简纯文字版本号（__APP_VERSION__）与原生 SW「检查更新 / 立即切换」按钮（零依赖/零图形/不自动强刷/严守 dist-pwa <150 KiB、5/5 SRI 与 dist-cap 0 sw.js）",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.1.2",
+    "pwa-update",
+    "mobile-web"
+  ],
+  "created_at": "2026-12-29T08:19:49+08:00",
+  "updated_at": "2026-12-29T08:58:51+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/vite.config.ts",
+    "apps/mobile-web/src/vite-env.d.ts",
+    "apps/mobile-web/src/platform/updateCheck.ts",
+    "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_v012_check_update_btn",
+  "progress": {
+    "step": "",
+    "next_action": "Round 2 CR sign-off by cr-domain and cr-engineering.",
+    "evidence": [
+      "dist-pwa/assets gzip-9 = 153497 B (149.90 KiB < 150 KiB; js=150446 B, css=3051 B)",
+      "dist-pwa/sw.js 5/5 sha256 SRI exact disk match; dist-cap 5 files / 0 sw.js",
+      "vitest 6 files / 34 passed (incl. 11 new tests in update-check.test.tsx); typecheck + lint + test:viewport + check:cleanroom + check:zero-graphics all PASS",
+      "dist-pwa/assets gzip-9 = 153584 B (149.98 KiB < 150 KiB; js=150533 B, css=3051 B)",
+      "vitest 6 files / 36 passed (13 tests in update-check.test.tsx incl. 2 V012-D1-01 regression tests)",
+      "dist-pwa/sw.js 5/5 sha256 SRI exact disk match; dist-cap 5 files / 0 sw.js; viewport smoke + live SW PASS",
+      "cr-domain Round 2 终审 SIGN-OFF=PASS（#276，P0=0, P1=0, P2=0；V012-D1-01 CLOSED，360x780@2x 设置页实机截图与 75 纯 SVG 别名 treeshake 安全核验通过）",
+      "cr-engineering 独立工程终审 SIGN-OFF=PASS（#277，P0=0, P1=0, P2=0；dist-pwa/assets gzip-9 153,584 B < 153,600 B，5/5 SRI 逐字节 0 误差，dist-cap 0 sw.js，vitest 36/36，viewport/cleanroom/zero-graphics 全绿）"
+    ],
+    "artifacts": [
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/src/vite-env.d.ts",
+      "apps/mobile-web/src/platform/updateCheck.ts",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/tests/update-check.test.tsx"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "pwa-update-dev",
+    "to": "cr-domain",
+    "handed_off_at": "2026-12-29T08:50:53+08:00",
+    "summary": "Fixed V012-D1-01 (P1): added module-level ensureControllerWatcher() session latch + getPendingUpdateResult() so background skipWaiting+clientsClaim controllerchange is latched (without false-positive on initial null->firstWorker install) and ready state persists across reopen and repeat checks; passed all gates (vitest 36/36, GNU gzip-9 = 153584 B < 153600 B, 5/5 SRI, dist-cap 0 sw.js, viewport smoke, cleanroom, zero-graphics).",
+    "next_action": "Round 2 CR sign-off by cr-domain and cr-engineering.",
+    "evidence": [
+      "dist-pwa/assets gzip-9 = 153584 B (149.98 KiB < 150 KiB; js=150533 B, css=3051 B)",
+      "vitest 6 files / 36 passed (13 tests in update-check.test.tsx incl. 2 V012-D1-01 regression tests)",
+      "dist-pwa/sw.js 5/5 sha256 SRI exact disk match; dist-cap 5 files / 0 sw.js; viewport smoke + live SW PASS"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-29T08:58:51+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 v0.1.2「更多 → 系统设置」末尾极简纯文字版本号（__APP_VERSION__）与原生 SW「检查更新 / 立即切换」按钮（零外部依赖、零图形/Emoji、不自动强刷、模块级 ensureControllerWatcher 锁存后台 skipWaiting+clientsClaim controllerchange 且首次冷装不误报、6000ms 超时与卸载零泄漏），vitest 6文件 36/36 全绿（update-check 13/13），dist-pwa/assets GNU gzip-9 = 153,584 B（149.98 KiB < 150 KiB，余量 16 B），dist-pwa/sw.js 5/5 SRI 逐字节 0 误差，dist-cap 0 sw.js，360x780@2x 实机 SW 与三主题排版截图全过，经 cr-domain(#276 Round 2) 与 cr-engineering(#277) 双签 PASS（P0=0, P1=0, P2=0）。",
+    "evidence": [
+      "dist-pwa/assets gzip-9 = 153497 B (149.90 KiB < 150 KiB; js=150446 B, css=3051 B)",
+      "dist-pwa/sw.js 5/5 sha256 SRI exact disk match; dist-cap 5 files / 0 sw.js",
+      "vitest 6 files / 34 passed (incl. 11 new tests in update-check.test.tsx); typecheck + lint + test:viewport + check:cleanroom + check:zero-graphics all PASS",
+      "dist-pwa/assets gzip-9 = 153584 B (149.98 KiB < 150 KiB; js=150533 B, css=3051 B)",
+      "vitest 6 files / 36 passed (13 tests in update-check.test.tsx incl. 2 V012-D1-01 regression tests)",
+      "dist-pwa/sw.js 5/5 sha256 SRI exact disk match; dist-cap 5 files / 0 sw.js; viewport smoke + live SW PASS",
+      "cr-domain Round 2 终审 SIGN-OFF=PASS（#276，P0=0, P1=0, P2=0；V012-D1-01 CLOSED，360x780@2x 设置页实机截图与 75 纯 SVG 别名 treeshake 安全核验通过）",
+      "cr-engineering 独立工程终审 SIGN-OFF=PASS（#277，P0=0, P1=0, P2=0；dist-pwa/assets gzip-9 153,584 B < 153,600 B，5/5 SRI 逐字节 0 误差，dist-cap 0 sw.js，vitest 36/36，viewport/cleanroom/zero-graphics 全绿）"
+    ],
+    "artifacts": [
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/src/vite-env.d.ts",
+      "apps/mobile-web/src/platform/updateCheck.ts",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/tests/update-check.test.tsx"
+    ],
+    "git_head": "6f2bc5770516f71da1b3dcca4d3a21f7a9509a78",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T08:19:49+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T08:20:14+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "pwa-update-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T08:36:51+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "pwa-update-dev",
+      "note": "handoff -> coordinator (pending_review): Implemented minimalist pure-text version display (__APP_VERSION__) and native SW check-update/apply-update control at the end of PureTextOverlaySheet settings tab; passed all typecheck/lint/vitest(34/34)/viewport/cleanroom/zero-graphics/SRI(5/5)/cap(0 sw.js) gates and 360x780@2x live SW screenshot, dist-pwa assets gzip-9 = 153497 B (< 153600 B)."
+    },
+    {
+      "ts": "2026-12-29T08:40:37+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "pwa-update-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T08:50:53+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "pwa-update-dev",
+      "note": "handoff -> cr-domain (pending_review): Fixed V012-D1-01 (P1): added module-level ensureControllerWatcher() session latch + getPendingUpdateResult() so background skipWaiting+clientsClaim controllerchange is latched (without false-positive on initial null->firstWorker install) and ready state persists across reopen and repeat checks; passed all gates (vitest 36/36, GNU gzip-9 = 153584 B < 153600 B, 5/5 SRI, dist-cap 0 sw.js, viewport smoke, cleanroom, zero-graphics)."
+    },
+    {
+      "ts": "2026-12-29T08:58:51+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 v0.1.2「更多 → 系统设置」末尾极简纯文字版本号（__APP_VERSION__）与原生 SW「检查更新 / 立即切换」按钮（零外部依赖、零图形/Emoji、不自动强刷、模块级 ensureControllerWatcher 锁存后台 skipWaiting+clientsClaim controllerchange 且首次冷装不误报、6000ms 超时与卸载零泄漏），vitest 6文件 36/36 全绿（update-check 13/13），dist-pwa/assets GNU gzip-9 = 153,584 B（149.98 KiB < 150 KiB，余量 16 B），dist-pwa/sw.js 5/5 SRI 逐字节 0 误差，dist-cap 0 sw.js，360x780@2x 实机 SW 与三主题排版截图全过，经 cr-domain(#276 Round 2) 与 cr-engineering(#277) 双签 PASS（P0=0, P1=0, P2=0）。"
+    }
+  ],
+  "extensions": {}
+}

@@ -39,7 +39,7 @@ items:
 
   - id: item_steamed_bun
     name: 热肉包
-    desc: 悦来客栈刚出笼的白面肉包，皮薄馅足，最能充饥解乏。
+    desc: 悦来客栈刚出笼的白面肉包，皮薄馅足，脱战食用可平复气血（+45 气血）。
     type: food
     key_item: false
     stackable: true
@@ -51,12 +51,12 @@ items:
     usable_out_of_combat: true
     consumable: true
     use_effects:
-      - { type: add_stat, key: food, delta: 60 }
-      - { type: narrative, text: "你三两口吃下一只热气腾腾的肉包，腹中登时暖和起来。" }
+      - { type: add_stat, key: hp, delta: 45 }
+      - { type: narrative, text: "你三两口吃下一只热气腾腾的肉包，腹中暖意融融，外伤气血随之平复。" }
 
   - id: item_clear_water
     name: 竹筒清水
-    desc: 青竹筒盛装的山泉凉水，清冽甘甜。
+    desc: 青竹筒盛装的山泉凉水，清冽甘甜，脱战饮用可调匀内息（+35 内力，不逾内力上限）。
     type: drink
     key_item: false
     stackable: true
@@ -68,8 +68,8 @@ items:
     usable_out_of_combat: true
     consumable: true
     use_effects:
-      - { type: add_stat, key: water, delta: 60 }
-      - { type: narrative, text: "你拔开木塞仰头饮尽竹筒清水，喉间干渴立解。" }
+      - { type: add_stat, key: fp, delta: 35 }
+      - { type: narrative, text: "你拔开木塞仰头饮尽竹筒清水，清冽山泉顺喉而下，丹田内息顿时舒畅许多。" }
 
   - id: item_jinchuang_yao
     name: 金创药

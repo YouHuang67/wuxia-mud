@@ -4,7 +4,12 @@ import { clampInt } from './formulas.js';
 import type { GameEvent } from './protocol-types.js';
 import type { GameState, GearSlotKey } from './state-types.js';
 import { markNodeVisited, pushRecentLog } from './state-utils.js';
-import { derivePlayerStats, syncPlayerDerivedCaps } from './stats.js';
+import {
+  autoEquipNewSkillIfSlotEmpty,
+  derivePlayerStats,
+  isSkillAllowedInSlot,
+  syncPlayerDerivedCaps,
+} from './stats.js';
 
 export interface GiveItemResult {
   added: number;
@@ -154,8 +159,39 @@ export function equipItemInPlace(
   }
 
   state.player.equippedGear[slot] = itemId;
+
+  // QoL-1: When actively equipping a weapon with empty weapon skill slot and exactly 1 matching
+  // learned non-basic weapon skill, auto-equip it (and link empty parry ONLY when weapon slot was filled).
+  let autoSkillSuffix = '';
+  if (slot === 'weapon' && itemDef.weapon_type && state.player.equippedSkills.weapon === null) {
+    const matchingSkillIds = Object.entries(state.player.skills)
+      .filter(([id, learned]) => {
+        if (learned.level < 1) return false;
+        const sk = reg.getSkill(id);
+        return Boolean(
+          sk &&
+            !sk.is_basic &&
+            sk.slot_category === 'weapon' &&
+            sk.weapon_type === itemDef.weapon_type,
+        );
+      })
+      .map(([id]) => id);
+
+    if (matchingSkillIds.length === 1) {
+      const matchedId = matchingSkillIds[0];
+      const matchedDef = matchedId ? reg.getSkill(matchedId) : undefined;
+      if (matchedId && matchedDef) {
+        state.player.equippedSkills.weapon = matchedId;
+        if (state.player.equippedSkills.parry === null && isSkillAllowedInSlot(matchedDef, 'parry')) {
+          state.player.equippedSkills.parry = matchedId;
+        }
+        autoSkillSuffix = `，并自动激发【${matchedDef.name}】`;
+      }
+    }
+  }
+
   syncPlayerDerivedCaps(state, reg);
-  return { ok: true, message: `你装备了【${itemDef.name}】。` };
+  return { ok: true, message: `你装备了【${itemDef.name}】${autoSkillSuffix}。` };
 }
 
 export function claimOverflowInPlace(
@@ -286,7 +322,7 @@ export function checkItemUseEffectiveness(
         case 'fp': {
           hasRecoveryEffect = true;
           targetKinds.add('fp');
-          const next = clampInt(simFp + delta, 0, simMaxFp);
+          const next = clampInt(simFp + delta, 0, Math.max(simFp, simMaxFp));
           totalGain += Math.max(0, next - simFp);
           simFp = next;
           break;
@@ -411,6 +447,18 @@ export function checkItemUseEffectiveness(
   if (targetKinds.size === 1 && targetKinds.has('water')) {
     return { effective: false, reason: `当前饮水已满，无需再饮用【${item.name}】。` };
   }
+  if (targetKinds.size === 1 && targetKinds.has('fp')) {
+    if (p.maxfp === 0) {
+      return {
+        effective: false,
+        reason: `你尚未凝炼出丹田内力（内力上限为 0），此刻使用【${item.name}】难有进益，请先习得心法并打坐筑基。`,
+      };
+    }
+    return {
+      effective: false,
+      reason: `当前内力已充盈（${p.fp}/${p.maxfp}），无需使用【${item.name}】。`,
+    };
+  }
   if (targetKinds.has('hp')) {
     return { effective: false, reason: `当前气血与内伤均已充盈，无需使用【${item.name}】。` };
   }
@@ -433,6 +481,7 @@ export function executeRestAtSpotInPlace(
   reg: ContentRegistry,
   outEvents: GameEvent[],
   durationSec = REST_DURATION_SEC,
+  silentLog = false,
 ): { narrations: string[] } {
   advanceVirtualTime(
     state,
@@ -452,9 +501,11 @@ export function executeRestAtSpotInPlace(
 
   const text =
     spot === 'inn'
-      ? '你在客栈安歇片刻，气血、内伤与内力均已恢复（未增年岁，食水请自备补给）。'
+      ? '你在客栈安歇片刻，气血、内伤与内力均已全数恢复（未增年岁）。'
       : '你在卧榻小憩片刻，外伤气血与内力均已恢复（未增年岁；内伤须运功疗伤、服金创药或赴客栈宿歇）。';
-  pushRecentLog(state, text);
+  if (!silentLog) {
+    pushRecentLog(state, text);
+  }
   outEvents.push({
     type: 'STAT_CHANGED',
     summary: spot === 'inn' ? '客栈休整完毕（内外伤与内力全复）' : '卧榻小憩完毕（外伤与内力恢复）',
@@ -507,7 +558,10 @@ export function applyEffectsInPlace(
           }
           case 'fp': {
             const before = p.fp;
-            p.fp = clampInt(p.fp + delta, 0, Math.max(p.maxfp * 2, p.maxfp));
+            const fpFloor = d.fullFp > 0 ? 10 : 0;
+            const upper =
+              delta > 0 ? Math.max(p.fp, p.maxfp) : Math.max(fpFloor, p.maxfp * 2, p.maxfp);
+            p.fp = clampInt(p.fp + delta, 0, upper);
             actualDelta = p.fp - before;
             if (actualDelta > 0) recoveryNotes.push(`内力 +${actualDelta}`);
             break;
@@ -528,7 +582,10 @@ export function applyEffectsInPlace(
           }
           case 'mp': {
             const before = p.mp;
-            p.mp = clampInt(p.mp + delta, 0, Math.max(p.maxmp * 2, p.maxmp));
+            const mpFloor = d.fullMp > 0 ? 10 : 0;
+            const upper =
+              delta > 0 ? Math.max(p.mp, p.maxmp) : Math.max(mpFloor, p.maxmp * 2, p.maxmp);
+            p.mp = clampInt(p.mp + delta, 0, upper);
             actualDelta = p.mp - before;
             if (actualDelta > 0) recoveryNotes.push(`法力 +${actualDelta}`);
             break;
@@ -674,6 +731,7 @@ export function applyEffectsInPlace(
         if (!skillDef) break;
         const targetLv = Math.max(1, eff.level ?? 1);
         const existing = state.player.skills[eff.skill_id];
+        const newlyLearned = !existing || existing.level === 0;
         if (!existing) {
           if (Object.keys(state.player.skills).length < reg.balance.character.max_learned_skills) {
             state.player.skills[eff.skill_id] = { level: targetLv, progress: 0 };
@@ -682,6 +740,9 @@ export function applyEffectsInPlace(
         } else if (existing.level < targetLv) {
           existing.level = targetLv;
           narrations.push(`你的【${skillDef.name}】精进至第 ${targetLv} 级。`);
+        }
+        if (newlyLearned && state.player.skills[eff.skill_id] && state.player.skills[eff.skill_id]!.level >= 1) {
+          autoEquipNewSkillIfSlotEmpty(state, eff.skill_id, reg);
         }
         syncPlayerDerivedCaps(state, reg);
         break;

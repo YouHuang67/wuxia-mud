@@ -101,6 +101,7 @@ dialogues:
         lines:
           - { text: "疤面恶徒斜跨一步拦在林道路口，冷笑着摩拳擦掌。" }
           - { text: "「此山松林归爷爷管！识相的留下买路银两，否则叫你躺着回安平镇！」" }
+          - { text: "（你暗自掂量：赤手空拳与恶徒相搏颇为吃亏，不妨先回西街找周教头领柄青钢长剑、学几招基本剑法再来除恶。）", condition: { not: { type: has_item, item_id: item_long_sword } } }
         choices:
           - id: fight_duel
             label: 拔刃除恶（生死决斗）

@@ -30,7 +30,7 @@ import type {
   TextBlock,
   TextSpan,
 } from './protocol-types.js';
-import type { GameState, SkillSlotKey } from './state-types.js';
+import type { ActiveCombatState, GameState, SkillSlotKey } from './state-types.js';
 import { createTextBlock, isNpcKilled, markNodeVisited, pushRecentLog } from './state-utils.js';
 import {
   deriveNpcCombatProfile,
@@ -304,10 +304,16 @@ function resolveSingleStrikeCore(
     params.activeMove?.name ?? '',
   );
 
-  // Miss.1: Dodge check
-  const rollDodge = nextInt(state.rngState, Math.max(1, ap + dp));
-  state.rngState = rollDodge.next;
-  if (rollDodge.value < dp) {
+  // Single-roll tri-state hit resolution (v0.1.2 U1): 10*AP (direct hit) : 3*DP (dodge) : 2*PP (parry chip)
+  const wHit = Math.max(1, 10 * ap);
+  const wDodge = Math.max(0, 3 * dp);
+  const wParry = Math.max(0, 2 * pp);
+  const totalWeight = Math.max(1, wHit + wDodge + wParry);
+  const rollOutcome = nextInt(state.rngState, totalWeight);
+  state.rngState = rollOutcome.next;
+
+  // Outcome 1: Light-foot dodge (3*DP) -> strictly 0 damage, 0 internal injury, 0 fpSpent
+  if (rollOutcome.value < wDodge) {
     const dodgePool =
       params.targetDodgeSkill?.dodge_prose && params.targetDodgeSkill.dodge_prose.length > 0
         ? params.targetDodgeSkill.dodge_prose
@@ -336,10 +342,8 @@ function resolveSingleStrikeCore(
     };
   }
 
-  // Miss.2: Parry check
-  const rollParry = nextInt(state.rngState, Math.max(1, ap + pp));
-  state.rngState = rollParry.next;
-  if (rollParry.value < pp) {
+  // Outcome 2: Parry deflection (2*PP) -> strictly 0 internal injury, 25% chip damage, half fpSpent
+  if (rollOutcome.value < wDodge + wParry) {
     const parryPool =
       params.targetParrySkill?.parry_prose && params.targetParrySkill.parry_prose.length > 0
         ? params.targetParrySkill.parry_prose
@@ -355,6 +359,42 @@ function resolveSingleStrikeCore(
       bodyPart,
       params.actorWeaponName,
     );
+
+    const dmgRes = computePhysicalDamage(
+      {
+        attackerAtk: params.actorAtk,
+        attackerStr: params.actorStr,
+        attackerFp: params.actorFp,
+        attackerFpPlus: params.actorFpPlus,
+        hasWeapon: params.actorHasWeapon,
+        kfDamage: atkMods.kf_damage,
+        kfForce: atkMods.kf_force,
+        targetPdef: params.targetPdef,
+        targetFpPlus: params.targetFpPlus,
+        weaponFpDivisor: combatCfg.weapon_fp_divisor,
+        unarmedInternalInjuryProb: combatCfg.unarmed_internal_injury_prob,
+        damageMultiplier: params.activeMove?.damage_multiplier ?? 1,
+      },
+      state.rngState,
+    );
+    state.rngState = dmgRes.rng;
+
+    const baseDamage = Math.max(1, dmgRes.hpDamage + (params.activeMove?.flat_damage_bonus ?? 0));
+    const chipDamage = Math.max(
+      1,
+      Math.floor(baseDamage * 0.25) - Math.floor(Math.max(0, params.targetPdef) / 4),
+    );
+    const parryFpSpent = Math.floor(dmgRes.fpSpent / 2);
+    const c = state.activeCombat;
+
+    if (params.actorSide === 'player' && c) {
+      state.player.fp = Math.max(0, state.player.fp - parryFpSpent);
+      c.enemyHp = Math.max(0, Math.min(c.enemyMaxHp, c.enemyHp - chipDamage));
+    } else if (c) {
+      c.enemyFp = Math.max(0, c.enemyFp - parryFpSpent);
+      state.player.hp = Math.max(0, Math.min(state.player.maxhp, state.player.hp - chipDamage));
+    }
+
     return {
       outcome: 'parry',
       bodyPart,
@@ -362,9 +402,9 @@ function resolveSingleStrikeCore(
       missProse: parryText,
       damageWord: '',
       formattedDamageProse: '',
-      hpDamage: 0,
+      hpDamage: chipDamage,
       internalInjury: 0,
-      fpSpent: 0,
+      fpSpent: parryFpSpent,
     };
   }
 
@@ -442,7 +482,9 @@ function executeSingleStrike(
   block: TextBlock;
 } {
   const core = resolveSingleStrikeCore(state, params, reg);
-  const stunNotes = options?.afterStrike ? options.afterStrike(core.hpDamage > 0) : [];
+  // U1 Redline #8: Parry chip NEVER triggers stun or any on-hit side effect!
+  const landedDirectHit = core.outcome === 'hit' || core.outcome === 'special';
+  const stunNotes = options?.afterStrike ? options.afterStrike(landedDirectHit) : [];
   const totalFpSpent = core.fpSpent + (options?.extraFpSpent ?? 0);
   const skillLabel =
     params.actorAttackSkill?.name ?? (params.actorHasWeapon ? '兵刃' : '拳脚');
@@ -453,11 +495,8 @@ function executeSingleStrike(
   const frame = buildFrameSnapshot(state, enemyName, reg);
   const fpLabelPrefix = params.actorSide === 'player' ? '你耗内' : '敌耗内';
 
-  if (core.outcome === 'dodge' || core.outcome === 'parry') {
-    const missLabel =
-      core.outcome === 'dodge'
-        ? `└ ${params.targetName}：轻功闪避，未受损伤`
-        : `└ ${params.targetName}：招架格挡，未受损伤`;
+  if (core.outcome === 'dodge') {
+    const missLabel = `└ ${params.targetName}：轻功闪避，未受损伤`;
     const extraParts: string[] = [];
     if (totalFpSpent > 0) extraParts.push(`${fpLabelPrefix} ${totalFpSpent}`);
     extraParts.push(...stunNotes);
@@ -475,8 +514,47 @@ function executeSingleStrike(
     });
     pushRecentLog(state, `${headerText} ${core.missProse}`);
     return {
-      outcome: core.outcome,
+      outcome: 'dodge',
       hpDamage: 0,
+      internalInjury: 0,
+      fpSpent: 0,
+      block,
+    };
+  }
+
+  if (core.outcome === 'parry') {
+    const c = state.activeCombat;
+    const isPlayerHit = params.actorSide === 'enemy';
+    const mainParryText = isPlayerHit
+      ? `└ 【你】招架卸力，仍受余震：气血 -${core.hpDamage}`
+      : `└ ${params.targetName}：招架卸力，仍受余震：气血 -${core.hpDamage}`;
+
+    const remHp = isPlayerHit ? state.player.hp : (c?.enemyHp ?? 0);
+    const remMax = isPlayerHit ? state.player.maxhp : (c?.enemyMaxHp ?? 1);
+    const remFull = isPlayerHit ? state.player.fullHp : (c?.enemyFullHp ?? 1);
+    const fullHint = remMax < remFull ? `，满${remFull}` : '';
+    const metaParts: string[] = [`剩 ${remHp}/${remMax}${fullHint}`];
+    if (totalFpSpent > 0) metaParts.push(`${fpLabelPrefix} ${totalFpSpent}`);
+    metaParts.push(...stunNotes);
+
+    const impactSpans: TextSpan[] = [
+      { kind: isPlayerHit ? 'damage' : 'accent', text: mainParryText },
+      { kind: 'plain', text: `（${metaParts.join(' · ')}）` },
+    ];
+
+    const beats: CombatBeat[] = [
+      { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
+      { beatKind: 'exchange', spans: [{ kind: 'plain', text: `${core.openingProse}${core.missProse}` }] },
+      { beatKind: 'impact', applyFrameAtBeat: true, spans: impactSpans },
+    ];
+    const block = createTextBlock(state, 'combat_turn', joinBeatSpansWithNewlines(beats), {
+      beats,
+      frameSnapshot: frame,
+    });
+    pushRecentLog(state, `${headerText} ${mainParryText}`);
+    return {
+      outcome: 'parry',
+      hpDamage: core.hpDamage,
       internalInjury: 0,
       fpSpent: core.fpSpent,
       block,
@@ -656,6 +734,23 @@ function grantDuelRewardsInPlace(
   return summaries;
 }
 
+function restoreSparVitalsInPlace(
+  state: GameState,
+  preSpar: ActiveCombatState['preSpar'],
+  reg: ContentRegistry,
+): void {
+  if (preSpar) {
+    // U3: Exact assignment restore (NEVER Math.max) to block combat-inhale -> flee free HP exploit!
+    state.player.maxhp = preSpar.maxhp;
+    state.player.hp = preSpar.hp;
+    state.player.fp = preSpar.fp;
+    state.player.mp = preSpar.mp;
+  } else {
+    state.player.hp = Math.max(1, state.player.hp);
+  }
+  syncPlayerDerivedCaps(state, reg);
+}
+
 function checkAndResolveCombatEndInPlace(
   state: GameState,
   npc: NpcDef,
@@ -669,13 +764,14 @@ function checkAndResolveCombatEndInPlace(
   // 1) Enemy defeated
   if (c.enemyHp <= 0) {
     if (c.mode === 'spar') {
+      const preSpar = c.preSpar;
       const override = state.npcOverrides[npc.id] ?? {};
       override.defeatedCount = (override.defeatedCount ?? 0) + 1;
       state.npcOverrides[npc.id] = override;
-      state.player.hp = Math.max(1, state.player.hp);
       state.activeCombat = null;
+      restoreSparVitalsInPlace(state, preSpar, reg);
       advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
-      const msg = `切磋点到为止，你略胜【${npc.name}】一筹！双方收招抱拳（切磋无掉落，不伤性命）。`;
+      const msg = `切磋点到为止，你略胜【${npc.name}】一筹！双方收招抱拳，气血内力已如常复原（切磋无掉落，不伤性命）。`;
       blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: msg }]));
       events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'spar_win' });
       pushRecentLog(state, msg);
@@ -703,10 +799,11 @@ function checkAndResolveCombatEndInPlace(
   // 2) Player defeated
   if (state.player.hp <= 0) {
     if (c.mode === 'spar') {
-      state.player.hp = 1;
+      const preSpar = c.preSpar;
       state.activeCombat = null;
+      restoreSparVitalsInPlace(state, preSpar, reg);
       advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
-      const msg = `你在切磋中不敌【${npc.name}】，对方及时收势，双方点到为止（无死亡惩罚）。`;
+      const msg = `你在切磋中不敌【${npc.name}】，对方及时收势，双方点到为止，气血内力已如常复原（无死亡惩罚）。`;
       blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'plain', text: msg }]));
       events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'spar_loss' });
       pushRecentLog(state, msg);
@@ -728,17 +825,17 @@ function checkAndResolveCombatEndInPlace(
       return true;
     }
 
-    // True defeat -> resurrect at homeNodeId and STRICTLY clear previousNodeId (PT-E1-03)
+    // True defeat -> resurrect at homeNodeId with full outer HP (QoL-3) and STRICTLY clear previousNodeId (PT-E1-03)
     state.activeCombat = null;
     state.currentNodeId = state.homeNodeId;
     state.previousNodeId = null;
     markNodeVisited(state, state.homeNodeId);
     syncPlayerDerivedCaps(state, reg);
     state.player.maxhp = state.player.fullHp;
-    state.player.hp = 1;
+    state.player.hp = state.player.maxhp;
     advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
     const homeName = reg.getNode(state.homeNodeId)?.name ?? '家中';
-    const msg = `你眼前一黑，重伤昏迷。恍惚间魂游幽冥，幸得还阳苏醒于【${homeName}】，内伤尽复而气血尚虚。`;
+    const msg = `你眼前一黑，重伤昏迷。恍惚间魂游幽冥，幸得还阳苏醒于【${homeName}】，气血内伤均已尽复。`;
     blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'warning', text: msg, meta: { severity: 'danger' } }]));
     events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'defeat' });
     pushRecentLog(state, msg);
@@ -747,9 +844,16 @@ function checkAndResolveCombatEndInPlace(
 
   // 3) Max rounds draw cap
   if (c.round >= reg.balance.combat.max_rounds_draw) {
+    const wasSpar = c.mode === 'spar';
+    const preSpar = c.preSpar;
     state.activeCombat = null;
+    if (wasSpar) {
+      restoreSparVitalsInPlace(state, preSpar, reg);
+    }
     advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
-    const msg = `双方大战逾 ${reg.balance.combat.max_rounds_draw} 合仍难分高下，各自收招作罢。`;
+    const msg = wasSpar
+      ? `双方切磋逾 ${reg.balance.combat.max_rounds_draw} 合仍难分高下，各自收招作罢，气血内力已如常复原。`
+      : `双方大战逾 ${reg.balance.combat.max_rounds_draw} 合仍难分高下，各自收招作罢。`;
     blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'plain', text: msg }]));
     events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'fled' });
     pushRecentLog(state, msg);
@@ -795,8 +899,9 @@ export function startCombatInPlace(
     return { accepted: false, rejectReason: `【${npc.name}】拒绝切磋，仅能生死相搏。`, events: [], textBlocks: [] };
   }
 
-  // Close active dialogue when entering combat
+  // Close active dialogue when entering combat and ensure vitals are synced before snapshotting preSpar
   state.activeDialogue = null;
+  syncPlayerDerivedCaps(state, reg);
 
   const initRoll = nextInt(state.rngState, 2);
   state.rngState = initRoll.next;
@@ -821,6 +926,16 @@ export function startCombatInPlace(
     escapeFailCount: 0,
     usedItemThisRound: false,
     switchedSkillThisRound: false,
+    ...(mode === 'spar'
+      ? {
+          preSpar: {
+            hp: state.player.hp,
+            maxhp: state.player.maxhp,
+            fp: state.player.fp,
+            mp: state.player.mp,
+          },
+        }
+      : {}),
   };
 
   const events: GameEvent[] = [
@@ -1064,6 +1179,7 @@ export function resolveCombatSpecialInPlace(
   } else {
     // Multi-hit active move (hits: 2..6): single shared opening header + compact per-hit lines + aggregated impact!
     let landedCount = 0;
+    let parryCount = 0;
     let attemptedCount = 0;
     let totalHpDamage = 0;
     let totalInternalInjury = 0;
@@ -1081,17 +1197,19 @@ export function resolveCombatSpecialInPlace(
       attemptedCount += 1;
       if (h === 0) firstOpeningProse = core.openingProse;
       totalStrikeFpSpent += core.fpSpent;
-      if (core.hpDamage > 0) {
+      if (core.outcome === 'hit' || core.outcome === 'special') {
         landedCount += 1;
         totalHpDamage += core.hpDamage;
         totalInternalInjury += core.internalInjury;
         hitSummaries.push(
           `第${h + 1}击命中${core.bodyPart}（${core.damageWord}，-${core.hpDamage}${core.internalInjury > 0 ? `/内伤-${core.internalInjury}` : ''}）`,
         );
-      } else if (core.outcome === 'dodge') {
-        hitSummaries.push(`第${h + 1}击被闪避`);
+      } else if (core.outcome === 'parry') {
+        parryCount += 1;
+        totalHpDamage += core.hpDamage;
+        hitSummaries.push(`第${h + 1}击被招架（余震 -${core.hpDamage}）`);
       } else {
-        hitSummaries.push(`第${h + 1}击被招架`);
+        hitSummaries.push(`第${h + 1}击被闪避`);
       }
       events.push({
         type: 'COMBAT_TURN',
@@ -1102,6 +1220,7 @@ export function resolveCombatSpecialInPlace(
       });
     }
 
+    // U1 Redline #8: landedCount counts ONLY direct hits; parry chip NEVER triggers target stun!
     const stunNotes = applyMoveStuns(landedCount > 0);
     const totalFpUsed = move.fp_cost + totalStrikeFpSpent;
     const frame = buildFrameSnapshot(state, npc.name, reg);
@@ -1110,7 +1229,14 @@ export function resolveCombatSpecialInPlace(
 
     let impactSpans: TextSpan[];
     if (totalHpDamage > 0) {
-      const mainText = `└ 合计：${npc.name} 连中 ${landedCount}/${attemptedCount} 招，气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 内伤上限 -${totalInternalInjury}` : ''}`;
+      let mainText: string;
+      if (landedCount > 0 && parryCount > 0) {
+        mainText = `└ 合计：${npc.name} 连中 ${landedCount}/${attemptedCount} 招（另招架 ${parryCount} 招），气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 内伤上限 -${totalInternalInjury}` : ''}`;
+      } else if (landedCount > 0) {
+        mainText = `└ 合计：${npc.name} 连中 ${landedCount}/${attemptedCount} 招，气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 内伤上限 -${totalInternalInjury}` : ''}`;
+      } else {
+        mainText = `└ 合计：${npc.name} 招架卸力 ${parryCount}/${attemptedCount} 招，仍受余震气血 -${totalHpDamage}`;
+      }
       const fullHint = c.enemyMaxHp < c.enemyFullHp ? `，满${c.enemyFullHp}` : '';
       const metaParts = [`剩 ${c.enemyHp}/${c.enemyMaxHp}${fullHint}`];
       if (totalFpUsed > 0) metaParts.push(`你耗内 ${totalFpUsed}`);
@@ -1248,6 +1374,14 @@ export function resolveCombatUseItemInPlace(
   if (!c || c.phase !== 'active') {
     return { accepted: false, rejectReason: '当前不在战斗之中。', events: [], textBlocks: [] };
   }
+  if (c.mode === 'spar') {
+    return {
+      accepted: false,
+      rejectReason: '切磋点到为止且战后自动复原，无需白费丹药。',
+      events: [],
+      textBlocks: [],
+    };
+  }
   const npc = reg.getNpc(c.enemyId);
   const item = reg.getItem(itemId);
   if (!npc || !item) {
@@ -1344,7 +1478,28 @@ export function resolveCombatFleeInPlace(
   if (!c || c.phase !== 'active') {
     return { accepted: false, rejectReason: '当前不在战斗之中。', events: [], textBlocks: [] };
   }
-  // AUD-13: Stunned player cannot flee to bypass self_stun_rounds.
+  const npc = reg.getNpc(c.enemyId);
+  if (!npc) {
+    return { accepted: false, rejectReason: '对手数据丢失。', events: [], textBlocks: [] };
+  }
+
+  // U3: Friendly spar withdrawal ("收手") is 100% guaranteed (bypasses stun/boss/RNG),
+  // restores exact preSpar snapshot, emits result: 'fled', and NEVER increments defeatedCount.
+  if (c.mode === 'spar') {
+    const preSpar = c.preSpar;
+    state.activeCombat = null;
+    restoreSparVitalsInPlace(state, preSpar, reg);
+    advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
+    const msg = `你收势抱拳，向【${npc.name}】拱手致意，就此止招（气血内力已如常复原）。`;
+    pushRecentLog(state, msg);
+    return {
+      accepted: true,
+      events: [{ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'fled' }],
+      textBlocks: [createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: msg }])],
+    };
+  }
+
+  // AUD-13: Stunned player cannot flee to bypass self_stun_rounds in a real duel.
   if (c.playerStunRounds > 0) {
     return {
       accepted: false,
@@ -1352,10 +1507,6 @@ export function resolveCombatFleeInPlace(
       events: [],
       textBlocks: [],
     };
-  }
-  const npc = reg.getNpc(c.enemyId);
-  if (!npc) {
-    return { accepted: false, rejectReason: '对手数据丢失。', events: [], textBlocks: [] };
   }
   if (npc.is_boss) {
     return { accepted: false, rejectReason: `【${npc.name}】气机锁定四周，此战无法逃脱！`, events: [], textBlocks: [] };

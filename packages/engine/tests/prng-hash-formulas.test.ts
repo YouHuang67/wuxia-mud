@@ -133,10 +133,26 @@ describe('Core Wuxia Formulas (01 & 03 Baseline)', () => {
     expect(computeHitWeightIndex(200, 200, 200)).toBe(5);
   });
 
-  it('implements cubic kf_power, weapon fp_plus / 6 attenuation, and unarmed 25% internal injury', () => {
+  it('implements cubic kf_power with low-level linear base (12 + 3*attr1), weapon fp_plus / 6 attenuation, and unarmed 25% internal injury', () => {
+    // Low-level Lv 0..8 deadzone eliminated by linearBase = 12 + 3*attr1
+    expect(computeKfPower(0, 20, 0)).toBe(11); // floor((0 + 12 + 0) * 95 / 100)
+    expect(computeKfPower(4, 20, 0)).toBe(22); // floor((0 + 24 + 0) * 95 / 100)
+    expect(computeKfPower(8, 20, 0)).toBe(35); // floor((1 + 36 + 0) * 95 / 100)
+    expect(computeKfPower(8, 20, 0)).toBeGreaterThan(computeKfPower(4, 20, 0));
+
+    // Mid/high-level cubic dominance & Lv 210 asymptotic deviation < 1%
     const low = computeKfPower(30, 20, 1000);
-    const high = computeKfPower(60, 20, 1000);
-    expect(high).toBeGreaterThan(low * 5); // cubic dominance
+    const mid = computeKfPower(60, 20, 1000);
+    const high = computeKfPower(120, 20, 1000);
+    expect(low).toBe(191);
+    expect(mid).toBe(875);
+    expect(high).toBeGreaterThan(mid * 5);
+
+    // Lv 210 (effLv ~315, exp ~926100): linear base share < 1%
+    const lv210Attr = 315;
+    const lv210Exp = 926_100;
+    const linearShare = (12 + 3 * lv210Attr) / (Math.floor((lv210Attr ** 3) / 300) + 12 + 3 * lv210Attr + Math.floor(lv210Exp / 100));
+    expect(linearShare).toBeLessThan(0.01);
     expect(computeKfPower(0, 20, 2000)).toBeGreaterThan(0);
 
     const rng = createRngState(42);
