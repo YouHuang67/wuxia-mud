@@ -42,10 +42,10 @@ cultivation:
   exp_gate_divisor: 10
   practice_maxfp_per_eff_lv: 10
   meditate_breakthrough_multiplier: 2
-  heal_min_force_lv: 45
-  heal_min_maxfp: 150
-  heal_min_fp: 100
-  heal_fp_cost: 50
+  heal_min_force_lv: 10
+  heal_min_maxfp: 30
+  heal_min_fp: 20
+  heal_fp_cost: 20
   heal_min_maxhp_ratio: 0.3333
   min_hunger_interrupt_ratio: 0.2
   min_thirst_interrupt_ratio: 0.2

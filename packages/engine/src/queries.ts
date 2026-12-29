@@ -1,4 +1,5 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
+import { validateOfflineStart } from './clock.js';
 import { buildPostCombatChoiceBlock } from './combat.js';
 import {
   compareValues,
@@ -16,6 +17,7 @@ import {
 } from './formatter.js';
 import {
   computeFaceLevel,
+  computeInhaleRecoveryCost,
   computeSingleSkillRealmIndex,
   computeSkillUpgradeThreshold,
   formatCompactNumber,
@@ -34,6 +36,7 @@ import type {
   InventoryTextVM,
   JournalTextVM,
   NpcTextVM,
+  RestMenuPreviewVM,
   RoomQuickExitItem,
   RoomQuickNpcItem,
   RoomQuickSummaryVM,
@@ -56,19 +59,23 @@ export function selectStatusHeader(state: GameState, reg: ContentRegistry): Stat
   const realmText = d.realmTitle;
 
   const showMp = p.maxmp > 0 || d.fullMp > 0;
-  const compactMode = showMp || p.maxhp >= 10000 || p.maxfp >= 10000 || p.maxmp >= 10000;
   const injuredTag = p.maxhp < d.fullHp ? '(伤)' : '';
   const fpPlusTag = p.fpPlus > 0 ? `(+${p.fpPlus})` : '';
   const mpPlusTag = p.mpPlus > 0 ? `(+${p.mpPlus})` : '';
 
-  const hpText = compactMode
-    ? `血${formatCompactNumber(p.hp)}${injuredTag}`
-    : `血${p.hp}/${p.maxhp}${injuredTag}`;
-  const fpText = compactMode
-    ? `内${formatCompactNumber(p.fp)}${fpPlusTag}`
-    : `内${p.fp}/${p.maxfp}${fpPlusTag}`;
+  // V11-W1-E-02: Each resource compacts independently at >= 10000 and ALWAYS preserves /max denominator.
+  const hpText =
+    p.maxhp >= 10000
+      ? `血${formatCompactNumber(p.hp)}/${formatCompactNumber(p.maxhp)}${injuredTag}`
+      : `血${p.hp}/${p.maxhp}${injuredTag}`;
+  const fpText =
+    p.maxfp >= 10000
+      ? `内${formatCompactNumber(p.fp)}/${formatCompactNumber(p.maxfp)}${fpPlusTag}`
+      : `内${p.fp}/${p.maxfp}${fpPlusTag}`;
   const mpText = showMp
-    ? `法${formatCompactNumber(p.mp)}${mpPlusTag}`
+    ? p.maxmp >= 10000
+      ? `法${formatCompactNumber(p.mp)}/${formatCompactNumber(p.maxmp)}${mpPlusTag}`
+      : `法${p.mp}/${p.maxmp}${mpPlusTag}`
     : undefined;
 
   const alerts: string[] = [];
@@ -108,7 +115,7 @@ export function selectStatusHeader(state: GameState, reg: ContentRegistry): Stat
     if (mpText) selfParts.push(mpText);
     const enemyCompact =
       state.activeCombat.enemyMaxHp >= 10000
-        ? `血${formatCompactNumber(state.activeCombat.enemyHp)}`
+        ? `血${formatCompactNumber(state.activeCombat.enemyHp)}/${formatCompactNumber(state.activeCombat.enemyMaxHp)}`
         : `血${state.activeCombat.enemyHp}/${state.activeCombat.enemyMaxHp}`;
     vm.combatHeader = {
       selfLine: `己 ${selfParts.join(' ')}`,
@@ -491,16 +498,23 @@ export function selectCombatTextDeck(
     }
   }
 
-  const inhaleEnabled = state.player.hp < state.player.maxhp && state.player.fp > 0;
-  const inhaleDisabledReason =
-    state.player.hp >= state.player.maxhp
+  const inhaleBlockedByStun = isBalanced && c.playerStunRounds > 0;
+  const inhaleEnabled = !inhaleBlockedByStun && state.player.hp < state.player.maxhp && state.player.fp > 0;
+  const inhaleDisabledReason = inhaleBlockedByStun
+    ? '自身僵直中'
+    : state.player.hp >= state.player.maxhp
       ? '外伤已满'
       : state.player.fp <= 0
         ? '内力不足'
         : undefined;
 
-  const fleeEnabled = !npc.is_boss;
-  const fleeDisabledReason = npc.is_boss ? 'Boss战不可逃跑' : undefined;
+  const fleeBlockedByStun = c.playerStunRounds > 0;
+  const fleeEnabled = !npc.is_boss && !fleeBlockedByStun;
+  const fleeDisabledReason = npc.is_boss
+    ? 'Boss战不可逃跑'
+    : fleeBlockedByStun
+      ? '自身僵直中'
+      : undefined;
 
   const maxFpPlus = Math.min(state.player.maxfp, Math.floor(d.slots.force.effectiveLevel / 2));
   const fpPlusCycle = buildEnergyPlusCycle(state.player.fpPlus, maxFpPlus, 'SET_FP_PLUS', '加力');
@@ -841,6 +855,157 @@ export function selectSectAffinityHints(
   }
 
   return hints;
+}
+
+/**
+ * Single-source-of-truth preview VM for the 5 orthogonal rest/cultivation commands
+ * (吸气 / 疗伤 / 打坐 / 歇息 / 闭关) consumed by mobile-web & CLI.
+ */
+export function selectRestMenuPreview(
+  state: GameState,
+  reg: ContentRegistry,
+): RestMenuPreviewVM {
+  const p = state.player;
+  const d = derivePlayerStats(p, reg);
+  const cfg = reg.balance.cultivation;
+  const inCombat = state.activeCombat !== null;
+  const offlineActive = state.offlineSession !== null;
+  const forceSlot = d.slots.force;
+  const hasActiveSectForce = Boolean(forceSlot.activeSkill && !forceSlot.activeSkill.is_basic);
+  const activeForceName = hasActiveSectForce ? (forceSlot.activeSkill?.name ?? null) : null;
+
+  // 1) Inhale (RECOVER_HP)
+  const missingHp = Math.max(0, p.maxhp - p.hp);
+  const fullInhaleCost = missingHp > 0 ? computeInhaleRecoveryCost(missingHp, forceSlot.effectiveLevel) : 0;
+  let inhaleFpCost = 0;
+  let inhaleRecoveredHp = 0;
+  let inhalePartial = false;
+  let inhaleEnabled = false;
+  let inhaleDisabledReason: string | undefined;
+
+  if (inCombat) {
+    inhaleDisabledReason = '请使用战内吸气';
+  } else if (missingHp <= 0) {
+    inhaleDisabledReason = p.maxhp < d.fullHp ? '外伤已满（内伤请疗伤或服药）' : '气血充盈';
+  } else if (p.fp <= 0) {
+    inhaleDisabledReason = '内力不足';
+  } else {
+    inhaleEnabled = true;
+    if (p.fp >= fullInhaleCost) {
+      inhaleFpCost = fullInhaleCost;
+      inhaleRecoveredHp = missingHp;
+    } else {
+      inhalePartial = true;
+      inhaleFpCost = p.fp;
+      inhaleRecoveredHp = Math.max(
+        1,
+        Math.min(missingHp, Math.floor((missingHp * p.fp) / Math.max(1, fullInhaleCost))),
+      );
+    }
+  }
+
+  // 2) Heal internal injury (HEAL_INJURY)
+  const fpKfLv = forceSlot.effectiveLevel;
+  const estimatedRecover = Math.min(Math.max(0, d.fullHp - p.maxhp), 10 + Math.floor(fpKfLv / 5));
+  let healEnabled = false;
+  let healDisabledReason: string | undefined;
+  if (inCombat) {
+    healDisabledReason = '战中不可运功疗伤';
+  } else if (p.maxhp >= d.fullHp) {
+    healDisabledReason = '无内伤';
+  } else if (fpKfLv < cfg.heal_min_force_lv || p.maxfp < cfg.heal_min_maxfp) {
+    healDisabledReason = `需有效内功${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}（可服金创药或赴客栈宿歇）`;
+  } else if (p.maxhp < Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio)) {
+    healDisabledReason = '内伤过重（上限不足三成），请速服【金创药】或赴客栈宿歇';
+  } else if (p.fp < cfg.heal_min_fp) {
+    healDisabledReason = `当前内力不足${cfg.heal_min_fp}（请先打坐聚气）`;
+  } else {
+    healEnabled = true;
+  }
+
+  // 3) Meditate FP (MEDITATE_FP)
+  const breakthroughTarget = Math.max(10, p.maxfp * cfg.meditate_breakthrough_multiplier);
+  let meditateEnabled = false;
+  let meditateDisabledReason: string | undefined;
+  if (inCombat) {
+    meditateDisabledReason = '战中不可打坐';
+  } else if (!hasActiveSectForce) {
+    meditateDisabledReason = '须先激发门派内功心法';
+  } else if (d.fullFp <= 0) {
+    meditateDisabledReason = '内功造诣尚浅';
+  } else if (p.maxfp >= d.fullFp && p.fp >= p.maxfp) {
+    meditateDisabledReason =
+      p.maxfp > d.fullFp
+        ? `当前所配心法极限为 ${d.fullFp}（已修内力 ${p.maxfp}），暂无法借此心法继续突破`
+        : `已达当前修为瓶颈（${p.maxfp}/${d.fullFp}）`;
+  } else if (p.food <= 0 || p.water <= 0) {
+    meditateDisabledReason = '食水耗尽，请先补给';
+  } else {
+    meditateEnabled = true;
+  }
+
+  // 4) Rest at inn / bed (REST_AT_INN)
+  const curNode = reg.getNode(state.currentNodeId);
+  const spot = curNode?.rest_spot ?? null;
+  const cooldownRemainingSec = Math.max(0, (state.restCooldownUntilSec ?? 0) - state.virtualTimeSec);
+  let restEnabled = false;
+  let restDisabledReason: string | undefined;
+  if (inCombat) {
+    restDisabledReason = '战中不可歇息';
+  } else if (!spot) {
+    restDisabledReason = '需赴客栈或卧榻';
+  } else if (spot === 'inn' && p.hp >= d.fullHp && p.maxhp >= d.fullHp && p.fp >= p.maxfp) {
+    restDisabledReason = '气血与内力充盈，无需歇息';
+  } else if (spot === 'bed' && p.hp >= p.maxhp && p.fp >= p.maxfp) {
+    restDisabledReason =
+      p.maxhp < d.fullHp ? '卧榻仅复外伤与内力，内伤请疗伤或宿客栈' : '气血与内力充盈，无需歇息';
+  } else if (cooldownRemainingSec > 0) {
+    restDisabledReason = `刚歇息过，还需 ${cooldownRemainingSec} 秒`;
+  } else {
+    restEnabled = true;
+  }
+
+  // 5) Offline meditation eligibility (START_OFFLINE)
+  const offlineErr = validateOfflineStart(state, 'meditate_fp', undefined, reg);
+
+  return {
+    inCombat,
+    offlineActive,
+    hasActiveSectForce,
+    activeForceName,
+    inhale: {
+      enabled: inhaleEnabled,
+      missingHp,
+      fpCost: inhaleFpCost,
+      recoveredHp: inhaleRecoveredHp,
+      partial: inhalePartial,
+      ...(inhaleDisabledReason ? { disabledReason: inhaleDisabledReason } : {}),
+    },
+    heal: {
+      enabled: healEnabled,
+      fpCost: cfg.heal_fp_cost,
+      estimatedRecover,
+      ...(healDisabledReason ? { disabledReason: healDisabledReason } : {}),
+    },
+    meditate: {
+      enabled: meditateEnabled,
+      currentFp: p.fp,
+      maxFp: p.maxfp,
+      fullFp: d.fullFp,
+      breakthroughTarget,
+      ...(meditateDisabledReason ? { disabledReason: meditateDisabledReason } : {}),
+    },
+    rest: {
+      enabled: restEnabled,
+      spot,
+      cooldownRemainingSec,
+      ...(restDisabledReason ? { disabledReason: restDisabledReason } : {}),
+    },
+    offline: {
+      canMeditateFp: offlineErr === null,
+      ...(offlineErr ? { disabledReason: offlineErr } : {}),
+    },
+  };
 }
 
 export { explainConditions };

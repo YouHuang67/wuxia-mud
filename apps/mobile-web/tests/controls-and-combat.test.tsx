@@ -198,7 +198,7 @@ describe('4-Beat Anti-Spoiler Combat Playback Queue (PT-E1-03 #3)', () => {
 
     const hpBeforeAttack = store.getState().committedState!.activeCombat!.enemyHp;
     expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血${hpBeforeAttack}/85`,
+      `血 ${hpBeforeAttack}/85`,
     );
 
     // Execute attack steps until we land a strike that deals > 0 damage
@@ -223,7 +223,7 @@ describe('4-Beat Anti-Spoiler Combat Playback Queue (PT-E1-03 #3)', () => {
     // At t = 0ms (Beat 1 opening): header MUST STILL show pre-strike hpBeforeAttack (zero spoiler!)
     expect(store.getState().isPlayingBeats).toBe(true);
     expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血${hpBeforeAttack}/85`,
+      `血 ${hpBeforeAttack}/85`,
     );
 
     // Advance 360ms -> Beat 2 (exchange): header MUST STILL show hpBeforeAttack!
@@ -231,7 +231,7 @@ describe('4-Beat Anti-Spoiler Combat Playback Queue (PT-E1-03 #3)', () => {
       vi.advanceTimersByTime(360);
     });
     expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血${hpBeforeAttack}/85`,
+      `血 ${hpBeforeAttack}/85`,
     );
 
     // Advance another 360ms -> Beat 3 (impact, applyFrameAtBeat: true): header now drops to hpAfterAttack!
@@ -239,7 +239,7 @@ describe('4-Beat Anti-Spoiler Combat Playback Queue (PT-E1-03 #3)', () => {
       vi.advanceTimersByTime(360);
     });
     expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血${hpAfterAttack}/85`,
+      `血 ${hpAfterAttack}/85`,
     );
 
     store.getState().disposeTimers();

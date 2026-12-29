@@ -125,6 +125,7 @@ export interface GameState {
   digestClockRemSec: number;
   cultivationClockRemSec: number;
   cultivationTimeFracSec: number;
+  restCooldownUntilSec?: number;
   currentNodeId: string;
   previousNodeId: string | null;
   homeNodeId: string;

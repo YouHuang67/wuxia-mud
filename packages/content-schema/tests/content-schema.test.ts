@@ -52,12 +52,20 @@ describe('@wuxia/content-schema positive compilation & registry contract', () =>
     const bundle = getCompiledAnpingBundle();
     const reg = createContentRegistry(bundle);
 
-    // 3 interconnected nodes
+    // 3 interconnected nodes & v0.1.1 rest_spot / starter heal thresholds
     expect(reg.nodes.map((n) => n.id)).toEqual([
       'anping_west',
       'anping_inn',
       'anping_north_road',
     ]);
+    expect(reg.getNode('anping_west')?.safe_zone).toBe(true);
+    expect(reg.getNode('anping_west')?.rest_spot).toBeUndefined();
+    expect(reg.getNode('anping_inn')?.rest_spot).toBe('inn');
+    expect(reg.getNode('anping_north_road')?.rest_spot).toBeUndefined();
+    expect(reg.balance.cultivation.heal_min_force_lv).toBe(10);
+    expect(reg.balance.cultivation.heal_min_maxfp).toBe(30);
+    expect(reg.balance.cultivation.heal_min_fp).toBe(20);
+    expect(reg.balance.cultivation.heal_fp_cost).toBe(20);
     expect(reg.getRegionForNode('anping_west')?.region_id).toBe('anping_town');
     expect(reg.flyAnchorsById.get('anchor_anping_west')?.nodeId).toBe('anping_west');
 
@@ -426,6 +434,19 @@ describe('@wuxia/content-schema negative L1 / L2a / E-R2-03 / ascii_layout guard
     expect(slotRes.ok).toBe(false);
     const slotMismatches = slotRes.issues.filter((i) => i.code === 'L2A_SLOT_MISMATCH');
     expect(slotMismatches).toHaveLength(2);
+  });
+
+  it('validates NodeDef.rest_spot enum (inn/bed allowed, unknown value rejected)', () => {
+    const bedBundle = cloneBundle(getCompiledAnpingBundle());
+    const west = bedBundle.nodes.find((n) => n.id === 'anping_west');
+    if (!west) throw new Error('Expected anping_west');
+    west.rest_spot = 'bed';
+    expect(validateContentBundle(bedBundle).ok).toBe(true);
+
+    const badSpotBundle = cloneBundle(getCompiledAnpingBundle()) as unknown as Record<string, unknown>;
+    const nodes = badSpotBundle.nodes as Array<Record<string, unknown>>;
+    nodes[0] = { ...nodes[0], rest_spot: 'street' };
+    expect(validateContentBundle(badSpotBundle).ok).toBe(false);
   });
 
   it('supports atomic bundle write, path traversal guard, and CLI lint entry', () => {

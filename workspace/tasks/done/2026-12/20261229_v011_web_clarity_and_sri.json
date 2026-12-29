@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_v011_web_clarity_and_sri",
+  "rev": 10,
+  "title": "v011_web_clarity_and_sri",
+  "goal": "按 06/07 双签方案落地 v0.1.1 北侠级极简聚焦界面（92px 置顶两行全宽敌我态势栏、单帧聚焦与退战留果、战中只读单视图回放、探索双热区与休整/脱战吸气、显式 RESOLVE_OFFLINE）及 12 行原生 PWA SRI 护栏（稳守 <150 KiB）",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.1.1",
+    "wave2",
+    "web",
+    "sri"
+  ],
+  "created_at": "2026-12-29T00:35:29+08:00",
+  "updated_at": "2026-12-29T02:48:34+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/vite.config.ts",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "apps/mobile-web/coverage"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_v011_web_clarity_and_sri",
+  "progress": {
+    "step": "Executing full v0.1.1 gate suite and capturing 6 360x780@2x headless Chromium screenshots",
+    "next_action": "cr-domain Wave 2 Round 2 sign-off on V11-W2-D-01 and V11-W2-D-02; awaiting cr-engineering Wave 2 audit.",
+    "evidence": [
+      "@wuxia/mobile-web typecheck+lint+test 5 files 22/22 PASS",
+      "build:pwa dist-pwa/assets GNU gzip -9 = 152,994 B (149.41 KiB < 150 KiB = 153,600 B, 606 B headroom); sw.js 5/5 integrity sha256; lossless bundle parity TOTAL_DIFFS=0",
+      "build:cap 0 sw.js / 0 workbox-*.js",
+      "test:viewport 360x780@2x VIEWPORT_SMOKE_OK (17px/21px, consoleErrors=0, pageExceptions=0, graphicCount=0)",
+      "check:cleanroom 0/89, check:zero-graphics 0/(5+59), 0 BOM / 0 CRLF, NO_ORPHAN_PROCESSES",
+      "All 6 real 360x780@2x screenshots visually inspected via read_file and verified defect-free",
+      "mobile-web typecheck+lint+test 5/5 files 23/23 PASS (incl. V11-W2-D-01 regression test); build:pwa dist-pwa/assets GNU gzip -9 = 153,081 B (149.49 KiB < 150 KiB = 153,600 B, 519 B headroom); sw.js 5/5 byte-exact sha256 SRI verified; build:cap 0 sw.js / 0 workbox-*.js; test:viewport 360x780@2x VIEWPORT_SMOKE_OK (consoleErrors=0, pageExceptions=0, graphicCount=0); check:cleanroom 0/89; check:zero-graphics 0/(5+59); 0 BOM / 0 CRLF; NO_ORPHAN_PROCESSES",
+      "cr-domain Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#241，P0=0, P1=0, P2=0，V11-W2-D-01/02 CLOSED，6张 360x780@2x 截图与三主题 WCAG AA >=4.84:1 全绿）",
+      "cr-engineering Wave 2 终审 SIGN-OFF=PASS（#242，P0=0, P1=0, P2=1[非阻塞M1备忘 V11-W2-E-01]，dist-pwa/assets gzip-9 153,081 B < 150 KiB，5/5 SRI 逐字节 0 误差，dist-cap 0 sw.js，全仓 88/88 单测全绿）"
+    ],
+    "artifacts": [
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/src/App.tsx",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/styles/tokens.css",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/src/ui/ContextQuickTextRow.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/ui/PureTextScrollStage.tsx",
+      "apps/mobile-web/src/ui/TextBlockView.tsx",
+      "apps/mobile-web/tests/v011-clarity-and-rest.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs",
+      "docs/reviews/v0.1.1/cr-domain-code.md",
+      "docs/reviews/v0.1.1/cr-engineering-code.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "mobile-architect",
+    "to": "cr-domain",
+    "handed_off_at": "2026-12-29T02:41:59+08:00",
+    "summary": "Fixed cr-domain Wave 2 Round 1 findings: V11-W2-D-01 (P1, pinned unique room_header at blocks[0] in enterPlayingWithState and applyExplorationStageBlocks so offline-save load + subsequent in-place action never duplicates room_header or drops offline settlement) and V11-W2-D-02 (P2, added buildPreCombatForNpc fallback preFrame in dispatchCommand for dialogue/effect-triggered ambushes).",
+    "next_action": "cr-domain Wave 2 Round 2 sign-off on V11-W2-D-01 and V11-W2-D-02; awaiting cr-engineering Wave 2 audit.",
+    "evidence": [
+      "mobile-web typecheck+lint+test 5/5 files 23/23 PASS (incl. V11-W2-D-01 regression test); build:pwa dist-pwa/assets GNU gzip -9 = 153,081 B (149.49 KiB < 150 KiB = 153,600 B, 519 B headroom); sw.js 5/5 byte-exact sha256 SRI verified; build:cap 0 sw.js / 0 workbox-*.js; test:viewport 360x780@2x VIEWPORT_SMOKE_OK (consoleErrors=0, pageExceptions=0, graphicCount=0); check:cleanroom 0/89; check:zero-graphics 0/(5+59); 0 BOM / 0 CRLF; NO_ORPHAN_PROCESSES"
+    ],
+    "artifacts": [
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/tests/v011-clarity-and-rest.test.tsx"
+    ],
+    "open_questions": [],
+    "git_head": "aa216a17926b6950c1655d2f9a168ba4ffb900dc",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-29T02:48:34+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 v0.1.1 Wave 2 北侠级极简聚焦界面重构（46px 探索双热区顶栏与反白危急血量、92px 置顶两行全宽敌我态势栏、单帧聚焦与退战留果、战中只读单视图回放防逃逸、5令正交[休整]抽屉与闭关读档/返前台自动 RESOLVE_OFFLINE）及 12 行原生 Workbox PWA SRI 护栏。mobile-web 23/23 单测全绿，dist-pwa/assets GNU gzip-9 = 153,081 B（149.49 KiB < 150 KiB，余量 519 B），5/5 Precache SRI 逐字节匹配（0 误差），dist-cap 0 sw.js，360x780@2x 6 张实机截图与三主题 WCAG AA（>=4.84:1）全绿，经 cr-domain(#241 Round 2) 与 cr-engineering(#242) 双签 PASS（P0=0, P1=0；非阻塞 M1 备忘 V11-W2-E-01）。",
+    "evidence": [
+      "@wuxia/mobile-web typecheck+lint+test 5 files 22/22 PASS",
+      "build:pwa dist-pwa/assets GNU gzip -9 = 152,994 B (149.41 KiB < 150 KiB = 153,600 B, 606 B headroom); sw.js 5/5 integrity sha256; lossless bundle parity TOTAL_DIFFS=0",
+      "build:cap 0 sw.js / 0 workbox-*.js",
+      "test:viewport 360x780@2x VIEWPORT_SMOKE_OK (17px/21px, consoleErrors=0, pageExceptions=0, graphicCount=0)",
+      "check:cleanroom 0/89, check:zero-graphics 0/(5+59), 0 BOM / 0 CRLF, NO_ORPHAN_PROCESSES",
+      "All 6 real 360x780@2x screenshots visually inspected via read_file and verified defect-free",
+      "mobile-web typecheck+lint+test 5/5 files 23/23 PASS (incl. V11-W2-D-01 regression test); build:pwa dist-pwa/assets GNU gzip -9 = 153,081 B (149.49 KiB < 150 KiB = 153,600 B, 519 B headroom); sw.js 5/5 byte-exact sha256 SRI verified; build:cap 0 sw.js / 0 workbox-*.js; test:viewport 360x780@2x VIEWPORT_SMOKE_OK (consoleErrors=0, pageExceptions=0, graphicCount=0); check:cleanroom 0/89; check:zero-graphics 0/(5+59); 0 BOM / 0 CRLF; NO_ORPHAN_PROCESSES",
+      "cr-domain Wave 2 CR Round 2 终审 SIGN-OFF=PASS（#241，P0=0, P1=0, P2=0，V11-W2-D-01/02 CLOSED，6张 360x780@2x 截图与三主题 WCAG AA >=4.84:1 全绿）",
+      "cr-engineering Wave 2 终审 SIGN-OFF=PASS（#242，P0=0, P1=0, P2=1[非阻塞M1备忘 V11-W2-E-01]，dist-pwa/assets gzip-9 153,081 B < 150 KiB，5/5 SRI 逐字节 0 误差，dist-cap 0 sw.js，全仓 88/88 单测全绿）"
+    ],
+    "artifacts": [
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/src/App.tsx",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/styles/tokens.css",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/src/ui/ContextQuickTextRow.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/ui/PureTextScrollStage.tsx",
+      "apps/mobile-web/src/ui/TextBlockView.tsx",
+      "apps/mobile-web/tests/v011-clarity-and-rest.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs",
+      "docs/reviews/v0.1.1/cr-domain-code.md",
+      "docs/reviews/v0.1.1/cr-engineering-code.md"
+    ],
+    "git_head": "aa216a17926b6950c1655d2f9a168ba4ffb900dc",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T00:35:29+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T01:00:30+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "web-clarity-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T01:19:04+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "web-clarity-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T01:43:52+08:00",
+      "rev": 4,
+      "op": "update",
+      "actor": "web-clarity-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T02:02:38+08:00",
+      "rev": 5,
+      "op": "update",
+      "actor": "web-clarity-dev",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T02:14:19+08:00",
+      "rev": 6,
+      "op": "takeover",
+      "actor": "mobile-architect",
+      "note": "takeover from web-clarity-dev: web-clarity-dev stalled twice during final gzip/screenshot verification"
+    },
+    {
+      "ts": "2026-12-29T02:27:20+08:00",
+      "rev": 7,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-engineering (pending_review): Took over and completed v0.1.1 Wave 2 (UI clarity refactor, 92px pinned two-row full-width combat banner, single-frame exploration + post-combat spoils retention + read-only single-view combat replay, orthogonal 5-command [休整] drawer with synchronous one_step meditation & RESOLVE_OFFLINE, and 12-line native Workbox SRI integrity injection). Polished 2 visual defects caught on real 360x780@2x inspection (rest drawer orphan wrap/scrollbar and combat enemy row 4px bracket/text clip)."
+    },
+    {
+      "ts": "2026-12-29T02:35:11+08:00",
+      "rev": 8,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T02:41:59+08:00",
+      "rev": 9,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain (pending_review): Fixed cr-domain Wave 2 Round 1 findings: V11-W2-D-01 (P1, pinned unique room_header at blocks[0] in enterPlayingWithState and applyExplorationStageBlocks so offline-save load + subsequent in-place action never duplicates room_header or drops offline settlement) and V11-W2-D-02 (P2, added buildPreCombatForNpc fallback preFrame in dispatchCommand for dialogue/effect-triggered ambushes)."
+    },
+    {
+      "ts": "2026-12-29T02:48:34+08:00",
+      "rev": 10,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 v0.1.1 Wave 2 北侠级极简聚焦界面重构（46px 探索双热区顶栏与反白危急血量、92px 置顶两行全宽敌我态势栏、单帧聚焦与退战留果、战中只读单视图回放防逃逸、5令正交[休整]抽屉与闭关读档/返前台自动 RESOLVE_OFFLINE）及 12 行原生 Workbox PWA SRI 护栏。mobile-web 23/23 单测全绿，dist-pwa/assets GNU gzip-9 = 153,081 B（149.49 KiB < 150 KiB，余量 519 B），5/5 Precache SRI 逐字节匹配（0 误差），dist-cap 0 sw.js，360x780@2x 6 张实机截图与三主题 WCAG AA（>=4.84:1）全绿，经 cr-domain(#241 Round 2) 与 cr-engineering(#242) 双签 PASS（P0=0, P1=0；非阻塞 M1 备忘 V11-W2-E-01）。"
+    }
+  ],
+  "extensions": {}
+}

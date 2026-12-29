@@ -44,6 +44,7 @@ nodes:
     name: 悦来客栈
     outdoor: false
     safe_zone: true
+    rest_spot: inn
     fly_anchor: null
     desc: |
       门前挑着半湿的【旧酒旗】，堂内弥漫着新蒸肉包与粗茶暖香，靠墙阴影里搁着一口铜锁脱落的【斑驳木箱】，几名南北行商正低声叙话。

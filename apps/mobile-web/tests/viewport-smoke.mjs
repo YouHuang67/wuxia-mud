@@ -471,7 +471,25 @@ async function main() {
     assert(!explore17.hasDuplicateScrollExitList, '17px scroll stage still duplicates NPC/Exit list');
     assert(explore17.graphicCount === 0, 'Found graphic element in 17px explore view');
 
-    // 2. Inspect inline 老水井, 1-tap move to 悦来客栈 via bottom contextual dock, open 斑驳木箱, and return
+    // Tap top-right HP capsule -> opens [休整] 5-command drawer & verifies zero street inn-rest leak
+    await clickSelector(cdp, '[data-testid="header-resource-line"]');
+    await waitForSelector(cdp, '[data-testid="quick-cultivate-drawer"]');
+    const restDrawerStreet = await cdp.evalJson(`
+      const drawer = document.querySelector('[data-testid="quick-cultivate-drawer"]');
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        hasInhale: Boolean(document.querySelector('[data-testid="quick-recover-hp-btn"]')),
+        hasHeal: Boolean(document.querySelector('[data-testid="quick-heal-injury-btn"]')),
+        hasStreetRestLeak: Boolean(document.querySelector('[data-testid="quick-rest-inn-btn"]')),
+        drawerWidth: Math.round(drawer.getBoundingClientRect().width),
+      };
+    `);
+    assert(restDrawerStreet.scrollWidth <= 360, 'Rest drawer overflowed 360px');
+    assert(restDrawerStreet.hasInhale && restDrawerStreet.hasHeal, 'Rest drawer missing inhale/heal commands');
+    assert(!restDrawerStreet.hasStreetRestLeak, 'Rest drawer leaked inn rest command on open street');
+    await clickSelector(cdp, '[data-testid="header-resource-line"]');
+
+    // 2. Inspect inline 老水井, 1-tap move to 悦来客栈 via bottom contextual dock, open 斑驳木箱, verify inn rest appears, and return
     await cdp.evalJson(`
       const spans = [...document.querySelectorAll('.span-inspect-link')];
       const well = spans.find((s) => s.textContent.includes('老水井'));
@@ -490,6 +508,11 @@ async function main() {
       chest.click();
     `);
     await sleep(60);
+
+    // Inside 悦来客栈 (rest_spot: 'inn'), [休整] drawer MUST expose 歇息 · 安全宿歇
+    await clickSelector(cdp, '[data-testid="quick-cultivate-btn"]');
+    await waitForSelector(cdp, '[data-testid="quick-rest-inn-btn"]');
+    await clickSelector(cdp, '[data-testid="quick-cultivate-btn"]');
 
     // Return via ← 安平镇西街 to 安平镇西街 -> verify revisit 环顾 link restores active 老水井 (M0-UX-D-01 / E-01)
     await clickSelector(cdp, '[data-testid="quick-back-btn"]');
@@ -682,12 +705,19 @@ async function main() {
 
     const combatDeck21 = await cdp.evalJson(`
       const header = document.querySelector('[data-testid="pure-text-status-header"]');
+      const selfLine = document.querySelector('[data-testid="combat-self-line"]');
+      const enemyLine = document.querySelector('[data-testid="combat-enemy-line"]');
+      const replayBtn = document.querySelector('[data-testid="combat-replay-btn"]');
       const r1 = [...document.querySelectorAll('[data-testid="combat-deck-row-1"] button')];
       const r2 = [...document.querySelectorAll('[data-testid="combat-deck-row-2"] button')];
       const all = [...r1, ...r2];
       return {
         scrollWidth: document.documentElement.scrollWidth,
         headerHeight: Math.round(header.getBoundingClientRect().height),
+        hasPinnedBanner: Boolean(selfLine && enemyLine && header.contains(selfLine) && header.contains(enemyLine)),
+        hasReplayBtn: Boolean(replayBtn),
+        selfWidth: selfLine ? Math.round(selfLine.getBoundingClientRect().width) : 0,
+        enemyWidth: enemyLine ? Math.round(enemyLine.getBoundingClientRect().width) : 0,
         minHeight: Math.round(Math.min(...all.map((b) => b.getBoundingClientRect().height))),
         row1SingleLine: new Set(r1.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1,
         row2SingleLine: r2.length === 0 || new Set(r2.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1,
@@ -696,8 +726,16 @@ async function main() {
     `);
     assert(combatDeck21.scrollWidth <= 360, `21px combat scrollWidth ${combatDeck21.scrollWidth} > 360`);
     assert(
-      combatDeck21.headerHeight >= 44 && combatDeck21.headerHeight <= 48,
-      `21px combat headerHeight broke 44..48px single-row budget: ${combatDeck21.headerHeight}px`,
+      combatDeck21.headerHeight >= 90 && combatDeck21.headerHeight <= 94,
+      `21px combat 2-row pinned headerHeight broke 90..94px budget: ${combatDeck21.headerHeight}px`,
+    );
+    assert(
+      combatDeck21.hasPinnedBanner && combatDeck21.hasReplayBtn,
+      '21px combat header missing pinned two-row versus banner or replay button',
+    );
+    assert(
+      combatDeck21.selfWidth <= 334 && combatDeck21.enemyWidth <= 334,
+      `21px combat versus row exceeded 332px net width: self=${combatDeck21.selfWidth}, enemy=${combatDeck21.enemyWidth}`,
     );
     assert(
       combatDeck21.minHeight >= 44,
@@ -715,6 +753,36 @@ async function main() {
     // Switch speed to 瞬出 (beat -> fast -> instant) so duel finishes swiftly
     await clickSelector(cdp, '[data-testid="combat-speed-cycle"]');
     await clickSelector(cdp, '[data-testid="combat-speed-cycle"]');
+
+    // Execute Round 1, then test in-combat read-only [回放(1)] isolation (V11-E1-05)
+    await clickSelector(cdp, '[data-testid="combat-attack-btn"]');
+    await sleep(40);
+    const stillFighting = await cdp.evalJson(
+      `return Boolean(document.querySelector('[data-testid="combat-attack-btn"]'));`,
+    );
+    if (stillFighting) {
+      await clickSelector(cdp, '[data-testid="combat-replay-btn"]');
+      await waitForSelector(cdp, '[data-testid="overlay-sheet-replay"]');
+      const replayIsolation = await cdp.evalJson(`
+        const closeBtn = document.querySelector('[data-testid="close-overlay-btn"]');
+        return {
+          hasBackToMore: Boolean(document.querySelector('[data-testid="back-to-more-btn"]')),
+          hasBottomTabs: Boolean(document.querySelector('[data-testid="bottom-tab-nav"]')),
+          closeLabel: closeBtn ? closeBtn.textContent.trim() : '',
+          hasRound1: Boolean(document.querySelector('[data-testid="replay-round-1"]')),
+        };
+      `);
+      assert(
+        !replayIsolation.hasBackToMore && !replayIsolation.hasBottomTabs,
+        'In-combat replay leaked More/BottomTab escape hatch!',
+      );
+      assert(
+        replayIsolation.closeLabel === '返回战局' && replayIsolation.hasRound1,
+        `Unexpected in-combat replay state: ${JSON.stringify(replayIsolation)}`,
+      );
+      await clickSelector(cdp, '[data-testid="close-overlay-btn"]');
+      await waitForSelector(cdp, '[data-testid="combat-attack-btn"]');
+    }
 
     for (let round = 0; round < 35; round += 1) {
       const hasDangerChoice = await cdp.evalJson(
@@ -813,6 +881,20 @@ async function main() {
     await sleep(460);
     await clickSelector(cdp, '[data-testid$="-accept-btn"]');
     await waitForSelector(cdp, '[data-testid="exploration-quick-row"]');
+
+    // Verify post-combat spoils & inline replay button stay retained on exploration stage (V11-E1-03)
+    const postSpoilsCheck = await cdp.evalJson(`
+      const stage = document.querySelector('[data-testid="pure-text-scroll-stage"]');
+      const inlineReplay = document.querySelector('[data-testid="post-combat-inline-replay-btn"]');
+      return {
+        hasSpoilsText: stage.textContent.includes('斩杀了【疤面恶徒】'),
+        hasInlineReplay: Boolean(inlineReplay),
+      };
+    `);
+    assert(
+      postSpoilsCheck.hasSpoilsText && postSpoilsCheck.hasInlineReplay,
+      `Post-combat spoils or inline replay unexpectedly cleared: ${JSON.stringify(postSpoilsCheck)}`,
+    );
 
     assert(
       cdp.pageExceptions.length === 0,

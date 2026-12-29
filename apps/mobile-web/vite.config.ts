@@ -1,8 +1,14 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type PluginOption } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const appRootDir = path.dirname(fileURLToPath(import.meta.url));
+const localRequire = createRequire(import.meta.url);
 const VIRTUAL_BUNDLE_ID = '\0wuxia:prevalidated-bundle';
 const bundleJsonUrl = new URL(
   '../../packages/content-schema/dist/anping-demo.bundle.json',
@@ -29,7 +35,7 @@ interface CompactBundleInput {
 /**
  * Connects pre-validated build-time ContentBundle JSON directly to createContentRegistry
  * in browser bundles (tree-shaking Zod & schemas.ts out of client assets) while losslessly
- * deduplicating regions[].nodes and repetitive realm/damage tables (100% identical runtime object).
+ * deduplicating regions[].nodes and packing repetitive tables (100% identical runtime object).
  */
 function prevalidatedContentBundlePlugin(): PluginOption {
   return {
@@ -46,13 +52,11 @@ function prevalidatedContentBundlePlugin(): PluginOption {
         const rawObj = JSON.parse(fs.readFileSync(bundleJsonUrl, 'utf8')) as CompactBundleInput &
           Record<string, unknown>;
 
-        // Lossless dedup: store only node IDs per region, rebuild exact node references at load time
         const compactRegions = rawObj.regions.map((r) => {
           const { nodes: rNodes, ...rest } = r;
           return { ...rest, _nids: rNodes.map((n) => n.id) };
         });
 
-        // Lossless compact tuples for 50 realms, 11 injury levels, and 6x8 damage words
         for (let i = 0; i < rawObj.realms.realms.length; i += 1) {
           const r = rawObj.realms.realms[i]!;
           if (
@@ -142,13 +146,168 @@ function prevalidatedContentBundlePlugin(): PluginOption {
   };
 }
 
-export default defineConfig(() => {
+function toTreeShakeableEsm(src: string): string {
+  const exported: string[] = [];
+  const transformed = src.replace(/^exports\.([A-Za-z0-9_$]+)\s*=/gm, (_, name: string) => {
+    exported.push(name);
+    return `const _esm_${name} =`;
+  });
+  const exportStmt =
+    exported.length > 0
+      ? `\nexport { ${exported.map((n) => `_esm_${n} as ${n}`).join(', ')} };\n`
+      : '';
+  return transformed + exportStmt;
+}
+
+export default defineConfig(({ command }) => {
   const buildTarget = process.env['BUILD_TARGET'] === 'cap' ? 'cap' : 'pwa';
+  const outDir = buildTarget === 'cap' ? 'dist-cap' : 'dist-pwa';
   const cacheDir = process.env['WUXIA_VITE_CACHE_DIR'] || 'node_modules/.vite';
   const isWsl = Boolean(process.env['WSL_DISTRO_NAME']);
+  const reactDir = path.dirname(localRequire.resolve('react/package.json'));
+  const reactDomPkg = localRequire.resolve('react-dom/package.json');
+  const reactDomDir = path.dirname(reactDomPkg);
+  const schedulerDir = path.dirname(createRequire(reactDomPkg).resolve('scheduler/package.json'));
+
+  const prodReactAliases =
+    command === 'build'
+      ? [
+          {
+            find: /^react-dom\/client$/,
+            replacement: path.join(reactDomDir, 'cjs/react-dom-client.production.js'),
+          },
+          {
+            find: /^react-dom$/,
+            replacement: path.join(reactDomDir, 'cjs/react-dom.production.js'),
+          },
+          {
+            find: /^react\/jsx-runtime$/,
+            replacement: path.join(reactDir, 'cjs/react-jsx-runtime.production.js'),
+          },
+          {
+            find: /^react$/,
+            replacement: path.join(reactDir, 'cjs/react.production.js'),
+          },
+          {
+            find: /^scheduler$/,
+            replacement: path.join(schedulerDir, 'cjs/scheduler.production.js'),
+          },
+        ]
+      : [];
+
+  const reactProdPath = path
+    .join(reactDir, 'cjs/react.production.js')
+    .split(path.sep)
+    .join('/');
+  const reactJsxProdPath = path
+    .join(reactDir, 'cjs/react-jsx-runtime.production.js')
+    .split(path.sep)
+    .join('/');
+  const reactDomClientProdPath = path
+    .join(reactDomDir, 'cjs/react-dom-client.production.js')
+    .split(path.sep)
+    .join('/');
+  const reactDomProdPath = path
+    .join(reactDomDir, 'cjs/react-dom.production.js')
+    .split(path.sep)
+    .join('/');
+
+  const schedulerProdPath = path
+    .join(schedulerDir, 'cjs/scheduler.production.js')
+    .split(path.sep)
+    .join('/');
 
   const plugins: PluginOption[] = [
     prevalidatedContentBundlePlugin(),
+    ...(command === 'build'
+      ? [
+          {
+            name: 'wuxia-react-client-esm-treeshake',
+            enforce: 'pre' as const,
+            load(id: string) {
+              const norm = id.split(path.sep).join('/');
+              if (norm === schedulerProdPath) {
+                return (
+                  toTreeShakeableEsm(
+                    fs
+                      .readFileSync(id, 'utf8')
+                      .replace(/exports\.unstable_now\s*=\s*void 0;/, 'let _nowFn;')
+                      .replace(/exports\.unstable_now\s*=\s*function/g, '_nowFn = function')
+                      .replace(/exports\.unstable_now\(\)/g, '_nowFn()') +
+                      '\nexports.unstable_now = _nowFn;\n',
+                  ) + '\nexport const log = undefined, unstable_setDisableYieldValue = undefined;\n'
+                );
+              }
+              if (norm === reactProdPath) {
+                return (
+                  toTreeShakeableEsm(fs.readFileSync(id, 'utf8')) +
+                  '\nexport default { version: _esm_version, useSyncExternalStore: _esm_useSyncExternalStore, useCallback: _esm_useCallback, useDebugValue: _esm_useDebugValue, __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: _esm___CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE };\n'
+                );
+              }
+              if (norm === reactJsxProdPath) {
+                return toTreeShakeableEsm(fs.readFileSync(id, 'utf8'));
+              }
+              if (norm === reactDomClientProdPath) {
+                return toTreeShakeableEsm(
+                  fs
+                    .readFileSync(id, 'utf8')
+                    .replace(
+                      /var Scheduler\s*=\s*require\("scheduler"\),\s*React\s*=\s*require\("react"\),\s*ReactDOM\s*=\s*require\("react-dom"\);/,
+                      'import * as Scheduler from "scheduler";\nimport React from "react";\nimport * as ReactDOM from "react-dom";',
+                    )
+                    .replace(
+                      'ReactDOMHydrationRoot.prototype.render = ReactDOMRoot.prototype.render =',
+                      'ReactDOMRoot.prototype.render =',
+                    )
+                    .replace(
+                      'ReactDOMHydrationRoot.prototype.unmount = ReactDOMRoot.prototype.unmount =',
+                      'ReactDOMRoot.prototype.unmount =',
+                    )
+                    .replace(
+                      /ReactDOMHydrationRoot\.prototype\.unstable_scheduleHydration\s*=\s*function/,
+                      'var _unusedScheduleHydration = function',
+                    )
+                    .replace(
+                      'ReactDOMSharedInternals.findDOMNode = function',
+                      'var _unusedFindDOMNode = function',
+                    )
+                    .replace(
+                      /ReactDOMSharedInternals\.d\s*=\s*\{[\s\S]*?M:\s*preinitModuleScript\s*\};/,
+                      'ReactDOMSharedInternals.d = Object.assign({}, previousDispatcher, { f: flushSyncWork });',
+                    )
+                    .replace(/\(isHydrating\s*=\s*!0\)/g, '(!1)')
+                    .replace(/\bisHydrating\s*=\s*!0/g, 'isHydrating = !1')
+                    .replace(/\bisHydrating\$jscomp\$0\s*=\s*isHydrating\b/g, 'isHydrating$jscomp$0 = !1')
+                    .replace(/if\s*\(isHydrating\)/g, 'if (!1)')
+                    .replace(/if\s*\(!isHydrating\)/g, 'if (!0)')
+                    .replace(/if\s*\(isHydrating\$jscomp\$0\)/g, 'if (!1)')
+                    .replace(/\bisHydrating\s*&&/g, '!1 &&')
+                    .replace(/\bisHydrating\s*\|\|/g, '!1 ||')
+                    .replace(/\bisHydrating\$jscomp\$0\s*\|\|/g, '!1 ||')
+                    .replace(/\bisHydrating\s*\?/g, '!1 ?')
+                    .replace(
+                      'if ("undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__)',
+                      'if (!1)',
+                    )
+                    .replace(/[A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*\.isDehydrated\b/g, '!1')
+                    .replace(/[A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*\.dehydrated\b/g, 'null'),
+                );
+              }
+              if (norm === reactDomProdPath) {
+                return toTreeShakeableEsm(
+                  fs
+                    .readFileSync(id, 'utf8')
+                    .replace(
+                      /var React\s*=\s*require\("react"\);/,
+                      'import React from "react";',
+                    ),
+                );
+              }
+              return null;
+            },
+          },
+        ]
+      : []),
     react(),
   ];
 
@@ -162,6 +321,18 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,json,webmanifest}'],
           cleanupOutdatedCaches: true,
+          manifestTransforms: [
+            (entries) => ({
+              manifest: entries.map((entry) => {
+                const relUrl = entry.url.replace(/^\.?\//, '').split('?')[0] ?? entry.url;
+                const absFile = path.resolve(appRootDir, outDir, relUrl);
+                if (!fs.existsSync(absFile)) return entry;
+                const digest = crypto.createHash('sha256').update(fs.readFileSync(absFile)).digest('base64');
+                return { ...entry, integrity: `sha256-${digest}` };
+              }),
+              warnings: [],
+            }),
+          ],
         },
       }),
     );
@@ -170,9 +341,12 @@ export default defineConfig(() => {
   return {
     base: './',
     cacheDir,
+    resolve: {
+      alias: prodReactAliases,
+    },
     plugins,
     build: {
-      outDir: buildTarget === 'cap' ? 'dist-cap' : 'dist-pwa',
+      outDir,
       emptyOutDir: true,
       target: 'es2022',
       modulePreload: { polyfill: false },

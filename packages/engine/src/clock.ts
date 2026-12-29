@@ -1,9 +1,87 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
-import { clampInt, computeFullHp } from './formulas.js';
+import { clampInt, computeExpGateForSkillLevel, computeFullHp } from './formulas.js';
 import type { OfflineResolutionResult } from './protocol-types.js';
 import type { GameState } from './state-types.js';
 import { cloneState, createTextBlock, pushRecentLog } from './state-utils.js';
 import { derivePlayerStats, syncPlayerDerivedCaps } from './stats.js';
+
+/**
+ * AUD-06: Pre-qualification guard for START_OFFLINE (also reused by UI preview).
+ * Returns null if eligible, or a Chinese explanation when ineligible.
+ */
+export function validateOfflineStart(
+  state: GameState,
+  kind: 'meditate_fp' | 'practice',
+  skillId: string | undefined,
+  reg: ContentRegistry,
+): string | null {
+  if (state.activeCombat !== null) {
+    return '战斗中无法开启离线闭关。';
+  }
+  if (state.activeDialogue !== null) {
+    return '交谈进行中无法开启离线闭关，请先结束对话。';
+  }
+  if (state.offlineSession !== null) {
+    return '你已在闭关修行中，请先出关结算后再重新开启闭关。';
+  }
+
+  const derived = derivePlayerStats(state.player, reg);
+  if (kind === 'meditate_fp') {
+    const forceSlot = derived.slots.force;
+    if (!forceSlot.activeSkill || forceSlot.activeSkill.is_basic) {
+      return '须先习得并激发一门门派内功心法，方可闭关打坐。';
+    }
+    if (derived.fullFp <= 0) {
+      return '当前内功造诣尚浅，暂无可凝炼的内力空间。';
+    }
+    if (state.player.maxfp >= derived.fullFp && state.player.fp >= state.player.maxfp) {
+      return state.player.maxfp > derived.fullFp
+        ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续突破。`
+        : `当前内力已达修为瓶颈（${state.player.maxfp}/${derived.fullFp}），无需闭关打坐。`;
+    }
+    return null;
+  }
+
+  const skillDef = skillId ? reg.getSkill(skillId) : undefined;
+  const learned = skillId ? state.player.skills[skillId] : undefined;
+  if (!skillId || !skillDef || !learned) {
+    return '尚未习得该武学，无法闭关练功。';
+  }
+  if (!skillDef.practice_constraints.allow_practice || skillDef.is_basic) {
+    return `【${skillDef.name}】无法自行演练（须向师长请教），无法闭关练功。`;
+  }
+  if (
+    skillDef.practice_constraints.require_no_internal_injury &&
+    state.player.maxhp < derived.fullHp
+  ) {
+    return `身负内伤，无法闭关演练【${skillDef.name}】，请先疗伤或服药痊愈。`;
+  }
+  if (
+    skillDef.slot_category === 'weapon' &&
+    (!derived.hasWeapon || derived.weaponType !== skillDef.weapon_type)
+  ) {
+    return `未装备匹配兵器，无法闭关演练【${skillDef.name}】。`;
+  }
+  const basicLv = skillDef.required_basic
+    ? (state.player.skills[skillDef.required_basic]?.level ?? 0)
+    : reg.balance.character.max_skill_level;
+  if (learned.level >= basicLv || learned.level >= reg.balance.character.max_skill_level) {
+    return `【${skillDef.name}】已达当前基本功或化境上限，须先提升基本功后再行闭关。`;
+  }
+  const expNeeded = computeExpGateForSkillLevel(learned.level);
+  if (state.player.exp < expNeeded) {
+    return `实战经验不足（需 ≥ ${expNeeded}，当前 ${state.player.exp}），无法闭关练功。`;
+  }
+  const reqBasicForEff = skillDef.required_basic
+    ? (state.player.skills[skillDef.required_basic]?.level ?? 0)
+    : 0;
+  const effLv = Math.floor(reqBasicForEff / 2) + learned.level;
+  const requiredMaxFp = effLv * skillDef.practice_constraints.require_maxfp_ratio;
+  if (state.player.maxfp < requiredMaxFp) {
+    return `内力修为不足（需内力上限 ≥ ${requiredMaxFp}，当前 ${state.player.maxfp}），无法闭关练功。`;
+  }
+  return null;
+}
 
 export interface AdvanceTimeOptions {
   consumeSurvival: boolean;
@@ -126,8 +204,30 @@ export function resolveOfflineSession(
     };
   }
 
-  const rawElapsedSec = Math.floor((nowUnixMs - session.startedAtUnixMs) / 1000);
   nextState.offlineSession = null;
+
+  if (
+    !Number.isFinite(nowUnixMs) ||
+    nowUnixMs < 0 ||
+    !Number.isFinite(session.startedAtUnixMs) ||
+    session.startedAtUnixMs < 0
+  ) {
+    const summaryText = '闭关时间戳异常，本次离线闭关收益已作废，请检查设备时钟。';
+    pushRecentLog(nextState, summaryText);
+    return {
+      nextState,
+      elapsedSec: 0,
+      cappedSec: 0,
+      rollbackDetected: true,
+      gainedSteps: 0,
+      summaryText,
+      noticeBlock: createTextBlock(nextState, 'system_notice', [
+        { kind: 'warning', text: summaryText, meta: { severity: 'warn' } },
+      ]),
+    };
+  }
+
+  const rawElapsedSec = Math.floor((nowUnixMs - session.startedAtUnixMs) / 1000);
 
   if (rawElapsedSec < 0) {
     const summaryText = '检测到设备时钟回拨，本次离线闭关收益已作废，请先校准系统时间。';
@@ -153,7 +253,9 @@ export function resolveOfflineSession(
   let gainedSteps = 0;
   let detail = '';
 
-  if (session.kind === 'meditate_fp') {
+  if (cappedSec < 60) {
+    detail = `闭关未满 1 分钟（已静坐 ${cappedSec} 秒），未计入离线修为。`;
+  } else if (session.kind === 'meditate_fp') {
     const derived = derivePlayerStats(nextState.player, reg);
     const forceSlot = derived.slots.force;
     const stepUnitSec = 60;
@@ -183,7 +285,15 @@ export function resolveOfflineSession(
         nextState.player.maxhp = Math.min(newFullHp, nextState.player.maxhp + hpGrowth);
         nextState.player.hp = Math.min(nextState.player.maxhp, nextState.player.hp + hpGrowth);
       }
-      detail = `闭关打坐共结算 ${Math.floor(cappedSec / 60)} 分钟（封顶 ${Math.floor(capSec / 3600)} 小时），内力上限提升 +${gainedMaxFp}（当前 ${nextState.player.fp}/${nextState.player.maxfp}），食水与年岁未受损耗。`;
+      const nextThreshold = Math.max(
+        10,
+        nextState.player.maxfp * reg.balance.cultivation.meditate_breakthrough_multiplier,
+      );
+      const fpStatus =
+        nextState.player.fp > nextState.player.maxfp && nextState.player.maxfp < derived.fullFp
+          ? `蓄力冲关 ${nextState.player.fp} / 破境需 ${nextThreshold}（内力上限 ${nextState.player.maxfp}）`
+          : `当前内力 ${nextState.player.fp}/${nextState.player.maxfp}`;
+      detail = `闭关打坐共结算 ${Math.floor(cappedSec / 60)} 分钟（封顶 ${Math.floor(capSec / 3600)} 小时），内力上限提升 +${gainedMaxFp}（${fpStatus}），食水与年岁未受损耗。`;
     } else {
       detail = '未装配门派内功，本次离线闭关未能凝炼内力。';
     }

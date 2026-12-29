@@ -170,6 +170,12 @@ describe('Combat Modes, Beats, Free-Action Rules, Active Move & No Combat Qi Hea
     const deckClassic = selectCombatTextDeck(s, reg);
     expect(deckClassic?.itemActionCostTag).toBe('·免');
     expect(deckClassic?.inhaleAction.costTag).toBe('·免');
+    // AUD-14: When already at full HP/maxhp, heal pill is rejected without wasting item
+    if (s.player.hp >= s.player.maxhp && s.player.maxhp >= s.player.fullHp) {
+      expect(step(s, { type: 'COMBAT_USE_ITEM', itemId: 'item_heal_pill' }, reg).accepted).toBe(false);
+    }
+    // Lower HP so second same-round pill has actual healing effect under classic_free
+    s.player.hp = 150;
     const useFree = step(s, { type: 'COMBAT_USE_ITEM', itemId: 'item_heal_pill' }, reg);
     expect(useFree.accepted).toBe(true);
 

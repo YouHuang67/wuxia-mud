@@ -120,11 +120,19 @@ describe('Character Creation, Navigation, BriefMode & previousNodeId Invariants'
     expect(expandedExitText).not.toContain('其余 1 处门户');
     expect(expandedExitText).toContain('西北·崖顶');
 
-    // REST_AT_INN rejected in non-safe_zone wilderness (node_north), accepted in safe_zone (node_east)
+    // REST_AT_INN requires rest_spot (rejected on wilderness node_north AND safe_zone street node_hub),
+    // rejects full vitals at inn, accepts injured player, then enforces 180s cooldown!
     const wild = step(s0, { type: 'MOVE', targetNodeId: 'node_north' }, reg).nextState;
     expect(step(wild, { type: 'REST_AT_INN', duration: 'nap' }, reg).accepted).toBe(false);
+    expect(step(s0, { type: 'REST_AT_INN', duration: 'nap' }, reg).accepted).toBe(false);
     const inn = step(s0, { type: 'MOVE', targetNodeId: 'node_east' }, reg).nextState;
-    expect(step(inn, { type: 'REST_AT_INN', duration: 'nap' }, reg).accepted).toBe(true);
+    expect(step(inn, { type: 'REST_AT_INN', duration: 'nap' }, reg).accepted).toBe(false); // full vitals rejected
+    inn.player.maxhp = 80;
+    inn.player.hp = 60;
+    const rested = step(inn, { type: 'REST_AT_INN', duration: 'nap' }, reg);
+    expect(rested.accepted).toBe(true);
+    expect(rested.nextState.player.maxhp).toBe(rested.nextState.player.fullHp);
+    expect(rested.nextState.player.hp).toBe(rested.nextState.player.fullHp);
   });
 });
 
@@ -309,12 +317,26 @@ describe('Pure-Text ASCII Map, EngineQuery Views & MUD Command Parser', () => {
     };
 
     const header = selectStatusHeader(s, reg);
-    expect(header.hpText).toBe('血1.4万(伤)');
-    expect(header.fpText).toBe('内6.5万(+120)');
-    expect(header.mpText).toBe('法6.5万(+90)');
-    const resourceLine = `${header.hpText} · ${header.fpText} · ${header.mpText}`;
-    expect(estimatePx14(resourceLine)).toBeLessThanOrEqual(328);
-    expect(formatCliStatusLine(s, reg)).toContain('法6.5万(+90)');
+    // V11-W1-E-02: dual-compact cur/max preserves injured cap denominator at >= 10000
+    expect(header.hpText).toBe('血1.4万/1.5万(伤)');
+    expect(header.fpText).toBe('内6.5万/6.5万(+120)');
+    expect(header.mpText).toBe('法6.5万/6.5万(+90)');
+    const wuxiaResourceLine = `${header.hpText} · ${header.fpText}`;
+    expect(estimatePx14(wuxiaResourceLine)).toBeLessThanOrEqual(328);
+    expect(formatCliStatusLine(s, reg)).toContain('法6.5万/6.5万(+90)');
+
+    // Independent per-resource compacting: small HP stays exact even when MP is present
+    const sMixed = structuredClone(s);
+    sMixed.player.hp = 82;
+    sMixed.player.maxhp = 96;
+    sMixed.player.fullHp = 100;
+    sMixed.player.fp = 45;
+    sMixed.player.maxfp = 80;
+    sMixed.player.fpPlus = 0;
+    const mixedHeader = selectStatusHeader(sMixed, reg);
+    expect(mixedHeader.hpText).toBe('血82/96(伤)');
+    expect(mixedHeader.fpText).toBe('内45/80');
+    expect(mixedHeader.mpText).toBe('法6.5万/6.5万(+90)');
 
     // Hidden inspectable MUST NOT be matched by parser.ts `look <arg>` when visibility_condition is false (M0-W2-E-05)
     expect(parseTextCommand('看 暗格刻痕', s, reg).ok).toBe(false);

@@ -1,4 +1,4 @@
-import type { ContentRegistry, EffectExpr, MaxStatRefKey } from '@wuxia/content-schema';
+import type { ContentRegistry, EffectExpr, ItemDef, MaxStatRefKey, NodeRestSpot } from '@wuxia/content-schema';
 import { advanceVirtualTime } from './clock.js';
 import { clampInt } from './formulas.js';
 import type { GameEvent } from './protocol-types.js';
@@ -201,8 +201,265 @@ function resolveMaxStatRef(state: GameState, ref: MaxStatRefKey, reg: ContentReg
 
 export interface ApplyEffectsOutcome {
   narrations: string[];
+  recoveryNotes: string[];
   pendingCombat?: { npcId: string; mode: 'spar' | 'duel' };
   teleportedTo?: string;
+}
+
+export interface ItemUseEffectivenessResult {
+  effective: boolean;
+  reason?: string;
+}
+
+/**
+ * AUD-14: Sequentially simulates stat/recovery effects on a lightweight resource snapshot
+ * so consumables are NEVER wasted when all target attributes are already full.
+ */
+export function checkItemUseEffectiveness(
+  state: GameState,
+  item: ItemDef,
+  reg: ContentRegistry,
+): ItemUseEffectivenessResult {
+  const effects = item.use_effects;
+  if (!effects || effects.length === 0) {
+    return { effective: true };
+  }
+
+  const p = state.player;
+  const d = derivePlayerStats(p, reg);
+  const energyCap = reg.balance.character.max_energy_cap;
+
+  let simHp = p.hp;
+  let simMaxHp = p.maxhp;
+  let simFp = p.fp;
+  let simMaxFp = p.maxfp;
+  let simMp = p.mp;
+  let simMaxMp = p.maxmp;
+  let simFood = p.food;
+  let simWater = p.water;
+
+  let hasRecoveryEffect = false;
+  let totalGain = 0;
+  const targetKinds = new Set<'hp' | 'fp' | 'mp' | 'food' | 'water'>();
+
+  for (const eff of effects) {
+    if (eff.type === 'narrative') continue;
+
+    if (eff.type === 'heal_pct') {
+      hasRecoveryEffect = true;
+      targetKinds.add('hp');
+      const amount = Math.max(1, Math.floor(d.fullHp * eff.pct_of_full_hp));
+      if (eff.target === 'maxhp') {
+        const next = Math.min(d.fullHp, simMaxHp + amount);
+        totalGain += Math.max(0, next - simMaxHp);
+        simMaxHp = next;
+      } else {
+        const next = Math.min(simMaxHp, simHp + amount);
+        totalGain += Math.max(0, next - simHp);
+        simHp = next;
+      }
+      continue;
+    }
+
+    if (eff.type === 'add_stat') {
+      const delta = Math.trunc(eff.delta);
+      if (delta <= 0) {
+        return { effective: true };
+      }
+      switch (eff.key) {
+        case 'hp': {
+          hasRecoveryEffect = true;
+          targetKinds.add('hp');
+          const next = clampInt(simHp + delta, 0, simMaxHp);
+          totalGain += Math.max(0, next - simHp);
+          simHp = next;
+          break;
+        }
+        case 'maxhp': {
+          hasRecoveryEffect = true;
+          targetKinds.add('hp');
+          const next = clampInt(simMaxHp + delta, 1, d.fullHp);
+          totalGain += Math.max(0, next - simMaxHp);
+          simMaxHp = next;
+          break;
+        }
+        case 'fp': {
+          hasRecoveryEffect = true;
+          targetKinds.add('fp');
+          const next = clampInt(simFp + delta, 0, simMaxFp);
+          totalGain += Math.max(0, next - simFp);
+          simFp = next;
+          break;
+        }
+        case 'maxfp': {
+          hasRecoveryEffect = true;
+          targetKinds.add('fp');
+          const next = clampInt(simMaxFp + delta, 0, energyCap);
+          totalGain += Math.max(0, next - simMaxFp);
+          simMaxFp = next;
+          break;
+        }
+        case 'mp': {
+          hasRecoveryEffect = true;
+          targetKinds.add('mp');
+          const next = clampInt(simMp + delta, 0, simMaxMp);
+          totalGain += Math.max(0, next - simMp);
+          simMp = next;
+          break;
+        }
+        case 'maxmp': {
+          hasRecoveryEffect = true;
+          targetKinds.add('mp');
+          const next = clampInt(simMaxMp + delta, 0, energyCap);
+          totalGain += Math.max(0, next - simMaxMp);
+          simMaxMp = next;
+          break;
+        }
+        case 'food': {
+          hasRecoveryEffect = true;
+          targetKinds.add('food');
+          const next = clampInt(simFood + delta, 0, d.maxFood);
+          totalGain += Math.max(0, next - simFood);
+          simFood = next;
+          break;
+        }
+        case 'water': {
+          hasRecoveryEffect = true;
+          targetKinds.add('water');
+          const next = clampInt(simWater + delta, 0, d.maxWater);
+          totalGain += Math.max(0, next - simWater);
+          simWater = next;
+          break;
+        }
+        default:
+          // exp / pot / gold / morals / luck are always effective
+          return { effective: true };
+      }
+      continue;
+    }
+
+    if (eff.type === 'set_stat') {
+      hasRecoveryEffect = true;
+      const val =
+        eff.value_ref !== undefined
+          ? resolveMaxStatRef(state, eff.value_ref, reg)
+          : (eff.value ?? 0);
+      switch (eff.key) {
+        case 'hp':
+          targetKinds.add('hp');
+          if (val > simHp) {
+            const next = clampInt(val, 0, simMaxHp);
+            totalGain += Math.max(0, next - simHp);
+            simHp = next;
+          }
+          break;
+        case 'maxhp':
+          targetKinds.add('hp');
+          if (val > simMaxHp) {
+            const next = clampInt(val, 1, d.fullHp);
+            totalGain += Math.max(0, next - simMaxHp);
+            simMaxHp = next;
+          }
+          break;
+        case 'fp':
+          targetKinds.add('fp');
+          if (val > simFp) {
+            const next = clampInt(val, 0, simMaxFp);
+            totalGain += Math.max(0, next - simFp);
+            simFp = next;
+          }
+          break;
+        case 'mp':
+          targetKinds.add('mp');
+          if (val > simMp) {
+            const next = clampInt(val, 0, simMaxMp);
+            totalGain += Math.max(0, next - simMp);
+            simMp = next;
+          }
+          break;
+        case 'food':
+          targetKinds.add('food');
+          if (val > simFood) {
+            const next = clampInt(val, 0, d.maxFood);
+            totalGain += Math.max(0, next - simFood);
+            simFood = next;
+          }
+          break;
+        case 'water':
+          targetKinds.add('water');
+          if (val > simWater) {
+            const next = clampInt(val, 0, d.maxWater);
+            totalGain += Math.max(0, next - simWater);
+            simWater = next;
+          }
+          break;
+      }
+      continue;
+    }
+
+    // Any non-recovery functional effect (give_item, set_flag, learn_skill, etc.) is always allowed.
+    return { effective: true };
+  }
+
+  if (!hasRecoveryEffect || totalGain > 0) {
+    return { effective: true };
+  }
+
+  if (targetKinds.size === 1 && targetKinds.has('food')) {
+    return { effective: false, reason: `当前饱食已满，无需再食用【${item.name}】。` };
+  }
+  if (targetKinds.size === 1 && targetKinds.has('water')) {
+    return { effective: false, reason: `当前饮水已满，无需再饮用【${item.name}】。` };
+  }
+  if (targetKinds.has('hp')) {
+    return { effective: false, reason: `当前气血与内伤均已充盈，无需使用【${item.name}】。` };
+  }
+  return { effective: false, reason: `当前状态已满，无需使用【${item.name}】。` };
+}
+
+export const REST_DURATION_SEC = 300;
+export const REST_COOLDOWN_SEC = 180;
+
+/**
+ * AUD-07: Executes rest at an inn or bed spot.
+ * - Advances 300s (1 shichen) WITHOUT aging and WITHOUT free food/water refill.
+ * - 'inn' restores internal injury (maxhp -> fullHp), outer hp, and fp/mp.
+ * - 'bed' restores outer hp and fp/mp (does NOT cure internal injury).
+ * - Sets restCooldownUntilSec AFTER advancing virtualTimeSec to prevent deadlock/bypass.
+ */
+export function executeRestAtSpotInPlace(
+  state: GameState,
+  spot: NodeRestSpot,
+  reg: ContentRegistry,
+  outEvents: GameEvent[],
+  durationSec = REST_DURATION_SEC,
+): { narrations: string[] } {
+  advanceVirtualTime(
+    state,
+    durationSec,
+    { consumeSurvival: false, advanceAge: false },
+    reg,
+  );
+  const d = derivePlayerStats(state.player, reg);
+  if (spot === 'inn') {
+    state.player.maxhp = d.fullHp;
+  }
+  state.player.hp = state.player.maxhp;
+  state.player.fp = Math.max(state.player.fp, state.player.maxfp);
+  state.player.mp = Math.max(state.player.mp, state.player.maxmp);
+  syncPlayerDerivedCaps(state, reg);
+  state.restCooldownUntilSec = state.virtualTimeSec + REST_COOLDOWN_SEC;
+
+  const text =
+    spot === 'inn'
+      ? '你在客栈安歇片刻，气血、内伤与内力均已恢复（未增年岁，食水请自备补给）。'
+      : '你在卧榻小憩片刻，外伤气血与内力均已恢复（未增年岁；内伤须运功疗伤、服金创药或赴客栈宿歇）。';
+  pushRecentLog(state, text);
+  outEvents.push({
+    type: 'STAT_CHANGED',
+    summary: spot === 'inn' ? '客栈休整完毕（内外伤与内力全复）' : '卧榻小憩完毕（外伤与内力恢复）',
+  });
+  return { narrations: [text] };
 }
 
 export function applyEffectsInPlace(
@@ -212,11 +469,12 @@ export function applyEffectsInPlace(
   outEvents: GameEvent[],
 ): ApplyEffectsOutcome {
   const narrations: string[] = [];
+  const recoveryNotes: string[] = [];
   let pendingCombat: { npcId: string; mode: 'spar' | 'duel' } | undefined;
   let teleportedTo: string | undefined;
 
   if (!effects || effects.length === 0) {
-    return { narrations };
+    return { narrations, recoveryNotes };
   }
 
   for (const eff of effects) {
@@ -230,20 +488,35 @@ export function applyEffectsInPlace(
         const p = state.player;
         const d = derivePlayerStats(p, reg);
         const delta = Math.trunc(eff.delta);
+        let actualDelta = delta;
         switch (eff.key) {
-          case 'hp':
+          case 'hp': {
+            const before = p.hp;
             p.hp = clampInt(p.hp + delta, 0, p.maxhp);
+            actualDelta = p.hp - before;
+            if (actualDelta > 0) recoveryNotes.push(`气血 +${actualDelta}`);
             break;
-          case 'maxhp':
+          }
+          case 'maxhp': {
+            const before = p.maxhp;
             p.maxhp = clampInt(p.maxhp + delta, 1, d.fullHp);
             p.hp = Math.min(p.hp, p.maxhp);
+            actualDelta = p.maxhp - before;
+            if (actualDelta > 0) recoveryNotes.push(`内伤上限 +${actualDelta}`);
             break;
-          case 'fp':
+          }
+          case 'fp': {
+            const before = p.fp;
             p.fp = clampInt(p.fp + delta, 0, Math.max(p.maxfp * 2, p.maxfp));
+            actualDelta = p.fp - before;
+            if (actualDelta > 0) recoveryNotes.push(`内力 +${actualDelta}`);
             break;
+          }
           case 'maxfp': {
             const oldFullHp = d.fullHp;
+            const before = p.maxfp;
             p.maxfp = clampInt(p.maxfp + delta, 0, reg.balance.character.max_energy_cap);
+            actualDelta = p.maxfp - before;
             const newFullHp = derivePlayerStats(p, reg).fullHp;
             const hpGrowth = Math.max(0, newFullHp - oldFullHp);
             if (hpGrowth > 0) {
@@ -253,18 +526,33 @@ export function applyEffectsInPlace(
             }
             break;
           }
-          case 'mp':
+          case 'mp': {
+            const before = p.mp;
             p.mp = clampInt(p.mp + delta, 0, Math.max(p.maxmp * 2, p.maxmp));
+            actualDelta = p.mp - before;
+            if (actualDelta > 0) recoveryNotes.push(`法力 +${actualDelta}`);
             break;
-          case 'maxmp':
+          }
+          case 'maxmp': {
+            const before = p.maxmp;
             p.maxmp = clampInt(p.maxmp + delta, 0, reg.balance.character.max_energy_cap);
+            actualDelta = p.maxmp - before;
             break;
-          case 'food':
+          }
+          case 'food': {
+            const before = p.food;
             p.food = clampInt(p.food + delta, 0, d.maxFood);
+            actualDelta = p.food - before;
+            if (actualDelta > 0) recoveryNotes.push(`饱食 +${actualDelta}`);
             break;
-          case 'water':
+          }
+          case 'water': {
+            const before = p.water;
             p.water = clampInt(p.water + delta, 0, d.maxWater);
+            actualDelta = p.water - before;
+            if (actualDelta > 0) recoveryNotes.push(`饮水 +${actualDelta}`);
             break;
+          }
           case 'exp':
             p.exp = Math.max(0, p.exp + delta);
             break;
@@ -282,7 +570,10 @@ export function applyEffectsInPlace(
             break;
         }
         syncPlayerDerivedCaps(state, reg);
-        outEvents.push({ type: 'STAT_CHANGED', summary: `${eff.key} ${delta >= 0 ? '+' : ''}${delta}` });
+        outEvents.push({
+          type: 'STAT_CHANGED',
+          summary: `${eff.key} ${actualDelta >= 0 ? '+' : ''}${actualDelta}`,
+        });
         break;
       }
       case 'set_stat': {
@@ -320,12 +611,19 @@ export function applyEffectsInPlace(
       case 'heal_pct': {
         const d = derivePlayerStats(state.player, reg);
         const amount = Math.max(1, Math.floor(d.fullHp * eff.pct_of_full_hp));
+        let actual = 0;
         if (eff.target === 'maxhp') {
+          const before = state.player.maxhp;
           state.player.maxhp = Math.min(d.fullHp, state.player.maxhp + amount);
+          actual = state.player.maxhp - before;
+          if (actual > 0) recoveryNotes.push(`内伤上限 +${actual}`);
         } else {
+          const before = state.player.hp;
           state.player.hp = Math.min(state.player.maxhp, state.player.hp + amount);
+          actual = state.player.hp - before;
+          if (actual > 0) recoveryNotes.push(`气血 +${actual}`);
         }
-        outEvents.push({ type: 'STAT_CHANGED', summary: `${eff.target} +${amount}` });
+        outEvents.push({ type: 'STAT_CHANGED', summary: `${eff.target} +${actual}` });
         break;
       }
       case 'give_item': {
@@ -410,24 +708,12 @@ export function applyEffectsInPlace(
         break;
       }
       case 'rest_inn': {
-        advanceVirtualTime(
-          state,
-          eff.duration_sec,
-          { consumeSurvival: false, advanceAge: true },
-          reg,
-        );
-        const d = derivePlayerStats(state.player, reg);
-        state.player.hp = state.player.maxhp;
-        state.player.fp = Math.max(state.player.fp, state.player.maxfp);
-        state.player.mp = Math.max(state.player.mp, state.player.maxmp);
-        state.player.food = d.maxFood;
-        state.player.water = d.maxWater;
-        narrations.push('你在客栈歇息片刻，精神大振，气血与食水均已恢复。');
-        outEvents.push({ type: 'STAT_CHANGED', summary: '客栈休整完毕' });
+        const restRes = executeRestAtSpotInPlace(state, 'inn', reg, outEvents, eff.duration_sec);
+        narrations.push(...restRes.narrations);
         break;
       }
     }
   }
 
-  return { narrations, pendingCombat, teleportedTo };
+  return { narrations, recoveryNotes, pendingCombat, teleportedTo };
 }

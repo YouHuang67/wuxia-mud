@@ -415,12 +415,15 @@ export interface NodeExitDef {
   enable_condition?: ConditionExpr | null;
 }
 
+export type NodeRestSpot = 'inn' | 'bed';
+
 export interface NodeDef {
   id: string;
   name: string;
   region_id?: string;
   outdoor: boolean;
   safe_zone?: boolean;
+  rest_spot?: NodeRestSpot;
   fly_anchor?: FlyAnchorDef | null;
   desc: string;
   brief_desc?: string;

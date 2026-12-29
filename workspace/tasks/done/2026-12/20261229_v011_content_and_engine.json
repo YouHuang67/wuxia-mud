@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_v011_content_and_engine",
+  "rev": 8,
+  "title": "v011_content_and_engine",
+  "goal": "按 06/07 双签方案落地 v0.1.1 底层内容微调（rest_spot/heal_min_force_lv=10）、引擎 15 项实码排雷（AUD-01~15、3 行 3 拍战报、脱战 RECOVER_HP、纯函数闭关锁与 RESOLVE_OFFLINE）及 CLI 回归适配",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.1.1",
+    "wave1",
+    "engine",
+    "content"
+  ],
+  "created_at": "2026-12-29T00:35:29+08:00",
+  "updated_at": "2026-12-29T01:19:52+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema/src",
+    "packages/content-schema/tests",
+    "packages/content-schema/dist",
+    "content/core",
+    "content/packs/anping_demo",
+    "packages/engine/src",
+    "packages/engine/tests",
+    "packages/engine/coverage",
+    "apps/cli-runner/src",
+    "apps/cli-runner/tests"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_v011_content_and_engine",
+  "progress": {
+    "step": "",
+    "next_action": "cr-engineering Round 2 verification & PASS sign-off to complete Wave 1 dual-CR gate.",
+    "evidence": [
+      "content:lint & content:build PASS (sha256=e3afe2aa3056...)",
+      "@wuxia/content-schema typecheck+lint+test 11/11 PASS",
+      "@wuxia/engine typecheck+lint+test:coverage 47/47 PASS (Lines 86.48% >= 85%, Funcs 99.36%)",
+      "@wuxia/cli-runner typecheck+lint+test 5/5 PASS + play:cli non-interactive PASS",
+      "@wuxia/mobile-web typecheck PASS (read-only compatibility verified)",
+      "check:cleanroom 0 violations (88 files), check:zero-graphics 0 violations (59 files), UTF-8 no BOM / pure LF / 100% in-scope",
+      "@wuxia/content-schema 11/11 PASS; @wuxia/engine 48/48 PASS (Lines 86.80% >= 85%, Funcs 99.36%); @wuxia/cli-runner 5/5 PASS + play:cli PASS; cleanroom=0, zero-graphics=0, UTF-8 no BOM/LF",
+      "@wuxia/content-schema 11/11 PASS; @wuxia/engine 49/49 PASS (Lines 86.93% >= 85%, Funcs 99.37%, Branch 74.39%); @wuxia/cli-runner 5/5 PASS + play:cli PASS; cleanroom=0, zero-graphics=0, UTF-8 no BOM/LF",
+      "cr-domain Wave 1 CR Round 2 终审 SIGN-OFF=PASS（#221，P0=0, P1=0, P2=0，V11-W1-D-01/02 CLOSED）",
+      "cr-engineering Wave 1 CR Round 2 终审 SIGN-OFF=PASS（#224，P0=0, P1=0, P2=0，V11-W1-E-01/02 CLOSED，49/49 Lines 86.93%）"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/types.ts",
+      "packages/content-schema/src/schemas.ts",
+      "content/core/balance.yaml",
+      "content/packs/anping_demo/maps.yaml",
+      "packages/engine/src/combat.ts",
+      "packages/engine/src/engine.ts",
+      "packages/engine/src/cultivation.ts",
+      "packages/engine/src/effects.ts",
+      "packages/engine/src/clock.ts",
+      "packages/engine/src/batch.ts",
+      "packages/engine/src/stats.ts",
+      "packages/engine/src/queries.ts",
+      "packages/engine/tests/v011-mechanics-and-clarity.test.ts",
+      "packages/engine/src/formulas.ts",
+      "packages/engine/src/save.ts",
+      "packages/engine/tests/navigation-dialogue-formatter.test.ts",
+      "docs/reviews/v0.1.1/cr-domain-code.md",
+      "docs/reviews/v0.1.1/cr-engineering-code.md",
+      "packages/content-schema/dist/anping-demo.bundle.json",
+      "packages/engine/src/index.ts"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "mobile-architect",
+    "to": "cr-engineering",
+    "handed_off_at": "2026-12-29T01:14:07+08:00",
+    "summary": "Closed cr-engineering Round 1 V11-W1-E-01 (P1) & V11-W1-E-02 (P2) alongside cr-domain PASS: clampInt finite guard, save.ts deep validation for non-null offlineSession/activeDialogue/activeCombat, finite/non-negative timestamp guards on START_OFFLINE/RESOLVE_OFFLINE/resolveOfflineSession, and independent per-resource dual-compact cur/max at >=10000 in selectStatusHeader.",
+    "next_action": "cr-engineering Round 2 verification & PASS sign-off to complete Wave 1 dual-CR gate.",
+    "evidence": [
+      "@wuxia/content-schema 11/11 PASS; @wuxia/engine 49/49 PASS (Lines 86.93% >= 85%, Funcs 99.37%, Branch 74.39%); @wuxia/cli-runner 5/5 PASS + play:cli PASS; cleanroom=0, zero-graphics=0, UTF-8 no BOM/LF"
+    ],
+    "artifacts": [
+      "packages/engine/src/formulas.ts",
+      "packages/engine/src/save.ts",
+      "packages/engine/src/clock.ts",
+      "packages/engine/src/engine.ts",
+      "packages/engine/src/queries.ts",
+      "packages/engine/tests/navigation-dialogue-formatter.test.ts",
+      "packages/engine/tests/v011-mechanics-and-clarity.test.ts"
+    ],
+    "open_questions": [],
+    "git_head": "aa216a17926b6950c1655d2f9a168ba4ffb900dc",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-29T01:19:52+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 v0.1.1 Wave 1 内容微调(rest_spot/heal_min_force_lv=10)、引擎 15 项排雷(AUD-01~15、3行3拍战报、脱战RECOVER_HP、纯函数闭关锁与RESOLVE_OFFLINE、NaN与子对象防畸形校验)及 CLI 回归适配，content-schema 11/11、engine 49/49(Lines 86.93%)、cli-runner 5/5 全绿，经 cr-domain(#221) 与 cr-engineering(#224) 双模型 Round 2 双签 PASS(P0=0, P1=0, P2=0)。",
+    "evidence": [
+      "content:lint & content:build PASS (sha256=e3afe2aa3056...)",
+      "@wuxia/content-schema typecheck+lint+test 11/11 PASS",
+      "@wuxia/engine typecheck+lint+test:coverage 47/47 PASS (Lines 86.48% >= 85%, Funcs 99.36%)",
+      "@wuxia/cli-runner typecheck+lint+test 5/5 PASS + play:cli non-interactive PASS",
+      "@wuxia/mobile-web typecheck PASS (read-only compatibility verified)",
+      "check:cleanroom 0 violations (88 files), check:zero-graphics 0 violations (59 files), UTF-8 no BOM / pure LF / 100% in-scope",
+      "@wuxia/content-schema 11/11 PASS; @wuxia/engine 48/48 PASS (Lines 86.80% >= 85%, Funcs 99.36%); @wuxia/cli-runner 5/5 PASS + play:cli PASS; cleanroom=0, zero-graphics=0, UTF-8 no BOM/LF",
+      "@wuxia/content-schema 11/11 PASS; @wuxia/engine 49/49 PASS (Lines 86.93% >= 85%, Funcs 99.37%, Branch 74.39%); @wuxia/cli-runner 5/5 PASS + play:cli PASS; cleanroom=0, zero-graphics=0, UTF-8 no BOM/LF",
+      "cr-domain Wave 1 CR Round 2 终审 SIGN-OFF=PASS（#221，P0=0, P1=0, P2=0，V11-W1-D-01/02 CLOSED）",
+      "cr-engineering Wave 1 CR Round 2 终审 SIGN-OFF=PASS（#224，P0=0, P1=0, P2=0，V11-W1-E-01/02 CLOSED，49/49 Lines 86.93%）"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/types.ts",
+      "packages/content-schema/src/schemas.ts",
+      "content/core/balance.yaml",
+      "content/packs/anping_demo/maps.yaml",
+      "packages/engine/src/combat.ts",
+      "packages/engine/src/engine.ts",
+      "packages/engine/src/cultivation.ts",
+      "packages/engine/src/effects.ts",
+      "packages/engine/src/clock.ts",
+      "packages/engine/src/batch.ts",
+      "packages/engine/src/stats.ts",
+      "packages/engine/src/queries.ts",
+      "packages/engine/tests/v011-mechanics-and-clarity.test.ts",
+      "packages/engine/src/formulas.ts",
+      "packages/engine/src/save.ts",
+      "packages/engine/tests/navigation-dialogue-formatter.test.ts",
+      "docs/reviews/v0.1.1/cr-domain-code.md",
+      "docs/reviews/v0.1.1/cr-engineering-code.md",
+      "packages/content-schema/dist/anping-demo.bundle.json",
+      "packages/engine/src/index.ts"
+    ],
+    "git_head": "aa216a17926b6950c1655d2f9a168ba4ffb900dc",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T00:35:29+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T00:37:25+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T00:58:46+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain (pending_review): Completed v0.1.1 content/schema/engine wave: NodeDef.rest_spot (anping_inn=inn), starter heal threshold (10/30/20/20), AUD-11 maxfp preservation, AUD-12 spar zero internal injury, AUD-01/09 3-beat newline dual-color combat prose + multi-hit + 5 special scenarios, AUD-13 cooldown/stun/frameSnapshot triple fix, AUD-04 RECOVER_HP + parser routing + selectRestMenuPreview, AUD-07 inn/bed rest + 300s non-aging + 180s cooldown, AUD-03/15 breakthrough prose + 1-log batch summary + until_stop-only 20% hunger stop, AUD-06 deterministic offline lock + START_OFFLINE guard + RESOLVE_OFFLINE <60s, AUD-14 consumable full-state guard + actual delta reporting, v1 save compatibility."
+    },
+    {
+      "ts": "2026-12-29T01:04:58+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T01:09:18+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain (pending_review): Closed CR Round 1 V11-W1-D-01 (P1) & V11-W1-D-02 (P2): cap-full FP/MP refill completes one_step gracefully with emphasis summary (no bottleneck warning), mid-batch stop after executedSteps>=1 preserves summary alongside stop reason, START_OFFLINE blocks activeDialogue, and maxfp>fullFp renders clear cap wording."
+    },
+    {
+      "ts": "2026-12-29T01:09:47+08:00",
+      "rev": 6,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T01:14:07+08:00",
+      "rev": 7,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-engineering (pending_review): Closed cr-engineering Round 1 V11-W1-E-01 (P1) & V11-W1-E-02 (P2) alongside cr-domain PASS: clampInt finite guard, save.ts deep validation for non-null offlineSession/activeDialogue/activeCombat, finite/non-negative timestamp guards on START_OFFLINE/RESOLVE_OFFLINE/resolveOfflineSession, and independent per-resource dual-compact cur/max at >=10000 in selectStatusHeader."
+    },
+    {
+      "ts": "2026-12-29T01:19:52+08:00",
+      "rev": 8,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 v0.1.1 Wave 1 内容微调(rest_spot/heal_min_force_lv=10)、引擎 15 项排雷(AUD-01~15、3行3拍战报、脱战RECOVER_HP、纯函数闭关锁与RESOLVE_OFFLINE、NaN与子对象防畸形校验)及 CLI 回归适配，content-schema 11/11、engine 49/49(Lines 86.93%)、cli-runner 5/5 全绿，经 cr-domain(#221) 与 cr-engineering(#224) 双模型 Round 2 双签 PASS(P0=0, P1=0, P2=0)。"
+    }
+  ],
+  "extensions": {}
+}

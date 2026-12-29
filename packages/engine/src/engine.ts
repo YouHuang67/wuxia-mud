@@ -1,5 +1,9 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
-import { advanceVirtualTime } from './clock.js';
+import {
+  advanceVirtualTime,
+  resolveOfflineSession,
+  validateOfflineStart,
+} from './clock.js';
 import {
   resolveCombatAttackInPlace,
   resolveCombatFleeInPlace,
@@ -17,11 +21,14 @@ import {
   meditateFpInPlace,
   meditateMpInPlace,
   practiceSkillInPlace,
+  recoverHpOutOfCombatInPlace,
 } from './cultivation.js';
 import {
   applyEffectsInPlace,
+  checkItemUseEffectiveness,
   claimOverflowInPlace,
   equipItemInPlace,
+  executeRestAtSpotInPlace,
   giveItemInPlace,
   removeItemInPlace,
 } from './effects.js';
@@ -225,6 +232,13 @@ function enterNodeAndEmit(
   pushRecentLog(state, `行至【${targetNode.name}】。`);
 }
 
+const OFFLINE_ALLOWED_COMMANDS: ReadonlySet<GameCommand['type']> = new Set([
+  'LOOK',
+  'SHOW_MAP',
+  'SET_CONFIG',
+  'RESOLVE_OFFLINE',
+]);
+
 export function step(
   state: GameState,
   command: GameCommand,
@@ -233,6 +247,11 @@ export function step(
   const next = cloneState(state);
   const events: GameEvent[] = [];
   const textBlocks: TextBlock[] = [];
+
+  // AUD-06: Deterministic single-point offline meditation/practice lock (zero Date.now() in step()).
+  if (next.offlineSession !== null && !OFFLINE_ALLOWED_COMMANDS.has(command.type)) {
+    return rejectStep(next, '你正在闭关修行中，请先出关结算后再行他事。');
+  }
 
   switch (command.type) {
     case 'LOOK': {
@@ -600,6 +619,12 @@ export function step(
       return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
     }
 
+    case 'RECOVER_HP': {
+      const res = recoverHpOutOfCombatInPlace(next, reg);
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法吸气补血。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
     case 'HEAL_INJURY': {
       const res = healInjuryInPlace(next, reg);
       if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法疗伤。');
@@ -657,12 +682,20 @@ export function step(
       const hasItem = next.inventory.some((e) => e.itemId === command.itemId && e.quantity > 0);
       if (!hasItem) return rejectStep(next, `行囊中已无【${item.name}】。`);
 
+      // AUD-14: Prevent wasting consumables when all target stats are already full.
+      const effCheck = checkItemUseEffectiveness(next, item, reg);
+      if (!effCheck.effective) {
+        return rejectStep(next, effCheck.reason ?? `当前状态已满，无需使用【${item.name}】。`);
+      }
+
       if (item.consumable) {
         removeItemInPlace(next, command.itemId, 1, reg);
       }
       const outcome = applyEffectsInPlace(next, item.use_effects, reg, events);
-      const text = outcome.narrations.join('\n') || `你使用了【${item.name}】。`;
-      textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'heal', text }]));
+      const baseText = outcome.narrations.join('\n') || `你使用了【${item.name}】。`;
+      const deltaSuffix =
+        outcome.recoveryNotes.length > 0 ? `（${outcome.recoveryNotes.join('，')}）` : '';
+      textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'heal', text: `${baseText}${deltaSuffix}` }]));
       return { nextState: next, events, textBlocks, accepted: true };
     }
 
@@ -687,16 +720,34 @@ export function step(
     case 'REST_AT_INN': {
       if (next.activeCombat) return rejectStep(next, '战斗中无法歇息。');
       const curNode = reg.getNode(next.currentNodeId);
-      if (!curNode?.safe_zone) {
-        return rejectStep(next, '荒郊野外不便安歇，请回镇内安全之处或客栈休整。');
+      const spot = curNode?.rest_spot;
+      if (!spot) {
+        return rejectStep(next, '此处并无床榻客舍可供安歇，请前往客栈或自家卧榻休整。');
       }
-      const durationSec = command.duration === 'overnight' ? 14400 : 3600;
-      const outcome = applyEffectsInPlace(
-        next,
-        [{ type: 'rest_inn', duration_sec: durationSec }],
-        reg,
-        events,
-      );
+      const d = derivePlayerStats(next.player, reg);
+      if (spot === 'inn') {
+        if (
+          next.player.hp >= d.fullHp &&
+          next.player.maxhp >= d.fullHp &&
+          next.player.fp >= next.player.maxfp
+        ) {
+          return rejectStep(next, '你气血充盈、内息饱满，无需歇息。');
+        }
+      } else if (next.player.hp >= next.player.maxhp && next.player.fp >= next.player.maxfp) {
+        return rejectStep(
+          next,
+          next.player.maxhp < d.fullHp
+            ? '你外伤与内力均已充盈，卧榻小憩无法治愈内伤，请运功疗伤、服金创药或赴客栈宿歇。'
+            : '你气血充盈、内息饱满，无需歇息。',
+        );
+      }
+      const cdUntil = next.restCooldownUntilSec ?? 0;
+      if (next.virtualTimeSec < cdUntil) {
+        const remain = cdUntil - next.virtualTimeSec;
+        return rejectStep(next, `你方才刚歇息过，尚无睡意（约需再过 ${remain} 秒后方可再歇）。`);
+      }
+
+      const outcome = executeRestAtSpotInPlace(next, spot, reg, events);
       textBlocks.push(
         createTextBlock(next, 'system_notice', [
           { kind: 'heal', text: outcome.narrations.join('\n') || '休整完毕。' },
@@ -706,7 +757,11 @@ export function step(
     }
 
     case 'START_OFFLINE': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法开启离线闭关。');
+      if (!Number.isFinite(command.startedAtUnixMs) || command.startedAtUnixMs < 0) {
+        return rejectStep(next, '闭关时间戳无效，无法开启离线闭关。');
+      }
+      const err = validateOfflineStart(next, command.kind, command.skillId, reg);
+      if (err) return rejectStep(next, err);
       next.offlineSession = {
         kind: command.kind,
         startedAtUnixMs: command.startedAtUnixMs,
@@ -714,10 +769,32 @@ export function step(
       };
       const msg =
         command.kind === 'meditate_fp'
-          ? '你已盘膝进入深度闭关打坐（离线期间冻结食水与年岁，最长结算 8 小时）。'
-          : '你已进入深度闭关练功（离线期间冻结食水与年岁，最长结算 8 小时）。';
+          ? '你已盘膝进入深度闭关打坐（闭关期间锁定行动、冻结食水与年岁，满 1 分钟起计，最长结算 8 小时）。'
+          : '你已进入深度闭关练功（闭关期间锁定行动、冻结食水与年岁，满 1 分钟起计，最长结算 8 小时）。';
       textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'emphasis', text: msg }]));
       return { nextState: next, events, textBlocks, accepted: true };
+    }
+
+    case 'RESOLVE_OFFLINE': {
+      if (!Number.isFinite(command.nowUnixMs) || command.nowUnixMs < 0) {
+        return rejectStep(next, '当前结算时间戳无效，请检查设备时钟。');
+      }
+      if (next.offlineSession === null) {
+        return rejectStep(next, '当前没有进行中的离线闭关。');
+      }
+      const resolved = resolveOfflineSession(next, command.nowUnixMs, reg);
+      return {
+        nextState: resolved.nextState,
+        events: [
+          {
+            type: 'SYSTEM_NOTICE',
+            text: resolved.summaryText,
+            severity: resolved.rollbackDetected ? 'warn' : 'info',
+          },
+        ],
+        textBlocks: [resolved.noticeBlock],
+        accepted: true,
+      };
     }
 
     case 'SHOW_MAP': {

@@ -237,6 +237,60 @@ const REQUIRED_PLAYER_NUMERIC_FIELDS = [
   'morals',
 ] as const;
 
+function isValidOfflineSession(v: unknown): boolean {
+  if (!isPlainObject(v)) return false;
+  if (v['kind'] !== 'meditate_fp' && v['kind'] !== 'practice') return false;
+  if (!isFiniteNumber(v['startedAtUnixMs']) || v['startedAtUnixMs'] < 0) return false;
+  if (v['kind'] === 'practice') {
+    return typeof v['skillId'] === 'string' && v['skillId'].length > 0;
+  }
+  return v['skillId'] === undefined || typeof v['skillId'] === 'string';
+}
+
+function isValidActiveDialogue(v: unknown): boolean {
+  if (!isPlainObject(v)) return false;
+  return (
+    typeof v['dialogueId'] === 'string' &&
+    v['dialogueId'].length > 0 &&
+    typeof v['npcId'] === 'string' &&
+    v['npcId'].length > 0 &&
+    typeof v['nodeId'] === 'string' &&
+    v['nodeId'].length > 0 &&
+    isFiniteNumber(v['lineIndex']) &&
+    v['lineIndex'] >= 0
+  );
+}
+
+const REQUIRED_ACTIVE_COMBAT_NUMBERS = [
+  'round',
+  'enemyHp',
+  'enemyMaxHp',
+  'enemyFullHp',
+  'enemyFp',
+  'enemyMaxFp',
+  'enemyFpPlus',
+  'playerStunRounds',
+  'enemyStunRounds',
+  'escapeFailCount',
+] as const;
+
+function isValidActiveCombat(v: unknown): boolean {
+  if (!isPlainObject(v)) return false;
+  if (typeof v['enemyId'] !== 'string' || v['enemyId'].length === 0) return false;
+  if (v['mode'] !== 'spar' && v['mode'] !== 'duel') return false;
+  if (v['turn'] !== 'player' && v['turn'] !== 'enemy') return false;
+  if (v['phase'] !== 'active' && v['phase'] !== 'post_combat_choice') return false;
+  for (const key of REQUIRED_ACTIVE_COMBAT_NUMBERS) {
+    if (!isFiniteNumber(v[key])) return false;
+  }
+  if (typeof v['usedItemThisRound'] !== 'boolean' || typeof v['switchedSkillThisRound'] !== 'boolean') {
+    return false;
+  }
+  const cds = v['playerCooldowns'];
+  if (!isPlainObject(cds)) return false;
+  return Object.values(cds).every((cd) => isFiniteNumber(cd));
+}
+
 function isValidCoreGameState(raw: unknown): raw is GameState {
   if (!isPlainObject(raw)) return false;
 
@@ -247,6 +301,13 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
     !isFiniteNumber(raw['cultivationClockRemSec']) ||
     !isFiniteNumber(raw['cultivationTimeFracSec']) ||
     !isFiniteNumber(raw['eventSeq'])
+  ) {
+    return false;
+  }
+
+  if (
+    raw['restCooldownUntilSec'] !== undefined &&
+    (!isFiniteNumber(raw['restCooldownUntilSec']) || raw['restCooldownUntilSec'] < 0)
   ) {
     return false;
   }
@@ -305,9 +366,9 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
     return false;
   }
 
-  if (raw['activeDialogue'] !== null && !isPlainObject(raw['activeDialogue'])) return false;
-  if (raw['activeCombat'] !== null && !isPlainObject(raw['activeCombat'])) return false;
-  if (raw['offlineSession'] !== null && !isPlainObject(raw['offlineSession'])) return false;
+  if (raw['activeDialogue'] !== null && !isValidActiveDialogue(raw['activeDialogue'])) return false;
+  if (raw['activeCombat'] !== null && !isValidActiveCombat(raw['activeCombat'])) return false;
+  if (raw['offlineSession'] !== null && !isValidOfflineSession(raw['offlineSession'])) return false;
 
   const p = raw['player'];
   if (!isPlainObject(p)) return false;

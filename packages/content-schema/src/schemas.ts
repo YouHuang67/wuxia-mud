@@ -681,6 +681,8 @@ export const NodeExitDefSchema = z
   })
   .strict();
 
+export const NodeRestSpotSchema = z.enum(['inn', 'bed']);
+
 export const NodeDefSchema = z
   .object({
     id: NonEmptyIdSchema,
@@ -688,6 +690,7 @@ export const NodeDefSchema = z
     region_id: NonEmptyIdSchema.optional(),
     outdoor: z.boolean(),
     safe_zone: z.boolean().optional(),
+    rest_spot: NodeRestSpotSchema.optional(),
     fly_anchor: FlyAnchorDefSchema.nullable().optional(),
     desc: NonEmptyTextSchema,
     brief_desc: NonEmptyTextSchema.optional(),

@@ -3,6 +3,7 @@ import { advanceVirtualTime } from './clock.js';
 import { evaluateCondition, formatUnmetReason } from './conditions.js';
 import {
   computeExpGateForSkillLevel,
+  computeInhaleRecoveryCost,
   computeSkillUpgradeThreshold,
 } from './formulas.js';
 import { nextInt } from './prng.js';
@@ -10,6 +11,10 @@ import type { GameEvent, TextBlock } from './protocol-types.js';
 import type { GameState } from './state-types.js';
 import { createTextBlock, isNpcKilled, pushRecentLog } from './state-utils.js';
 import { derivePlayerStats, syncPlayerDerivedCaps } from './stats.js';
+
+export interface CultivationTickOptions {
+  silentLog?: boolean;
+}
 
 export interface CultivationTickOutcome {
   accepted: boolean;
@@ -81,6 +86,7 @@ export function learnSkillInPlace(
   npcId: string,
   skillId: string,
   reg: ContentRegistry,
+  options?: CultivationTickOptions,
 ): CultivationTickOutcome {
   if (state.activeCombat) {
     return {
@@ -242,7 +248,9 @@ export function learnSkillInPlace(
     ? `你向【${npc.name}】请教【${skillDef.name}】${tuitionNote}，豁然开朗，升至第 ${learned.level} 级！`
     : `你向【${npc.name}】请教【${skillDef.name}】${tuitionNote}，颇有所得（${learned.level} 级，进度 ${learned.progress}/${computeSkillUpgradeThreshold(learned.level)}）。`;
 
-  pushRecentLog(state, summary);
+  if (!options?.silentLog) {
+    pushRecentLog(state, summary);
+  }
   const events: GameEvent[] = [
     { type: 'CULTIVATION_PROGRESS', kind: 'learn', summary, breakthrough },
   ];
@@ -256,6 +264,7 @@ export function practiceSkillInPlace(
   state: GameState,
   skillId: string,
   reg: ContentRegistry,
+  options?: CultivationTickOptions,
 ): CultivationTickOutcome {
   if (state.activeCombat) {
     return {
@@ -407,7 +416,9 @@ export function practiceSkillInPlace(
     ? `你反复拆解演练【${skillDef.name}】，招意贯通，突破至第 ${learned.level} 级！`
     : `你潜心演练【${skillDef.name}】（${learned.level} 级，进度 ${learned.progress}/${computeSkillUpgradeThreshold(learned.level)}）。`;
 
-  pushRecentLog(state, summary);
+  if (!options?.silentLog) {
+    pushRecentLog(state, summary);
+  }
   return {
     accepted: true,
     breakthrough,
@@ -422,6 +433,7 @@ export function practiceSkillInPlace(
 export function meditateFpInPlace(
   state: GameState,
   reg: ContentRegistry,
+  options?: CultivationTickOptions,
 ): CultivationTickOutcome {
   if (state.activeCombat) {
     return {
@@ -467,9 +479,13 @@ export function meditateFpInPlace(
     };
   }
   if (state.player.maxfp >= derived.fullFp && state.player.fp >= state.player.maxfp) {
+    const rejectReason =
+      state.player.maxfp > derived.fullFp
+        ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续突破。`
+        : `当前内力已达修为瓶颈（${state.player.maxfp}/${derived.fullFp}），请先精进内功或历练经验。`;
     return {
       accepted: false,
-      rejectReason: `当前内力已达修为瓶颈（${state.player.maxfp}/${derived.fullFp}），请先精进内功或历练经验。`,
+      rejectReason,
       breakthrough: false,
       summary: '',
       events: [],
@@ -524,15 +540,31 @@ export function meditateFpInPlace(
       oldMaxFp > 0
         ? (reg.balance.clock.meditate_fill_only_sec * actualAdded) / oldMaxFp
         : 0;
+    // V11-W1-D-01: Completing a refill at fullFp cap ends one_step cleanly without hitting a bottleneck warning.
+    if (state.player.fp >= oldMaxFp) {
+      breakthrough = true;
+    }
   }
 
   accumulateCultivationTime(state, exactDeltaSec, reg);
 
-  const summary = breakthrough
-    ? `你运起【${forceSlot.activeSkill.name}】周天搬运，丹田一震，内力上限突破至 ${state.player.maxfp}/${derived.fullFp}！`
-    : `你盘膝运起【${forceSlot.activeSkill.name}】吐纳调息，内力充盈至 ${state.player.fp}/${state.player.maxfp}。`;
+  let summary: string;
+  if (breakthrough && oldMaxFp < derived.fullFp) {
+    summary = `你运起【${forceSlot.activeSkill.name}】周天搬运，丹田一震，内力上限突破至 ${state.player.maxfp}/${derived.fullFp}！`;
+  } else if (breakthrough) {
+    summary = `你盘膝运起【${forceSlot.activeSkill.name}】凝神聚气，内力已回复充盈至 ${state.player.fp}/${state.player.maxfp}。`;
+  } else if (oldMaxFp < derived.fullFp) {
+    summary =
+      state.player.fp > state.player.maxfp
+        ? `你盘膝运起【${forceSlot.activeSkill.name}】蓄力冲关：当前真气 ${state.player.fp} / 破境需 ${targetBreakthrough}（内力上限 ${state.player.maxfp}，满 ${targetBreakthrough} 破境 +1）。`
+        : `你盘膝运起【${forceSlot.activeSkill.name}】聚气蓄力：当前内力 ${state.player.fp}/${state.player.maxfp}（蓄满 ${targetBreakthrough} 可破境 +1）。`;
+  } else {
+    summary = `你盘膝运起【${forceSlot.activeSkill.name}】凝神聚气，内力回复至 ${state.player.fp}/${state.player.maxfp}。`;
+  }
 
-  pushRecentLog(state, summary);
+  if (!options?.silentLog) {
+    pushRecentLog(state, summary);
+  }
   return {
     accepted: true,
     breakthrough,
@@ -550,6 +582,7 @@ export function meditateFpInPlace(
 export function meditateMpInPlace(
   state: GameState,
   reg: ContentRegistry,
+  options?: CultivationTickOptions,
 ): CultivationTickOutcome {
   if (state.activeCombat) {
     return {
@@ -584,9 +617,13 @@ export function meditateMpInPlace(
     };
   }
   if (state.player.maxmp >= derived.fullMp && state.player.mp >= state.player.maxmp) {
+    const rejectReason =
+      state.player.maxmp > derived.fullMp
+        ? `当前所配道法极限为 ${derived.fullMp}（已修法力 ${state.player.maxmp}），暂无法借此法诀继续突破。`
+        : `当前法力已达瓶顶（${state.player.maxmp}/${derived.fullMp}）。`;
     return {
       accepted: false,
-      rejectReason: `当前法力已达瓶顶（${state.player.maxmp}/${derived.fullMp}）。`,
+      rejectReason,
       breakthrough: false,
       summary: '',
       events: [],
@@ -620,13 +657,25 @@ export function meditateMpInPlace(
       oldMaxMp > 0
         ? (reg.balance.clock.meditate_fill_only_sec * actualAdded) / oldMaxMp
         : 0;
+    if (state.player.mp >= oldMaxMp) {
+      breakthrough = true;
+    }
   }
 
   accumulateCultivationTime(state, exactDeltaSec, reg);
-  const summary = breakthrough
-    ? `你凝神冥思，灵台清明，法力上限突破至 ${state.player.maxmp}/${derived.fullMp}！`
-    : `你静坐冥思，法力汇入灵台（${state.player.mp}/${state.player.maxmp}）。`;
-  pushRecentLog(state, summary);
+  let summary: string;
+  if (breakthrough && oldMaxMp < derived.fullMp) {
+    summary = `你凝神冥思，灵台清明，法力上限突破至 ${state.player.maxmp}/${derived.fullMp}！`;
+  } else if (breakthrough) {
+    summary = `你静坐冥思，法力已回复充盈至 ${state.player.mp}/${state.player.maxmp}。`;
+  } else if (oldMaxMp < derived.fullMp && state.player.mp > state.player.maxmp) {
+    summary = `你静坐冥思蓄力冲关：当前法力 ${state.player.mp} / 破境需 ${threshold}（法力上限 ${state.player.maxmp}）。`;
+  } else {
+    summary = `你静坐冥思，法力汇入灵台（${state.player.mp}/${state.player.maxmp}）。`;
+  }
+  if (!options?.silentLog) {
+    pushRecentLog(state, summary);
+  }
 
   return {
     accepted: true,
@@ -636,6 +685,86 @@ export function meditateMpInPlace(
     textBlocks: [
       createTextBlock(state, 'system_notice', [{ kind: breakthrough ? 'emphasis' : 'plain', text: summary }]),
     ],
+  };
+}
+
+/**
+ * AUD-04: Out-of-combat Qi inhale (RECOVER_HP): recovers outer HP up to maxhp using inner FP.
+ * Supports partial recovery when 0 < fp < fullCost; NEVER heals internal injury (maxhp).
+ */
+export function recoverHpOutOfCombatInPlace(
+  state: GameState,
+  reg: ContentRegistry,
+): CultivationTickOutcome {
+  if (state.activeCombat) {
+    return {
+      accepted: false,
+      rejectReason: '战斗中请使用战内吸气指令。',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  const derived = derivePlayerStats(state.player, reg);
+  const missingHp = state.player.maxhp - state.player.hp;
+  if (missingHp <= 0) {
+    return {
+      accepted: false,
+      rejectReason:
+        state.player.maxhp < derived.fullHp
+          ? '外伤气血已满，吸气无法治愈内伤，请运功疗伤、服金创药或赴客栈宿歇。'
+          : '当前气血充盈，无需吸气补血。',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+  if (state.player.fp <= 0) {
+    return {
+      accepted: false,
+      rejectReason: '内力枯竭，无法吸气补血（请先打坐聚气或赴客栈歇息）。',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  const fpKfLv = derived.slots.force.effectiveLevel;
+  const fullCost = computeInhaleRecoveryCost(missingHp, fpKfLv);
+  let recoveredHp: number;
+  let spentFp: number;
+  if (state.player.fp >= fullCost) {
+    recoveredHp = missingHp;
+    spentFp = fullCost;
+  } else {
+    spentFp = state.player.fp;
+    recoveredHp = Math.max(
+      1,
+      Math.min(missingHp, Math.floor((missingHp * spentFp) / Math.max(1, fullCost))),
+    );
+  }
+
+  state.player.fp = Math.max(0, state.player.fp - spentFp);
+  state.player.hp = Math.min(state.player.maxhp, state.player.hp + recoveredHp);
+  syncPlayerDerivedCaps(state, reg);
+
+  const injuryHint =
+    state.player.maxhp < derived.fullHp
+      ? `，尚余内伤（上限 ${state.player.maxhp}/${derived.fullHp}）`
+      : '';
+  const summary = `你深吸一口真气平复外伤，耗内力 ${spentFp}，气血回复 +${recoveredHp}（当前 ${state.player.hp}/${state.player.maxhp}${injuryHint}）。`;
+  pushRecentLog(state, summary);
+
+  return {
+    accepted: true,
+    breakthrough: state.player.hp >= state.player.maxhp,
+    summary,
+    events: [{ type: 'STAT_CHANGED', summary: `吸气回复气血 +${recoveredHp}` }],
+    textBlocks: [createTextBlock(state, 'system_notice', [{ kind: 'heal', text: summary }])],
   };
 }
 
@@ -674,7 +803,7 @@ export function healInjuryInPlace(
   if (fpKfLv < cfg.heal_min_force_lv) {
     return {
       accepted: false,
-      rejectReason: `内功有效等级不足（疗伤需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级）。`,
+      rejectReason: `有效内功不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可服金创药或赴客栈宿歇）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -684,17 +813,7 @@ export function healInjuryInPlace(
   if (state.player.maxfp < cfg.heal_min_maxfp) {
     return {
       accepted: false,
-      rejectReason: `内力上限不足（疗伤需 ≥ ${cfg.heal_min_maxfp}，当前 ${state.player.maxfp}）。`,
-      breakthrough: false,
-      summary: '',
-      events: [],
-      textBlocks: [],
-    };
-  }
-  if (state.player.fp < cfg.heal_min_fp) {
-    return {
-      accepted: false,
-      rejectReason: `当前内力不足（疗伤需 ≥ ${cfg.heal_min_fp}，当前 ${state.player.fp}）。`,
+      rejectReason: `内力上限不足（需 ≥ ${cfg.heal_min_maxfp}，当前 ${state.player.maxfp}；可服金创药或赴客栈宿歇）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -704,7 +823,17 @@ export function healInjuryInPlace(
   if (state.player.maxhp < Math.floor(derived.fullHp * cfg.heal_min_maxhp_ratio)) {
     return {
       accepted: false,
-      rejectReason: '内伤过重，已无法自行运功疗伤，请速服伤药或寻医诊治！',
+      rejectReason: '内伤过重（上限不足三成），无法自行运功疗伤，请速服【金创药】或赴客栈宿歇！',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+  if (state.player.fp < cfg.heal_min_fp) {
+    return {
+      accepted: false,
+      rejectReason: `当前内力不足（需 ≥ ${cfg.heal_min_fp}，现有 ${state.player.fp}，请先打坐聚气）。`,
       breakthrough: false,
       summary: '',
       events: [],

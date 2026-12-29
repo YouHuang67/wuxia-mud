@@ -124,7 +124,10 @@ export function parseTextCommand(
     return { ok: true, command: { type: 'HEAL_INJURY' } };
   }
   if (verb === 'xiqi' || verb === '吸气') {
-    return { ok: true, command: { type: 'COMBAT_INHALE' } };
+    return {
+      ok: true,
+      command: state.activeCombat ? { type: 'COMBAT_INHALE' } : { type: 'RECOVER_HP' },
+    };
   }
   if (verb === 'attack' || verb === 'a' || verb === '攻' || verb === '普攻') {
     return { ok: true, command: { type: 'COMBAT_ATTACK' } };
@@ -170,5 +173,5 @@ export function parseTextCommand(
     return { ok: true, command: { type: 'DROP_ITEM', itemId: matched.itemId, count: 1 } };
   }
 
-  return { ok: false, error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、舆图、打坐、疗伤、交谈、切磋。` };
+  return { ok: false, error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、舆图、吸气、打坐、疗伤、交谈、切磋。` };
 }

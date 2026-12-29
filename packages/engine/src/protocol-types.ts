@@ -21,6 +21,7 @@ export type TextBlockKind =
 export type TextSpanKind =
   | 'plain'
   | 'emphasis'
+  | 'accent'
   | 'entity_link'
   | 'exit_link'
   | 'inspect_link'
@@ -106,6 +107,7 @@ export type GameCommand =
   | { type: 'PRACTICE_SKILL'; skillId: string }
   | { type: 'MEDITATE_FP' }
   | { type: 'MEDITATE_MP' }
+  | { type: 'RECOVER_HP' }
   | { type: 'HEAL_INJURY' }
   | { type: 'EQUIP_SKILL'; slot: SkillSlotKey; skillId: string | null }
   | { type: 'EQUIP_ITEM'; itemId: string }
@@ -113,6 +115,7 @@ export type GameCommand =
   | { type: 'DROP_ITEM'; itemId: string; count?: number }
   | { type: 'REST_AT_INN'; duration: 'nap' | 'overnight' }
   | { type: 'START_OFFLINE'; kind: 'meditate_fp' | 'practice'; startedAtUnixMs: number; skillId?: string }
+  | { type: 'RESOLVE_OFFLINE'; nowUnixMs: number }
   | { type: 'SHOW_MAP'; scope: 'region' | 'world' }
   | { type: 'SET_CONFIG'; patch: Partial<{ paceMode: PaceMode; combatFreeActionMode: CombatFreeActionMode; npcCombatEntryMode: NpcCombatEntryMode; briefMode: BriefMode }> }
   | { type: 'CLAIM_OVERFLOW' }
@@ -421,6 +424,45 @@ export interface SectAffinityHint {
   sectName: string;
   fit: 'ideal' | 'possible' | 'mismatch';
   hint: string;
+}
+
+export interface RestMenuPreviewVM {
+  inCombat: boolean;
+  offlineActive: boolean;
+  hasActiveSectForce: boolean;
+  activeForceName: string | null;
+  inhale: {
+    enabled: boolean;
+    missingHp: number;
+    fpCost: number;
+    recoveredHp: number;
+    partial: boolean;
+    disabledReason?: string;
+  };
+  heal: {
+    enabled: boolean;
+    fpCost: number;
+    estimatedRecover: number;
+    disabledReason?: string;
+  };
+  meditate: {
+    enabled: boolean;
+    currentFp: number;
+    maxFp: number;
+    fullFp: number;
+    breakthroughTarget: number;
+    disabledReason?: string;
+  };
+  rest: {
+    enabled: boolean;
+    spot: 'inn' | 'bed' | null;
+    cooldownRemainingSec: number;
+    disabledReason?: string;
+  };
+  offline: {
+    canMeditateFp: boolean;
+    disabledReason?: string;
+  };
 }
 
 export interface CreateGameOptions {

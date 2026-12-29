@@ -8,6 +8,7 @@ import {
 } from './cultivation.js';
 import { step } from './engine.js';
 import type {
+  BatchGranularity,
   BatchPlan,
   BatchStepResult,
   BatchStepper,
@@ -18,7 +19,7 @@ import type {
   TextBlock,
 } from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { cloneState, createTextBlock } from './state-utils.js';
+import { cloneState, createTextBlock, pushRecentLog } from './state-utils.js';
 import { derivePlayerStats } from './stats.js';
 
 export const CULTIVATE_REPLACE_KEY = 'cultivate_live';
@@ -29,18 +30,27 @@ function checkStopPolicyBeforeTick(
   policy: StopPolicy,
   reg: ContentRegistry,
   isCultivation: boolean,
+  granularity: BatchGranularity,
 ): { stop: BatchStopReason; notice: string } | null {
+  if (state.offlineSession !== null) {
+    return { stop: 'rejected', notice: '你正在闭关修行中，请先出关结算后再行修炼。' };
+  }
   if (policy.stopOnEncounter && state.activeCombat !== null) {
     return { stop: 'encounter', notice: '突遇强敌交战，已自动中断当前行动！' };
   }
 
   const d = derivePlayerStats(state.player, reg);
-  const minHunger =
-    policy.minHungerRatio ??
-    (isCultivation ? reg.balance.cultivation.min_hunger_interrupt_ratio : 0);
-  const minThirst =
-    policy.minThirstRatio ??
-    (isCultivation ? reg.balance.cultivation.min_thirst_interrupt_ratio : 0);
+  // AUD-15: 20% hunger/thirst auto-stop applies ONLY to continuous 'until_stop' batching.
+  // 'single' and 'one_step' rely on the food<=0 || water<=0 hard floor inside cultivation.ts.
+  const applySurvivalInterrupt = !isCultivation || granularity === 'until_stop';
+  const minHunger = applySurvivalInterrupt
+    ? (policy.minHungerRatio ??
+      (isCultivation ? reg.balance.cultivation.min_hunger_interrupt_ratio : 0))
+    : 0;
+  const minThirst = applySurvivalInterrupt
+    ? (policy.minThirstRatio ??
+      (isCultivation ? reg.balance.cultivation.min_thirst_interrupt_ratio : 0))
+    : 0;
 
   if (minHunger > 0 && d.maxFood > 0 && state.player.food / d.maxFood < minHunger) {
     return {
@@ -84,6 +94,7 @@ export function createBatchStepper(
   let executedSteps = 0;
   let finished = false;
   let lastStopReason: BatchStopReason = 'completed';
+  let summaryLogged = false;
 
   const isCultivation = plan.kind !== 'walk_path';
   const replaceKey = isCultivation ? CULTIVATE_REPLACE_KEY : WALK_REPLACE_KEY;
@@ -91,6 +102,53 @@ export function createBatchStepper(
     plan.granularity === 'single'
       ? Math.min(1, Math.max(1, plan.maxSteps))
       : Math.max(1, plan.maxSteps);
+
+  const startMaxFp = initialState.player.maxfp;
+  const startFp = initialState.player.fp;
+  const startMaxMp = initialState.player.maxmp;
+  const startMp = initialState.player.mp;
+  const startSkillLv = plan.skillId ? (initialState.player.skills[plan.skillId]?.level ?? 0) : 0;
+
+  const buildCultivationBatchSummary = (state: GameState): string => {
+    if (plan.kind === 'meditate_fp') {
+      const endMaxFp = state.player.maxfp;
+      const endFp = state.player.fp;
+      if (endMaxFp > startMaxFp) {
+        return `打坐 ${executedSteps} 次：内力上限 ${startMaxFp} → ${endMaxFp}（当前 ${endFp}/${endMaxFp}）。`;
+      }
+      if (endFp > endMaxFp) {
+        const target = Math.max(
+          10,
+          endMaxFp * reg.balance.cultivation.meditate_breakthrough_multiplier,
+        );
+        return `打坐 ${executedSteps} 次：蓄力冲关 ${endFp} / 破境需 ${target}（内力上限 ${endMaxFp}）。`;
+      }
+      return `打坐 ${executedSteps} 次：内力 ${startFp} → ${endFp}/${endMaxFp}。`;
+    }
+    if (plan.kind === 'meditate_mp') {
+      const endMaxMp = state.player.maxmp;
+      const endMp = state.player.mp;
+      if (endMaxMp > startMaxMp) {
+        return `冥思 ${executedSteps} 次：法力上限 ${startMaxMp} → ${endMaxMp}（当前 ${endMp}/${endMaxMp}）。`;
+      }
+      return `冥思 ${executedSteps} 次：法力 ${startMp} → ${endMp}/${endMaxMp}。`;
+    }
+    const skillName = plan.skillId ? (reg.getSkill(plan.skillId)?.name ?? plan.skillId) : '武学';
+    const endLv = plan.skillId ? (state.player.skills[plan.skillId]?.level ?? 0) : 0;
+    const verb = plan.kind === 'learn' ? '请教' : '演练';
+    if (endLv > startSkillLv) {
+      return `${verb}【${skillName}】${executedSteps} 次：升至第 ${endLv} 级（+${endLv - startSkillLv} 级）。`;
+    }
+    return `${verb}【${skillName}】${executedSteps} 次（当前第 ${endLv} 级）。`;
+  };
+
+  const commitBatchSummaryLog = (): string | null => {
+    if (!isCultivation || executedSteps <= 0 || summaryLogged) return null;
+    summaryLogged = true;
+    const summary = buildCultivationBatchSummary(currentState);
+    pushRecentLog(currentState, summary);
+    return summary;
+  };
 
   return {
     nextStep(): BatchTickResult {
@@ -124,17 +182,29 @@ export function createBatchStepper(
         };
       }
 
-      const preCheck = checkStopPolicyBeforeTick(currentState, stopPolicy, reg, isCultivation);
+      const preCheck = checkStopPolicyBeforeTick(
+        currentState,
+        stopPolicy,
+        reg,
+        isCultivation,
+        plan.granularity,
+      );
       if (preCheck) {
         finished = true;
         lastStopReason = preCheck.stop;
+        const summary = commitBatchSummaryLog();
+        const combinedText = summary ? `${summary}（随后中断：${preCheck.notice}）` : preCheck.notice;
         return {
           nextState: cloneState(currentState),
-          events: [{ type: 'SYSTEM_NOTICE', text: preCheck.notice, severity: 'warn' }],
+          events: [{ type: 'SYSTEM_NOTICE', text: combinedText, severity: 'warn' }],
           textBlock: createTextBlock(
             currentState,
             'system_notice',
-            [{ kind: 'warning', text: preCheck.notice, meta: { severity: 'warn' } }],
+            [
+              summary
+                ? { kind: 'emphasis', text: combinedText }
+                : { kind: 'warning', text: combinedText, meta: { severity: 'warn' } },
+            ],
             { replaceKey },
           ),
           executedSteps,
@@ -203,7 +273,7 @@ export function createBatchStepper(
         };
       }
 
-      // Cultivation modes: learn / practice / meditate_fp / meditate_mp
+      // Cultivation modes: learn / practice / meditate_fp / meditate_mp (AUD-03: silent per-tick logs)
       const workState = cloneState(currentState);
       let outcome: CultivationTickOutcome;
       if (plan.kind === 'learn') {
@@ -217,7 +287,7 @@ export function createBatchStepper(
             textBlocks: [],
           };
         } else {
-          outcome = learnSkillInPlace(workState, plan.npcId, plan.skillId, reg);
+          outcome = learnSkillInPlace(workState, plan.npcId, plan.skillId, reg, { silentLog: true });
         }
       } else if (plan.kind === 'practice') {
         if (!plan.skillId) {
@@ -230,25 +300,31 @@ export function createBatchStepper(
             textBlocks: [],
           };
         } else {
-          outcome = practiceSkillInPlace(workState, plan.skillId, reg);
+          outcome = practiceSkillInPlace(workState, plan.skillId, reg, { silentLog: true });
         }
       } else if (plan.kind === 'meditate_fp') {
-        outcome = meditateFpInPlace(workState, reg);
+        outcome = meditateFpInPlace(workState, reg, { silentLog: true });
       } else {
-        outcome = meditateMpInPlace(workState, reg);
+        outcome = meditateMpInPlace(workState, reg, { silentLog: true });
       }
 
       if (!outcome.accepted) {
         finished = true;
         lastStopReason = executedSteps === 0 ? 'rejected' : 'bottleneck';
+        const summary = commitBatchSummaryLog();
         const reason = outcome.rejectReason ?? '修炼达到瓶颈，已自动停止。';
+        const combinedText = summary ? `${summary}（随后中断：${reason}）` : reason;
         return {
           nextState: cloneState(currentState),
-          events: [{ type: 'SYSTEM_NOTICE', text: reason, severity: 'warn' }],
+          events: [{ type: 'SYSTEM_NOTICE', text: combinedText, severity: 'warn' }],
           textBlock: createTextBlock(
             currentState,
             'system_notice',
-            [{ kind: 'warning', text: reason, meta: { severity: 'warn' } }],
+            [
+              summary
+                ? { kind: 'emphasis', text: combinedText }
+                : { kind: 'warning', text: combinedText, meta: { severity: 'warn' } },
+            ],
             { replaceKey },
           ),
           executedSteps,
@@ -262,6 +338,7 @@ export function createBatchStepper(
 
       let done = false;
       let stoppedBy: BatchStopReason | undefined;
+      let postStopNotice: string | null = null;
 
       if (outcome.breakthrough && (stopPolicy.stopOnBreakthrough || plan.granularity === 'one_step')) {
         done = true;
@@ -270,19 +347,32 @@ export function createBatchStepper(
         done = true;
         stoppedBy = 'completed';
       } else {
-        const postCheck = checkStopPolicyBeforeTick(currentState, stopPolicy, reg, true);
+        const postCheck = checkStopPolicyBeforeTick(
+          currentState,
+          stopPolicy,
+          reg,
+          true,
+          plan.granularity,
+        );
         if (postCheck) {
           done = true;
           stoppedBy = postCheck.stop;
+          postStopNotice = postCheck.notice;
         }
       }
 
+      let finalBatchSummary: string | null = null;
       if (done && stoppedBy) {
         finished = true;
         lastStopReason = stoppedBy;
+        finalBatchSummary = commitBatchSummaryLog();
       }
 
-      const liveText = `[第 ${executedSteps} 次] ${outcome.summary}`;
+      const baseLiveText =
+        done && executedSteps > 1 && finalBatchSummary
+          ? finalBatchSummary
+          : `[第 ${executedSteps} 次] ${outcome.summary}`;
+      const liveText = postStopNotice ? `${baseLiveText}（随后中断：${postStopNotice}）` : baseLiveText;
       return {
         nextState: cloneState(currentState),
         events: outcome.events,

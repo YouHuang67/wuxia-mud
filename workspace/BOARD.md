@@ -2,7 +2,7 @@
 
 # Workspace Board — wuxia-mud
 
-**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 12
+**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 15
 
 ## Active Tasks
 
@@ -16,6 +16,9 @@ _None._
 
 | ID | Resolution | Sealed At | Outcome |
 |---|---|---|---|
+| `20261229_v011_cr_gate` | done | 2026-12-29T02:49:37+08:00 | 完成 v0.1.1 全链路双高阶模型独立并发 CR（Wave 1 #221/#224 + Wave 2 #241/#242 四份报告全部 SIGN-OFF: PASS，P0=0, P1=0，1 项非阻塞 M1 备忘 V11-W2-E-01）与全仓门禁终审汇总（88/88 单测全绿、engine Lines 86.93%、dist-pwa/assets gzip-9 153,081 B < 150 KiB、5/5 SRI 逐字节 0 误差、dist-cap 0 sw.js、6 张 360x780@2x 截图与三主题 WCAG AA 全绿、cleanroom 0/89、zero-graphics 0/(5+59)），落盘 v011-acceptance-report.md，/ws 达到 15/15 Sealed (0444) 且 Active=0。 |
+| `20261229_v011_web_clarity_and_sri` | done | 2026-12-29T02:48:34+08:00 | 完成 v0.1.1 Wave 2 北侠级极简聚焦界面重构（46px 探索双热区顶栏与反白危急血量、92px 置顶两行全宽敌我态势栏、单帧聚焦与退战留果、战中只读单视图回放防逃逸、5令正交[休整]抽屉与闭关读档/返前台自动 RESOLVE_OFFLINE）及 12 行原生 Workbox PWA SRI 护栏。mobile-web 23/23 单测全绿，dist-pwa/assets GNU gzip-9 = 153,081 B（149.49 KiB < 150 KiB，余量 519 B），5/5 Precache SRI 逐字节匹配（0 误差），dist-cap 0 sw.js，360x780@2x 6 张实机截图与三主题 WCAG AA（>=4.84:1）全绿，经 cr-domain(#241 Round 2) 与 cr-engineering(#242) 双签 PASS（P0=0, P1=0；非阻塞 M1 备忘 V11-W2-E-01）。 |
+| `20261229_v011_content_and_engine` | done | 2026-12-29T01:19:52+08:00 | 完成 v0.1.1 Wave 1 内容微调(rest_spot/heal_min_force_lv=10)、引擎 15 项排雷(AUD-01~15、3行3拍战报、脱战RECOVER_HP、纯函数闭关锁与RESOLVE_OFFLINE、NaN与子对象防畸形校验)及 CLI 回归适配，content-schema 11/11、engine 49/49(Lines 86.93%)、cli-runner 5/5 全绿，经 cr-domain(#221) 与 cr-engineering(#224) 双模型 Round 2 双签 PASS(P0=0, P1=0, P2=0)。 |
 | `20261228_m0_deploy_pages` | done | 2026-12-28T22:27:50+08:00 | 按第一性原理与奥卡姆剃刀落地极简单一工作流 .github/workflows/deploy.yml（PR 仅验证不部署、main 自动官方 Artifact 部署 Pages、最小权限与并发隔离、0 应用源码改动）与 Keep-a-Changelog CHANGELOG.md（v0.1.0），经 cr-engineering(#177) 独立 CR 签收 SIGN-OFF: PASS（P0=0, P1=0, P2=0），本地 6 条等价验证命令全绿（72/72 用例、dist-pwa gzip-9 148.13 KiB < 150 KiB）。 |
 | `20261228_m0_ui_simplify` | done | 2026-12-28T09:52:55+08:00 | 响应用户真机反馈完成 apps/mobile-web 奥卡姆剃刀极简纯文字 UI/UX 重构（46px 单行顶栏、渐进隐藏未解锁零值、统一底部情境操作区消除滚屏重复列项、4 项精简导航、一屏创角与三主题 WCAG AA 全绿、复访简景句末行内「环顾」恢复与无 brief_desc 保底），19/19 单测全绿（Lines 72.51%），dist-pwa gzip-9 148.13 KiB < 150 KiB，dist-cap 0 sw.js，360x780@2x(17px/21px) 无头视口冒烟 VIEWPORT_SMOKE_OK，经 cr-domain(#156) 与 cr-engineering(#158) 双模型独立视觉+工程 CR Round 2 双签 PASS（P0=0, P1=0, P2=0）。 |
 | `20261227_m0_pwa_shell` | done | 2026-12-28T03:38:08+08:00 | 完成 @wuxia/mobile-web 绝对零图形纯文字单手竖屏 Web/PWA 壳层（Voronoi 22px 委托命中、--font-size-chrome/body 解耦、三主题、四拍无剧透战报、回看冻结裁剪、400ms 双步防误杀、IndexedDB 主备原子存储、WXM1 密令互导与 build:pwa/build:cap 分流），18/18 单测全绿，dist-pwa 全量 gzip-9 149.88 KiB < 150 KiB，dist-cap 0 sw.js，重建 Bundle 递归比对 TOTAL_DIFFS=0，chrome-headless-shell 360x780(17px/21px) 实测 VIEWPORT_SMOKE_OK，经 cr-engineering(#127) 与 cr-domain(#133) 双高阶模型终审双签 PASS（P0=0, P1=0, P2=0）。 |
@@ -23,6 +26,3 @@ _None._
 | `20261227_m0_cli_runner` | done | 2026-12-28T01:45:12+08:00 | 完成 @wuxia/cli-runner 零图形纯文字终端试玩器（pnpm play:cli 交互与非交互回放、数字快选/MUD短指令、不可跳过 confirmSpec 两步高危确认、四拍战报与 14 列纯全角舆图、apps/cli-runner/.saves/ 原子存读与 .bak 回退及 WXM1 密令互导）与 8 步固定 Seed 确定性剧本回归（5/5 全绿，Lines 81.83%），经 cr-domain(#104) 与 cr-engineering(#105) 双高阶模型独立 CR 双签 PASS（P0=0, P1=0）。 |
 | `20261227_m0_core_engine` | done | 2026-12-28T01:10:06+08:00 | 完成零 DOM/零 Node/零硬编码业务 ID 的纯 TS 核心引擎 @wuxia/engine（Xoshiro128** PRNG、英雄坛核心属性/三层血量/50档评价/6槽严格匹配、M0 物理三次方攻防四拍战报、基础修炼与离散时钟、createBatchStepper、kill_morals_delta、PureTextFormatter、EngineQuery、parseTextCommand、SaveEnvelope v1 与流式抗炸弹 WXM1 密令），单测 38/38 全绿（Lines 87.56% >= 85%），经 cr-domain(#91) 与 cr-engineering(#93) 双模型 Round 2 终审双签 PASS（P0=0, P1=0, P2=0）。 |
 | `20261227_m0_content_schema` | done | 2026-12-28T01:10:06+08:00 | 完成 @wuxia/content-schema（纯类型契约、createContentRegistry、L1 Zod + L2a 引用 + E-R2-03 意象词/间距 + <=14全角格校验、原子编译 CLI 与强类型 ./bundle 包装）、content/core（锁定 D-R2-04 洁净室定名与声明式 SectMetaDef、50 档评价与平衡表）及 anping_demo 3节点/2原创NPC 竖切片，经 cr-domain(#91) 与 cr-engineering(#93) 双模型 Round 2 终审双签 PASS（P0=0, P1=0, P2=0）。 |
-| `20261227_m0_repo_bootstrap` | done | 2026-12-28T00:06:32+08:00 | 完成 M0 Wave 1 Monorepo 根脚手架、4 子包冻结版 package.json、单一权威 pnpm-lock.yaml（WSL node v22.22.3 + pnpm 10.34.10）、ESLint 跨包纯度/零图形边界、scripts/wsl-pnpm.sh 与双红线守卫脚本及 .gitignore（闭环 E-R2-01 & PM-R1-01），经 cr-engineering 两轮独立 CR 终审 SIGN-OFF: PASS（P0=0, P1=0, P2=0）。 |
-| `20261227_design_ui_ux` | done | 2026-12-27T23:16:03+08:00 | 完成绝对零图形 Typography-as-UI 纯文字单手竖屏交互与排印规范（含 Voronoi 22px 委托命中、chrome/body 字号解耦、360x780 像素复算与 14 格纯全角栅格），经 cr-domain 与 cr-engineering 双签 PASS（P0=0, P1=0）。 |
-| `20261227_research_rmxp_hero` | done | 2026-12-27T23:16:02+08:00 | 完成 RMXP-Hero 一手源码(109脚本)、69张地图与二进制数据逆向分析并落盘，保持严格洁净室只读隔离，经 cr-domain 与 cr-engineering 双签 PASS（P0=0, P1=0）。 |

@@ -32,6 +32,7 @@ export function TextSpanButton({
   if (!isActionable) {
     let className = 'span-plain';
     if (span.kind === 'emphasis') className = 'span-emphasis';
+    else if (span.kind === 'accent') className = 'span-accent';
     else if (span.kind === 'damage') className = 'span-damage';
     else if (span.kind === 'heal') className = 'span-heal';
     else if (span.kind === 'warning') className = 'span-warning';

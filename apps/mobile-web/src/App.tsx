@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
+import type React from 'react';
 import type { StoreApi } from 'zustand';
 import { useStore } from 'zustand';
 import {
@@ -26,12 +27,46 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
     }
   }, [s]);
 
+  // AUD-06: Seamless offline seclusion auto-resolution when page returns to foreground
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        const cur = store.getState();
+        if (cur.screen === 'playing' && cur.committedState?.offlineSession !== null) {
+          cur.resolveOfflineNow();
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [store]);
+
   const handleToggleHeaderOverlay = useCallback(
     (tab: OverlayTab) => {
       s.setActiveOverlay(s.activeOverlay === tab ? null : tab);
     },
     [s],
   );
+
+  const handleToggleRestDrawer = useCallback(() => {
+    if (s.activeOverlay !== null) {
+      s.setActiveOverlay(null);
+      s.toggleQuickDrawer({ kind: 'cultivate' });
+      return;
+    }
+    s.toggleQuickDrawer({ kind: 'cultivate' });
+  }, [s]);
+
+  const handleToggleCombatReplay = useCallback(() => {
+    if (s.activeOverlay === 'replay') {
+      s.setActiveOverlay(null);
+    } else {
+      s.openReplay();
+    }
+  }, [s]);
 
   const handleCloseTopLayer = useCallback(() => {
     if (s.activeOverlay !== null) {
@@ -72,8 +107,15 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
   const inDialogue = state.activeDialogue !== null;
   const isCombatDisplayActive =
     state.activeCombat !== null || (s.isPlayingBeats && s.presentedCombatMeta !== null);
-  const showOverlay = s.activeOverlay !== null && !isCombatDisplayActive;
+  // V11-E1-05: During combat, ONLY the read-only 'replay' overlay is permitted!
+  const showOverlay =
+    s.activeOverlay !== null && (!isCombatDisplayActive || s.activeOverlay === 'replay');
   const showBottomTabs = !isCombatDisplayActive && !inDialogue;
+
+  const currentCombatReplay = s.activeBattleId
+    ? s.combatReplays.find((r) => r.battleId === s.activeBattleId)
+    : undefined;
+  const replayRoundCount = currentCombatReplay?.rounds.length ?? 0;
 
   return (
     <AppViewportShell
@@ -91,8 +133,12 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
         presentedCombatMeta={s.presentedCombatMeta}
         isPlayingBeats={s.isPlayingBeats}
         activeOverlay={showOverlay ? s.activeOverlay : null}
+        isRestDrawerOpen={!showOverlay && s.quickDrawer?.kind === 'cultivate'}
+        replayRoundCount={replayRoundCount}
         prefs={s.prefs}
         onToggleOverlay={handleToggleHeaderOverlay}
+        onToggleRestDrawer={handleToggleRestDrawer}
+        onToggleCombatReplay={handleToggleCombatReplay}
         onDispatchCommand={(cmd) => s.dispatchCommand(cmd)}
         onUpdatePrefs={(patch, opts) => s.updatePreferences(patch, opts)}
         onFastForwardBeats={() => s.fastForwardBeats()}
@@ -108,10 +154,12 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
         committedState={state}
         registry={s.registry}
         prefs={s.prefs}
+        postCombatReplayMeta={s.postCombatReplayMeta}
         externalConfirmRequest={s.externalConfirmRequest}
         onSetReviewing={(r) => s.setReviewing(r)}
         onDispatchCommand={(cmd) => s.dispatchCommand(cmd)}
         onFastForwardBeats={() => s.fastForwardBeats()}
+        onOpenReplay={(battleId) => s.openReplay(battleId)}
       />
 
       {showOverlay && s.activeOverlay ? (
@@ -122,13 +170,17 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
           prefs={s.prefs}
           slotSummaries={s.slotSummaries}
           batchGranularity={s.batchGranularity}
+          isCombatDisplayActive={isCombatDisplayActive}
+          combatReplays={s.combatReplays}
+          selectedReplayBattleId={s.selectedReplayBattleId}
           noticeBanner={s.noticeBanner}
           overlayFeedback={s.overlayFeedback}
           onSelectOverlayTab={(nextTab) => s.setActiveOverlay(nextTab)}
+          onOpenReplay={(battleId) => s.openReplay(battleId)}
           onClose={() => s.setActiveOverlay(null)}
           onDispatchCommand={(cmd, opts) => s.dispatchCommand(cmd, opts)}
           onSetBatchGranularity={(g) => s.setBatchGranularity(g)}
-          onStartLiveBatch={(plan, label) => s.startLiveBatch(plan, label)}
+          onRunInstantBatch={(plan) => s.runInstantBatch(plan)}
           onResolveOfflineNow={() => s.resolveOfflineNow()}
           onUpdatePrefs={(patch, opts) => s.updatePreferences(patch, opts)}
           onSaveManualSlot={(slotId) => s.saveToManualSlot(slotId)}
@@ -145,16 +197,13 @@ export function App({ store = defaultGameStore }: AppProps): React.JSX.Element {
           registry={s.registry}
           quickDrawer={s.quickDrawer}
           batchGranularity={s.batchGranularity}
-          activeBatch={s.activeBatch}
           isPlayingBeats={s.isPlayingBeats}
-          presentedFrame={s.presentedFrame}
           presentedCombatMeta={s.presentedCombatMeta}
           prefs={s.prefs}
           onDispatchCommand={(cmd, opts) => s.dispatchCommand(cmd, opts)}
           onToggleDrawer={(d) => s.toggleQuickDrawer(d)}
           onSetBatchGranularity={(g) => s.setBatchGranularity(g)}
-          onStartLiveBatch={(plan, label) => s.startLiveBatch(plan, label)}
-          onStopLiveBatch={() => s.stopLiveBatch()}
+          onRunInstantBatch={(plan) => s.runInstantBatch(plan)}
           onSubmitTextCommand={(raw) => {
             s.submitTextCommand(raw);
           }}

@@ -5,9 +5,8 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_UI_PREFERENCES } from '../src/platform/storage.js';
 import {
-  mergeIncomingBlocks,
-  REVIEW_BUFFER_CAP,
-  SOFT_BLOCK_CAP,
+  applyExplorationStageBlocks,
+  MAX_ROOM_FEEDBACK_BLOCKS,
 } from '../src/store/gameStore.js';
 import { PureTextScrollStage } from '../src/ui/PureTextScrollStage.js';
 import {
@@ -151,54 +150,63 @@ describe('Voronoi 22px Nearest-Centroid Touch Delegation (PT-E1-01)', () => {
   });
 });
 
-describe('PureTextScrollStage .is-reviewing freeze & replaceKey overwrite (PT-E1-04 #1)', () => {
-  it('trims at 100 blocks normally, freezes top trimming up to 200 blocks while reviewing, and overwrites matching replaceKey in place', () => {
-    const makeBlock = (i: number, replaceKey?: string): TextBlock => ({
-      id: `blk_${i}`,
-      seq: i,
+describe('Single-Frame Exploration Stage Focus & replaceKey overwrite (AUD-10 / V11-E1-03)', () => {
+  it('anchors stageBlocks[0] to room_header, replaces room_header in place on LOOK, caps feedbacks at 3 FIFO, and overwrites matching replaceKey', () => {
+    const roomBrief: TextBlock = {
+      id: 'room_1',
+      seq: 1,
+      kind: 'room_header',
+      spans: [{ kind: 'emphasis', text: '【安平镇西街】' }, { kind: 'plain', text: '· 见：1人' }],
+    };
+    const roomFull: TextBlock = {
+      id: 'room_2',
+      seq: 2,
+      kind: 'room_header',
+      spans: [{ kind: 'emphasis', text: '【安平镇西街】' }, { kind: 'plain', text: '\n青石长街详景。' }],
+    };
+    const makeFeedback = (i: number, replaceKey?: string): TextBlock => ({
+      id: `fb_${i}`,
+      seq: i + 10,
       kind: 'narration',
       ...(replaceKey ? { replaceKey } : {}),
-      spans: [{ kind: 'plain', text: `段落 ${i}` }],
+      spans: [{ kind: 'plain', text: `反馈 ${i}` }],
     });
 
-    let list: TextBlock[] = [];
-    for (let i = 1; i <= 105; i += 1) {
-      list = mergeIncomingBlocks(list, [makeBlock(i)], false);
-    }
-    expect(list).toHaveLength(SOFT_BLOCK_CAP);
-    expect(list[0]?.id).toBe('blk_6');
+    let stage = applyExplorationStageBlocks([], [roomBrief, makeFeedback(1)]);
+    expect(stage).toHaveLength(2);
+    expect(stage[0]?.kind).toBe('room_header');
 
-    // Enter .is-reviewing = true: appending 30 more blocks MUST NOT delete blk_6 from top!
-    for (let i = 106; i <= 135; i += 1) {
-      list = mergeIncomingBlocks(list, [makeBlock(i)], true);
-    }
-    expect(list).toHaveLength(130);
-    expect(list[0]?.id).toBe('blk_6');
-    expect(list.length).toBeLessThanOrEqual(REVIEW_BUFFER_CAP);
+    // LOOK replaces stageBlocks[0] in place without creating duplicate headers
+    stage = applyExplorationStageBlocks(stage, [roomFull]);
+    expect(stage).toHaveLength(2);
+    expect(stage[0]?.id).toBe('room_1');
+    expect(stage[0]?.spans[1]?.text).toContain('青石长街详景');
 
-    // Same replaceKey updates existing block in-place while preserving stable DOM id
-    list = mergeIncomingBlocks(list, [makeBlock(200, 'cultivate_live')], true);
-    expect(list).toHaveLength(131);
-    const liveId = list[list.length - 1]?.id;
-    list = mergeIncomingBlocks(
-      list,
-      [
-        {
-          id: 'blk_201_new',
-          seq: 201,
-          kind: 'system_notice',
-          replaceKey: 'cultivate_live',
-          spans: [{ kind: 'emphasis', text: '[第 2 次] 内力精进' }],
-        },
-      ],
-      true,
-    );
-    expect(list).toHaveLength(131);
-    expect(list[list.length - 1]?.id).toBe(liveId);
-    expect(list[list.length - 1]?.spans[0]?.text).toBe('[第 2 次] 内力精进');
+    // Appending 4 more feedbacks keeps room_header at [0] and caps feedbacks at MAX_ROOM_FEEDBACK_BLOCKS (3) FIFO
+    for (let i = 2; i <= 5; i += 1) {
+      stage = applyExplorationStageBlocks(stage, [makeFeedback(i)]);
+    }
+    expect(stage).toHaveLength(1 + MAX_ROOM_FEEDBACK_BLOCKS);
+    expect(stage[0]?.kind).toBe('room_header');
+    expect(stage.slice(1).map((b) => b.id)).toEqual(['fb_3', 'fb_4', 'fb_5']);
+
+    // Same replaceKey updates existing feedback slot in place while preserving stable DOM id
+    stage = applyExplorationStageBlocks(stage, [makeFeedback(10, 'cultivate_live')]);
+    expect(stage.slice(1).map((b) => b.id)).toEqual(['fb_4', 'fb_5', 'fb_10']);
+    stage = applyExplorationStageBlocks(stage, [
+      {
+        id: 'fb_11_new',
+        seq: 99,
+        kind: 'system_notice',
+        replaceKey: 'cultivate_live',
+        spans: [{ kind: 'emphasis', text: '打坐 6 次：内力上限 25 → 26' }],
+      },
+    ]);
+    expect(stage.slice(1).map((b) => b.id)).toEqual(['fb_4', 'fb_5', 'fb_10']);
+    expect(stage[3]?.spans[0]?.text).toContain('内力上限 25 → 26');
   });
 
-  it('detects >48px scroll-up into .is-reviewing and trims back to 100 blocks upon clicking [回到当下]', () => {
+  it('detects >48px scroll-up into .is-reviewing and pins back to bottom upon clicking [回到当下]', () => {
     const reg = loadAnpingDemoRegistry();
     const state = createNewGame(
       { name: '陆沉', gender: 1, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 7 },

@@ -282,7 +282,10 @@ describe('Cultivation Guards, Batch Stepper Edge Cases, Aging Clock & Offline Pr
     });
     expect(parseTextCommand('冥思', s, reg)).toEqual({ ok: true, command: { type: 'MEDITATE_MP' } });
     expect(parseTextCommand('疗伤', s, reg)).toEqual({ ok: true, command: { type: 'HEAL_INJURY' } });
-    expect(parseTextCommand('吸气', s, reg)).toEqual({ ok: true, command: { type: 'COMBAT_INHALE' } });
+    // AUD-04: xiqi / 吸气 dispatches RECOVER_HP out of combat and COMBAT_INHALE in combat
+    expect(parseTextCommand('吸气', s, reg)).toEqual({ ok: true, command: { type: 'RECOVER_HP' } });
+    const inCombatState = step(s, { type: 'START_COMBAT', npcId: 'npc_mentor', mode: 'spar' }, reg).nextState;
+    expect(parseTextCommand('吸气', inCombatState, reg)).toEqual({ ok: true, command: { type: 'COMBAT_INHALE' } });
     expect(parseTextCommand('普攻', s, reg)).toEqual({ ok: true, command: { type: 'COMBAT_ATTACK' } });
     expect(parseTextCommand('逃跑', s, reg)).toEqual({ ok: true, command: { type: 'COMBAT_FLEE' } });
     expect(parseTextCommand('饶命', s, reg)).toEqual({

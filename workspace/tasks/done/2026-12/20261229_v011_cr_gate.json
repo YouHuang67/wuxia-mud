@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "task_id": "20261229_v011_cr_gate",
+  "rev": 4,
+  "title": "v011_cr_gate",
+  "goal": "执行 v0.1.1 全链路双模型独立并发 CR（Wave 1 引擎内容 + Wave 2 Web 交互截图与 SRI）及全仓门禁验收，核销至 P0=0/P1=0 后封板",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v0.1.1",
+    "cr-gate"
+  ],
+  "created_at": "2026-12-29T00:35:30+08:00",
+  "updated_at": "2026-12-29T02:49:37+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/reviews/v0.1.1"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261229_v011_cr_gate",
+  "progress": {
+    "step": "已汇总 Wave 1 (#221/#224) 与 Wave 2 (#241/#242) 四份双高阶模型独立 CR PASS 报告及全仓 88/88 实测指标并落盘 v011-acceptance-report.md",
+    "next_action": "执行 20261229_v011_cr_gate 不可变封存，交由 pm-checker 执行最终收口审计",
+    "evidence": [
+      "Wave 1 (20261229_v011_content_and_engine): cr-domain (#221 Round 2) & cr-engineering (#224 Round 2) 双签 SIGN-OFF: PASS (P0=0, P1=0, P2=0)",
+      "Wave 2 (20261229_v011_web_clarity_and_sri): cr-domain (#241 Round 2, P0=0/P1=0/P2=0) & cr-engineering (#242, P0=0/P1=0/P2=1 非阻塞M1备忘 V11-W2-E-01) 双签 SIGN-OFF: PASS",
+      "全仓门禁全绿: 88/88 单测 PASS (content-schema 11 + engine 49 [Lines 86.93% >= 85%] + cli-runner 5 + mobile-web 23), dist-pwa/assets gzip-9 = 153,081 B (149.49 KiB < 150 KiB), 5/5 SRI 逐字节 0 误差, dist-cap 0 sw.js, 6 张 360x780@2x 截图与三主题 WCAG AA (>=4.84:1) 全 PASS, cleanroom 0/89, zero-graphics 0/(5+59)"
+    ],
+    "artifacts": [
+      "docs/reviews/v0.1.1/cr-domain-plan.md",
+      "docs/reviews/v0.1.1/cr-engineering-plan.md",
+      "docs/reviews/v0.1.1/cr-domain-code.md",
+      "docs/reviews/v0.1.1/cr-engineering-code.md",
+      "docs/reviews/v0.1.1/v011-acceptance-report.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": null,
+  "sealed": {
+    "sealed_at": "2026-12-29T02:49:37+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "完成 v0.1.1 全链路双高阶模型独立并发 CR（Wave 1 #221/#224 + Wave 2 #241/#242 四份报告全部 SIGN-OFF: PASS，P0=0, P1=0，1 项非阻塞 M1 备忘 V11-W2-E-01）与全仓门禁终审汇总（88/88 单测全绿、engine Lines 86.93%、dist-pwa/assets gzip-9 153,081 B < 150 KiB、5/5 SRI 逐字节 0 误差、dist-cap 0 sw.js、6 张 360x780@2x 截图与三主题 WCAG AA 全绿、cleanroom 0/89、zero-graphics 0/(5+59)），落盘 v011-acceptance-report.md，/ws 达到 15/15 Sealed (0444) 且 Active=0。",
+    "evidence": [
+      "Wave 1 (20261229_v011_content_and_engine): cr-domain (#221 Round 2) & cr-engineering (#224 Round 2) 双签 SIGN-OFF: PASS (P0=0, P1=0, P2=0)",
+      "Wave 2 (20261229_v011_web_clarity_and_sri): cr-domain (#241 Round 2, P0=0/P1=0/P2=0) & cr-engineering (#242, P0=0/P1=0/P2=1 非阻塞M1备忘 V11-W2-E-01) 双签 SIGN-OFF: PASS",
+      "全仓门禁全绿: 88/88 单测 PASS (content-schema 11 + engine 49 [Lines 86.93% >= 85%] + cli-runner 5 + mobile-web 23), dist-pwa/assets gzip-9 = 153,081 B (149.49 KiB < 150 KiB), 5/5 SRI 逐字节 0 误差, dist-cap 0 sw.js, 6 张 360x780@2x 截图与三主题 WCAG AA (>=4.84:1) 全 PASS, cleanroom 0/89, zero-graphics 0/(5+59)"
+    ],
+    "artifacts": [
+      "docs/reviews/v0.1.1/cr-domain-plan.md",
+      "docs/reviews/v0.1.1/cr-engineering-plan.md",
+      "docs/reviews/v0.1.1/cr-domain-code.md",
+      "docs/reviews/v0.1.1/cr-engineering-code.md",
+      "docs/reviews/v0.1.1/v011-acceptance-report.md"
+    ],
+    "git_head": "aa216a17926b6950c1655d2f9a168ba4ffb900dc",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-29T00:35:30+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-29T02:48:34+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "pm-planner",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-29T02:49:37+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-29T02:49:37+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: 完成 v0.1.1 全链路双高阶模型独立并发 CR（Wave 1 #221/#224 + Wave 2 #241/#242 四份报告全部 SIGN-OFF: PASS，P0=0, P1=0，1 项非阻塞 M1 备忘 V11-W2-E-01）与全仓门禁终审汇总（88/88 单测全绿、engine Lines 86.93%、dist-pwa/assets gzip-9 153,081 B < 150 KiB、5/5 SRI 逐字节 0 误差、dist-cap 0 sw.js、6 张 360x780@2x 截图与三主题 WCAG AA 全绿、cleanroom 0/89、zero-graphics 0/(5+59)），落盘 v011-acceptance-report.md，/ws 达到 15/15 Sealed (0444) 且 Active=0。"
+    }
+  ],
+  "extensions": {}
+}

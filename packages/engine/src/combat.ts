@@ -6,7 +6,12 @@ import type {
   SkillDef,
 } from '@wuxia/content-schema';
 import { advanceVirtualTime } from './clock.js';
-import { applyEffectsInPlace, giveItemInPlace, removeItemInPlace } from './effects.js';
+import {
+  applyEffectsInPlace,
+  checkItemUseEffectiveness,
+  giveItemInPlace,
+  removeItemInPlace,
+} from './effects.js';
 import {
   clampInt,
   computeDamageProseTierIndex,
@@ -196,18 +201,37 @@ interface ExchangeParams {
   activeMove?: SkillActiveMoveDef;
 }
 
-function executeSingleStrike(
-  state: GameState,
-  params: ExchangeParams,
-  reg: ContentRegistry,
-  enemyName: string,
-): {
+function joinBeatSpansWithNewlines(beats: CombatBeat[]): TextSpan[] {
+  const out: TextSpan[] = [];
+  for (let i = 0; i < beats.length; i += 1) {
+    if (i > 0) {
+      out.push({ kind: 'plain', text: '\n' });
+    }
+    const beat = beats[i];
+    if (beat) {
+      out.push(...beat.spans);
+    }
+  }
+  return out;
+}
+
+interface SingleStrikeCoreResult {
   outcome: 'hit' | 'dodge' | 'parry' | 'special';
+  bodyPart: string;
+  openingProse: string;
+  missProse: string;
+  damageWord: string;
+  formattedDamageProse: string;
   hpDamage: number;
   internalInjury: number;
   fpSpent: number;
-  block: TextBlock;
-} {
+}
+
+function resolveSingleStrikeCore(
+  state: GameState,
+  params: ExchangeParams,
+  reg: ContentRegistry,
+): SingleStrikeCoreResult {
   const combatCfg = reg.balance.combat;
   const parts = reg.realms.hit_body_parts.length > 0 ? reg.realms.hit_body_parts : ['胸口'];
   const pickedPart = pickOne(state.rngState, parts);
@@ -261,18 +285,17 @@ function executeSingleStrike(
     pp = Math.max(1, Math.floor(pp / Math.max(1, combatCfg.stun_defense_divisor)));
   }
 
-  // Opening beat prose
   let openingRaw: string;
   if (params.activeMove) {
     openingRaw = params.activeMove.cast_prose;
   } else if (params.actorAttackSkill?.attack_prose && params.actorAttackSkill.attack_prose.length > 0) {
     const picked = pickOne(state.rngState, params.actorAttackSkill.attack_prose);
     state.rngState = picked.next;
-    openingRaw = picked.item ?? `{actor}身形微动，挥动{weapon}直取{target}的{part}。`;
+    openingRaw = picked.item ?? `{attacker}身形微动，挥动{weapon}直取{target}的{part}。`;
   } else {
-    openingRaw = `{actor}身形微动，挥动{weapon}直取{target}的{part}。`;
+    openingRaw = `{attacker}身形微动，挥动{weapon}直取{target}的{part}。`;
   }
-  const openingText = formatProseTemplate(
+  const openingProse = formatProseTemplate(
     openingRaw,
     params.actorName,
     params.targetName,
@@ -300,26 +323,17 @@ function executeSingleStrike(
       bodyPart,
       params.actorWeaponName,
     );
-
-    const frame = buildFrameSnapshot(state, enemyName, reg);
-    const postureText = `${params.targetName}稳住身形，毫发无伤。`;
-    const beats: CombatBeat[] = [
-      { beatKind: 'opening', spans: [{ kind: 'plain', text: openingText }] },
-      { beatKind: 'exchange', spans: [{ kind: 'emphasis', text: dodgeText }] },
-      {
-        beatKind: 'impact',
-        applyFrameAtBeat: true,
-        spans: [{ kind: 'plain', text: '这一击落空，未能伤及分毫。' }],
-      },
-      { beatKind: 'posture', spans: [{ kind: 'plain', text: postureText }] },
-    ];
-    const flatSpans: TextSpan[] = beats.flatMap((b) => b.spans);
-    const block = createTextBlock(state, 'combat_turn', flatSpans, {
-      beats,
-      frameSnapshot: frame,
-    });
-    pushRecentLog(state, `${openingText} ${dodgeText}`);
-    return { outcome: 'dodge', hpDamage: 0, internalInjury: 0, fpSpent: 0, block };
+    return {
+      outcome: 'dodge',
+      bodyPart,
+      openingProse,
+      missProse: dodgeText,
+      damageWord: '',
+      formattedDamageProse: '',
+      hpDamage: 0,
+      internalInjury: 0,
+      fpSpent: 0,
+    };
   }
 
   // Miss.2: Parry check
@@ -341,29 +355,20 @@ function executeSingleStrike(
       bodyPart,
       params.actorWeaponName,
     );
-
-    const frame = buildFrameSnapshot(state, enemyName, reg);
-    const postureText = `${params.targetName}气机未乱，借势回防。`;
-    const beats: CombatBeat[] = [
-      { beatKind: 'opening', spans: [{ kind: 'plain', text: openingText }] },
-      { beatKind: 'exchange', spans: [{ kind: 'emphasis', text: parryText }] },
-      {
-        beatKind: 'impact',
-        applyFrameAtBeat: true,
-        spans: [{ kind: 'plain', text: '攻势被尽数招架，未造成伤害。' }],
-      },
-      { beatKind: 'posture', spans: [{ kind: 'plain', text: postureText }] },
-    ];
-    const flatSpans: TextSpan[] = beats.flatMap((b) => b.spans);
-    const block = createTextBlock(state, 'combat_turn', flatSpans, {
-      beats,
-      frameSnapshot: frame,
-    });
-    pushRecentLog(state, `${openingText} ${parryText}`);
-    return { outcome: 'parry', hpDamage: 0, internalInjury: 0, fpSpent: 0, block };
+    return {
+      outcome: 'parry',
+      bodyPart,
+      openingProse,
+      missProse: parryText,
+      damageWord: '',
+      formattedDamageProse: '',
+      hpDamage: 0,
+      internalInjury: 0,
+      fpSpent: 0,
+    };
   }
 
-  // Hit! Compute physical damage & internal injury
+  // Hit! Compute physical damage & internal injury (AUD-12: spar NEVER causes internal injury!)
   const dmgRes = computePhysicalDamage(
     {
       attackerAtk: params.actorAtk,
@@ -384,10 +389,9 @@ function executeSingleStrike(
   state.rngState = dmgRes.rng;
 
   const totalDamage = Math.max(1, dmgRes.hpDamage + (params.activeMove?.flat_damage_bonus ?? 0));
-  const internalInjury = dmgRes.internalInjury;
-
-  // Apply resource & HP deltas to state
   const c = state.activeCombat;
+  const internalInjury = c?.mode === 'spar' ? 0 : dmgRes.internalInjury;
+
   if (params.actorSide === 'player' && c) {
     state.player.fp = Math.max(0, state.player.fp - dmgRes.fpSpent);
     c.enemyMaxHp = Math.max(1, c.enemyMaxHp - internalInjury);
@@ -399,7 +403,7 @@ function executeSingleStrike(
   }
 
   const dmgProse = getDamageProse(totalDamage, params.damageCategory, reg);
-  const formattedDmgProse = formatProseTemplate(
+  const formattedDamageProse = formatProseTemplate(
     dmgProse.prose,
     params.actorName,
     params.targetName,
@@ -407,41 +411,116 @@ function executeSingleStrike(
     params.actorWeaponName,
     params.activeMove?.name ?? '',
   );
-  const targetHpAfter = params.actorSide === 'player' ? (c?.enemyHp ?? 0) : state.player.hp;
-  const targetFullHp = params.actorSide === 'player' ? (c?.enemyFullHp ?? 1) : state.player.fullHp;
-  const targetInjuryDesc = getInjuryText(targetHpAfter, targetFullHp, reg);
-
-  const exchangeText = `${params.targetName}闪避不及，${bodyPart}被结结实实击中！`;
-  const impactSpans: TextSpan[] = [
-    { kind: 'plain', text: `${formattedDmgProse}（${dmgProse.word}），` },
-    { kind: 'damage', text: `气血 -${totalDamage}` },
-  ];
-  if (internalInjury > 0) {
-    impactSpans.push({ kind: 'plain', text: '，' });
-    impactSpans.push({ kind: 'damage', text: `内伤 -${internalInjury}` });
-  }
-  impactSpans.push({ kind: 'plain', text: '。' });
-
-  const postureText = `${params.targetName}此时${targetInjuryDesc}。`;
-  const frame = buildFrameSnapshot(state, enemyName, reg);
-  const beats: CombatBeat[] = [
-    { beatKind: 'opening', spans: [{ kind: 'plain', text: openingText }] },
-    { beatKind: 'exchange', spans: [{ kind: 'plain', text: exchangeText }] },
-    { beatKind: 'impact', applyFrameAtBeat: true, spans: impactSpans },
-    { beatKind: 'posture', spans: [{ kind: 'plain', text: postureText }] },
-  ];
-  const flatSpans: TextSpan[] = beats.flatMap((b) => b.spans);
-  const block = createTextBlock(state, 'combat_turn', flatSpans, {
-    beats,
-    frameSnapshot: frame,
-  });
-  pushRecentLog(state, `${openingText} ${params.targetName}气血-${totalDamage}`);
 
   return {
     outcome: params.activeMove ? 'special' : 'hit',
+    bodyPart,
+    openingProse,
+    missProse: '',
+    damageWord: dmgProse.word,
+    formattedDamageProse,
     hpDamage: totalDamage,
     internalInjury,
     fpSpent: dmgRes.fpSpent,
+  };
+}
+
+function executeSingleStrike(
+  state: GameState,
+  params: ExchangeParams,
+  reg: ContentRegistry,
+  enemyName: string,
+  options?: {
+    extraFpSpent?: number;
+    afterStrike?: (landedHit: boolean) => string[];
+  },
+): {
+  outcome: 'hit' | 'dodge' | 'parry' | 'special';
+  hpDamage: number;
+  internalInjury: number;
+  fpSpent: number;
+  block: TextBlock;
+} {
+  const core = resolveSingleStrikeCore(state, params, reg);
+  const stunNotes = options?.afterStrike ? options.afterStrike(core.hpDamage > 0) : [];
+  const totalFpSpent = core.fpSpent + (options?.extraFpSpent ?? 0);
+  const skillLabel =
+    params.actorAttackSkill?.name ?? (params.actorHasWeapon ? '兵刃' : '拳脚');
+  const headerText = params.activeMove
+    ? `【${params.actorName} → ${params.targetName}】绝招·${skillLabel}「${params.activeMove.name}」`
+    : `【${params.actorName} → ${params.targetName}】${skillLabel}`;
+
+  const frame = buildFrameSnapshot(state, enemyName, reg);
+  const fpLabelPrefix = params.actorSide === 'player' ? '你耗内' : '敌耗内';
+
+  if (core.outcome === 'dodge' || core.outcome === 'parry') {
+    const missLabel =
+      core.outcome === 'dodge'
+        ? `└ ${params.targetName}：轻功闪避，未受损伤`
+        : `└ ${params.targetName}：招架格挡，未受损伤`;
+    const extraParts: string[] = [];
+    if (totalFpSpent > 0) extraParts.push(`${fpLabelPrefix} ${totalFpSpent}`);
+    extraParts.push(...stunNotes);
+    const impactText =
+      extraParts.length > 0 ? `${missLabel}（${extraParts.join(' · ')}）` : missLabel;
+
+    const beats: CombatBeat[] = [
+      { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
+      { beatKind: 'exchange', spans: [{ kind: 'plain', text: `${core.openingProse}${core.missProse}` }] },
+      { beatKind: 'impact', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: impactText }] },
+    ];
+    const block = createTextBlock(state, 'combat_turn', joinBeatSpansWithNewlines(beats), {
+      beats,
+      frameSnapshot: frame,
+    });
+    pushRecentLog(state, `${headerText} ${core.missProse}`);
+    return {
+      outcome: core.outcome,
+      hpDamage: 0,
+      internalInjury: 0,
+      fpSpent: core.fpSpent,
+      block,
+    };
+  }
+
+  // Hit! Target-bound dual-color settlement (AUD-01 / AUD-09):
+  // Enemy hit -> 'accent'; Player hit -> 'damage' + '【你】受创'
+  const c = state.activeCombat;
+  const isPlayerHit = params.actorSide === 'enemy';
+  const mainDamageText = isPlayerHit
+    ? `└ 【你】受创：气血 -${core.hpDamage}${core.internalInjury > 0 ? ` · 内伤上限 -${core.internalInjury}` : ''}`
+    : `└ ${params.targetName}：气血 -${core.hpDamage}${core.internalInjury > 0 ? ` · 内伤上限 -${core.internalInjury}` : ''}`;
+
+  const remHp = isPlayerHit ? state.player.hp : (c?.enemyHp ?? 0);
+  const remMax = isPlayerHit ? state.player.maxhp : (c?.enemyMaxHp ?? 1);
+  const remFull = isPlayerHit ? state.player.fullHp : (c?.enemyFullHp ?? 1);
+  const fullHint = remMax < remFull ? `，满${remFull}` : '';
+  const metaParts: string[] = [`剩 ${remHp}/${remMax}${fullHint}`];
+  if (totalFpSpent > 0) metaParts.push(`${fpLabelPrefix} ${totalFpSpent}`);
+  metaParts.push(...stunNotes);
+
+  const impactSpans: TextSpan[] = [
+    { kind: isPlayerHit ? 'damage' : 'accent', text: mainDamageText },
+    { kind: 'plain', text: `（${metaParts.join(' · ')}）` },
+  ];
+
+  const exchangeText = `${core.openingProse}${core.formattedDamageProse}（${core.damageWord}）！`;
+  const beats: CombatBeat[] = [
+    { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
+    { beatKind: 'exchange', spans: [{ kind: 'plain', text: exchangeText }] },
+    { beatKind: 'impact', applyFrameAtBeat: true, spans: impactSpans },
+  ];
+  const block = createTextBlock(state, 'combat_turn', joinBeatSpansWithNewlines(beats), {
+    beats,
+    frameSnapshot: frame,
+  });
+  pushRecentLog(state, `${headerText} ${mainDamageText}`);
+
+  return {
+    outcome: core.outcome,
+    hpDamage: core.hpDamage,
+    internalInjury: core.internalInjury,
+    fpSpent: core.fpSpent,
     block,
   };
 }
@@ -458,13 +537,15 @@ function handleEnemyTurnInPlace(
 
   if (c.enemyStunRounds > 0) {
     c.enemyStunRounds -= 1;
-    const text = `【${npc.name}】身形受制，动弹不得，错失本回合出手之机。`;
+    const headText = `【${npc.name} · 身形受制】气机受封动弹不得，错失出手之机。`;
+    const impactText = `└ ${npc.name}：定身跳过本合（余 ${c.enemyStunRounds} 合）`;
+    const beats: CombatBeat[] = [
+      { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headText }] },
+      { beatKind: 'impact', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: impactText }] },
+    ];
     blocks.push(
-      createTextBlock(state, 'combat_turn', [{ kind: 'emphasis', text }], {
-        beats: [
-          { beatKind: 'opening', spans: [{ kind: 'emphasis', text }] },
-          { beatKind: 'impact', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: '未能攻出。' }] },
-        ],
+      createTextBlock(state, 'combat_turn', joinBeatSpansWithNewlines(beats), {
+        beats,
         frameSnapshot: buildFrameSnapshot(state, npc.name, reg),
       }),
     );
@@ -484,7 +565,7 @@ function handleEnemyTurnInPlace(
     {
       actorSide: 'enemy',
       actorName: npc.name,
-      targetName: state.player.name,
+      targetName: '你',
       attackEffLv: npcProfile.attackEffLv,
       actorHit: cs.hit,
       actorAgi: cs.agi,
@@ -678,7 +759,7 @@ function checkAndResolveCombatEndInPlace(
   return false;
 }
 
-function advanceRoundBookkeeping(state: GameState): void {
+function advanceRoundBookkeeping(state: GameState, skipCooldownActiveId?: string): void {
   const c = state.activeCombat;
   if (!c || c.phase !== 'active') return;
   c.round += 1;
@@ -686,6 +767,7 @@ function advanceRoundBookkeeping(state: GameState): void {
   c.usedItemThisRound = false;
   c.switchedSkillThisRound = false;
   for (const key of Object.keys(c.playerCooldowns)) {
+    if (key === skipCooldownActiveId) continue;
     const cur = c.playerCooldowns[key] ?? 0;
     if (cur > 0) {
       c.playerCooldowns[key] = cur - 1;
@@ -782,13 +864,15 @@ export function resolveCombatAttackInPlace(
 
   if (c.playerStunRounds > 0) {
     c.playerStunRounds -= 1;
-    const msg = '你招式用老、气息未续，本回合陷入僵直，无法出招！';
+    const headText = '【你 · 僵直受制】旧力已尽新力未生，本合无法出招、吸气或逃跑。';
+    const impactText = `└ 你：僵直跳过本合（余 ${c.playerStunRounds} 合）`;
+    const beats: CombatBeat[] = [
+      { beatKind: 'opening', spans: [{ kind: 'warning', text: headText }] },
+      { beatKind: 'impact', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: impactText }] },
+    ];
     textBlocks.push(
-      createTextBlock(state, 'combat_turn', [{ kind: 'warning', text: msg }], {
-        beats: [
-          { beatKind: 'opening', spans: [{ kind: 'warning', text: msg }] },
-          { beatKind: 'impact', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: '被迫防守一合。' }] },
-        ],
+      createTextBlock(state, 'combat_turn', joinBeatSpansWithNewlines(beats), {
+        beats,
         frameSnapshot: buildFrameSnapshot(state, npc.name, reg),
       }),
     );
@@ -803,7 +887,7 @@ export function resolveCombatAttackInPlace(
       state,
       {
         actorSide: 'player',
-        actorName: state.player.name,
+        actorName: '你',
         targetName: npc.name,
         attackEffLv: playerStats.attackSlot.effectiveLevel,
         actorHit: playerStats.hit,
@@ -905,7 +989,8 @@ export function resolveCombatSpecialInPlace(
 
   state.player.fp -= move.fp_cost;
   if (move.cooldown_rounds > 0) {
-    c.playerCooldowns[activeId] = move.cooldown_rounds;
+    // AUD-13: turn-consuming moves skip end-of-same-round decrement; free moves carry +1 so end-of-round leaves exact cooldown_rounds.
+    c.playerCooldowns[activeId] = move.cooldown_rounds + (move.consumes_turn ? 0 : 1);
   }
 
   const events: GameEvent[] = [];
@@ -914,43 +999,59 @@ export function resolveCombatSpecialInPlace(
   const cs = npc.combat_stats;
   const weaponName = playerStats.weaponItem?.name ?? '双掌';
 
-  let landedAnyHit = false;
+  const applyMoveStuns = (landedAnyHit: boolean): string[] => {
+    const notes: string[] = [];
+    if (landedAnyHit && move.target_stun_rounds && move.target_stun_rounds > 0) {
+      c.enemyStunRounds = Math.max(c.enemyStunRounds, move.target_stun_rounds);
+      notes.push(`敌定身 ${move.target_stun_rounds} 合`);
+    }
+    if (move.self_stun_rounds > 0) {
+      c.playerStunRounds = Math.max(c.playerStunRounds, move.self_stun_rounds);
+      notes.push(`自身僵直 ${move.self_stun_rounds} 合`);
+    }
+    return notes;
+  };
+
+  const strikeParamsBase = {
+    actorSide: 'player' as const,
+    actorName: '你',
+    targetName: npc.name,
+    attackEffLv: playerStats.attackSlot.effectiveLevel,
+    actorHit: playerStats.hit,
+    actorAgi: playerStats.agi,
+    actorStr: playerStats.str,
+    actorAtk: playerStats.atk,
+    actorExp: state.player.exp,
+    actorFpPlus: state.player.fpPlus,
+    actorHasWeapon: playerStats.hasWeapon,
+    actorWeaponName: weaponName,
+    actorAttackSkill: skill,
+    damageCategory: playerStats.damageCategory,
+    targetDodgeEffLv: npcProfile.dodgeEffLv,
+    targetParryEffLv: npcProfile.parryEffLv,
+    targetEva: cs.eva,
+    targetInt: cs.int,
+    targetStr: cs.str,
+    targetPdef: cs.pdef,
+    targetExp: cs.exp,
+    targetFpPlus: c.enemyFpPlus,
+    targetStunned: c.enemyStunRounds > 0,
+    targetDodgeSkill: npcProfile.dodgeSkill,
+    targetParrySkill: npcProfile.parrySkill,
+    activeMove: move,
+  };
+
   const totalHits = Math.max(1, move.hits);
-  for (let h = 0; h < totalHits; h += 1) {
-    if (c.enemyHp <= 0) break;
+  if (totalHits === 1) {
     const res = executeSingleStrike(
       state,
-      {
-        actorSide: 'player',
-        actorName: state.player.name,
-        targetName: npc.name,
-        attackEffLv: playerStats.attackSlot.effectiveLevel,
-        actorHit: playerStats.hit,
-        actorAgi: playerStats.agi,
-        actorStr: playerStats.str,
-        actorAtk: playerStats.atk,
-        actorExp: state.player.exp,
-        actorFp: state.player.fp,
-        actorFpPlus: state.player.fpPlus,
-        actorHasWeapon: playerStats.hasWeapon,
-        actorWeaponName: weaponName,
-        actorAttackSkill: skill,
-        damageCategory: playerStats.damageCategory,
-        targetDodgeEffLv: npcProfile.dodgeEffLv,
-        targetParryEffLv: npcProfile.parryEffLv,
-        targetEva: cs.eva,
-        targetInt: cs.int,
-        targetStr: cs.str,
-        targetPdef: cs.pdef,
-        targetExp: cs.exp,
-        targetFpPlus: c.enemyFpPlus,
-        targetStunned: c.enemyStunRounds > 0,
-        targetDodgeSkill: npcProfile.dodgeSkill,
-        targetParrySkill: npcProfile.parrySkill,
-        activeMove: move,
-      },
+      { ...strikeParamsBase, actorFp: state.player.fp },
       reg,
       npc.name,
+      {
+        extraFpSpent: move.fp_cost,
+        afterStrike: (landedHit) => applyMoveStuns(landedHit),
+      },
     );
     textBlocks.push(res.block);
     events.push({
@@ -960,15 +1061,86 @@ export function resolveCombatSpecialInPlace(
       damage: res.hpDamage,
       internalInjury: res.internalInjury,
     });
-    if (res.hpDamage > 0) landedAnyHit = true;
-  }
+  } else {
+    // Multi-hit active move (hits: 2..6): single shared opening header + compact per-hit lines + aggregated impact!
+    let landedCount = 0;
+    let attemptedCount = 0;
+    let totalHpDamage = 0;
+    let totalInternalInjury = 0;
+    let totalStrikeFpSpent = 0;
+    let firstOpeningProse = '';
+    const hitSummaries: string[] = [];
 
-  // Apply target stun if move landed, and apply self_stun_rounds (classic drawback!)
-  if (landedAnyHit && move.target_stun_rounds && move.target_stun_rounds > 0) {
-    c.enemyStunRounds = Math.max(c.enemyStunRounds, move.target_stun_rounds);
-  }
-  if (move.self_stun_rounds > 0) {
-    c.playerStunRounds = Math.max(c.playerStunRounds, move.self_stun_rounds);
+    for (let h = 0; h < totalHits; h += 1) {
+      if (c.enemyHp <= 0) break;
+      const core = resolveSingleStrikeCore(
+        state,
+        { ...strikeParamsBase, actorFp: state.player.fp, targetStunned: c.enemyStunRounds > 0 },
+        reg,
+      );
+      attemptedCount += 1;
+      if (h === 0) firstOpeningProse = core.openingProse;
+      totalStrikeFpSpent += core.fpSpent;
+      if (core.hpDamage > 0) {
+        landedCount += 1;
+        totalHpDamage += core.hpDamage;
+        totalInternalInjury += core.internalInjury;
+        hitSummaries.push(
+          `第${h + 1}击命中${core.bodyPart}（${core.damageWord}，-${core.hpDamage}${core.internalInjury > 0 ? `/内伤-${core.internalInjury}` : ''}）`,
+        );
+      } else if (core.outcome === 'dodge') {
+        hitSummaries.push(`第${h + 1}击被闪避`);
+      } else {
+        hitSummaries.push(`第${h + 1}击被招架`);
+      }
+      events.push({
+        type: 'COMBAT_TURN',
+        actor: 'player',
+        outcome: core.outcome,
+        damage: core.hpDamage,
+        internalInjury: core.internalInjury,
+      });
+    }
+
+    const stunNotes = applyMoveStuns(landedCount > 0);
+    const totalFpUsed = move.fp_cost + totalStrikeFpSpent;
+    const frame = buildFrameSnapshot(state, npc.name, reg);
+    const headerText = `【你 → ${npc.name}】绝招·${skill.name}「${move.name}」（${totalHits}段）`;
+    const exchangeText = `${firstOpeningProse}\n· ${hitSummaries.join('；')}。`;
+
+    let impactSpans: TextSpan[];
+    if (totalHpDamage > 0) {
+      const mainText = `└ 合计：${npc.name} 连中 ${landedCount}/${attemptedCount} 招，气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 内伤上限 -${totalInternalInjury}` : ''}`;
+      const fullHint = c.enemyMaxHp < c.enemyFullHp ? `，满${c.enemyFullHp}` : '';
+      const metaParts = [`剩 ${c.enemyHp}/${c.enemyMaxHp}${fullHint}`];
+      if (totalFpUsed > 0) metaParts.push(`你耗内 ${totalFpUsed}`);
+      metaParts.push(...stunNotes);
+      impactSpans = [
+        { kind: 'accent', text: mainText },
+        { kind: 'plain', text: `（${metaParts.join(' · ')}）` },
+      ];
+    } else {
+      const metaParts: string[] = [];
+      if (totalFpUsed > 0) metaParts.push(`你耗内 ${totalFpUsed}`);
+      metaParts.push(...stunNotes);
+      const suffix = metaParts.length > 0 ? `（${metaParts.join(' · ')}）` : '';
+      impactSpans = [
+        { kind: 'plain', text: `└ 合计：${attemptedCount} 招尽数落空，未伤及${npc.name}${suffix}` },
+      ];
+    }
+
+    const beats: CombatBeat[] = [
+      { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
+      { beatKind: 'exchange', spans: [{ kind: 'plain', text: exchangeText }] },
+      { beatKind: 'impact', applyFrameAtBeat: true, spans: impactSpans },
+    ];
+    textBlocks.push(
+      createTextBlock(state, 'combat_turn', joinBeatSpansWithNewlines(beats), {
+        beats,
+        frameSnapshot: frame,
+      }),
+    );
+    pushRecentLog(state, `${headerText} 共损气血-${totalHpDamage}`);
   }
 
   if (checkAndResolveCombatEndInPlace(state, npc, reg, events, textBlocks)) {
@@ -978,7 +1150,7 @@ export function resolveCombatSpecialInPlace(
   if (move.consumes_turn) {
     handleEnemyTurnInPlace(state, npc, reg, events, textBlocks);
     if (!checkAndResolveCombatEndInPlace(state, npc, reg, events, textBlocks)) {
-      advanceRoundBookkeeping(state);
+      advanceRoundBookkeeping(state, move.cooldown_rounds > 0 ? activeId : undefined);
     }
   }
   return { accepted: true, events, textBlocks };
@@ -995,6 +1167,15 @@ export function resolveCombatInhaleInPlace(
   const c = state.activeCombat;
   if (!c || c.phase !== 'active') {
     return { accepted: false, rejectReason: '当前不在战斗之中。', events: [], textBlocks: [] };
+  }
+  // AUD-13: Balanced turn-consuming inhale cannot bypass playerStunRounds.
+  if (state.config.combatFreeActionMode === 'balanced' && c.playerStunRounds > 0) {
+    return {
+      accepted: false,
+      rejectReason: '你正处于僵直之中，真气滞涩，本回合无法吸气！',
+      events: [],
+      textBlocks: [],
+    };
   }
   const npc = reg.getNpc(c.enemyId);
   if (!npc) {
@@ -1034,15 +1215,14 @@ export function resolveCombatInhaleInPlace(
   state.player.hp = Math.min(state.player.maxhp, state.player.hp + recoveredHp);
 
   const events: GameEvent[] = [{ type: 'STAT_CHANGED', summary: `吸气回复气血 +${recoveredHp}` }];
-  const msg = `你深吸一口真气，耗内力 ${spentFp}，外伤气血回复 +${recoveredHp}（当前 ${state.player.hp}/${state.player.maxhp}，内伤上限未变）。`;
+  const msg = `└ 你：吸气平复，气血 +${recoveredHp}（耗内 ${spentFp} · 现 ${state.player.hp}/${state.player.maxhp}）`;
   const textBlocks: TextBlock[] = [
     createTextBlock(
       state,
       'combat_turn',
       [
-        { kind: 'plain', text: `你深吸一口真气，耗内力 ${spentFp}，` },
-        { kind: 'heal', text: `气血 +${recoveredHp}` },
-        { kind: 'plain', text: `（当前 ${state.player.hp}/${state.player.maxhp}）。` },
+        { kind: 'heal', text: `└ 你：吸气平复，气血 +${recoveredHp}` },
+        { kind: 'plain', text: `（耗内 ${spentFp} · 现 ${state.player.hp}/${state.player.maxhp}）` },
       ],
       { frameSnapshot: buildFrameSnapshot(state, npc.name, reg) },
     ),
@@ -1088,6 +1268,16 @@ export function resolveCombatUseItemInPlace(
   if (!hasItem) {
     return { accepted: false, rejectReason: `行囊中已无【${item.name}】。`, events: [], textBlocks: [] };
   }
+  // AUD-14: Prevent wasting consumables when all target stats are already full.
+  const effCheck = checkItemUseEffectiveness(state, item, reg);
+  if (!effCheck.effective) {
+    return {
+      accepted: false,
+      rejectReason: effCheck.reason ?? `当前状态已满，无需使用【${item.name}】。`,
+      events: [],
+      textBlocks: [],
+    };
+  }
 
   if (item.consumable) {
     removeItemInPlace(state, itemId, 1, reg);
@@ -1096,7 +1286,12 @@ export function resolveCombatUseItemInPlace(
 
   const events: GameEvent[] = [];
   const outcome = applyEffectsInPlace(state, item.use_effects, reg, events);
-  const detail = outcome.narrations.length > 0 ? outcome.narrations.join(' ') : `你服用了【${item.name}】。`;
+  const detail =
+    outcome.recoveryNotes.length > 0
+      ? `└ 你：服【${item.name}】，${outcome.recoveryNotes.join(' · ')}（现 ${state.player.hp}/${state.player.maxhp}）`
+      : outcome.narrations.length > 0
+        ? outcome.narrations.join(' ')
+        : `你服用了【${item.name}】。`;
   const textBlocks: TextBlock[] = [
     createTextBlock(
       state,
@@ -1149,6 +1344,15 @@ export function resolveCombatFleeInPlace(
   if (!c || c.phase !== 'active') {
     return { accepted: false, rejectReason: '当前不在战斗之中。', events: [], textBlocks: [] };
   }
+  // AUD-13: Stunned player cannot flee to bypass self_stun_rounds.
+  if (c.playerStunRounds > 0) {
+    return {
+      accepted: false,
+      rejectReason: '你正处于僵直之中，步履受阻，无法趁隙逃跑！',
+      events: [],
+      textBlocks: [],
+    };
+  }
   const npc = reg.getNpc(c.enemyId);
   if (!npc) {
     return { accepted: false, rejectReason: '对手数据丢失。', events: [], textBlocks: [] };
@@ -1181,7 +1385,7 @@ export function resolveCombatFleeInPlace(
   }
 
   c.escapeFailCount += 1;
-  const failMsg = `你欲抽身退走，却被【${npc.name}】封住退路，脱身失败！`;
+  const failMsg = `【你 · 抽身欲退】${npc.name}横步封死退路，脱身失败！`;
   textBlocks.push(createTextBlock(state, 'system_notice', [{ kind: 'warning', text: failMsg }]));
   pushRecentLog(state, failMsg);
 

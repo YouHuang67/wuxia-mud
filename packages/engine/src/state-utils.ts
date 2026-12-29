@@ -33,6 +33,9 @@ export function cloneState(state: GameState): GameState {
     digestClockRemSec: state.digestClockRemSec,
     cultivationClockRemSec: state.cultivationClockRemSec,
     cultivationTimeFracSec: state.cultivationTimeFracSec,
+    ...(state.restCooldownUntilSec !== undefined
+      ? { restCooldownUntilSec: state.restCooldownUntilSec }
+      : {}),
     currentNodeId: state.currentNodeId,
     previousNodeId: state.previousNodeId,
     homeNodeId: state.homeNodeId,

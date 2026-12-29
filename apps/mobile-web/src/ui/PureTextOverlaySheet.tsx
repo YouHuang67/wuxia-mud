@@ -1,14 +1,15 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
 import {
   derivePlayerStats,
+  formatShichen,
   selectAsciiMap,
   selectCharacterTextSheet,
   selectFlyAnchorsTextList,
   selectInventoryTextList,
   selectJournalTextList,
+  selectRestMenuPreview,
   selectRoomQuickSummary,
   selectSkillsTextList,
-  selectStatusHeader,
   type BatchGranularity,
   type BatchPlan,
   type BriefMode,
@@ -20,7 +21,8 @@ import {
   type PaceMode,
   type SkillSlotKey,
 } from '@wuxia/engine';
-import React, { useState } from 'react';
+import { useState } from 'react';
+import type React from 'react';
 import {
   triggerJsonDownload,
   type BodyFontSizePx,
@@ -31,10 +33,12 @@ import {
   type ThemeId,
   type UiPreferences,
 } from '../platform/storage.js';
-import type { OverlayTab } from '../store/gameStore.js';
+import type { CombatReplayRecord, OverlayTab } from '../store/gameStore.js';
 import { AsciiGridBox } from './AsciiGridBox.js';
+import { BATCH_GRANULARITY_OPTIONS } from './ContextQuickTextRow.js';
 import { CyclingTextControl } from './CyclingTextControl.js';
-import { buildTenCellHpGauge } from './PureTextStatusHeader.js';
+import { COMBAT_SPEED_OPTIONS } from './PureTextStatusHeader.js';
+import { TextBlockView } from './TextBlockView.js';
 import { realmIndexToTierGroup } from './TextSpanButton.js';
 import { stripOuterBrackets, TwoStepConfirmPrompt } from './TwoStepConfirmPrompt.js';
 
@@ -45,13 +49,17 @@ export interface PureTextOverlaySheetProps {
   prefs: UiPreferences;
   slotSummaries: readonly SlotSummary[];
   batchGranularity: BatchGranularity;
+  isCombatDisplayActive: boolean;
+  combatReplays: readonly CombatReplayRecord[];
+  selectedReplayBattleId: string | null;
   noticeBanner: string | null;
   overlayFeedback: string | null;
   onSelectOverlayTab: (tab: OverlayTab) => void;
+  onOpenReplay: (battleId: string) => void;
   onClose: () => void;
   onDispatchCommand: (command: GameCommand, options?: { debounceSave?: boolean }) => void;
   onSetBatchGranularity: (g: BatchGranularity) => void;
-  onStartLiveBatch: (plan: Omit<BatchPlan, 'granularity'>, label: string) => void;
+  onRunInstantBatch: (plan: Omit<BatchPlan, 'granularity'>) => void;
   onResolveOfflineNow: () => void;
   onUpdatePrefs: (patch: Partial<UiPreferences>, options?: { debounceSave?: boolean }) => void;
   onSaveManualSlot: (slotId: SaveSlotId) => Promise<{ ok: boolean; message: string }>;
@@ -71,34 +79,33 @@ const TAB_TITLES: Record<OverlayTab, string> = {
   journal: '江湖录',
   settings: '卷宗存档',
   more: '更多',
+  replay: '战报回放',
 };
 
-const SKILL_SLOT_LABELS: ReadonlyArray<{ slot: SkillSlotKey; label: string }> = [
-  { slot: 'unarmed', label: '拳脚' },
-  { slot: 'weapon', label: '兵刃' },
-  { slot: 'dodge', label: '轻功' },
-  { slot: 'force', label: '内功' },
-  { slot: 'parry', label: '招架' },
-  { slot: 'magic', label: '法术' },
+const SKILL_SLOTS: ReadonlyArray<readonly [SkillSlotKey, string]> = [
+  ['unarmed', '拳脚'],
+  ['weapon', '兵刃'],
+  ['dodge', '轻功'],
+  ['force', '内功'],
+  ['parry', '招架'],
+  ['magic', '法术'],
 ];
 
-const GEAR_SLOT_LABELS: ReadonlyArray<{ slot: GearSlotKey; label: string }> = [
-  { slot: 'weapon', label: '兵刃' },
-  { slot: 'clothes', label: '衣衫' },
-  { slot: 'vest', label: '内甲' },
-  { slot: 'accessory', label: '佩饰' },
-  { slot: 'shoes', label: '鞋履' },
-  { slot: 'belt', label: '束带' },
-  { slot: 'cloak', label: '披风' },
-  { slot: 'rod', label: '渔具' },
+const GEAR_SLOTS: ReadonlyArray<readonly [GearSlotKey, string]> = [
+  ['weapon', '兵刃'],
+  ['clothes', '衣衫'],
+  ['vest', '内甲'],
+  ['accessory', '佩饰'],
+  ['shoes', '鞋履'],
+  ['belt', '束带'],
+  ['cloak', '披风'],
+  ['rod', '渔具'],
 ];
 
 const SUB_TABS_UNDER_MORE = new Set<OverlayTab>(['character', 'map', 'journal', 'settings']);
 
-function formatDerivedStat(label: string, derivedVal: number, innateVal: number): string {
-  return derivedVal === innateVal
-    ? `${label} ${derivedVal}`
-    : `${label} ${derivedVal}（先天${innateVal}）`;
+function fmtStat(label: string, dVal: number, iVal: number): string {
+  return dVal === iVal ? `${label} ${dVal}` : `${label} ${dVal}（先天${iVal}）`;
 }
 
 export function PureTextOverlaySheet({
@@ -108,13 +115,17 @@ export function PureTextOverlaySheet({
   prefs,
   slotSummaries,
   batchGranularity,
+  isCombatDisplayActive,
+  combatReplays,
+  selectedReplayBattleId,
   noticeBanner,
   overlayFeedback,
   onSelectOverlayTab,
+  onOpenReplay,
   onClose,
   onDispatchCommand,
   onSetBatchGranularity,
-  onStartLiveBatch,
+  onRunInstantBatch,
   onResolveOfflineNow,
   onUpdatePrefs,
   onSaveManualSlot,
@@ -136,10 +147,27 @@ export function PureTextOverlaySheet({
   const [localNotice, setLocalNotice] = useState<string | null>(null);
 
   const charVm = selectCharacterTextSheet(state, registry);
-  const headerVm = selectStatusHeader(state, registry);
+  const locationText = registry.getNode(state.currentNodeId)?.name ?? state.currentNodeId;
+  const timeText = formatShichen(state.virtualTimeSec);
+  const restVm = selectRestMenuPreview(state, registry);
+  const hasMagic =
+    registry.skills.some((s) => s.slot_category === 'magic') || charVm.maxmp > 0 || charVm.fullMp > 0;
+
+  const targetReplay =
+    (selectedReplayBattleId ? combatReplays.find((r) => r.battleId === selectedReplayBattleId) : undefined) ??
+    combatReplays[0];
+  const activeEnemyName =
+    targetReplay?.enemyName ??
+    (state.activeCombat ? registry.getNpc(state.activeCombat.enemyId)?.name : undefined);
+  const headerTitle =
+    tab === 'replay'
+      ? activeEnemyName
+        ? `战报回放 · 对阵${activeEnemyName}`
+        : '战报回放'
+      : TAB_TITLES[tab];
+
   const feedbackMessage = localNotice ?? overlayFeedback ?? noticeBanner;
-  const setPref = (patch: Partial<UiPreferences>) =>
-    onUpdatePrefs(patch, { debounceSave: true });
+  const setPref = (patch: Partial<UiPreferences>) => onUpdatePrefs(patch, { debounceSave: true });
   const setCfg = (patch: Partial<GameState['config']>) =>
     onDispatchCommand({ type: 'SET_CONFIG', patch }, { debounceSave: true });
 
@@ -175,11 +203,7 @@ export function PureTextOverlaySheet({
     },
     {
       label: '战报',
-      options: [
-        { label: '逐句', value: 'beat' },
-        { label: '疾速', value: 'fast' },
-        { label: '瞬出', value: 'instant' },
-      ],
+      options: COMBAT_SPEED_OPTIONS,
       cur: prefs.combatSpeed,
       testId: 'pref-speed-cycle',
       onPick: (combatSpeed: CombatPlaybackSpeed) => setPref({ combatSpeed }),
@@ -247,15 +271,6 @@ export function PureTextOverlaySheet({
       onPick: (handMode: HandDockMode) => setPref({ handMode }),
     },
     {
-      label: '刻度',
-      options: [
-        { label: '隐藏', value: false },
-        { label: '显示', value: true },
-      ],
-      cur: prefs.showCharGauge,
-      onPick: (showCharGauge: boolean) => setPref({ showCharGauge }),
-    },
-    {
       label: '短令栏',
       options: [
         { label: '隐藏', value: false },
@@ -270,12 +285,12 @@ export function PureTextOverlaySheet({
     <section
       className="overlay-sheet"
       style={{ ['--font-size-body' as string]: `${prefs.fontSizeBody}px` }}
-      aria-label={TAB_TITLES[tab]}
+      aria-label={headerTitle}
       data-testid={`overlay-sheet-${tab}`}
     >
       <div className="sheet-header">
         <div className="inline-row">
-          {SUB_TABS_UNDER_MORE.has(tab) ? (
+          {!isCombatDisplayActive && SUB_TABS_UNDER_MORE.has(tab) ? (
             <button
               type="button"
               className="chrome-action-btn"
@@ -285,7 +300,7 @@ export function PureTextOverlaySheet({
               ← 更多
             </button>
           ) : null}
-          <span className="sheet-title">{TAB_TITLES[tab]}</span>
+          <span className="sheet-title">{headerTitle}</span>
         </div>
         <button
           type="button"
@@ -293,13 +308,50 @@ export function PureTextOverlaySheet({
           data-testid="close-overlay-btn"
           onClick={onClose}
         >
-          返回
+          {tab === 'replay' && isCombatDisplayActive ? '返回战局' : '返回'}
         </button>
       </div>
 
-      {feedbackMessage ? (
+      {feedbackMessage && tab !== 'replay' ? (
         <div className="sub-note" data-testid="overlay-feedback-banner">
           {feedbackMessage}
+        </div>
+      ) : null}
+
+      {tab === 'replay' ? (
+        <div data-testid="combat-replay-body">
+          {!targetReplay || targetReplay.rounds.length === 0 ? (
+            <div className="dim-note" data-testid="combat-replay-empty">
+              {isCombatDisplayActive
+                ? '本局自中途展卷续接，刷新前的交锋记录未载入内存（新回合出招后自动记录）。'
+                : '当前尚无可回放的近期战报。'}
+            </div>
+          ) : (
+            [...targetReplay.rounds].reverse().map((r) => (
+              <div
+                key={`rep_${targetReplay.battleId}_r${r.round}`}
+                className="soft-card"
+                data-testid={`replay-round-${r.round}`}
+              >
+                <div className="meta-sm span-emphasis" style={{ marginBottom: '4px' }}>
+                  ── 第 {r.round} 合{r.note ? `（${r.note}）` : ''} ──
+                </div>
+                {r.blocks.map((blk) => (
+                  <TextBlockView
+                    key={blk.id}
+                    block={blk}
+                    ageTier={0}
+                    textFade={false}
+                    isLatestPromptBlock={false}
+                    isLatestRoomHeader={false}
+                    isCombatDisplayActive={true}
+                    committedState={state}
+                    onDispatchCommand={() => {}}
+                  />
+                ))}
+              </div>
+            ))
+          )}
         </div>
       ) : null}
 
@@ -308,43 +360,26 @@ export function PureTextOverlaySheet({
           {(() => {
             const jVm = selectJournalTextList(state);
             const savedCount = slotSummaries.filter((s) => s.status === 'ok').length;
-            const navEntries: ReadonlyArray<{ to: OverlayTab; title: string; meta: string }> = [
-              {
-                to: 'character',
-                title: '人物',
-                meta: `${charVm.name} · ${charVm.realmName} · ${headerVm.timeText}`,
-              },
-              {
-                to: 'map',
-                title: '舆图',
-                meta: `${headerVm.locationText} · 已探 ${jVm.visitedCount} 处`,
-              },
-              {
-                to: 'journal',
-                title: '江湖录',
-                meta: jVm.rumors.length > 0 ? `传闻 ${jVm.rumors.length} 则` : '行迹与见闻',
-              },
-              {
-                to: 'settings',
-                title: '卷宗存档',
-                meta: `本地 ${savedCount} 卷 · 密令备份`,
-              },
+            const navEntries: ReadonlyArray<readonly [OverlayTab, string, string]> = [
+              ['character', '人物', `${charVm.name} · ${charVm.realmName} · ${timeText}`],
+              ['map', '舆图', `${locationText} · 已探 ${jVm.visitedCount} 处`],
+              ['journal', '江湖录', jVm.rumors.length > 0 ? `传闻 ${jVm.rumors.length} 则` : '行迹与战报回放'],
+              ['settings', '卷宗存档', `本地 ${savedCount} 卷 · 密令备份`],
             ];
             return (
               <>
-                {navEntries.map((entry) => (
+                {navEntries.map(([to, title, meta]) => (
                   <button
-                    key={entry.to}
+                    key={to}
                     type="button"
                     className="more-nav-item"
-                    data-testid={`more-open-${entry.to}`}
-                    onClick={() => onSelectOverlayTab(entry.to)}
+                    data-testid={`more-open-${to}`}
+                    onClick={() => onSelectOverlayTab(to)}
                   >
-                    <span className="more-nav-title">{entry.title}</span>
-                    <span className="more-nav-meta">{entry.meta}</span>
+                    <span className="more-nav-title">{title}</span>
+                    <span className="more-nav-meta">{meta}</span>
                   </button>
                 ))}
-
                 <div className="section-label">阅读外观</div>
                 <div className="soft-card row-wrap">
                   {basicPrefRows.map((p) => (
@@ -358,7 +393,6 @@ export function PureTextOverlaySheet({
                     />
                   ))}
                 </div>
-
                 <button
                   type="button"
                   className="overlay-inline-btn sub-note"
@@ -367,7 +401,6 @@ export function PureTextOverlaySheet({
                 >
                   {showAdvancedPrefs ? '收起进阶选项' : '进阶规则与极客选项'}
                 </button>
-
                 {showAdvancedPrefs ? (
                   <div className="soft-card row-wrap">
                     {advPrefRows.map((p) => (
@@ -397,9 +430,8 @@ export function PureTextOverlaySheet({
                   {charVm.genderLabel} · {charVm.age}岁 · {charVm.sectName}
                 </span>
               </div>
-              <span className="meta-sm">{headerVm.timeText}</span>
+              <span className="meta-sm">{timeText}</span>
             </div>
-
             <div className="row-between">
               <div>
                 境界{' '}
@@ -439,41 +471,35 @@ export function PureTextOverlaySheet({
                 <>
                   {' '}
                   <span className="span-damage">内伤（满值 {charVm.fullHp}）</span>{' '}
-                  <button
-                    type="button"
-                    className="overlay-inline-btn"
-                    onClick={() => onDispatchCommand({ type: 'HEAL_INJURY' })}
-                  >
-                    运功疗伤
-                  </button>
+                  {restVm.heal.enabled ? (
+                    <button
+                      type="button"
+                      className="overlay-inline-btn"
+                      onClick={() => onDispatchCommand({ type: 'HEAL_INJURY' })}
+                    >
+                      疗伤 · 修复内伤
+                    </button>
+                  ) : (
+                    <span className="dim-sm">（{restVm.heal.disabledReason}）</span>
+                  )}
                 </>
               ) : null}
             </div>
-
-            {prefs.showCharGauge ? (
-              <div className="meta-sm">
-                {buildTenCellHpGauge(charVm.hp, charVm.maxhp, charVm.fullHp)}
-              </div>
-            ) : null}
-
             {charVm.maxfp > 0 || charVm.fullFp > 0 ? (
               <div>
                 内力 {charVm.fp} / {charVm.maxfp}
                 {state.player.fpPlus > 0 ? `（加力 +${state.player.fpPlus}）` : ''}
               </div>
             ) : null}
-
-            {charVm.maxmp > 0 || charVm.fullMp > 0 ? (
+            {hasMagic && (charVm.maxmp > 0 || charVm.fullMp > 0) ? (
               <div>
                 法力 {charVm.mp} / {charVm.maxmp}
                 {state.player.mpPlus > 0 ? `（法点 +${state.player.mpPlus}）` : ''}
               </div>
             ) : null}
-
             <div>
               饱食 {charVm.food}/{charVm.maxFood} · 饮水 {charVm.water}/{charVm.maxWater}
             </div>
-
             <div>
               阅历 {charVm.exp} · 潜能 {charVm.potential}
               {charVm.gold > 0 ? ` · 纹银 ${charVm.gold} 两` : ''}
@@ -483,12 +509,12 @@ export function PureTextOverlaySheet({
           <div className="section-label">根骨禀赋</div>
           <div className="soft-card">
             <div>
-              {formatDerivedStat('膂力', charVm.derived.str, charVm.innate.str)} ·{' '}
-              {formatDerivedStat('敏捷', charVm.derived.agi, charVm.innate.agi)}
+              {fmtStat('膂力', charVm.derived.str, charVm.innate.str)} ·{' '}
+              {fmtStat('敏捷', charVm.derived.agi, charVm.innate.agi)}
             </div>
             <div>
-              {formatDerivedStat('悟性', charVm.derived.int, charVm.innate.int)} ·{' '}
-              {formatDerivedStat('根骨', charVm.derived.bon, charVm.innate.bon)}
+              {fmtStat('悟性', charVm.derived.int, charVm.innate.int)} ·{' '}
+              {fmtStat('根骨', charVm.derived.bon, charVm.innate.bon)}
             </div>
             <div className="sub-note">
               攻势 {charVm.derived.atk} · 守御 {charVm.derived.pdef} · 出手{charVm.hitWeightLabel}
@@ -507,37 +533,31 @@ export function PureTextOverlaySheet({
             const allSkills = selectSkillsTextList(state, registry);
             const filtered = allSkills.filter((sk) => {
               const def = registry.getSkill(sk.skillId);
-              if (skillFilter === 'basic')
-                return Boolean(def?.is_basic && sk.slotCategory !== 'knowledge');
-              if (skillFilter === 'sect')
-                return Boolean(!def?.is_basic && sk.slotCategory !== 'knowledge');
+              if (skillFilter === 'basic') return Boolean(def?.is_basic && sk.slotCategory !== 'knowledge');
+              if (skillFilter === 'sect') return Boolean(!def?.is_basic && sk.slotCategory !== 'knowledge');
               if (skillFilter === 'knowledge') return sk.slotCategory === 'knowledge';
               return true;
             });
 
-            const activeSlotRows = SKILL_SLOT_LABELS.filter(({ slot }) => {
-              if (slot === 'magic' && state.player.maxmp <= 0 && !state.player.equippedSkills.magic) {
+            const activeSlotRows = SKILL_SLOTS.filter(([slot]) => {
+              if (slot === 'magic' && (!hasMagic || (state.player.maxmp <= 0 && !state.player.equippedSkills.magic))) {
                 return false;
               }
               return Boolean(state.player.equippedSkills[slot]) || derived.slots[slot].effectiveLevel > 0;
             });
 
-            const hasForceSkill =
-              state.player.maxfp > 0 ||
-              Object.keys(state.player.skills).some(
-                (id) => registry.getSkill(id)?.slot_category === 'force',
-              );
+            const hasActiveSectForce = restVm.hasActiveSectForce;
             const isInjured = state.player.maxhp < derived.fullHp;
-            const showCultivationSection =
-              hasForceSkill || state.player.maxmp > 0 || Boolean(state.offlineSession);
+            const showCultivate =
+              hasActiveSectForce || (hasMagic && state.player.maxmp > 0) || Boolean(state.offlineSession);
 
-            if (allSkills.length === 0 && !showCultivationSection) {
+            if (allSkills.length === 0 && !showCultivate) {
               return (
                 <div className="dim-note">
                   <div>尚未习得武学。可向镇中武馆师长请教筑基。</div>
                   {isInjured ? (
                     <div className="span-damage meta-sm">
-                      身负内伤，可先服伤药或习得内功心法后运功疗伤。
+                      身负内伤，可先服伤药、赴客栈宿歇或习得门派内功后运功疗伤。
                     </div>
                   ) : null}
                 </div>
@@ -551,35 +571,26 @@ export function PureTextOverlaySheet({
                     <div className="row-between">
                       <span className="section-label">激发槽位</span>
                       <CyclingTextControl
-                        prefixLabel="批量"
-                        options={[
-                          { label: '连修', value: 'until_stop' as const },
-                          { label: '单次', value: 'single' as const },
-                          { label: '破境', value: 'one_step' as const },
-                        ]}
+                        prefixLabel="粒度"
+                        options={BATCH_GRANULARITY_OPTIONS}
                         currentValue={batchGranularity}
                         testId="skills-batch-cycle"
-                        onSelectImmediate={(g) => onSetBatchGranularity(g)}
+                        onSelectImmediate={onSetBatchGranularity}
                       />
                     </div>
                     <div className="soft-card" data-testid="equipped-skill-slots">
-                      {activeSlotRows.map(({ slot, label }) => {
+                      {activeSlotRows.map(([slot, label]) => {
                         const eqId = state.player.equippedSkills[slot];
                         const eqDef = eqId ? registry.getSkill(eqId) : undefined;
-                        const eqLearnedLv = eqId ? (state.player.skills[eqId]?.level ?? 0) : 0;
+                        const eqLv = eqId ? (state.player.skills[eqId]?.level ?? 0) : 0;
                         const slotInfo = derived.slots[slot];
-
                         return (
-                          <div
-                            key={slot}
-                            className="row-between"
-                            data-testid={`skill-slot-row-${slot}`}
-                          >
+                          <div key={slot} className="row-between" data-testid={`skill-slot-row-${slot}`}>
                             <div>
                               <span className="sub-note">{label} </span>
                               {eqId && eqDef ? (
                                 <>
-                                  <strong>{eqDef.name}</strong> {eqLearnedLv}级
+                                  <strong>{eqDef.name}</strong> {eqLv}级
                                   <span className="sub-note">（有效 {slotInfo.effectiveLevel}）</span>
                                   {slotInfo.mismatchWarning ? (
                                     <span className="span-damage"> {slotInfo.mismatchWarning}</span>
@@ -593,9 +604,7 @@ export function PureTextOverlaySheet({
                               <button
                                 type="button"
                                 className="overlay-inline-btn"
-                                onClick={() =>
-                                  onDispatchCommand({ type: 'EQUIP_SKILL', slot, skillId: null })
-                                }
+                                onClick={() => onDispatchCommand({ type: 'EQUIP_SKILL', slot, skillId: null })}
                               >
                                 卸下
                               </button>
@@ -613,19 +622,19 @@ export function PureTextOverlaySheet({
                   <div className="inline-row">
                     {(
                       [
-                        { key: 'all', label: '全部' },
-                        { key: 'basic', label: '基本' },
-                        { key: 'sect', label: '门派' },
-                        { key: 'knowledge', label: '学识' },
+                        ['all', '全部'],
+                        ['basic', '基本'],
+                        ['sect', '门派'],
+                        ['knowledge', '学识'],
                       ] as const
-                    ).map((f) => (
+                    ).map(([key, label]) => (
                       <button
-                        key={f.key}
+                        key={key}
                         type="button"
-                        className={`chrome-action-btn${skillFilter === f.key ? ' is-active' : ''}`}
-                        onClick={() => setSkillFilter(f.key)}
+                        className={`chrome-action-btn${skillFilter === key ? ' is-active' : ''}`}
+                        onClick={() => setSkillFilter(key)}
                       >
-                        {f.label}
+                        {label}
                       </button>
                     ))}
                   </div>
@@ -636,32 +645,25 @@ export function PureTextOverlaySheet({
                 ) : (
                   filtered.map((sk) => {
                     const def = registry.getSkill(sk.skillId);
-                    const canEquipPrimary =
-                      def && !def.is_basic && sk.slotCategory !== 'knowledge';
-                    const primarySlot = (
-                      sk.slotCategory === 'weapon' ||
-                      sk.slotCategory === 'unarmed' ||
-                      sk.slotCategory === 'dodge' ||
-                      sk.slotCategory === 'force' ||
-                      sk.slotCategory === 'parry' ||
-                      sk.slotCategory === 'magic'
-                        ? sk.slotCategory
-                        : null
-                    ) as SkillSlotKey | null;
+                    const canEquip = Boolean(def && !def.is_basic && sk.slotCategory !== 'knowledge');
+                    const primarySlot =
+                      canEquip && sk.slotCategory !== 'knowledge'
+                        ? (sk.slotCategory as SkillSlotKey)
+                        : null;
+                    const isEqPrimary = primarySlot ? state.player.equippedSkills[primarySlot] === sk.skillId : false;
+                    const isEqParry = state.player.equippedSkills.parry === sk.skillId;
 
                     return (
                       <div key={sk.skillId} className="soft-card">
                         <div className="row-between">
                           <div>
-                            <strong>{sk.name}</strong> {sk.level}级{' '}
-                            <span className="sub-note">{sk.singleRealmName}</span>
+                            <strong>{sk.name}</strong> {sk.level}级 <span className="sub-note">{sk.singleRealmName}</span>
                           </div>
                           <span className="meta-sm">
                             有效 {sk.effectiveLevel} · {sk.progress}/{sk.nextThreshold}
                           </span>
                         </div>
-
-                        {canEquipPrimary ? (
+                        {canEquip ? (
                           <div className="row-wrap">
                             {primarySlot ? (
                               <button
@@ -672,19 +674,13 @@ export function PureTextOverlaySheet({
                                   onDispatchCommand({
                                     type: 'EQUIP_SKILL',
                                     slot: primarySlot,
-                                    skillId:
-                                      state.player.equippedSkills[primarySlot] === sk.skillId
-                                        ? null
-                                        : sk.skillId,
+                                    skillId: isEqPrimary ? null : sk.skillId,
                                   })
                                 }
                               >
-                                {state.player.equippedSkills[primarySlot] === sk.skillId
-                                  ? '卸下主槽'
-                                  : '激发'}
+                                {isEqPrimary ? '卸下主槽' : '激发'}
                               </button>
                             ) : null}
-
                             {sk.slotCategory === 'weapon' || sk.slotCategory === 'unarmed' ? (
                               <button
                                 type="button"
@@ -694,19 +690,13 @@ export function PureTextOverlaySheet({
                                   onDispatchCommand({
                                     type: 'EQUIP_SKILL',
                                     slot: 'parry',
-                                    skillId:
-                                      state.player.equippedSkills.parry === sk.skillId
-                                        ? null
-                                        : sk.skillId,
+                                    skillId: isEqParry ? null : sk.skillId,
                                   })
                                 }
                               >
-                                {state.player.equippedSkills.parry === sk.skillId
-                                  ? '卸下招架'
-                                  : '配为招架'}
+                                {isEqParry ? '卸下招架' : '配为招架'}
                               </button>
                             ) : null}
-
                             <button
                               type="button"
                               disabled={!sk.canPractice}
@@ -715,14 +705,10 @@ export function PureTextOverlaySheet({
                               data-testid={`practice-skill-${sk.skillId}`}
                               onClick={() => {
                                 onClose();
-                                onStartLiveBatch(
-                                  { kind: 'practice', skillId: sk.skillId, maxSteps: 40 },
-                                  `演练${sk.name}`,
-                                );
+                                onRunInstantBatch({ kind: 'practice', skillId: sk.skillId, maxSteps: 40 });
                               }}
                             >
-                              演练
-                              {sk.practiceBlockedReason ? `（${sk.practiceBlockedReason}）` : ''}
+                              演练{sk.practiceBlockedReason ? `（${sk.practiceBlockedReason}）` : ''}
                             </button>
                           </div>
                         ) : null}
@@ -731,54 +717,56 @@ export function PureTextOverlaySheet({
                   })
                 )}
 
-                {showCultivationSection ? (
+                {showCultivate ? (
                   <>
                     <div className="section-label">静修与闭关</div>
                     <div className="row-wrap">
-                      {hasForceSkill ? (
+                      {hasActiveSectForce ? (
                         <>
                           <button
                             type="button"
+                            disabled={!restVm.meditate.enabled}
+                            title={restVm.meditate.disabledReason}
                             className="overlay-inline-btn"
                             onClick={() => {
                               onClose();
-                              onStartLiveBatch({ kind: 'meditate_fp', maxSteps: 40 }, '吐纳打坐');
+                              onRunInstantBatch({ kind: 'meditate_fp', maxSteps: 80 });
                             }}
                           >
-                            盘膝打坐
+                            打坐 · 修炼内力
                           </button>
                           <button
                             type="button"
+                            disabled={!restVm.heal.enabled}
+                            title={restVm.heal.disabledReason}
                             className="overlay-inline-btn"
                             onClick={() => onDispatchCommand({ type: 'HEAL_INJURY' })}
                           >
-                            运功疗伤
+                            疗伤 · 修复内伤
                           </button>
                         </>
                       ) : null}
-                      {state.player.maxmp > 0 ? (
+                      {hasMagic && state.player.maxmp > 0 ? (
                         <button
                           type="button"
                           className="overlay-inline-btn"
                           onClick={() => {
                             onClose();
-                            onStartLiveBatch({ kind: 'meditate_mp', maxSteps: 40 }, '冥思修法');
+                            onRunInstantBatch({ kind: 'meditate_mp', maxSteps: 40 });
                           }}
                         >
-                          冥思修法
+                          冥思 · 修炼法力
                         </button>
                       ) : null}
                       {state.offlineSession ? (
-                        <button
-                          type="button"
-                          className="overlay-inline-btn"
-                          onClick={() => onResolveOfflineNow()}
-                        >
+                        <button type="button" className="overlay-inline-btn" onClick={onResolveOfflineNow}>
                           出关结算
                         </button>
-                      ) : hasForceSkill ? (
+                      ) : hasActiveSectForce ? (
                         <button
                           type="button"
+                          disabled={!restVm.offline.canMeditateFp}
+                          title={restVm.offline.disabledReason}
                           className="overlay-inline-btn"
                           onClick={() =>
                             onDispatchCommand({
@@ -788,14 +776,14 @@ export function PureTextOverlaySheet({
                             })
                           }
                         >
-                          闭关修行
+                          闭关 · 离线修行
                         </button>
                       ) : null}
                     </div>
                   </>
                 ) : isInjured ? (
                   <div className="span-damage meta-sm">
-                    身负内伤，可先服伤药或习得内功心法后运功疗伤。
+                    身负内伤，可先服伤药、赴客栈宿歇或习得并激发门派内功后运功疗伤。
                   </div>
                 ) : null}
               </>
@@ -808,7 +796,7 @@ export function PureTextOverlaySheet({
         <div>
           {(() => {
             const invVm = selectInventoryTextList(state, registry);
-            const equippedEntries = GEAR_SLOT_LABELS.flatMap(({ slot, label }) => {
+            const equippedEntries = GEAR_SLOTS.flatMap(([slot, label]) => {
               const itemId = state.player.equippedGear[slot];
               const itemDef = itemId ? registry.getItem(itemId) : undefined;
               return itemId && itemDef ? [{ slot, label, itemId, name: itemDef.name }] : [];
@@ -843,9 +831,7 @@ export function PureTextOverlaySheet({
                           key={eq.slot}
                           type="button"
                           className="chrome-action-btn is-pill"
-                          onClick={() =>
-                            onDispatchCommand({ type: 'EQUIP_ITEM', itemId: eq.itemId })
-                          }
+                          onClick={() => onDispatchCommand({ type: 'EQUIP_ITEM', itemId: eq.itemId })}
                         >
                           {eq.label} · {eq.name}（卸）
                         </button>
@@ -880,9 +866,7 @@ export function PureTextOverlaySheet({
                             type="button"
                             className="overlay-inline-btn"
                             data-testid={`equip-item-${it.itemId}`}
-                            onClick={() =>
-                              onDispatchCommand({ type: 'EQUIP_ITEM', itemId: it.itemId })
-                            }
+                            onClick={() => onDispatchCommand({ type: 'EQUIP_ITEM', itemId: it.itemId })}
                           >
                             {it.equipped ? '卸下' : '穿戴'}
                           </button>
@@ -892,9 +876,7 @@ export function PureTextOverlaySheet({
                             type="button"
                             className="overlay-inline-btn"
                             data-testid={`use-item-${it.itemId}`}
-                            onClick={() =>
-                              onDispatchCommand({ type: 'USE_ITEM', itemId: it.itemId })
-                            }
+                            onClick={() => onDispatchCommand({ type: 'USE_ITEM', itemId: it.itemId })}
                           >
                             使用
                           </button>
@@ -904,13 +886,7 @@ export function PureTextOverlaySheet({
                             type="button"
                             className="overlay-inline-btn span-damage"
                             data-testid={`drop-item-${it.itemId}`}
-                            onClick={() =>
-                              onDispatchCommand({
-                                type: 'DROP_ITEM',
-                                itemId: it.itemId,
-                                count: 1,
-                              })
-                            }
+                            onClick={() => onDispatchCommand({ type: 'DROP_ITEM', itemId: it.itemId, count: 1 })}
                           >
                             舍弃
                           </button>
@@ -940,43 +916,38 @@ export function PureTextOverlaySheet({
       {tab === 'map' ? (
         <div>
           <div className="inline-row">
-            <button
-              type="button"
-              className={`chrome-action-btn${mapScope === 'region' ? ' is-active' : ''}`}
-              data-testid="map-scope-region"
-              onClick={() => setMapScope('region')}
-            >
-              本境街巷
-            </button>
-            <button
-              type="button"
-              className={`chrome-action-btn${mapScope === 'world' ? ' is-active' : ''}`}
-              data-testid="map-scope-world"
-              onClick={() => setMapScope('world')}
-            >
-              九州大势
-            </button>
+            {(
+              [
+                ['region', '本境街巷'],
+                ['world', '九州大势'],
+              ] as const
+            ).map(([sc, lb]) => (
+              <button
+                key={sc}
+                type="button"
+                className={`chrome-action-btn${mapScope === sc ? ' is-active' : ''}`}
+                data-testid={`map-scope-${sc}`}
+                onClick={() => setMapScope(sc)}
+              >
+                {lb}
+              </button>
+            ))}
           </div>
-
           {(() => {
             const mapBlock = selectAsciiMap(state, registry, mapScope);
             const quickRoom = selectRoomQuickSummary(state, registry);
-            const derived = derivePlayerStats(state.player, registry);
             const anchors =
-              derived.slots.dodge.effectiveLevel > 0
+              derivePlayerStats(state.player, registry).slots.dodge.effectiveLevel > 0
                 ? selectFlyAnchorsTextList(state, registry)
                 : [];
             return (
               <>
                 <AsciiGridBox
-                  {...(mapBlock.asciiHeader
-                    ? { header: stripOuterBrackets(mapBlock.asciiHeader) }
-                    : {})}
+                  {...(mapBlock.asciiHeader ? { header: stripOuterBrackets(mapBlock.asciiHeader) } : {})}
                   gridRows={mapBlock.gridRows ?? []}
                   {...(mapBlock.asciiLegend ? { legend: mapBlock.asciiLegend } : {})}
                   testId="overlay-ascii-grid-box"
                 />
-
                 <div className="section-label">邻接去向（{quickRoom.nodeName}）</div>
                 <div className="row-wrap">
                   {quickRoom.exits.map((ex) => (
@@ -986,18 +957,13 @@ export function PureTextOverlaySheet({
                       disabled={!ex.enabled}
                       className="chrome-action-btn is-pill"
                       onClick={() =>
-                        onDispatchCommand({
-                          type: 'MOVE',
-                          targetNodeId: ex.targetNodeId,
-                          dir: ex.dir,
-                        })
+                        onDispatchCommand({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir })
                       }
                     >
                       {ex.label}
                     </button>
                   ))}
                 </div>
-
                 {anchors.length > 0 ? (
                   <>
                     <div className="section-label">轻功落点</div>
@@ -1018,15 +984,31 @@ export function PureTextOverlaySheet({
         <div>
           {(() => {
             const jVm = selectJournalTextList(state);
+            const replays = combatReplays.filter((r) => r.rounds.length > 0);
             return (
               <>
                 <div className="sub-note">已探明地界 {jVm.visitedCount} 处</div>
-
+                {replays.length > 0 ? (
+                  <>
+                    <div className="section-label">近期战报回放</div>
+                    <div className="row-wrap">
+                      {replays.map((rep) => (
+                        <button
+                          key={rep.battleId}
+                          type="button"
+                          className="chrome-action-btn is-pill"
+                          data-testid={`journal-replay-${rep.battleId}`}
+                          onClick={() => onOpenReplay(rep.battleId)}
+                        >
+                          对阵{rep.enemyName}（{rep.rounds.length}合）
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
                 <div className="section-label">江湖传闻</div>
                 {jVm.rumors.length === 0 ? (
-                  <div className="dim-note">
-                    尚未听闻异事。不妨细察镇上酒旗告示或与师长交谈。
-                  </div>
+                  <div className="dim-note">尚未听闻异事。不妨细察镇上酒旗告示或与师长交谈。</div>
                 ) : (
                   <div className="soft-card">
                     {jVm.rumors.map((r, idx) => (
@@ -1034,7 +1016,6 @@ export function PureTextOverlaySheet({
                     ))}
                   </div>
                 )}
-
                 {jVm.recentLogs.length > 0 ? (
                   <>
                     <div className="section-label">近期行迹</div>
@@ -1056,7 +1037,6 @@ export function PureTextOverlaySheet({
       {tab === 'settings' ? (
         <div>
           <div className="section-label">本地卷宗</div>
-
           {slotSummaries.map((slot) => {
             const isAuto = slot.slotId === 'auto';
             return (
@@ -1076,36 +1056,27 @@ export function PureTextOverlaySheet({
                     )}
                   </div>
                 </div>
-
                 <div className="inline-row">
                   {slot.status === 'ok' ? (
                     <button
                       type="button"
                       className="overlay-inline-btn"
                       data-testid={`load-slot-${slot.slotId}`}
-                      onClick={async () => {
-                        const res = await onLoadSlot(slot.slotId);
-                        setLocalNotice(res.message);
-                      }}
+                      onClick={async () => setLocalNotice((await onLoadSlot(slot.slotId)).message)}
                     >
                       读档
                     </button>
                   ) : null}
-
                   {!isAuto && slot.status === 'empty' ? (
                     <button
                       type="button"
                       className="overlay-inline-btn"
                       data-testid={`save-slot-${slot.slotId}`}
-                      onClick={async () => {
-                        const res = await onSaveManualSlot(slot.slotId);
-                        setLocalNotice(res.message);
-                      }}
+                      onClick={async () => setLocalNotice((await onSaveManualSlot(slot.slotId)).message)}
                     >
                       录档
                     </button>
                   ) : null}
-
                   {!isAuto && slot.status !== 'empty' ? (
                     <button
                       type="button"
@@ -1140,8 +1111,7 @@ export function PureTextOverlaySheet({
               onConfirm={async () => {
                 const targetId = pendingOverwriteSlot.slotId;
                 setPendingOverwriteSlot(null);
-                const res = await onSaveManualSlot(targetId);
-                setLocalNotice(res.message);
+                setLocalNotice((await onSaveManualSlot(targetId)).message);
               }}
             />
           ) : null}
@@ -1162,7 +1132,7 @@ export function PureTextOverlaySheet({
                     setLocalNotice(`已复制江湖密令（${code.length} 字）。`);
                     return;
                   } catch {
-                    // Fallback to selectable textarea below
+                    // Fallback to textarea
                   }
                 }
                 setLocalNotice(`已生成江湖密令（${code.length} 字），请长按全选复制。`);
@@ -1170,7 +1140,6 @@ export function PureTextOverlaySheet({
             >
               复制江湖密令
             </button>
-
             <button
               type="button"
               className="overlay-inline-btn"
@@ -1185,7 +1154,6 @@ export function PureTextOverlaySheet({
             >
               导出文件
             </button>
-
             <button
               type="button"
               className="overlay-inline-btn"
@@ -1230,22 +1198,16 @@ export function PureTextOverlaySheet({
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const text = await file.text();
-                      const res = await onImportJson(text);
-                      setLocalNotice(res.message);
+                      setLocalNotice((await onImportJson(await file.text())).message);
                       e.target.value = '';
                     }}
                   />
                 </label>
-
                 <button
                   type="button"
                   className="overlay-inline-btn"
                   data-testid="wxm1-import-submit-btn"
-                  onClick={async () => {
-                    const res = await onImportWxm1(pasteCodeInput);
-                    setLocalNotice(res.message);
-                  }}
+                  onClick={async () => setLocalNotice((await onImportWxm1(pasteCodeInput)).message)}
                 >
                   核验恢复
                 </button>

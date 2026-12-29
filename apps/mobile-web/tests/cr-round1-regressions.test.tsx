@@ -468,17 +468,17 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
 
     // committedState already recorded playerStunRounds = 1, yet Beat 1 & Beat 2 MUST NOT leak it!
     expect(store.getState().committedState?.activeCombat?.playerStunRounds).toBe(1);
-    expect(screen.getByTestId('combat-header-title').textContent).not.toContain('自身僵直');
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('僵直');
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-header-title').textContent).not.toContain('自身僵直');
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('僵直');
 
-    // After finishing playback, header now truthfully displays 自身僵直(1合)
+    // After finishing playback, pinned self line truthfully displays [僵直1合]
     act(() => {
       store.getState().fastForwardBeats();
     });
-    expect(screen.getByTestId('combat-header-title').textContent).toContain('自身僵直(1合)');
+    expect(screen.getByTestId('combat-self-line').textContent).toContain('[僵直1合]');
 
     // Part B: Move to 北郊林道 and deliver finishing spar blow against 疤面恶徒 (85 HP)
     const finState = cloneState(rich);
@@ -518,7 +518,7 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     expect(screen.getByTestId('combat-header-title')).toHaveTextContent('比武切磋');
     expect(screen.queryByTestId('bottom-tab-nav')).not.toBeInTheDocument();
     expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血${preFinishHp}/${preFinishMaxHp}`,
+      `血 ${preFinishHp}/${preFinishMaxHp}`,
     );
 
     // Beat 2 (t = 360ms): still preFinishHp, still in combat shell!
@@ -527,14 +527,14 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     });
     expect(screen.queryByTestId('bottom-tab-nav')).not.toBeInTheDocument();
     expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血${preFinishHp}/${preFinishMaxHp}`,
+      `血 ${preFinishHp}/${preFinishMaxHp}`,
     );
 
     // Beat 3 (t = 720ms, applyFrameAtBeat: true): enemy HP now drops to 0!
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent('血0/');
+    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent('血 0/');
 
     // Flush final beat & spar victory notice -> cleanly returns to exploration tabs
     act(() => {
@@ -605,27 +605,34 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     render(<App store={store} />);
 
     // Open 武学录 overlay -> weapon slot MUST show 有效 0, parry slot MUST show 有效 2 (degraded basic_parry 4/2 = 2)
+    // AUD-08: basic_force alone MUST NOT expose 打坐 or 闭关!
+    st.inventory.push({ itemId: 'item_jinchuang_yao', quantity: 1 });
+    await store.getState().importFromWxm1(adapter.exportWxm1Code(st, reg.contentHash));
+
     fireEvent.click(screen.getByTestId('tab-skills'));
     const weaponRow = await screen.findByTestId('skill-slot-row-weapon');
     const parryRow = screen.getByTestId('skill-slot-row-parry');
     expect(weaponRow.textContent).toContain('有效 0');
     expect(parryRow.textContent).toContain('有效 2');
+    expect(screen.queryByText(/打坐 · 修炼内力/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/闭关 · 离线修行/)).not.toBeInTheDocument();
 
-    // Trigger rejected HEAL_INJURY inside overlay -> verify immediate in-overlay feedback (M0-W3B-D-06)
-    fireEvent.click(screen.getByText('运功疗伤'));
+    // Trigger rejected USE_ITEM at full HP inside Inventory overlay -> verify immediate in-overlay feedback (M0-W3B-D-06 & AUD-14)
+    fireEvent.click(screen.getByTestId('tab-inventory'));
+    fireEvent.click(await screen.findByTestId('use-item-item_jinchuang_yao'));
     expect(screen.getByTestId('overlay-feedback-banner')).toBeInTheDocument();
 
     // Test History popstate closes overlay without leaving app (M0-W3B-E-06)
     act(() => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    expect(screen.queryByTestId('overlay-sheet-skills')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('overlay-sheet-inventory')).not.toBeInTheDocument();
 
-    // Move to 悦来客栈 -> historical 安平镇西街 room_header links become non-interactive (M0-W3B-D-07)
+    // Move to 悦来客栈 -> single-frame focus flips page cleanly and activates 旧酒旗 (AUD-10 & M0-W3B-D-07)
     act(() => {
       store.getState().dispatchCommand({ type: 'MOVE', targetNodeId: 'anping_inn', dir: 'east' });
     });
-    expect(screen.queryByText('老水井')?.getAttribute('data-voronoi-target')).toBeNull();
+    expect(screen.queryByText('老水井')).not.toBeInTheDocument();
     expect(screen.getByText('旧酒旗').getAttribute('data-voronoi-target')).toBe('true');
 
     // Enter combat with 周教头 (back in anping_west) and verify [调招] excludes basic_sword & includes parry option

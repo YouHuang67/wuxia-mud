@@ -1,20 +1,20 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
 import {
-  formatCompactNumber,
+  derivePlayerStats,
   selectCombatTextDeck,
   selectInventoryTextList,
   selectNpcTextSheet,
+  selectRestMenuPreview,
   selectRoomQuickSummary,
   selectSkillsTextList,
   type BatchGranularity,
-  type BatchKind,
   type BatchPlan,
-  type CombatFrameSnapshot,
   type GameCommand,
   type GameState,
   type SkillSlotKey,
 } from '@wuxia/engine';
-import React, { useState } from 'react';
+import { Fragment, useState } from 'react';
+import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
 import type { PresentedCombatMeta, QuickDrawerState } from '../store/gameStore.js';
 import { CyclingTextControl } from './CyclingTextControl.js';
@@ -24,24 +24,21 @@ export interface ContextQuickTextRowProps {
   registry: ContentRegistry;
   quickDrawer: QuickDrawerState;
   batchGranularity: BatchGranularity;
-  activeBatch: { kind: BatchKind; label: string } | null;
   isPlayingBeats: boolean;
-  presentedFrame: CombatFrameSnapshot | null;
   presentedCombatMeta: PresentedCombatMeta | null;
   prefs: UiPreferences;
   onDispatchCommand: (command: GameCommand, options?: { debounceSave?: boolean }) => void;
   onToggleDrawer: (drawer: QuickDrawerState) => void;
   onSetBatchGranularity: (granularity: BatchGranularity) => void;
-  onStartLiveBatch: (plan: Omit<BatchPlan, 'granularity'>, label: string) => void;
-  onStopLiveBatch: () => void;
+  onRunInstantBatch: (plan: Omit<BatchPlan, 'granularity'>) => void;
   onSubmitTextCommand: (raw: string) => void;
   onFastForwardBeats: () => void;
 }
 
-const BATCH_GRANULARITY_OPTIONS: ReadonlyArray<{ label: string; value: BatchGranularity }> = [
-  { label: '连修', value: 'until_stop' },
-  { label: '单次', value: 'single' },
+export const BATCH_GRANULARITY_OPTIONS: ReadonlyArray<{ label: string; value: BatchGranularity }> = [
   { label: '破境', value: 'one_step' },
+  { label: '单次', value: 'single' },
+  { label: '连修', value: 'until_stop' },
 ];
 
 const ROLE_GROUP_LABELS: Record<'teacher' | 'merchant' | 'resident' | 'hostile', string> = {
@@ -50,12 +47,6 @@ const ROLE_GROUP_LABELS: Record<'teacher' | 'merchant' | 'resident' | 'hostile',
   resident: '街坊',
   hostile: '劲敌',
 };
-
-function formatVitalsVal(prefix: string, cur: number, max: number, suffix = ''): string {
-  return max >= 10000
-    ? `${prefix}${formatCompactNumber(cur)}${suffix}`
-    : `${prefix}${cur}/${max}${suffix}`;
-}
 
 function takeInlineBudget<T>(
   items: readonly T[],
@@ -81,101 +72,90 @@ function takeInlineBudget<T>(
   return { inline, overflowCount: items.length - inline.length };
 }
 
+function DrawerPanel({
+  testId,
+  header,
+  extra,
+  onClose,
+  children,
+}: {
+  testId: string;
+  header: React.ReactNode;
+  extra?: React.ReactNode;
+  onClose: () => void;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className="quick-drawer-panel" data-testid={testId}>
+      <div className="row-between">
+        <div>{header}</div>
+        <div className="inline-row">
+          {extra}
+          <button type="button" className="chrome-action-btn" onClick={onClose}>
+            收起
+          </button>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function ContextQuickTextRow({
   state,
   registry,
   quickDrawer,
   batchGranularity,
-  activeBatch,
   isPlayingBeats,
-  presentedFrame,
   presentedCombatMeta,
   prefs,
   onDispatchCommand,
   onToggleDrawer,
   onSetBatchGranularity,
-  onStartLiveBatch,
-  onStopLiveBatch,
+  onRunInstantBatch,
   onSubmitTextCommand,
   onFastForwardBeats,
 }: ContextQuickTextRowProps): React.JSX.Element | null {
   const [cmdText, setCmdText] = useState('');
 
-  if (state.activeDialogue !== null) {
-    return null;
-  }
+  if (state.activeDialogue !== null) return null;
 
-  const renderCommandInputBar = () =>
-    prefs.showCmdInput ? (
-      <form
-        className="cmd-input-bar"
-        data-testid="cmd-input-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!cmdText.trim()) return;
-          onSubmitTextCommand(cmdText);
-          setCmdText('');
-        }}
-      >
-        <span aria-hidden="true">&gt;</span>
-        <input
-          type="text"
-          className="cmd-input-field"
-          value={cmdText}
-          onChange={(e) => setCmdText(e.target.value)}
-          placeholder="短令（如 北 / 环顾 / 舆图 / 打坐）"
-          aria-label="经典短指令输入"
-        />
-        <button type="submit" className="chrome-action-btn">
-          发送
-        </button>
-      </form>
-    ) : null;
+  const hasMagicSystem =
+    registry.skills.some((s) => s.slot_category === 'magic') || state.player.maxmp > 0;
+  const closeDrawer = () => onToggleDrawer(null);
 
-  const renderCombatStatusStrip = (enemyId: string) => {
-    const enemyName = registry.getNpc(enemyId)?.name ?? enemyId;
-    const ac = state.activeCombat;
-    const p = state.player;
-    const aHp = presentedFrame ? presentedFrame.actorHp : p.hp;
-    const aMaxHp = presentedFrame ? presentedFrame.actorMaxHp : p.maxhp;
-    const aFullHp = presentedFrame ? presentedFrame.actorFullHp : p.fullHp;
-    const aFp = presentedFrame ? presentedFrame.actorFp : p.fp;
-    const aMaxFp = presentedFrame ? presentedFrame.actorMaxFp : p.maxfp;
-    const aMp = presentedFrame ? presentedFrame.actorMp : p.mp;
-    const aMaxMp = presentedFrame ? presentedFrame.actorMaxMp : p.maxmp;
-    const tHp = presentedFrame ? presentedFrame.targetHp : (ac?.enemyHp ?? 0);
-    const tMaxHp = presentedFrame ? presentedFrame.targetMaxHp : (ac?.enemyMaxHp ?? 1);
-    const tFullHp = presentedFrame ? presentedFrame.targetFullHp : (ac?.enemyFullHp ?? 1);
-
-    const selfParts = [formatVitalsVal('血', aHp, aMaxHp, aMaxHp < aFullHp ? '伤' : '')];
-    if (aMaxFp > 0 || aFp > 0) {
-      selfParts.push(formatVitalsVal('内', aFp, aMaxFp, p.fpPlus > 0 ? `+${p.fpPlus}` : ''));
-    }
-    if (aMaxMp > 0) {
-      selfParts.push(`法${formatCompactNumber(aMp)}`);
-    }
-
-    return (
-      <div className="combat-status-strip">
-        <span data-testid="combat-self-line">己 {selfParts.join(' · ')}</span>
-        <span data-testid="combat-enemy-line">
-          {enemyName} {formatVitalsVal('血', tHp, tMaxHp, tMaxHp < tFullHp ? '伤' : '')}
-        </span>
-      </div>
-    );
-  };
+  const cmdInputBar = prefs.showCmdInput ? (
+    <form
+      className="cmd-input-bar"
+      data-testid="cmd-input-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!cmdText.trim()) return;
+        onSubmitTextCommand(cmdText);
+        setCmdText('');
+      }}
+    >
+      <span aria-hidden="true">&gt;</span>
+      <input
+        type="text"
+        className="cmd-input-field"
+        value={cmdText}
+        onChange={(e) => setCmdText(e.target.value)}
+        placeholder="短令（如 北 / 环顾 / 吸气 / 打坐）"
+        aria-label="经典短指令输入"
+      />
+      <button type="submit" className="chrome-action-btn">
+        发送
+      </button>
+    </form>
+  ) : null;
 
   if (state.activeCombat === null && isPlayingBeats && presentedCombatMeta !== null) {
     return (
       <section className="combat-deck" aria-label="战报演进中" data-testid="combat-finishing-deck">
-        {renderCombatStatusStrip(presentedCombatMeta.enemyId)}
         <div className="combat-deck-row">
           <span className="sub-note">招式余韵未歇…</span>
-          <button
-            type="button"
-            className="chrome-action-btn is-pill"
-            onClick={onFastForwardBeats}
-          >
+          <button type="button" className="chrome-action-btn is-pill" onClick={onFastForwardBeats}>
             瞬出本合
           </button>
         </div>
@@ -195,14 +175,12 @@ export function ContextQuickTextRow({
               <span className="sub-note">胜负已分，请于上方定夺生死</span>
             </div>
           </div>
-          {renderCommandInputBar()}
+          {cmdInputBar}
         </>
       );
     }
 
-    const combatItems = selectInventoryTextList(state, registry).items.filter(
-      (i) => i.usableInCombat,
-    );
+    const combatItems = selectInventoryTextList(state, registry).items.filter((i) => i.usableInCombat);
     const switchableSkills = selectSkillsTextList(state, registry).filter((s) => {
       const def = registry.getSkill(s.skillId);
       return Boolean(def && !def.is_basic && s.slotCategory !== 'knowledge');
@@ -210,23 +188,19 @@ export function ContextQuickTextRow({
 
     const hasFp = state.player.maxfp > 0 || state.player.fp > 0;
     const hasFpPlus = hasFp && deck.fpPlusCycle.options.length > 1;
-    const hasMpPlus = Boolean(deck.mpPlusCycle && state.player.maxmp > 0);
+    const hasMpPlus = hasMagicSystem && Boolean(deck.mpPlusCycle && state.player.maxmp > 0);
     const hasSpecials = deck.specials.length > 0;
     const hasCombatItems = combatItems.length > 0;
     const hasSwitchSkills = switchableSkills.length > 0;
-    const needsSecondaryRow =
-      hasFpPlus || hasMpPlus || hasCombatItems || hasSwitchSkills || (hasSpecials && hasFp);
+    const needsRow2 = hasFpPlus || hasMpPlus || hasCombatItems || hasSwitchSkills || (hasSpecials && hasFp);
+
+    const toggleCombatSub = (kind: 'combat_specials' | 'combat_items' | 'combat_switch') =>
+      onToggleDrawer(quickDrawer?.kind === kind ? null : { kind });
 
     return (
       <>
         {quickDrawer?.kind === 'combat_specials' ? (
-          <div className="quick-drawer-panel" data-testid="combat-specials-drawer">
-            <div className="row-between">
-              <strong>绝招</strong>
-              <button type="button" className="chrome-action-btn" onClick={() => onToggleDrawer(null)}>
-                收起
-              </button>
-            </div>
+          <DrawerPanel testId="combat-specials-drawer" header={<strong>绝招</strong>} onClose={closeDrawer}>
             <div className="row-wrap">
               {deck.specials.map((sp) => (
                 <button
@@ -242,24 +216,22 @@ export function ContextQuickTextRow({
                 </button>
               ))}
             </div>
-          </div>
+          </DrawerPanel>
         ) : null}
 
         {quickDrawer?.kind === 'combat_items' ? (
-          <div className="quick-drawer-panel" data-testid="combat-items-drawer">
-            <div className="row-between">
-              <div>
+          <DrawerPanel
+            testId="combat-items-drawer"
+            header={
+              <>
                 <strong>丹药</strong>{' '}
                 <span className="dim-sm">
-                  {state.config.combatFreeActionMode === 'balanced'
-                    ? '每合限一 · 不耗回合'
-                    : '不耗回合'}
+                  {state.config.combatFreeActionMode === 'balanced' ? '每合限一 · 不耗回合' : '不耗回合'}
                 </span>
-              </div>
-              <button type="button" className="chrome-action-btn" onClick={() => onToggleDrawer(null)}>
-                收起
-              </button>
-            </div>
+              </>
+            }
+            onClose={closeDrawer}
+          >
             <div className="row-wrap">
               {combatItems.map((it) => (
                 <button
@@ -272,30 +244,28 @@ export function ContextQuickTextRow({
                 </button>
               ))}
             </div>
-          </div>
+          </DrawerPanel>
         ) : null}
 
         {quickDrawer?.kind === 'combat_switch' ? (
-          <div className="quick-drawer-panel" data-testid="combat-switch-drawer">
-            <div className="row-between">
-              <div>
+          <DrawerPanel
+            testId="combat-switch-drawer"
+            header={
+              <>
                 <strong>临阵调招</strong> <span className="dim-sm">不耗回合</span>
-              </div>
-              <button type="button" className="chrome-action-btn" onClick={() => onToggleDrawer(null)}>
-                收起
-              </button>
-            </div>
+              </>
+            }
+            onClose={closeDrawer}
+          >
             <div className="row-wrap">
               {switchableSkills.map((sk) => {
-                const targetSlot = (
-                  sk.slotCategory === 'knowledge' ? 'unarmed' : sk.slotCategory
-                ) as SkillSlotKey;
-                const isPrimaryEquipped = state.player.equippedSkills[targetSlot] === sk.skillId;
-                const canAlsoParry = sk.slotCategory === 'weapon' || sk.slotCategory === 'unarmed';
-                const isParryEquipped = state.player.equippedSkills.parry === sk.skillId;
+                const slot = (sk.slotCategory === 'knowledge' ? 'unarmed' : sk.slotCategory) as SkillSlotKey;
+                const isPrimary = state.player.equippedSkills[slot] === sk.skillId;
+                const canParry = sk.slotCategory === 'weapon' || sk.slotCategory === 'unarmed';
+                const isParry = state.player.equippedSkills.parry === sk.skillId;
 
                 return (
-                  <React.Fragment key={sk.skillId}>
+                  <Fragment key={sk.skillId}>
                     <button
                       type="button"
                       className="chrome-action-btn is-pill"
@@ -303,14 +273,14 @@ export function ContextQuickTextRow({
                       onClick={() =>
                         onDispatchCommand({
                           type: 'COMBAT_SWITCH_SKILL',
-                          slot: targetSlot,
-                          skillId: isPrimaryEquipped ? null : sk.skillId,
+                          slot,
+                          skillId: isPrimary ? null : sk.skillId,
                         })
                       }
                     >
-                      {isPrimaryEquipped ? `卸下${sk.name}` : `激发${sk.name}`}
+                      {isPrimary ? `卸下${sk.name}` : `激发${sk.name}`}
                     </button>
-                    {canAlsoParry ? (
+                    {canParry ? (
                       <button
                         type="button"
                         className="chrome-action-btn is-pill"
@@ -319,23 +289,21 @@ export function ContextQuickTextRow({
                           onDispatchCommand({
                             type: 'COMBAT_SWITCH_SKILL',
                             slot: 'parry',
-                            skillId: isParryEquipped ? null : sk.skillId,
+                            skillId: isParry ? null : sk.skillId,
                           })
                         }
                       >
-                        {isParryEquipped ? `卸招架(${sk.name})` : `配招架(${sk.name})`}
+                        {isParry ? `卸招架(${sk.name})` : `配招架(${sk.name})`}
                       </button>
                     ) : null}
-                  </React.Fragment>
+                  </Fragment>
                 );
               })}
             </div>
-          </div>
+          </DrawerPanel>
         ) : null}
 
         <section className="combat-deck" aria-label="战斗指令区" data-testid="combat-command-deck">
-          {renderCombatStatusStrip(state.activeCombat.enemyId)}
-
           <div className="combat-deck-row" data-testid="combat-deck-row-1">
             <button
               type="button"
@@ -351,11 +319,7 @@ export function ContextQuickTextRow({
                 type="button"
                 className={`chrome-action-btn is-pill${quickDrawer?.kind === 'combat_specials' ? ' is-active' : ''}`}
                 data-testid="combat-specials-btn"
-                onClick={() =>
-                  onToggleDrawer(
-                    quickDrawer?.kind === 'combat_specials' ? null : { kind: 'combat_specials' },
-                  )
-                }
+                onClick={() => toggleCombatSub('combat_specials')}
               >
                 绝招
               </button>
@@ -366,12 +330,7 @@ export function ContextQuickTextRow({
                 type="button"
                 className="chrome-action-btn is-pill"
                 disabled={!deck.inhaleAction.enabled}
-                title={
-                  deck.inhaleAction.disabledReason ??
-                  (state.config.combatFreeActionMode === 'balanced'
-                    ? '吸气回血（耗一回合）'
-                    : '吸气回血（不耗回合）')
-                }
+                title={deck.inhaleAction.disabledReason}
                 data-testid="combat-inhale-btn"
                 onClick={() => onDispatchCommand(deck.inhaleAction.command)}
               >
@@ -379,7 +338,7 @@ export function ContextQuickTextRow({
               </button>
             ) : null}
 
-            {!needsSecondaryRow ? (
+            {!needsRow2 ? (
               <button
                 type="button"
                 className="chrome-action-btn is-pill"
@@ -393,15 +352,15 @@ export function ContextQuickTextRow({
             ) : null}
           </div>
 
-          {needsSecondaryRow ? (
+          {needsRow2 ? (
             <div className="combat-deck-row" data-testid="combat-deck-row-2">
               {hasFpPlus ? (
                 <CyclingTextControl
                   options={deck.fpPlusCycle.options.map((o) => ({ label: o.label, value: o.value }))}
                   currentValue={deck.fpPlusCycle.currentValue}
                   testId="combat-fp-plus-cycle"
-                  onSelectImmediate={(val) =>
-                    onDispatchCommand({ type: 'SET_FP_PLUS', value: val }, { debounceSave: true })
+                  onSelectImmediate={(value) =>
+                    onDispatchCommand({ type: 'SET_FP_PLUS', value }, { debounceSave: true })
                   }
                 />
               ) : null}
@@ -411,8 +370,8 @@ export function ContextQuickTextRow({
                   options={deck.mpPlusCycle.options.map((o) => ({ label: o.label, value: o.value }))}
                   currentValue={deck.mpPlusCycle.currentValue}
                   testId="combat-mp-plus-cycle"
-                  onSelectImmediate={(val) =>
-                    onDispatchCommand({ type: 'SET_MP_PLUS', value: val }, { debounceSave: true })
+                  onSelectImmediate={(value) =>
+                    onDispatchCommand({ type: 'SET_MP_PLUS', value }, { debounceSave: true })
                   }
                 />
               ) : null}
@@ -422,11 +381,7 @@ export function ContextQuickTextRow({
                   type="button"
                   className={`chrome-action-btn is-pill${quickDrawer?.kind === 'combat_items' ? ' is-active' : ''}`}
                   data-testid="combat-items-btn"
-                  onClick={() =>
-                    onToggleDrawer(
-                      quickDrawer?.kind === 'combat_items' ? null : { kind: 'combat_items' },
-                    )
-                  }
+                  onClick={() => toggleCombatSub('combat_items')}
                 >
                   服药
                 </button>
@@ -437,11 +392,7 @@ export function ContextQuickTextRow({
                   type="button"
                   className={`chrome-action-btn is-pill${quickDrawer?.kind === 'combat_switch' ? ' is-active' : ''}`}
                   data-testid="combat-switch-btn"
-                  onClick={() =>
-                    onToggleDrawer(
-                      quickDrawer?.kind === 'combat_switch' ? null : { kind: 'combat_switch' },
-                    )
-                  }
+                  onClick={() => toggleCombatSub('combat_switch')}
                 >
                   调招
                 </button>
@@ -460,31 +411,18 @@ export function ContextQuickTextRow({
             </div>
           ) : null}
         </section>
-        {renderCommandInputBar()}
+        {cmdInputBar}
       </>
     );
   }
 
+  const p = state.player;
+  const derived = derivePlayerStats(p, registry);
   const roomSummary = selectRoomQuickSummary(state, registry);
-  const currentNode = registry.getNode(state.currentNodeId);
+  const restVm = selectRestMenuPreview(state, registry);
   const npcSheet =
-    quickDrawer?.kind === 'npc'
-      ? selectNpcTextSheet(state, quickDrawer.npcId, registry)
-      : null;
-
-  const hasForceSkill =
-    state.player.maxfp > 0 ||
-    Object.keys(state.player.skills).some(
-      (id) => registry.getSkill(id)?.slot_category === 'force',
-    );
-  const isInjured = state.player.maxhp < state.player.fullHp;
-  const isSafeZone = Boolean(currentNode?.safe_zone);
-  const needsRestInSafeZone =
-    isSafeZone &&
-    (state.player.hp < state.player.maxhp ||
-      (state.player.maxfp > 0 && state.player.fp < state.player.maxfp));
-  const canShowCultivate =
-    hasForceSkill || state.player.maxmp > 0 || isInjured || needsRestInSafeZone;
+    quickDrawer?.kind === 'npc' ? selectNpcTextSheet(state, quickDrawer.npcId, registry) : null;
+  const hasAnyInjury = p.hp < p.maxhp || p.maxhp < derived.fullHp;
 
   const backTargetId = roomSummary.backLink?.targetNodeId;
   const orderedExits = [...roomSummary.exits];
@@ -504,42 +442,110 @@ export function ContextQuickTextRow({
   );
   const backIncludedInInline =
     Boolean(backTargetId) && exitPartition.inline.some((e) => e.targetNodeId === backTargetId);
+  const npcPartition = takeInlineBudget(roomSummary.npcs, (n) => Array.from(n.name).length, 2, 10, 7);
 
-  const npcPartition = takeInlineBudget(
-    roomSummary.npcs,
-    (n) => Array.from(n.name).length,
-    canShowCultivate ? 2 : 3,
-    canShowCultivate ? 10 : 14,
-    canShowCultivate ? 7 : 10,
-  );
-  const showEntityRow = roomSummary.npcs.length > 0 || canShowCultivate;
+  const restRows: Array<{
+    testId: string;
+    title: string;
+    meta: string;
+    enabled: boolean;
+    onRun: () => void;
+  }> = [
+    {
+      testId: 'quick-recover-hp-btn',
+      title: '吸气 · 内力补血',
+      enabled: restVm.inhale.enabled,
+      meta: restVm.inhale.enabled
+        ? `${restVm.inhale.partial ? '余内不足：' : ''}耗${restVm.inhale.fpCost}内 → 气血+${restVm.inhale.recoveredHp}`
+        : (restVm.inhale.disabledReason ?? '气血充盈'),
+      onRun: () => onDispatchCommand({ type: 'RECOVER_HP' }),
+    },
+    {
+      testId: 'quick-heal-injury-btn',
+      title: '疗伤 · 修复内伤',
+      enabled: restVm.heal.enabled,
+      meta: restVm.heal.enabled
+        ? `耗${restVm.heal.fpCost}内 → 上限+${restVm.heal.estimatedRecover}`
+        : (restVm.heal.disabledReason ?? '无内伤'),
+      onRun: () => onDispatchCommand({ type: 'HEAL_INJURY' }),
+    },
+  ];
+
+  if (restVm.hasActiveSectForce) {
+    restRows.push({
+      testId: 'quick-meditate-fp-btn',
+      title: '打坐 · 修炼内力',
+      enabled: restVm.meditate.enabled,
+      meta: restVm.meditate.enabled
+        ? restVm.meditate.maxFp >= restVm.meditate.fullFp
+          ? `回气聚力 ${restVm.meditate.currentFp}/${restVm.meditate.maxFp}`
+          : `蓄力冲关 ${restVm.meditate.currentFp} / 破境需 ${restVm.meditate.breakthroughTarget}`
+        : (restVm.meditate.disabledReason ?? ''),
+      onRun: () => onRunInstantBatch({ kind: 'meditate_fp', maxSteps: 80 }),
+    });
+  }
+
+  if (restVm.rest.spot !== null) {
+    restRows.push({
+      testId: 'quick-rest-inn-btn',
+      title: '歇息 · 安全宿歇',
+      enabled: restVm.rest.enabled,
+      meta: restVm.rest.enabled
+        ? restVm.rest.spot === 'inn'
+          ? '客栈宿歇 · 全复气血与内伤'
+          : '卧榻小憩 · 恢复外伤与内力'
+        : (restVm.rest.disabledReason ?? ''),
+      onRun: () => onDispatchCommand({ type: 'REST_AT_INN', duration: 'nap' }),
+    });
+  }
+
+  if (restVm.hasActiveSectForce || restVm.offlineActive) {
+    restRows.push({
+      testId: 'quick-offline-btn',
+      title: restVm.offlineActive ? '出关 · 结算修为' : '闭关 · 离线修行',
+      enabled: restVm.offlineActive || restVm.offline.canMeditateFp,
+      meta: restVm.offlineActive
+        ? '闭关中 · 点击即刻出关结算'
+        : restVm.offline.canMeditateFp
+          ? '1m~8h · 冻结食水与年岁'
+          : (restVm.offline.disabledReason ?? ''),
+      onRun: () =>
+        restVm.offlineActive
+          ? onDispatchCommand({ type: 'RESOLVE_OFFLINE', nowUnixMs: Date.now() })
+          : onDispatchCommand({ type: 'START_OFFLINE', kind: 'meditate_fp', startedAtUnixMs: Date.now() }),
+    });
+  }
+
+  if (hasMagicSystem && p.maxmp > 0) {
+    restRows.push({
+      testId: 'quick-meditate-mp-btn',
+      title: '冥思 · 修炼法力',
+      enabled: true,
+      meta: `法力 ${p.mp}/${p.maxmp}`,
+      onRun: () => onRunInstantBatch({ kind: 'meditate_mp', maxSteps: 40 }),
+    });
+  }
 
   return (
     <>
-      {activeBatch ? (
-        <div className="quick-drawer-panel" data-testid="live-batch-bar">
+      {state.offlineSession ? (
+        <div className="quick-drawer-panel" data-testid="offline-seclusion-bar">
           <div className="row-between">
-            <span>正在{activeBatch.label}…</span>
+            <span className="span-emphasis">闭关修行中（食水与年岁已冻结）</span>
             <button
               type="button"
-              className="chrome-action-btn span-damage"
-              data-testid="stop-batch-btn"
-              onClick={onStopLiveBatch}
+              className="chrome-action-btn is-pill"
+              data-testid="resolve-offline-btn"
+              onClick={() => onDispatchCommand({ type: 'RESOLVE_OFFLINE', nowUnixMs: Date.now() })}
             >
-              收功
+              出关结算
             </button>
           </div>
         </div>
       ) : null}
 
       {quickDrawer?.kind === 'exits' ? (
-        <div className="quick-drawer-panel" data-testid="quick-exits-drawer">
-          <div className="row-between">
-            <strong>全部去向</strong>
-            <button type="button" className="chrome-action-btn" onClick={() => onToggleDrawer(null)}>
-              收起
-            </button>
-          </div>
+        <DrawerPanel testId="quick-exits-drawer" header={<strong>全部去向</strong>} onClose={closeDrawer}>
           <div className="row-wrap">
             {roomSummary.exits.map((ex) => (
               <button
@@ -557,17 +563,11 @@ export function ContextQuickTextRow({
               </button>
             ))}
           </div>
-        </div>
+        </DrawerPanel>
       ) : null}
 
       {quickDrawer?.kind === 'npcs' ? (
-        <div className="quick-drawer-panel" data-testid="quick-npcs-drawer">
-          <div className="row-between">
-            <strong>在场人物</strong>
-            <button type="button" className="chrome-action-btn" onClick={() => onToggleDrawer(null)}>
-              收起
-            </button>
-          </div>
+        <DrawerPanel testId="quick-npcs-drawer" header={<strong>在场人物</strong>} onClose={closeDrawer}>
           {roomSummary.shouldFoldNpcs ? (
             (['teacher', 'merchant', 'resident', 'hostile'] as const).map((group) => {
               const members = roomSummary.npcs.filter((n) => n.roleGroup === group);
@@ -604,25 +604,24 @@ export function ContextQuickTextRow({
               ))}
             </div>
           )}
-        </div>
+        </DrawerPanel>
       ) : null}
 
       {quickDrawer?.kind === 'npc' && npcSheet ? (
-        <div className="quick-drawer-panel" data-testid="quick-npc-sheet">
-          <div className="row-between">
-            <div>
+        <DrawerPanel
+          testId="quick-npc-sheet"
+          header={
+            <>
               <strong>
                 {npcSheet.title ? `${npcSheet.title} · ` : ''}
                 {npcSheet.name}
               </strong>{' '}
               <span className="sub-note">{npcSheet.realmName}</span>
-            </div>
-            <button type="button" className="chrome-action-btn" onClick={() => onToggleDrawer(null)}>
-              收起
-            </button>
-          </div>
+            </>
+          }
+          onClose={closeDrawer}
+        >
           <div className="sub-note">{npcSheet.lookDesc}</div>
-
           {npcSheet.actions.length > 0 ? (
             <div className="row-wrap">
               {npcSheet.actions.map((act, idx) => (
@@ -639,16 +638,15 @@ export function ContextQuickTextRow({
               ))}
             </div>
           ) : null}
-
           {npcSheet.teachableSkills.length > 0 ? (
             <div className="item-row">
               <div className="row-between">
                 <span className="dim-note">请教武艺（潜能 {state.player.potential}）</span>
                 <CyclingTextControl
-                  prefixLabel="批量"
+                  prefixLabel="粒度"
                   options={BATCH_GRANULARITY_OPTIONS}
                   currentValue={batchGranularity}
-                  onSelectImmediate={(g) => onSetBatchGranularity(g)}
+                  onSelectImmediate={onSetBatchGranularity}
                 />
               </div>
               <div className="row-wrap">
@@ -661,15 +659,12 @@ export function ContextQuickTextRow({
                     title={sk.disabledReason}
                     data-testid={`learn-skill-${sk.skillId}`}
                     onClick={() =>
-                      onStartLiveBatch(
-                        {
-                          kind: 'learn',
-                          npcId: npcSheet.npcId,
-                          skillId: sk.skillId,
-                          maxSteps: 40,
-                        },
-                        `向${npcSheet.name}请教${sk.skillName}`,
-                      )
+                      onRunInstantBatch({
+                        kind: 'learn',
+                        npcId: npcSheet.npcId,
+                        skillId: sk.skillId,
+                        maxSteps: 40,
+                      })
                     }
                   >
                     {sk.skillName} {sk.currentLevel}/{sk.maxLevel}
@@ -679,140 +674,104 @@ export function ContextQuickTextRow({
               </div>
             </div>
           ) : null}
-        </div>
+        </DrawerPanel>
       ) : null}
 
       {quickDrawer?.kind === 'cultivate' ? (
-        <div className="quick-drawer-panel" data-testid="quick-cultivate-drawer">
-          <div className="row-between">
-            <strong>调息休整</strong>
-            <div className="inline-row">
-              {hasForceSkill || state.player.maxmp > 0 ? (
-                <CyclingTextControl
-                  prefixLabel="批量"
-                  options={BATCH_GRANULARITY_OPTIONS}
-                  currentValue={batchGranularity}
-                  onSelectImmediate={(g) => onSetBatchGranularity(g)}
-                />
+        <DrawerPanel
+          testId="quick-cultivate-drawer"
+          header={<strong>休整与修炼</strong>}
+          extra={
+            restVm.hasActiveSectForce ? (
+              <CyclingTextControl
+                prefixLabel="粒度"
+                options={BATCH_GRANULARITY_OPTIONS}
+                currentValue={batchGranularity}
+                testId="rest-granularity-cycle"
+                onSelectImmediate={onSetBatchGranularity}
+              />
+            ) : null
+          }
+          onClose={closeDrawer}
+        >
+          <div className="meta-sm">
+            <div>
+              气血 {p.hp}/{p.maxhp}
+              {p.maxhp < derived.fullHp ? (
+                <span className="span-damage">
+                  （健康满值 {derived.fullHp} · 内伤 -{derived.fullHp - p.maxhp}）
+                </span>
               ) : null}
-              <button type="button" className="chrome-action-btn" onClick={() => onToggleDrawer(null)}>
-                收起
-              </button>
+            </div>
+            <div>
+              {p.maxfp > 0 || restVm.hasActiveSectForce ? `内力 ${p.fp}/${p.maxfp} · ` : ''}
+              饱食 {p.food}/{derived.maxFood} · 饮水 {p.water}/{derived.maxWater}
             </div>
           </div>
-          <div className="row-wrap">
-            {hasForceSkill ? (
-              <button
-                type="button"
-                className="chrome-action-btn is-pill"
-                data-testid="quick-meditate-fp-btn"
-                onClick={() => {
-                  onToggleDrawer(null);
-                  onStartLiveBatch({ kind: 'meditate_fp', maxSteps: 40 }, '吐纳打坐');
-                }}
-              >
-                吐纳打坐
-              </button>
-            ) : null}
 
-            {isInjured ? (
+          <div className="rest-cmd-list">
+            {restRows.map((row) => (
               <button
+                key={row.testId}
                 type="button"
-                className="chrome-action-btn is-pill"
-                data-testid="quick-heal-injury-btn"
+                className="rest-cmd-row"
+                disabled={!row.enabled}
+                data-testid={row.testId}
                 onClick={() => {
-                  onToggleDrawer(null);
-                  onDispatchCommand({ type: 'HEAL_INJURY' });
+                  closeDrawer();
+                  row.onRun();
                 }}
               >
-                运功疗伤
+                <span className="rest-cmd-title">{row.title}</span>
+                <span className="rest-cmd-meta">{row.meta}</span>
               </button>
-            ) : null}
-
-            {state.player.maxmp > 0 ? (
-              <button
-                type="button"
-                className="chrome-action-btn is-pill"
-                onClick={() => {
-                  onToggleDrawer(null);
-                  onStartLiveBatch({ kind: 'meditate_mp', maxSteps: 40 }, '冥思修法');
-                }}
-              >
-                冥思修法
-              </button>
-            ) : null}
-
-            {isSafeZone ? (
-              <button
-                type="button"
-                className="chrome-action-btn is-pill"
-                data-testid="quick-rest-inn-btn"
-                onClick={() => {
-                  onToggleDrawer(null);
-                  onDispatchCommand({ type: 'REST_AT_INN', duration: 'nap' });
-                }}
-              >
-                小憩歇息
-              </button>
-            ) : null}
+            ))}
           </div>
-        </div>
+        </DrawerPanel>
       ) : null}
 
       <div className="context-dock">
-        {showEntityRow ? (
-          <div className="context-quick-row" data-testid="exploration-entity-row">
-            <span className="dock-row-label">{roomSummary.npcs.length > 0 ? '人物' : '静修'}</span>
-            <div className="dock-row-items">
-              {npcPartition.inline.map((npc) => {
-                const isSelected =
-                  quickDrawer?.kind === 'npc' && quickDrawer.npcId === npc.npcId;
-                return (
-                  <button
-                    key={npc.npcId}
-                    type="button"
-                    className={`chrome-action-btn is-pill${isSelected ? ' is-active' : ''}`}
-                    data-testid={`quick-npc-direct-${npc.npcId}`}
-                    onClick={() =>
-                      onToggleDrawer(isSelected ? null : { kind: 'npc', npcId: npc.npcId })
-                    }
-                  >
-                    {npc.name}
-                    {npc.killed ? '·遗骸' : ''}
-                  </button>
-                );
-              })}
-
-              {npcPartition.overflowCount > 0 ? (
+        <div className="context-quick-row" data-testid="exploration-entity-row">
+          <span className="dock-row-label">{roomSummary.npcs.length > 0 ? '人物' : '静修'}</span>
+          <div className="dock-row-items">
+            {npcPartition.inline.map((npc) => {
+              const isSel = quickDrawer?.kind === 'npc' && quickDrawer.npcId === npc.npcId;
+              return (
                 <button
+                  key={npc.npcId}
                   type="button"
-                  className={`chrome-action-btn${quickDrawer?.kind === 'npcs' ? ' is-active' : ''}`}
-                  data-testid="quick-npcs-btn"
-                  onClick={() =>
-                    onToggleDrawer(quickDrawer?.kind === 'npcs' ? null : { kind: 'npcs' })
-                  }
+                  className={`chrome-action-btn is-pill${isSel ? ' is-active' : ''}`}
+                  data-testid={`quick-npc-direct-${npc.npcId}`}
+                  onClick={() => onToggleDrawer(isSel ? null : { kind: 'npc', npcId: npc.npcId })}
                 >
-                  更多({npcPartition.overflowCount})
+                  {npc.name}
+                  {npc.killed ? '·遗骸' : ''}
                 </button>
-              ) : null}
-            </div>
-
-            {canShowCultivate ? (
+              );
+            })}
+            {npcPartition.overflowCount > 0 ? (
               <button
                 type="button"
-                className={`chrome-action-btn${quickDrawer?.kind === 'cultivate' ? ' is-active' : ''}`}
-                data-testid="quick-cultivate-btn"
-                onClick={() =>
-                  onToggleDrawer(
-                    quickDrawer?.kind === 'cultivate' ? null : { kind: 'cultivate' },
-                  )
-                }
+                className={`chrome-action-btn${quickDrawer?.kind === 'npcs' ? ' is-active' : ''}`}
+                data-testid="quick-npcs-btn"
+                onClick={() => onToggleDrawer(quickDrawer?.kind === 'npcs' ? null : { kind: 'npcs' })}
               >
-                {isInjured ? '疗伤' : hasForceSkill ? '调息' : '歇息'}
+                更多({npcPartition.overflowCount})
               </button>
             ) : null}
           </div>
-        ) : null}
+
+          <button
+            type="button"
+            className={`chrome-action-btn${quickDrawer?.kind === 'cultivate' ? ' is-active' : hasAnyInjury ? ' span-damage' : ''}`}
+            data-testid="quick-cultivate-btn"
+            onClick={() =>
+              onToggleDrawer(quickDrawer?.kind === 'cultivate' ? null : { kind: 'cultivate' })
+            }
+          >
+            {hasAnyInjury ? '休整·伤' : '休整'}
+          </button>
+        </div>
 
         <div className="context-quick-row" data-testid="exploration-quick-row">
           <span className="dock-row-label">去向</span>
@@ -830,7 +789,7 @@ export function ContextQuickTextRow({
             ) : null}
 
             {exitPartition.inline.map((ex) => {
-              const isBackExit = ex.targetNodeId === backTargetId;
+              const isBack = ex.targetNodeId === backTargetId;
               return (
                 <button
                   key={`${ex.dir}_${ex.targetNodeId}`}
@@ -838,18 +797,16 @@ export function ContextQuickTextRow({
                   disabled={!ex.enabled}
                   className="chrome-action-btn is-pill"
                   title={ex.disabledReason}
-                  data-testid={isBackExit ? 'quick-back-btn' : `quick-exit-${ex.targetNodeId}`}
+                  data-testid={isBack ? 'quick-back-btn' : `quick-exit-${ex.targetNodeId}`}
                   onClick={() =>
-                    isBackExit
-                      ? onDispatchCommand({ type: 'GO_BACK' })
-                      : onDispatchCommand({
-                          type: 'MOVE',
-                          targetNodeId: ex.targetNodeId,
-                          dir: ex.dir,
-                        })
+                    onDispatchCommand(
+                      isBack
+                        ? { type: 'GO_BACK' }
+                        : { type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir },
+                    )
                   }
                 >
-                  {isBackExit ? `← ${ex.label}` : ex.label}
+                  {isBack ? `← ${ex.label}` : ex.label}
                 </button>
               );
             })}
@@ -859,9 +816,7 @@ export function ContextQuickTextRow({
                 type="button"
                 className={`chrome-action-btn${quickDrawer?.kind === 'exits' ? ' is-active' : ''}`}
                 data-testid="quick-exits-btn"
-                onClick={() =>
-                  onToggleDrawer(quickDrawer?.kind === 'exits' ? null : { kind: 'exits' })
-                }
+                onClick={() => onToggleDrawer(quickDrawer?.kind === 'exits' ? null : { kind: 'exits' })}
               >
                 更多({exitPartition.overflowCount})
               </button>
@@ -870,7 +825,7 @@ export function ContextQuickTextRow({
         </div>
       </div>
 
-      {renderCommandInputBar()}
+      {cmdInputBar}
     </>
   );
 }

@@ -399,14 +399,17 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
 export function syncPlayerDerivedCaps(state: GameState, reg: ContentRegistry): PlayerDerivedStats {
   const derived = derivePlayerStats(state.player, reg);
   const p = state.player;
+  const energyCap = reg.balance.character.max_energy_cap;
   p.fullHp = derived.fullHp;
   p.maxhp = clampInt(p.maxhp, 1, p.fullHp);
   p.hp = clampInt(p.hp, 0, p.maxhp);
-  p.maxfp = clampInt(p.maxfp, 0, derived.fullFp);
+  // AUD-11: Never clamp already-cultivated maxfp/maxmp down to derived.fullFp/fullMp
+  // when unequipping or switching inner-force skills; fullFp/fullMp only cap further growth.
+  p.maxfp = clampInt(p.maxfp, 0, energyCap);
   p.fp = clampInt(p.fp, 0, Math.max(p.maxfp * 2, p.maxfp));
   const maxFpPlus = Math.min(p.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2));
   p.fpPlus = clampInt(p.fpPlus, 0, Math.max(0, maxFpPlus));
-  p.maxmp = clampInt(p.maxmp, 0, derived.fullMp);
+  p.maxmp = clampInt(p.maxmp, 0, energyCap);
   p.mp = clampInt(p.mp, 0, Math.max(p.maxmp * 2, p.maxmp));
   const maxMpPlus = Math.min(p.maxmp, Math.floor(derived.slots.magic.effectiveLevel / 2));
   p.mpPlus = clampInt(p.mpPlus, 0, Math.max(0, maxMpPlus));

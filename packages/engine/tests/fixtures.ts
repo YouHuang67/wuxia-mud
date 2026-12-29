@@ -128,6 +128,7 @@ export function createMockBundle(): ContentBundle {
       region_id: 'reg_valley',
       outdoor: false,
       safe_zone: true,
+      rest_spot: 'inn',
       desc: '客舍内烛火柔和，茶香袅袅。',
       inline_inspectables: [],
       exits: [
@@ -175,6 +176,8 @@ export function createMockBundle(): ContentBundle {
       name: '古窖密室',
       region_id: 'reg_valley',
       outdoor: false,
+      safe_zone: true,
+      rest_spot: 'bed',
       desc: '密室四壁皆刻着古老剑痕。',
       inline_inspectables: [],
       exits: [{ dir: 'up', target: 'node_hub', label: '上·广场' }],

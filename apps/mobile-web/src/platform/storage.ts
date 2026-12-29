@@ -3,8 +3,8 @@ import {
   decodeSaveCode,
   deserializeSaveEnvelope,
   encodeSaveCode,
+  formatShichen,
   selectCharacterTextSheet,
-  selectStatusHeader,
   serializeSaveEnvelope,
   type DeserializeSaveError,
   type GameState,
@@ -65,13 +65,8 @@ export type LoadSlotOutcome =
       recoveredFromBackup: boolean;
       warningMessage?: string;
     }
-  | {
-      status: 'empty';
-    }
-  | {
-      status: 'error';
-      error: DeserializeSaveError;
-    };
+  | { status: 'empty' }
+  | { status: 'error'; error: DeserializeSaveError };
 
 export interface SlotSummary {
   slotId: SaveSlotId;
@@ -108,12 +103,7 @@ export interface PlatformAdapter {
   importWxm1Code(rawCode: string): SaveLoadResult;
 }
 
-/**
- * Forward-compatible empty SyncAdapter (M0 strictly zero accounts, zero network requests).
- */
-export const noopSyncAdapter: SyncAdapter = {
-  enabled: false,
-};
+export const noopSyncAdapter: SyncAdapter = { enabled: false };
 
 const DB_NAME = 'wuxia_mud_local_v1';
 const DB_VERSION = 1;
@@ -122,67 +112,47 @@ const STORE_SLOTS_BAK = 'slots_bak';
 const STORE_PREFS = 'prefs';
 const PREFS_KEY = 'ui_preferences_v1';
 
-function isValidTheme(v: unknown): v is ThemeId {
-  return v === 'paper' || v === 'night' || v === 'terminal';
-}
-
-function isValidBodyFontSize(v: unknown): v is BodyFontSizePx {
-  return v === 15 || v === 17 || v === 19 || v === 21;
-}
-
-function isValidCombatSpeed(v: unknown): v is CombatPlaybackSpeed {
-  return v === 'beat' || v === 'fast' || v === 'instant';
-}
-
-function isValidHandMode(v: unknown): v is HandDockMode {
-  return v === 'right' || v === 'left';
-}
+const KNOWN_PREF_KEYS = new Set([
+  'schemaVersion',
+  'theme',
+  'fontSizeBody',
+  'combatSpeed',
+  'textFade',
+  'handMode',
+  'showCharGauge',
+  'showCmdInput',
+  'extensions',
+]);
 
 function sanitizePreferences(raw: unknown): UiPreferences {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return { ...DEFAULT_UI_PREFERENCES, extensions: {} };
   }
   const rec = raw as Record<string, unknown>;
-  const knownKeys = new Set([
-    'schemaVersion',
-    'theme',
-    'fontSizeBody',
-    'combatSpeed',
-    'textFade',
-    'handMode',
-    'showCharGauge',
-    'showCmdInput',
-    'extensions',
-  ]);
+  const extRaw = rec['extensions'];
   const preservedExt: Record<string, unknown> =
-    typeof rec['extensions'] === 'object' && rec['extensions'] !== null && !Array.isArray(rec['extensions'])
-      ? { ...(rec['extensions'] as Record<string, unknown>) }
+    typeof extRaw === 'object' && extRaw !== null && !Array.isArray(extRaw)
+      ? { ...(extRaw as Record<string, unknown>) }
       : {};
   for (const [k, val] of Object.entries(rec)) {
-    if (!knownKeys.has(k)) {
-      preservedExt[k] = val;
-    }
+    if (!KNOWN_PREF_KEYS.has(k)) preservedExt[k] = val;
   }
+
+  const d = DEFAULT_UI_PREFERENCES;
+  const th = rec['theme'];
+  const fs = rec['fontSizeBody'];
+  const cs = rec['combatSpeed'];
+  const hm = rec['handMode'];
 
   return {
     schemaVersion: 1,
-    theme: isValidTheme(rec['theme']) ? rec['theme'] : DEFAULT_UI_PREFERENCES.theme,
-    fontSizeBody: isValidBodyFontSize(rec['fontSizeBody'])
-      ? rec['fontSizeBody']
-      : DEFAULT_UI_PREFERENCES.fontSizeBody,
-    combatSpeed: isValidCombatSpeed(rec['combatSpeed'])
-      ? rec['combatSpeed']
-      : DEFAULT_UI_PREFERENCES.combatSpeed,
-    textFade: typeof rec['textFade'] === 'boolean' ? rec['textFade'] : DEFAULT_UI_PREFERENCES.textFade,
-    handMode: isValidHandMode(rec['handMode']) ? rec['handMode'] : DEFAULT_UI_PREFERENCES.handMode,
-    showCharGauge:
-      typeof rec['showCharGauge'] === 'boolean'
-        ? rec['showCharGauge']
-        : DEFAULT_UI_PREFERENCES.showCharGauge,
-    showCmdInput:
-      typeof rec['showCmdInput'] === 'boolean'
-        ? rec['showCmdInput']
-        : DEFAULT_UI_PREFERENCES.showCmdInput,
+    theme: th === 'paper' || th === 'night' || th === 'terminal' ? th : d.theme,
+    fontSizeBody: fs === 15 || fs === 17 || fs === 19 || fs === 21 ? fs : d.fontSizeBody,
+    combatSpeed: cs === 'beat' || cs === 'fast' || cs === 'instant' ? cs : d.combatSpeed,
+    textFade: typeof rec['textFade'] === 'boolean' ? rec['textFade'] : d.textFade,
+    handMode: hm === 'right' || hm === 'left' ? hm : d.handMode,
+    showCharGauge: typeof rec['showCharGauge'] === 'boolean' ? rec['showCharGauge'] : d.showCharGauge,
+    showCmdInput: typeof rec['showCmdInput'] === 'boolean' ? rec['showCmdInput'] : d.showCmdInput,
     extensions: preservedExt,
   };
 }
@@ -208,40 +178,56 @@ export class WebPlatformAdapter implements PlatformAdapter {
 
   private trackOp<T>(promise: Promise<T>): Promise<T> {
     this.inflight.add(promise);
-    const cleanup = () => {
-      this.inflight.delete(promise);
-    };
-    promise.then(cleanup, cleanup);
+    const done = () => this.inflight.delete(promise);
+    promise.then(done, done);
     return promise;
   }
 
   private openDb(): Promise<IDBDatabase> {
-    if (this.isClosed) {
-      return Promise.reject(new Error('存档连接已关闭。'));
-    }
+    if (this.isClosed) return Promise.reject(new Error('存档连接已关闭。'));
     if (this.dbPromise) return this.dbPromise;
     this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
       if (typeof indexedDB === 'undefined') {
-        reject(new Error('当前运行环境不支持 IndexedDB 本地存储。'));
+        reject(new Error('不支持 IndexedDB'));
         return;
       }
       const req = indexedDB.open(this.dbName, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains(STORE_SLOTS)) {
-          db.createObjectStore(STORE_SLOTS);
-        }
-        if (!db.objectStoreNames.contains(STORE_SLOTS_BAK)) {
-          db.createObjectStore(STORE_SLOTS_BAK);
-        }
-        if (!db.objectStoreNames.contains(STORE_PREFS)) {
-          db.createObjectStore(STORE_PREFS);
+        for (const s of [STORE_SLOTS, STORE_SLOTS_BAK, STORE_PREFS]) {
+          if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('打开本地存档库失败。'));
+      req.onerror = () => reject(req.error ?? new Error('打开存档库失败'));
     });
     return this.dbPromise;
+  }
+
+  private async runTx<T>(
+    stores: string[],
+    mode: IDBTransactionMode,
+    setup: (tx: IDBTransaction, finish: (val: T) => void, fail: (err: Error) => void) => void,
+  ): Promise<T> {
+    const db = await this.openDb();
+    return new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(stores, mode);
+      let result!: T;
+      let customErr: Error | null = null;
+      setup(
+        tx,
+        (val) => {
+          result = val;
+        },
+        (err) => {
+          customErr = err;
+          tx.abort();
+        },
+      );
+      tx.oncomplete = () => resolve(result);
+      tx.onabort = () => reject(customErr ?? tx.error ?? new Error('存档事务中止'));
+      tx.onerror = () => reject(customErr ?? tx.error ?? new Error('存档读写失败'));
+    });
   }
 
   async close(): Promise<void> {
@@ -250,31 +236,23 @@ export class WebPlatformAdapter implements PlatformAdapter {
       await Promise.allSettled([...this.inflight]);
     }
     if (!this.dbPromise) return;
-    const db = await this.dbPromise;
-    db.close();
+    (await this.dbPromise).close();
     this.dbPromise = null;
   }
 
   async initEnv(): Promise<void> {
     if (typeof window === 'undefined') return;
-
-    // Capacitor native guard: actively unregister any stale Service Workers in native container
-    const maybeCap = (
-      window as unknown as {
-        Capacitor?: { isNativePlatform?: () => boolean };
-      }
-    ).Capacitor;
+    const maybeCap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+      .Capacitor;
     if (maybeCap?.isNativePlatform?.() && 'serviceWorker' in navigator) {
       try {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map((r) => r.unregister()));
       } catch {
-        // Silent fallback in restricted WebView
+        // Silent fallback
       }
     }
-
-    // Quietly request persistent storage on HTTPS / localhost; silent fallback on non-HTTPS
-    if (window.isSecureContext && navigator.storage && typeof navigator.storage.persist === 'function') {
+    if (window.isSecureContext && typeof navigator.storage?.persist === 'function') {
       try {
         await navigator.storage.persist();
       } catch {
@@ -283,77 +261,41 @@ export class WebPlatformAdapter implements PlatformAdapter {
     }
   }
 
-  /**
-   * Single-transaction atomic dual-table save:
-   * 1. Reads current primary slot synchronously inside IDB readwrite transaction.
-   * 2. Blocks overwriting if existing slot has a higher schema_version (future-version safety).
-   * 3. Rotates verified valid primary payload to `slots_bak[slotId]`.
-   * 4. Writes new serialized envelope to `slots[slotId]`.
-   */
   async saveSlot(
     slotId: SaveSlotId,
     state: GameState,
     options: { contentHash: string; savedAtIso?: string; extensions?: Record<string, unknown> },
   ): Promise<string> {
-    return this.trackOp(this.saveSlotInternal(slotId, state, options));
-  }
-
-  private async saveSlotInternal(
-    slotId: SaveSlotId,
-    state: GameState,
-    options: { contentHash: string; savedAtIso?: string; extensions?: Record<string, unknown> },
-  ): Promise<string> {
-    const savedAtIso = options.savedAtIso ?? new Date().toISOString();
-    const nextEnvelopeJson = serializeSaveEnvelope(state, {
-      slotId,
-      contentHash: options.contentHash,
-      savedAtIso,
-      ...(options.extensions ? { extensions: options.extensions } : {}),
-    });
-    if (this.isClosed) return nextEnvelopeJson;
-
-    const db = await this.openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_SLOTS, STORE_SLOTS_BAK], 'readwrite');
-      const primaryStore = tx.objectStore(STORE_SLOTS);
-      const backupStore = tx.objectStore(STORE_SLOTS_BAK);
-      let futureErr: FutureVersionProtectedError | null = null;
-
-      const getExistingReq = primaryStore.get(slotId);
-      getExistingReq.onsuccess = () => {
-        const existingRaw = getExistingReq.result;
-        if (typeof existingRaw === 'string' && existingRaw.length > 0) {
-          const check = deserializeSaveEnvelope(existingRaw);
-          if (!check.ok && check.code === 'UNSUPPORTED_FUTURE_VERSION') {
-            futureErr = new FutureVersionProtectedError(check.message);
-            tx.abort();
-            return;
-          }
-          if (check.ok) {
-            backupStore.put(existingRaw, slotId);
-          }
-        }
-        primaryStore.put(nextEnvelopeJson, slotId);
-      };
-
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => {
-        if (futureErr) {
-          reject(futureErr);
-        } else {
-          reject(tx.error ?? new Error('存档写入事务已中止。'));
-        }
-      };
-      tx.onerror = () => {
-        if (futureErr) {
-          reject(futureErr);
-        } else {
-          reject(tx.error ?? new Error('存档写入本地数据库失败。'));
-        }
-      };
-    });
-
-    return nextEnvelopeJson;
+    return this.trackOp(
+      (async () => {
+        const nextJson = serializeSaveEnvelope(state, {
+          slotId,
+          contentHash: options.contentHash,
+          savedAtIso: options.savedAtIso ?? new Date().toISOString(),
+          ...(options.extensions ? { extensions: options.extensions } : {}),
+        });
+        if (this.isClosed) return nextJson;
+        await this.runTx<void>([STORE_SLOTS, STORE_SLOTS_BAK], 'readwrite', (tx, finish, fail) => {
+          const pStore = tx.objectStore(STORE_SLOTS);
+          const bStore = tx.objectStore(STORE_SLOTS_BAK);
+          const req = pStore.get(slotId);
+          req.onsuccess = () => {
+            const cur = req.result;
+            if (typeof cur === 'string' && cur.length > 0) {
+              const check = deserializeSaveEnvelope(cur);
+              if (!check.ok && check.code === 'UNSUPPORTED_FUTURE_VERSION') {
+                fail(new FutureVersionProtectedError(check.message));
+                return;
+              }
+              if (check.ok) bStore.put(cur, slotId);
+            }
+            pStore.put(nextJson, slotId);
+            finish();
+          };
+        });
+        return nextJson;
+      })(),
+    );
   }
 
   async writeRawSlotForTesting(
@@ -361,188 +303,134 @@ export class WebPlatformAdapter implements PlatformAdapter {
     rawJson: string,
     target: 'primary' | 'backup' = 'primary',
   ): Promise<void> {
-    const db = await this.openDb();
-    const storeName = target === 'primary' ? STORE_SLOTS : STORE_SLOTS_BAK;
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([storeName], 'readwrite');
-      tx.objectStore(storeName).put(rawJson, slotId);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('写入测试原始槽位失败。'));
+    const s = target === 'primary' ? STORE_SLOTS : STORE_SLOTS_BAK;
+    await this.runTx<void>([s], 'readwrite', (tx, finish) => {
+      tx.objectStore(s).put(rawJson, slotId);
+      finish();
     });
   }
 
   async loadSlot(slotId: SaveSlotId): Promise<LoadSlotOutcome> {
-    return this.trackOp(this.loadSlotInternal(slotId));
-  }
+    return this.trackOp(
+      (async () => {
+        if (this.isClosed) return { status: 'empty' };
+        const { pRaw, bRaw } = await this.runTx<{ pRaw: unknown; bRaw: unknown }>(
+          [STORE_SLOTS, STORE_SLOTS_BAK],
+          'readonly',
+          (tx, finish) => {
+            const pReq = tx.objectStore(STORE_SLOTS).get(slotId);
+            const bReq = tx.objectStore(STORE_SLOTS_BAK).get(slotId);
+            bReq.onsuccess = () => finish({ pRaw: pReq.result, bRaw: bReq.result });
+          },
+        );
 
-  private async loadSlotInternal(slotId: SaveSlotId): Promise<LoadSlotOutcome> {
-    if (this.isClosed) return { status: 'empty' };
-    const db = await this.openDb();
-    const { primaryRaw, backupRaw } = await new Promise<{
-      primaryRaw: unknown;
-      backupRaw: unknown;
-    }>((resolve, reject) => {
-      const tx = db.transaction([STORE_SLOTS, STORE_SLOTS_BAK], 'readonly');
-      const pReq = tx.objectStore(STORE_SLOTS).get(slotId);
-      const bReq = tx.objectStore(STORE_SLOTS_BAK).get(slotId);
-      tx.oncomplete = () =>
-        resolve({
-          primaryRaw: pReq.result,
-          backupRaw: bReq.result,
-        });
-      tx.onerror = () => reject(tx.error ?? new Error('读取本地存档失败。'));
-    });
+        const hasP = typeof pRaw === 'string' && pRaw.length > 0;
+        const hasB = typeof bRaw === 'string' && bRaw.length > 0;
+        if (!hasP && !hasB) return { status: 'empty' };
 
-    const hasPrimary = typeof primaryRaw === 'string' && primaryRaw.length > 0;
-    const hasBackup = typeof backupRaw === 'string' && backupRaw.length > 0;
-
-    if (!hasPrimary && !hasBackup) {
-      return { status: 'empty' };
-    }
-
-    if (hasPrimary) {
-      const primaryRes = deserializeSaveEnvelope(primaryRaw);
-      if (primaryRes.ok) {
-        return {
-          status: 'ok',
-          envelope: primaryRes.envelope,
-          recoveredFromBackup: false,
-        };
-      }
-      if (primaryRes.code === 'UNSUPPORTED_FUTURE_VERSION') {
-        return {
-          status: 'error',
-          error: primaryRes,
-        };
-      }
-
-      // Primary is corrupted -> attempt transparent fallback to verified .bak
-      if (hasBackup) {
-        const bakRes = deserializeSaveEnvelope(backupRaw);
-        if (bakRes.ok) {
-          return {
-            status: 'ok',
-            envelope: bakRes.envelope,
-            recoveredFromBackup: true,
-            warningMessage: '主卷宗校验异常，已自动回退至上一份完好备份卷宗（.bak）。',
-          };
+        if (hasP) {
+          const pRes = deserializeSaveEnvelope(pRaw);
+          if (pRes.ok) {
+            return { status: 'ok', envelope: pRes.envelope, recoveredFromBackup: false };
+          }
+          if (pRes.code === 'UNSUPPORTED_FUTURE_VERSION') {
+            return { status: 'error', error: pRes };
+          }
+          if (hasB) {
+            const bRes = deserializeSaveEnvelope(bRaw);
+            if (bRes.ok) {
+              return {
+                status: 'ok',
+                envelope: bRes.envelope,
+                recoveredFromBackup: true,
+                warningMessage: '主卷宗校验异常，已自动回退至上一份完好备份卷宗（.bak）。',
+              };
+            }
+          }
+          return { status: 'error', error: pRes };
         }
-      }
 
-      return {
-        status: 'error',
-        error: primaryRes,
-      };
-    }
-
-    // Primary missing but backup exists
-    const bakRes = deserializeSaveEnvelope(backupRaw as string);
-    if (bakRes.ok) {
-      return {
-        status: 'ok',
-        envelope: bakRes.envelope,
-        recoveredFromBackup: true,
-        warningMessage: '主卷宗缺失，已自动从备份卷宗（.bak）恢复。',
-      };
-    }
-    return {
-      status: 'error',
-      error: bakRes,
-    };
+        const bRes = deserializeSaveEnvelope(bRaw as string);
+        return bRes.ok
+          ? {
+              status: 'ok',
+              envelope: bRes.envelope,
+              recoveredFromBackup: true,
+              warningMessage: '主卷宗缺失，已自动从备份卷宗（.bak）恢复。',
+            }
+          : { status: 'error', error: bRes };
+      })(),
+    );
   }
 
   async listSlots(reg: ContentRegistry): Promise<SlotSummary[]> {
-    const summaries: SlotSummary[] = [];
+    const out: SlotSummary[] = [];
     for (const slotId of ALL_SAVE_SLOT_IDS) {
-      const label = SLOT_DISPLAY_LABELS[slotId];
+      const slotLabel = SLOT_DISPLAY_LABELS[slotId];
       const loaded = await this.loadSlot(slotId);
       if (loaded.status === 'empty') {
-        summaries.push({
+        out.push({ slotId, slotLabel, status: 'empty', recoveredFromBackup: false, savedAt: '' });
+      } else if (loaded.status === 'error') {
+        out.push({
           slotId,
-          slotLabel: label,
-          status: 'empty',
-          recoveredFromBackup: false,
-          savedAt: '',
-        });
-        continue;
-      }
-
-      if (loaded.status === 'error') {
-        summaries.push({
-          slotId,
-          slotLabel: label,
+          slotLabel,
           status: loaded.error.code === 'UNSUPPORTED_FUTURE_VERSION' ? 'future_locked' : 'corrupt',
           recoveredFromBackup: false,
           savedAt: '',
           warningMessage: loaded.error.message,
         });
-        continue;
+      } else {
+        const st = loaded.envelope.state;
+        const charVm = selectCharacterTextSheet(st, reg);
+        out.push({
+          slotId,
+          slotLabel,
+          status: 'ok',
+          recoveredFromBackup: loaded.recoveredFromBackup,
+          savedAt: loaded.envelope.saved_at,
+          playerName: charVm.name,
+          sectName: charVm.sectName,
+          realmName: charVm.realmName,
+          age: charVm.age,
+          locationName: reg.getNode(st.currentNodeId)?.name ?? st.currentNodeId,
+          timeText: formatShichen(st.virtualTimeSec),
+          virtualTimeSec: st.virtualTimeSec,
+          ...(loaded.warningMessage ? { warningMessage: loaded.warningMessage } : {}),
+        });
       }
-
-      const st = loaded.envelope.state;
-      const charVm = selectCharacterTextSheet(st, reg);
-      const headerVm = selectStatusHeader(st, reg);
-      const item: SlotSummary = {
-        slotId,
-        slotLabel: label,
-        status: 'ok',
-        recoveredFromBackup: loaded.recoveredFromBackup,
-        savedAt: loaded.envelope.saved_at,
-        playerName: charVm.name,
-        sectName: charVm.sectName,
-        realmName: charVm.realmName,
-        age: charVm.age,
-        locationName: headerVm.locationText,
-        timeText: headerVm.timeText,
-        virtualTimeSec: st.virtualTimeSec,
-      };
-      if (loaded.warningMessage) {
-        item.warningMessage = loaded.warningMessage;
-      }
-      summaries.push(item);
     }
-    return summaries;
+    return out;
   }
 
   async loadPreferences(): Promise<UiPreferences> {
-    return this.trackOp(this.loadPreferencesInternal());
-  }
-
-  private async loadPreferencesInternal(): Promise<UiPreferences> {
-    try {
-      const db = await this.openDb();
-      const raw = await new Promise<unknown>((resolve, reject) => {
-        const tx = db.transaction([STORE_PREFS], 'readonly');
-        const req = tx.objectStore(STORE_PREFS).get(PREFS_KEY);
-        tx.oncomplete = () => resolve(req.result);
-        tx.onerror = () => reject(tx.error ?? new Error('读取界面偏好失败。'));
-      });
-      if (typeof raw === 'string') {
-        return sanitizePreferences(JSON.parse(raw));
-      }
-      if (typeof raw === 'object' && raw !== null) {
-        return sanitizePreferences(raw);
-      }
-    } catch {
-      // Fallback safely to default reading preferences
-    }
-    return { ...DEFAULT_UI_PREFERENCES, extensions: {} };
+    return this.trackOp(
+      (async () => {
+        try {
+          const raw = await this.runTx<unknown>([STORE_PREFS], 'readonly', (tx, finish) => {
+            const req = tx.objectStore(STORE_PREFS).get(PREFS_KEY);
+            req.onsuccess = () => finish(req.result);
+          });
+          if (typeof raw === 'string') return sanitizePreferences(JSON.parse(raw));
+          if (typeof raw === 'object' && raw !== null) return sanitizePreferences(raw);
+        } catch {
+          // Fallback to default prefs
+        }
+        return { ...DEFAULT_UI_PREFERENCES, extensions: {} };
+      })(),
+    );
   }
 
   async savePreferences(prefs: UiPreferences): Promise<void> {
-    return this.trackOp(this.savePreferencesInternal(prefs));
-  }
-
-  private async savePreferencesInternal(prefs: UiPreferences): Promise<void> {
-    if (this.isClosed) return;
-    const db = await this.openDb();
-    const payload = JSON.stringify(sanitizePreferences(prefs));
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE_PREFS], 'readwrite');
-      tx.objectStore(STORE_PREFS).put(payload, PREFS_KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('保存界面偏好失败。'));
-    });
+    return this.trackOp(
+      (async () => {
+        if (this.isClosed) return;
+        const payload = JSON.stringify(sanitizePreferences(prefs));
+        await this.runTx<void>([STORE_PREFS], 'readwrite', (tx, finish) => {
+          tx.objectStore(STORE_PREFS).put(payload, PREFS_KEY);
+          finish();
+        });
+      })(),
+    );
   }
 
   exportJsonString(state: GameState, slotId: string, contentHash: string): string {
@@ -571,14 +459,13 @@ export class WebPlatformAdapter implements PlatformAdapter {
 
 export function triggerJsonDownload(filename: string, jsonContent: string): void {
   if (typeof document === 'undefined' || typeof URL === 'undefined') return;
-  const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
+  const url = URL.createObjectURL(new Blob([jsonContent], { type: 'application/json;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 
