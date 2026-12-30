@@ -11,7 +11,12 @@ import {
 import { nextInt } from './prng.js';
 import type { GameEvent, MeditateFpMode, TextBlock } from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { createTextBlock, isNpcKilled, pushRecentLog } from './state-utils.js';
+import {
+  WEAPON_TYPE_LABELS_ZH,
+  createTextBlock,
+  isNpcKilled,
+  pushRecentLog,
+} from './state-utils.js';
 import {
   autoEquipNewSkillIfSlotEmpty,
   derivePlayerStats,
@@ -215,7 +220,7 @@ export function learnSkillInPlace(
     if (state.player.exp < expRequired) {
       return {
         accepted: false,
-        rejectReason: `实战经验不足（【${skillDef.name}】升级需经验 ≥ ${expRequired}，当前 ${state.player.exp}）。`,
+        rejectReason: `实战经验不足（【${skillDef.name}】升级需实战经验 ≥ ${expRequired}，当前 ${state.player.exp}）。`,
         breakthrough: false,
         summary: '',
         events: [],
@@ -354,9 +359,10 @@ export function practiceSkillInPlace(
   // Weapon match constraint
   if (skillDef.slot_category === 'weapon') {
     if (!derived.hasWeapon || derived.weaponType !== skillDef.weapon_type) {
+      const wLabel = skillDef.weapon_type ? (WEAPON_TYPE_LABELS_ZH[skillDef.weapon_type] ?? '对应') : '对应';
       return {
         accepted: false,
-        rejectReason: `演练【${skillDef.name}】须先装备对应类型兵器。`,
+        rejectReason: `演练【${skillDef.name}】需先去「行囊」装备${wLabel}类兵器。`,
         breakthrough: false,
         summary: '',
         events: [],
@@ -411,7 +417,7 @@ export function practiceSkillInPlace(
   if (state.player.maxfp < requiredMaxFp) {
     return {
       accepted: false,
-      rejectReason: `内力修为不足（演练此境需内力上限 ≥ ${requiredMaxFp}，当前 ${state.player.maxfp}）。`,
+      rejectReason: `内力上限不足（演练需 ≥ ${requiredMaxFp}，当前 ${state.player.maxfp}；可点「休整→打坐修内」提升，或找师父用潜能学）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -681,7 +687,7 @@ export function meditateFpInPlace(
   if (!forceSlot.activeSkill || forceSlot.activeSkill.is_basic || forceSlot.specialLevel <= 0) {
     return {
       accepted: false,
-      rejectReason: '须先习得并装配一门门派内功心法，方可打坐吐纳。',
+      rejectReason: '需先习得并装配一门内功心法（仅学基本内功无法打坐）。',
       breakthrough: false,
       summary: '',
       events: [],
@@ -747,7 +753,7 @@ export function meditateFpInPlace(
       const rejectReason =
         state.player.maxfp > derived.fullFp
           ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续提升。`
-          : `当前内力上限已达修为上限（${state.player.maxfp}/${derived.fullFp}），请先升级内功或积累经验。`;
+          : `当前内力上限已达修为上限（${state.player.maxfp}/${derived.fullFp}），请先升级内功或积累实战经验。`;
       return {
         accepted: false,
         rejectReason,
@@ -802,7 +808,7 @@ export function meditateFpInPlace(
     const rejectReason =
       state.player.maxfp > derived.fullFp
         ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续提升。`
-        : `当前内力已达修为上限（${state.player.maxfp}/${derived.fullFp}），请先升级内功或积累经验。`;
+        : `当前内力已达修为上限（${state.player.maxfp}/${derived.fullFp}），请先升级内功或积累实战经验。`;
     return {
       accepted: false,
       rejectReason,
@@ -818,7 +824,7 @@ export function meditateFpInPlace(
     if (!curNode?.safe_zone) {
       return {
         accepted: false,
-        rejectReason: '此地非安全区，无法免费打坐修内（回安全区可免费打坐，或用「潜能修内」就地提升）。',
+        rejectReason: '此地非安全区，无法免费打坐修内（请先回安全区再免费打坐）。',
         breakthrough: false,
         summary: '',
         events: [],
@@ -828,7 +834,7 @@ export function meditateFpInPlace(
     if (state.player.maxhp < derived.fullHp) {
       return {
         accepted: false,
-        rejectReason: '身负内伤，无法打坐修内（请先疗伤或去客栈休息，或用「潜能修内」提升内力）。',
+        rejectReason: '身负内伤，无法免费打坐修内（请先疗伤、吃金创药或去客栈休息）。',
         breakthrough: false,
         summary: '',
         events: [],
@@ -1053,7 +1059,7 @@ export function healInjuryInPlace(
   if (fpKfLv < cfg.heal_min_force_lv) {
     return {
       accepted: false,
-      rejectReason: `有效内功不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可吃金创药或去客栈休息）。`,
+      rejectReason: `内功修为不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可先吃金创药或去客栈休息）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -1099,7 +1105,7 @@ export function healInjuryInPlace(
   const actual = state.player.maxhp - before;
 
   syncPlayerDerivedCaps(state, reg);
-  const summary = `你盘膝运功逼出淤血，耗内力 ${cfg.heal_fp_cost}，内伤上限恢复 +${actual}（当前 ${state.player.hp}/${state.player.maxhp}/${derived.fullHp}）。`;
+  const summary = `你盘膝运功逼出淤血，耗内力 ${cfg.heal_fp_cost}，内伤好转（血上限 +${actual}，当前 ${state.player.hp}/${state.player.maxhp}/${derived.fullHp}）。`;
   pushRecentLog(state, summary);
 
   return {
@@ -1205,7 +1211,7 @@ export function autoRecoverInPlace(
   if (!usedBedRest && hasActiveSectForce && p.maxfp === 0) {
     const rejectReason =
       p.maxhp < d0.fullHp
-        ? '身负内伤且内力上限为 0，无法自行恢复，请先吃【金创药】或去客栈休息治愈内伤（也可用「潜能修内」提升内力）。'
+        ? '身负内伤且内力上限为 0，无法自行恢复，请先吃【金创药】或去客栈休息治好内伤。'
         : '尚未修出内力上限（当前上限为 0），请先在安全区「打坐修内」，或吃伤药/去客栈休息。';
     return {
       accepted: false,
@@ -1311,11 +1317,11 @@ export function autoRecoverInPlace(
       rejectReason =
         spot === 'inn' && restCdRem > 0
           ? `客栈刚休息过（还需 ${restCdRem} 秒），且当前内功尚不足以自行疗伤，请吃【金创药】或稍候再歇。`
-          : `内功等级不足（疗伤需有效内功 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}），请吃【金创药】或去客栈休息。`;
+          : `内功修为不足（疗伤需内功修为 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}；可先吃【金创药】或去客栈休息）。`;
     } else if (!hasActiveSectForce && p.fp <= 0) {
-      rejectReason = '尚未装配门派内功且当前内力已空，请先装配内功、吃药或去客栈休息。';
+      rejectReason = '尚未装配内功心法且当前内力已空，请先装配内功心法、吃药或去客栈休息。';
     } else if (!hasActiveSectForce && p.fp < p.maxfp) {
-      rejectReason = '需先装配门派内功才能打坐回气，或去客栈休息/喝清水补内。';
+      rejectReason = '需先装配内功心法才能打坐回气，或去客栈休息/喝清水补内。';
     } else {
       rejectReason = '当前状态暂无法通过恢复进一步回血，请吃药或去客栈休息。';
     }
@@ -1331,7 +1337,7 @@ export function autoRecoverInPlace(
 
   const elapsedSec = state.virtualTimeSec - startTimeSec;
   const parts: string[] = [];
-  if (p.maxhp > startMaxHp) parts.push(`内伤上限 +${p.maxhp - startMaxHp}`);
+  if (p.maxhp > startMaxHp) parts.push(`内伤好转（血上限 +${p.maxhp - startMaxHp}）`);
   if (p.hp > startHp) parts.push(`气血 +${p.hp - startHp}`);
   if (p.fp > startFp) {
     parts.push(`内力 +${p.fp - startFp}`);
@@ -1366,6 +1372,27 @@ export function findLiteracySkillDef(reg: ContentRegistry): SkillDef | undefined
     reg.skills.find((s) => s.tuition_profile === 'literacy') ??
     reg.skills.find((s) => s.slot_category === 'knowledge')
   );
+}
+
+/**
+ * Dynamically locates the first living visible NPC teaching a given skill (zero hardcoded NPC/node IDs).
+ */
+export function findSkillTeacherLocation(
+  state: GameState,
+  skillId: string,
+  reg: ContentRegistry,
+): { nodeName: string; npcName: string } | null {
+  for (const node of reg.nodes) {
+    for (const npcId of node.npcs) {
+      if (isNpcKilled(state, npcId)) continue;
+      const npc = reg.getNpc(npcId);
+      if (!npc || !evaluateCondition(state, npc.spawn_condition, reg)) continue;
+      if (npc.teachable_skills.some((ts) => ts.skill_id === skillId)) {
+        return { nodeName: node.name, npcName: npc.name };
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -1447,9 +1474,11 @@ export function studyManualInPlace(
   const curLit = litSkill ? (state.player.skills[litSkill.id]?.level ?? 0) : 0;
   if (curLit < minLit) {
     const litName = litSkill?.name ?? '读书识字';
+    const litLoc = litSkill ? findSkillTeacherLocation(state, litSkill.id, reg) : null;
+    const whereHint = litLoc ? `，可去${litLoc.nodeName}找${litLoc.npcName}学习` : '';
     return {
       accepted: false,
-      rejectReason: `研读【${itemDef.name}】需【${litName}】≥ ${minLit} 级（当前 ${curLit} 级）。`,
+      rejectReason: `研读【${itemDef.name}】需【${litName}】≥ ${minLit} 级（当前 ${curLit} 级${whereHint}）。`,
       breakthrough: false,
       summary: '',
       events: [],
@@ -1512,7 +1541,7 @@ export function studyManualInPlace(
     if (state.player.exp < expRequired) {
       return {
         accepted: false,
-        rejectReason: `实战经验不足（【${skillDef.name}】升级需经验 ≥ ${expRequired}，当前 ${state.player.exp}）。`,
+        rejectReason: `实战经验不足（【${skillDef.name}】升级需实战经验 ≥ ${expRequired}，当前 ${state.player.exp}）。`,
         breakthrough: false,
         summary: '',
         events: [],

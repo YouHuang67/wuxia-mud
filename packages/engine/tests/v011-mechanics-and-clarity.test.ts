@@ -529,7 +529,7 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     const used = step(s, { type: 'USE_ITEM', itemId: 'item_heal_pill' }, reg);
     expect(used.accepted).toBe(true);
     const text = used.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(text).toContain('内伤上限 +10');
+    expect(text).toContain('内伤好转（血上限 +10）');
     expect(text).toContain('气血 +15');
 
     // U2 Anping real item_clear_water (+35 fp) & item_steamed_bun (+45 hp):

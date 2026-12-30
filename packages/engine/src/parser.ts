@@ -280,8 +280,8 @@ export function parseTextCommand(
     return { ok: true, command: { type: 'DROP_ITEM', itemId: matched.itemId, count: 1 } };
   }
 
-  if (verb === 'fly' || verb === '飞渡' || verb === '轻功飞渡') {
-    if (!arg) return { ok: false, error: '用法：飞渡 <锚点名或ID>。' };
+  if (verb === 'fly' || verb === '速行' || verb === '轻功速行' || verb === '飞渡' || verb === '轻功飞渡') {
+    if (!arg) return { ok: false, error: '用法：速行 <地点名>。' };
     for (const entry of reg.flyAnchorsById.values()) {
       const targetNode = reg.getNode(entry.nodeId);
       if (
@@ -293,7 +293,7 @@ export function parseTextCommand(
         return { ok: true, command: { type: 'FLY_TO_ANCHOR', anchorId: entry.anchor.anchor_id } };
       }
     }
-    return { ok: false, error: `未找到轻功飞渡锚点「${arg}」。` };
+    return { ok: false, error: `未找到轻功速行地点「${arg}」。` };
   }
 
   if (verb === 'read' || verb === '研读' || verb === '读秘籍') {
@@ -434,6 +434,6 @@ export function parseTextCommand(
 
   return {
     ok: false,
-    error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、地图、飞渡、研读、悬赏、铸剑、重铸、恢复、打坐、交谈、切磋、买、卖、配招、自动。`,
+    error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、地图、速行、研读、悬赏、铸剑、重铸、恢复、打坐、交谈、切磋、买、卖、配招、自动。`,
   };
 }

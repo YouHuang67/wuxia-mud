@@ -280,7 +280,7 @@ describe('v1.0.1 Dialogue-to-Service Bridge, 12-Dir Compass, Flat NPC Bar & Plai
     fireEvent.click(screen.getByTestId('npc-action-TALK_NPC'));
     advanceDialogueToChoices();
     expect(screen.getByTestId('dialogue-shortcut-bounty').textContent).toBe(
-      '向【陈捕头】领取悬赏赏格→',
+      '向【陈捕头】领取悬赏奖励→',
     );
     fireEvent.click(screen.getByTestId('header-leave-dialogue-btn'));
 

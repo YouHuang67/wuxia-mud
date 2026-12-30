@@ -14,7 +14,7 @@ import { cloneState, markNodeVisited } from './state-utils.js';
 import { syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.0.2';
+export const ENGINE_VERSION = '1.0.3';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -80,24 +80,24 @@ export function deserializeSaveEnvelope(
   migrations: Record<number, SaveMigrationFn> = DEFAULT_MIGRATIONS,
 ): SaveLoadResult {
   if (typeof rawJson !== 'string' || rawJson.length > MAX_RAW_SAVE_JSON_LENGTH) {
-    return { ok: false, code: 'INVALID_JSON', message: '存档 JSON 体积超出安全上限或类型无效。' };
+    return { ok: false, code: 'INVALID_JSON', message: '存档内容过大或格式无效，无法读取。' };
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
   } catch {
-    return { ok: false, code: 'INVALID_JSON', message: '存档 JSON 解析失败，文件可能已损坏。' };
+    return { ok: false, code: 'INVALID_JSON', message: '存档内容格式有误或已损坏，无法读取。' };
   }
 
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档顶层结构无效。' };
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档内容结构不完整，无法读取。' };
   }
 
   const record = parsed as Record<string, unknown>;
   const version = record['schema_version'];
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档缺少有效的 schema_version。' };
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档缺少版本号，无法读取。' };
   }
 
   if (version > CURRENT_SAVE_SCHEMA_VERSION) {
@@ -105,14 +105,14 @@ export function deserializeSaveEnvelope(
       ok: false,
       code: 'UNSUPPORTED_FUTURE_VERSION',
       detectedVersion: version,
-      message: `存档版本 v${version} 高于当前引擎支持版本 v${CURRENT_SAVE_SCHEMA_VERSION}，已拒绝覆盖写入以保护存档，请更新至新版。`,
+      message: `该存档版本（v${version}）高于当前游戏（v${CURRENT_SAVE_SCHEMA_VERSION}），已拒绝覆盖写入以保护进度，请更新游戏后再读档。`,
     };
   }
 
   const rawState = record['state'];
   const checksum = record['checksum_sha256'];
   if (typeof rawState !== 'object' || rawState === null || Array.isArray(rawState) || typeof checksum !== 'string') {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档缺少 state 或 checksum_sha256 字段。' };
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档缺少关键进度数据，无法读取。' };
   }
 
   const computedChecksum = sha256Hex(JSON.stringify(rawState));
@@ -120,7 +120,7 @@ export function deserializeSaveEnvelope(
     return {
       ok: false,
       code: 'CHECKSUM_MISMATCH',
-      message: '存档 SHA-256 校验未通过，文件可能被截断或篡改。',
+      message: '存档内容损坏或已被修改，无法读取。',
     };
   }
 
@@ -132,7 +132,7 @@ export function deserializeSaveEnvelope(
       return {
         ok: false,
         code: 'MIGRATION_FAILED',
-        message: `缺少从存档版本 v${currentVer} 迁移至 v${currentVer + 1} 的迁移器。`,
+        message: `暂不支持从旧版存档（v${currentVer}）直接升级，请更新游戏后再试。`,
       };
     }
     try {
@@ -142,13 +142,13 @@ export function deserializeSaveEnvelope(
       return {
         ok: false,
         code: 'MIGRATION_FAILED',
-        message: `存档迁移 v${currentVer} -> v${currentVer + 1} 失败：${err instanceof Error ? err.message : String(err)}`,
+        message: `旧版存档升级失败：${err instanceof Error ? err.message : String(err)}`,
       };
     }
   }
 
   if (!isValidCoreGameState(workingState)) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档核心结构字段残缺或类型不合法。' };
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档核心数据残缺，无法读取。' };
   }
 
   const validatedState = workingState;
@@ -605,7 +605,7 @@ function inflateBounded(compressed: Uint8Array, maxBytes: number): Uint8Array | 
 }
 
 /**
- * Encode a compact clipboard-safe "江湖密令" (WXM1.<b64url>.<crc32>).
+ * Encode a compact clipboard-safe save code (WXM1.<b64url>.<crc32>).
  * - Strips display-only `recentLogs`
  * - [ENG-V100-01] Strips static rumor text matching `rumorTextById` to empty string `''`
  *   (strictly preserving string type so `isValidCoreGameState` never rejects it; restored by `reconcileStateWithRegistry`).
@@ -674,7 +674,7 @@ export function decodeSaveCode(
     return {
       ok: false,
       code: 'INVALID_CODE_FORMAT',
-      message: `江湖密令长度超出安全上限（最大 ${MAX_RAW_WXM1_INPUT_LENGTH} 字符）。`,
+      message: `存档码过长（最多 ${MAX_RAW_WXM1_INPUT_LENGTH} 字），请确认没有多粘贴其它内容。`,
     };
   }
 
@@ -684,7 +684,7 @@ export function decodeSaveCode(
     return {
       ok: false,
       code: 'INVALID_CODE_FORMAT',
-      message: '江湖密令格式无效，应为 WXM1.<载荷>.<校验码>。',
+      message: '存档码格式有误，请确认以 WXM1. 开头并完整粘贴。',
     };
   }
 
@@ -694,7 +694,7 @@ export function decodeSaveCode(
     return {
       ok: false,
       code: 'INVALID_CODE_FORMAT',
-      message: '江湖密令载荷或校验段不完整，可能已被截断。',
+      message: '存档码不完整，可能被截断，请重新完整复制。',
     };
   }
 
@@ -705,7 +705,7 @@ export function decodeSaveCode(
     return {
       ok: false,
       code: 'INVALID_CODE_FORMAT',
-      message: '江湖密令包含非法字符或长度异常。',
+      message: '存档码粘贴有误或包含多余字符，请重新复制。',
     };
   }
 
@@ -714,7 +714,7 @@ export function decodeSaveCode(
     return {
       ok: false,
       code: 'CODE_CHECKSUM_MISMATCH',
-      message: '江湖密令 CRC32 校验失败，请确认已完整复制且未被修改。',
+      message: '存档码内容有误或已被改动，请确认完整复制后再试。',
     };
   }
 
@@ -723,7 +723,7 @@ export function decodeSaveCode(
     return {
       ok: false,
       code: 'DECOMPRESS_FAILED',
-      message: '江湖密令解压失败或体积超出安全上限，数据已损坏或存在异常载荷。',
+      message: '存档码内容损坏或数据异常，无法还原。',
     };
   }
 
@@ -734,7 +734,7 @@ export function decodeSaveCode(
     return {
       ok: false,
       code: 'DECOMPRESS_FAILED',
-      message: '江湖密令 UTF-8 解码失败，数据已损坏。',
+      message: '存档码内容损坏，无法读取。',
     };
   }
 
@@ -742,16 +742,16 @@ export function decodeSaveCode(
   try {
     payload = JSON.parse(jsonText);
   } catch {
-    return { ok: false, code: 'INVALID_JSON', message: '江湖密令内部 JSON 损坏。' };
+    return { ok: false, code: 'INVALID_JSON', message: '存档码内容损坏，无法读取。' };
   }
 
   if (!isPlainObject(payload)) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '江湖密令结构无效。' };
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档码格式无效，无法读取。' };
   }
   const ver = payload['v'];
   const rawState = payload['s'];
   if (typeof ver !== 'number' || !Number.isInteger(ver) || !isPlainObject(rawState)) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '江湖密令缺少版本或状态载荷。' };
+    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档码缺少版本或进度数据，无法读取。' };
   }
 
   const wrappedEnvelope = JSON.stringify({

@@ -520,15 +520,15 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     fireEvent.click(screen.getByTestId('quick-npc-direct-npc_wu_instructor'));
 
     // Default weaponType synced to existing blade ('刀'), NOT hardcoded '剑'
-    const typeCycleBtn = screen.getByTestId('forge-weapon-type-cycle');
-    expect(typeCycleBtn.textContent).toContain('刀');
-    expect(typeCycleBtn.textContent).not.toContain('剑');
+    expect(screen.getByTestId('forge-weapon-type-blade').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('forge-weapon-type-sword').getAttribute('aria-pressed')).toBe('false');
 
     // Same-type reforge confirmation explicitly names 「刀」, and confirming without toggling preserves 'blade'
     fireEvent.click(screen.getByTestId('forge-reforge-btn'));
     const sameTypeConfirm = screen.getByTestId('forge-reforge-confirm-confirm-box');
     expect(sameTypeConfirm.textContent).toContain('「刀」');
     expect(sameTypeConfirm.textContent).toContain('沿用原兵种');
+    expect(sameTypeConfirm.textContent).toContain('均计入重铸次数');
     act(() => {
       vi.advanceTimersByTime(450);
     });
@@ -538,11 +538,12 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     fireEvent.click(screen.getByTestId('forge-keep-old-btn'));
     expect(store.getState().committedState!.player.pendingCustomWeapon ?? null).toBeNull();
 
-    // Cycle blade -> staff ('棍杖') and verify explicit cross-type warning
-    const typeCycleBtnAfter = screen.getByTestId('forge-weapon-type-cycle');
-    expect(typeCycleBtnAfter.textContent).toContain('刀');
-    fireEvent.click(typeCycleBtnAfter);
-    expect(typeCycleBtnAfter.textContent).toContain('棍杖');
+    // Switch blade -> staff ('棍杖') directly via SegmentedControl and verify explicit cross-type warning
+    expect(screen.getByTestId('forge-weapon-type-blade').getAttribute('aria-pressed')).toBe('true');
+    const staffBtn = screen.getByTestId('forge-weapon-type-staff');
+    expect(staffBtn).toHaveTextContent('棍杖');
+    fireEvent.click(staffBtn);
+    expect(staffBtn.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByTestId('forge-reforge-btn'));
     const crossTypeConfirm = screen.getByTestId('forge-reforge-confirm-confirm-box');
     expect(crossTypeConfirm.textContent).toContain('从「刀」跨兵种改铸为「棍杖」');

@@ -510,6 +510,8 @@ export interface CombatTextDeckVM {
     activeId: string;
     name: string;
     costTag: ActionCostTag;
+    fpCost?: number;
+    selfStunRounds?: number;
     enabled: boolean;
     disabledReason?: string;
     command: GameCommand;
@@ -542,6 +544,8 @@ export interface CharacterTextSheetVM {
   realmIndex: number;
   realmName: string;
   nextRealmName: string | null;
+  realmScore?: number;
+  nextRealmMinScore?: number | null;
   hitWeightLabel: string;
   faceLabel: string;
   hp: number;
@@ -562,7 +566,7 @@ export interface CharacterTextSheetVM {
   potential: number;
   gold: number;
   innate: InnateStats & { fac: number; luc: number };
-  derived: { str: number; agi: number; int: number; bon: number; atk: number; pdef: number };
+  derived: { str: number; agi: number; int: number; bon: number; atk: number; pdef: number; hit?: number; eva?: number };
 }
 
 export interface SkillTextItem {
@@ -617,6 +621,8 @@ export interface InventoryTextVM {
     usableInCombat: boolean;
     usableOutOfCombat: boolean;
     equippable: boolean;
+    equipStatsBrief?: string;
+    effectBrief?: string;
     equipDiff?: string[];
     manualActions?: ManualStudyActionVM[];
   }>;

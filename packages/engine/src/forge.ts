@@ -1,4 +1,5 @@
 import type {
+  ConditionExpr,
   ContentRegistry,
   DamageCategory,
   ItemDef,
@@ -251,6 +252,24 @@ export interface ForgeActionOutcome {
   textBlocks: TextBlock[];
 }
 
+const FORGE_TRIAL_HINT = '需先通过剑炉试炼（与谷口试剑人交谈并切磋胜出）';
+
+export function formatForgeConditionUnmetReason(
+  state: GameState,
+  cond: ConditionExpr | null | undefined,
+  reg: ContentRegistry,
+): string | undefined {
+  if (!cond || evaluateCondition(state, cond, reg)) return undefined;
+  if ('type' in cond && cond.type === 'flag') {
+    return FORGE_TRIAL_HINT;
+  }
+  const raw = formatUnmetReason(state, cond, reg);
+  if (!raw || raw === '需先完成前置试炼/剧情') {
+    return FORGE_TRIAL_HINT;
+  }
+  return raw.replace('需先完成前置试炼/剧情', FORGE_TRIAL_HINT);
+}
+
 function findForgeSmithInRoom(
   state: GameState,
   npcId: string,
@@ -267,7 +286,7 @@ function findForgeSmithInRoom(
   if (npc.forge_condition && !evaluateCondition(state, npc.forge_condition, reg)) {
     return {
       ok: false,
-      reason: formatUnmetReason(state, npc.forge_condition, reg) ?? '尚未达成剑炉锻兵试炼条件。',
+      reason: formatForgeConditionUnmetReason(state, npc.forge_condition, reg) ?? FORGE_TRIAL_HINT,
     };
   }
   return { ok: true, npcName: npc.name };
@@ -291,7 +310,7 @@ export function forgeCustomWeaponInPlace(
   if (state.player.customWeapon) {
     return {
       accepted: false,
-      rejectReason: '你已拥有本命神兵，如需更易锋芒请改用「重铸」。',
+      rejectReason: '你已拥有本命神兵，想换属性请改用「重铸」。',
       events: [],
       textBlocks: [],
     };
@@ -308,7 +327,7 @@ export function forgeCustomWeaponInPlace(
   if (state.player.exp < FORGE_MIN_EXP) {
     return {
       accepted: false,
-      rejectReason: `实战经验不足（初铸神兵需经验 ≥ ${FORGE_MIN_EXP}，当前 ${state.player.exp}）。`,
+      rejectReason: `实战经验不足（初铸神兵需实战经验 ≥ ${FORGE_MIN_EXP}，当前 ${state.player.exp}）。`,
       events: [],
       textBlocks: [],
     };
@@ -379,7 +398,7 @@ export function reforgeCustomWeaponInPlace(
   if (state.player.pendingCustomWeapon) {
     return {
       accepted: false,
-      rejectReason: '炉中尚有一柄重铸新兵待你定夺（请选择保留旧兵或换用新兵）。',
+      rejectReason: '炉中还有一把重铸新兵待你选择（保留旧兵或换用新兵）。',
       events: [],
       textBlocks: [],
     };
@@ -403,7 +422,7 @@ export function reforgeCustomWeaponInPlace(
   if (state.player.exp < req.minExp) {
     return {
       accepted: false,
-      rejectReason: `实战经验不足（本次重铸需经验 ≥ ${req.minExp}，当前 ${state.player.exp}）。`,
+      rejectReason: `实战经验不足（本次重铸需实战经验 ≥ ${req.minExp}，当前 ${state.player.exp}）。`,
       events: [],
       textBlocks: [],
     };
@@ -428,11 +447,11 @@ export function reforgeCustomWeaponInPlace(
   state.player.pendingCustomWeapon = candidate;
 
   const msg = [
-    `【${smithCheck.npcName}】回炉重炼完毕（花费 ${req.goldCost} 两），请比对旧兵与新兵后定夺：`,
+    `【${smithCheck.npcName}】回炉重炼完毕（花费 ${req.goldCost} 两），请对比旧兵与新兵后选择：`,
     `· 旧兵：${formatCustomWeaponSummary(current)}`,
     `· 新兵：${formatCustomWeaponSummary(candidate)}`,
   ].join('\n');
-  pushRecentLog(state, `剑炉重铸出炉：${formatCustomWeaponSummary(candidate)}（待定夺）`);
+  pushRecentLog(state, `剑炉重铸出炉：${formatCustomWeaponSummary(candidate)}（待选择）`);
 
   return {
     accepted: true,
@@ -450,7 +469,7 @@ export function resolveReforgeInPlace(
   if (state.activeCombat) {
     return {
       accepted: false,
-      rejectReason: '战斗中无法定夺重铸神兵。',
+      rejectReason: '战斗中无法选择重铸神兵。',
       events: [],
       textBlocks: [],
     };
@@ -460,7 +479,7 @@ export function resolveReforgeInPlace(
   if (!pending || !current) {
     return {
       accepted: false,
-      rejectReason: '当前并无待定夺的重铸神兵。',
+      rejectReason: '当前没有待选择的重铸神兵。',
       events: [],
       textBlocks: [],
     };
@@ -484,7 +503,7 @@ export function resolveReforgeInPlace(
     reforgeCount: pending.reforgeCount,
   };
   state.player.pendingCustomWeapon = null;
-  const msg = `你决意保留旧兵 ${formatCustomWeaponSummary(current)}，放弃本次新铸胚胎。`;
+  const msg = `你决定保留旧兵 ${formatCustomWeaponSummary(current)}，放弃本次新铸神兵。`;
   pushRecentLog(state, msg);
   return {
     accepted: true,

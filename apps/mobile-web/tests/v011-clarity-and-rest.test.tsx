@@ -103,8 +103,11 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     expect(autoRecoverBtn).not.toBeDisabled();
     expect(autoRecoverBtn.textContent).toContain('一键恢复');
 
-    // 2) 打坐修内 MUST NOT appear while sect force is unequipped (AUD-08); legacy 闭关 MUST NOT exist
-    expect(screen.queryByTestId('quick-meditate-fp-btn')).not.toBeInTheDocument();
+    // 2) 打坐修内 is always visible (disabled with clear guidance when sect force is unequipped); legacy 闭关 MUST NOT exist
+    const unequippedMeditateBtn = screen.getByTestId('quick-meditate-fp-btn');
+    expect(unequippedMeditateBtn).toBeDisabled();
+    expect(unequippedMeditateBtn.textContent).toContain('打坐修内');
+    expect(unequippedMeditateBtn.textContent).toContain('归元吐纳功');
     expect(screen.queryByTestId('quick-offline-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('offline-seclusion-bar')).not.toBeInTheDocument();
 
@@ -136,8 +139,12 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
       store.getState().toggleQuickDrawer({ kind: 'cultivate' });
     });
 
-    // Injured -> 打坐 automatically recommends 潜能修内; 客栈休息 visible & enabled
-    expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('潜能修内');
+    // Injured -> 打坐修内 stays safely disabled (never silently switches to potential-burning 潜能修内!); 客栈休息 visible & enabled
+    const injuredMeditateBtn = screen.getByTestId('quick-meditate-fp-btn');
+    expect(injuredMeditateBtn).toBeDisabled();
+    expect(injuredMeditateBtn.textContent).toContain('打坐修内');
+    expect(injuredMeditateBtn.textContent).not.toContain('潜能修内');
+    expect(injuredMeditateBtn.textContent).toContain('内伤');
     expect(screen.getByTestId('quick-rest-inn-btn')).not.toBeDisabled();
     expect(screen.getByTestId('quick-rest-inn-btn').textContent).toContain('客栈休息');
     expect(screen.getByTestId('rest-idle-rate-note').textContent).toContain('归元吐纳功');

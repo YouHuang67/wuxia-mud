@@ -563,7 +563,7 @@ export function checkItemUseEffectiveness(
     if (p.maxfp === 0) {
       return {
         effective: false,
-        reason: `你当前内力上限为 0，请先学内功并去安全区「打坐修内」。`,
+        reason: `你当前内力上限为 0，请先学并装配内功心法，再去安全区「打坐修内」。`,
       };
     }
     return {
@@ -666,7 +666,7 @@ export function applyEffectsInPlace(
             p.maxhp = clampInt(p.maxhp + delta, 1, d.fullHp);
             p.hp = Math.min(p.hp, p.maxhp);
             actualDelta = p.maxhp - before;
-            if (actualDelta > 0) recoveryNotes.push(`内伤上限 +${actualDelta}`);
+            if (actualDelta > 0) recoveryNotes.push(`内伤好转（血上限 +${actualDelta}）`);
             break;
           }
           case 'fp': {
@@ -786,7 +786,7 @@ export function applyEffectsInPlace(
           const before = state.player.maxhp;
           state.player.maxhp = Math.min(d.fullHp, state.player.maxhp + amount);
           actual = state.player.maxhp - before;
-          if (actual > 0) recoveryNotes.push(`内伤上限 +${actual}`);
+          if (actual > 0) recoveryNotes.push(`内伤好转（血上限 +${actual}）`);
         } else {
           const before = state.player.hp;
           state.player.hp = Math.min(state.player.maxhp, state.player.hp + amount);

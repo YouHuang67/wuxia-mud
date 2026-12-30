@@ -221,7 +221,7 @@ export function formatRoomHeaderBlock(
       spans.push({ kind: 'plain', text: '　' });
       spans.push({
         kind: 'emphasis',
-        text: `［其余 ${hiddenExits} 处门户 ▾］`,
+        text: `［其余 ${hiddenExits} 处出口 ▾］`,
         command: { type: 'LOOK', expand: 'exits' },
       });
     }
@@ -265,7 +265,7 @@ export function renderRegionAsciiMapGrid(
   state: GameState,
   region: RegionMapDef,
 ): RenderedAsciiGrid {
-  const header = `【${region.region_name}舆图】`;
+  const header = `【${region.region_name}地图】`;
   const layout = region.ascii_layout;
   if (!layout || layout.cells.length === 0) {
     const fallbackRow = padFullwidthRow('（本区域暂无简图绘制）', 14);
@@ -384,7 +384,7 @@ export function formatAsciiMapBlock(
 ): TextBlock {
   if (scope === 'world') {
     const currentRegion = reg.getRegionForNode(state.currentNodeId);
-    const header = '【九州江湖舆图】';
+    const header = '【九州江湖地图】';
     const legend = '【今】所在区域　［录］已录区域';
     const gridRows: string[][] = [];
     const bodyLines: string[] = [];
@@ -403,7 +403,7 @@ export function formatAsciiMapBlock(
     }
 
     if (gridRows.length === 0) {
-      const empty = padFullwidthRow('（尚未录得九州舆图）', 14);
+      const empty = padFullwidthRow('（尚未录得九州地图）', 14);
       gridRows.push(empty);
       bodyLines.push(empty.join('').replace(/\u3000+$/, ''));
     }
@@ -418,9 +418,9 @@ export function formatAsciiMapBlock(
 
   const region = reg.getRegionForNode(state.currentNodeId);
   if (!region) {
-    const header = '【舆图】';
+    const header = '【地图】';
     const legend = '【当前所在】　［已探之地］';
-    const row = padFullwidthRow('（当前之地未编入舆图）', 14);
+    const row = padFullwidthRow('（当前之地未编入地图）', 14);
     return createTextBlock(
       state,
       'ascii_box',

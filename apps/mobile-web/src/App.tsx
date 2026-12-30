@@ -208,11 +208,11 @@ export function App({ store }: AppProps): React.JSX.Element {
           activeEnding={s.activeEnding}
           noticeBanner={s.noticeBanner}
           overlayFeedback={s.overlayFeedback}
-          lastIdlePotDelta={s.lastIdlePotDelta}
           liveIdlePreview={liveIdlePreview}
           onSelectOverlayTab={(nextTab) => s.setActiveOverlay(nextTab)}
           onOpenReplay={(battleId) => s.openReplay(battleId)}
           onOpenEnding={(endingId) => s.openEndingSummary(endingId)}
+          onOpenNpcSection={(npcId, focusSection) => s.openNpcFromDialogue(npcId, focusSection)}
           onClose={() => s.setActiveOverlay(null)}
           onDispatchCommand={(cmd, opts) => s.dispatchCommand(cmd, opts)}
           onSetBatchGranularity={(g) => s.setBatchGranularity(g)}
@@ -237,7 +237,6 @@ export function App({ store }: AppProps): React.JSX.Element {
           presentedCombatMeta={s.presentedCombatMeta}
           autoCombatActive={s.autoCombatActive}
           autoCombatNotice={s.autoCombatNotice}
-          lastIdlePotDelta={s.lastIdlePotDelta}
           liveIdlePreview={liveIdlePreview}
           onDispatchCommand={(cmd, opts) => s.dispatchCommand(cmd, opts)}
           onToggleDrawer={(d) => s.toggleQuickDrawer(d)}

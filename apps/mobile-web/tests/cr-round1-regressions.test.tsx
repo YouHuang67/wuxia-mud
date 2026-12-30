@@ -344,15 +344,9 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     fireEvent.click(screen.getByTestId('block-b_choices-trigger-danger'));
     const cancelBtn = screen.getByTestId('block-b_choices-cancel-btn');
 
-    // Click cancel during 400ms morph lock at clientY=435 (18px from 老水井) -> 0 Voronoi leaks!
+    // Click cancel immediately at 0ms at clientY=435 (18px from 老水井) -> immediately cancels with 0 Voronoi leaks!
     fireEvent.click(cancelBtn, { clientX: 50, clientY: 435 });
-    expect(dispatched).toHaveLength(0);
-
-    // Unlock and click cancel -> returns to initial state with 0 Voronoi leaks!
-    act(() => {
-      vi.advanceTimersByTime(420);
-    });
-    fireEvent.click(cancelBtn, { clientX: 50, clientY: 435 });
+    expect(screen.queryByTestId('block-b_choices-confirm-box')).not.toBeInTheDocument();
     expect(dispatched).toHaveLength(0);
 
     store.getState().disposeTimers();
@@ -629,8 +623,10 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     fireEvent.click(screen.getByTestId('tab-skills'));
     const weaponRow = await screen.findByTestId('skill-slot-row-weapon');
     const parryRow = screen.getByTestId('skill-slot-row-parry');
-    expect(weaponRow.textContent).toContain('有效 0');
-    expect(parryRow.textContent).toContain('有效 2');
+    expect(weaponRow.textContent).toContain('未生效：缺配套兵刃');
+    expect(weaponRow.textContent).not.toContain('有效');
+    expect(parryRow.textContent).toContain('未配妥：暂按基本招架');
+    expect(parryRow.textContent).not.toContain('有效');
     expect(screen.queryByText(/打坐 · 修炼内力/)).not.toBeInTheDocument();
     expect(screen.queryByText(/闭关 · 离线修行/)).not.toBeInTheDocument();
 
@@ -652,8 +648,9 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     expect(screen.queryByText('老水井')).not.toBeInTheDocument();
     expect(screen.getByText('旧酒旗').getAttribute('data-voronoi-target')).toBe('true');
 
-    // Enter combat with 周教头 (back in anping_west) and verify [调招] excludes basic_sword & includes parry option
+    // Unequip weapon slot so 清风剑法 is an unequipped switch candidate, enter combat with 周教头, and verify [换招] excludes basic skills & exposes weapon/parry switch
     act(() => {
+      store.getState().dispatchCommand({ type: 'EQUIP_SKILL', slot: 'weapon', skillId: null });
       store.getState().dispatchCommand({ type: 'GO_BACK' });
       store.getState().dispatchCommand({
         type: 'START_COMBAT',

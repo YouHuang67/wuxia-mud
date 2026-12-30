@@ -254,7 +254,7 @@ export function PureTextScrollStage({
             npcId: npcSheet.npcId,
             focusSection: 'bounty',
             label: canClaim
-              ? `向【${npcSheet.name}】领取悬赏赏格`
+              ? `向【${npcSheet.name}】领取悬赏奖励`
               : `查看【${npcSheet.name}】${npcSheet.bountyBoard === 'evil' ? '暗榜' : '悬赏'}`,
           });
         }

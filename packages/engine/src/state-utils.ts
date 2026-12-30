@@ -1,4 +1,4 @@
-import type { GenderId } from '@wuxia/content-schema';
+import type { GenderId, WeaponType } from '@wuxia/content-schema';
 import type {
   CombatBeat,
   CombatFrameSnapshot,
@@ -11,7 +11,24 @@ import type {
   GenderCode,
   LearnedSkillState,
   NpcRuntimeOverride,
+  SkillSlotKey,
 } from './state-types.js';
+
+export const SKILL_SLOT_LABELS_ZH: Record<SkillSlotKey, string> = {
+  unarmed: '拳脚',
+  weapon: '兵刃',
+  dodge: '轻功',
+  force: '内功',
+  parry: '招架',
+  magic: '法术',
+};
+
+export const WEAPON_TYPE_LABELS_ZH: Record<WeaponType, string> = {
+  sword: '剑',
+  blade: '刀',
+  staff: '棍杖',
+  whip: '鞭',
+};
 
 export const MAX_RECENT_LOGS = 50;
 
@@ -164,7 +181,7 @@ export function genderCodeToId(code: GenderCode): GenderId {
 export function genderCodeToLabel(code: GenderCode): string {
   if (code === 0) return '男';
   if (code === 1) return '女';
-  return '无性';
+  return '隐匿';
 }
 
 export function markNodeVisited(state: GameState, nodeId: string): boolean {

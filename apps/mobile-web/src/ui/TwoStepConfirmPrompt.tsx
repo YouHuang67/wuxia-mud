@@ -21,6 +21,14 @@ export interface SpansPromptModeProps {
 
 export type TwoStepConfirmPromptProps = DirectConfirmModeProps | SpansPromptModeProps;
 
+export function mkConfirm(
+  warningText: string,
+  cancelLabel: string,
+  confirmLabel: string,
+): ConfirmSpec {
+  return { warningText, cancelLabel, confirmLabel, cooldownMs: 400 };
+}
+
 export function stripOuterBrackets(raw: string): string {
   const t = raw.trim();
   return (t.startsWith('[') && t.endsWith(']')) ||
@@ -83,11 +91,10 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
         <button
           type="button"
           className="confirm-cancel-btn"
-          aria-disabled={locked ? 'true' : undefined}
           data-testid={`${prefix}-cancel-btn`}
           onClick={(e) => {
             e.stopPropagation();
-            if (!locked) onCancel();
+            onCancel();
           }}
         >
           {stripOuterBrackets(spec.cancelLabel)}

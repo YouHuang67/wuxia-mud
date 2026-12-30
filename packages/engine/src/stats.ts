@@ -147,7 +147,7 @@ export function resolveEffectiveSlotSkill(
       specialLevel: 0,
       effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
       degraded: true,
-      mismatchWarning: '所配武学类别与该槽位不符，退化为对应基本功。',
+      mismatchWarning: '所配武功与该槽位不配套，暂按基本功出招（点「自动配招」可一键修正）。',
     };
   }
 
@@ -164,8 +164,8 @@ export function resolveEffectiveSlotSkill(
         effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
         degraded: true,
         mismatchWarning: hasWeapon
-          ? '所持兵器与所配基本兵刃不符，已自动按当前兵器基本功结算。'
-          : '未持有对应兵器，兵刃武学当前无法施展。',
+          ? '所持兵刃与当前兵刃武功不配套，暂按当前兵刃基本功出招。'
+          : '未装备对应兵刃，当前兵刃武功无法施展（去「行囊」装备即可）。',
       };
     }
     if (slot === 'parry' && equippedSkill.slot_category !== 'parry') {
@@ -178,7 +178,7 @@ export function resolveEffectiveSlotSkill(
         specialLevel: 0,
         effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
         degraded: true,
-        mismatchWarning: '基本攻击武学不可兼充门派招架，退化为基本招架。',
+        mismatchWarning: '基本攻击武功不可充当招架，暂按基本招架应敌（点「自动配招」可一键修正）。',
       };
     }
     return {
@@ -205,7 +205,7 @@ export function resolveEffectiveSlotSkill(
         specialLevel: 0,
         effectiveLevel: 0,
         degraded: true,
-        mismatchWarning: '未装备对应兵器，所配兵刃武学无法发挥。',
+        mismatchWarning: '未装备对应兵刃，所配兵刃武功无法施展（去「行囊」装备或点「自动配招」即可）。',
       };
     }
     if (equippedSkill.weapon_type !== weaponType) {
@@ -218,7 +218,7 @@ export function resolveEffectiveSlotSkill(
         specialLevel: 0,
         effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
         degraded: true,
-        mismatchWarning: '兵器类型与所配兵刃武学不符，攻击退化为当前兵器基本功。',
+        mismatchWarning: '所持兵刃与当前兵刃武功不配套，暂按基本功出招（换对应兵刃或点「自动配招」即可）。',
       };
     }
   }
@@ -239,7 +239,7 @@ export function resolveEffectiveSlotSkill(
           specialLevel: 0,
           effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
           degraded: true,
-          mismatchWarning: '持械状态下无法以空手武学招架，退化为基本招架。',
+          mismatchWarning: '手持兵刃时无法用空手武功招架，暂按基本招架应敌（点「自动配招」可一键修正）。',
         };
       }
       if (!needsUnarmed && (!hasWeapon || equippedSkill.weapon_type !== weaponType)) {
@@ -252,7 +252,7 @@ export function resolveEffectiveSlotSkill(
           specialLevel: 0,
           effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
           degraded: true,
-          mismatchWarning: '所持兵器与招架武学不符，退化为基本招架。',
+          mismatchWarning: '所持兵刃与招架武功不配套，暂按基本招架应敌（换对应兵刃或点「自动配招」即可）。',
         };
       }
       if (activeAttackSkill !== undefined && activeAttackSkill?.id !== equippedSkill.id) {
@@ -265,7 +265,7 @@ export function resolveEffectiveSlotSkill(
           specialLevel: 0,
           effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
           degraded: true,
-          mismatchWarning: '招架武学与当前生效攻击武学不一致，退化为基本招架。',
+          mismatchWarning: '招架武功需与当前主攻武功配套，点「自动配招」可一键修正。',
         };
       }
     }

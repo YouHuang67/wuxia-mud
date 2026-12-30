@@ -23,7 +23,7 @@ const STAT_META: ReadonlyArray<readonly [keyof InnateStats, string, string]> = [
   ['str', '臂力', '伤害·格挡'],
   ['agi', '敏捷', '命中·先手'],
   ['int', '悟性', '练功快·闪避'],
-  ['bon', '根骨', '气血·内力'],
+  ['bon', '根骨', '内力上限·后续气血'],
 ];
 
 const PRESETS: ReadonlyArray<readonly [string, InnateStats]> = [
@@ -66,22 +66,10 @@ export function CharacterCreateView({
 
   const adjustStat = (key: keyof InnateStats, delta: number) => {
     setInnate((prev) => {
+      const sum = prev.str + prev.agi + prev.int + prev.bon;
+      if (delta > 0 && sum >= targetSum) return prev;
       const nextVal = Math.max(minStat, Math.min(maxStat, prev[key] + delta));
-      const diff = nextVal - prev[key];
-      if (diff === 0) return prev;
-      const nextTotal = prev.str + prev.agi + prev.int + prev.bon + diff;
-      if (diff > 0 && nextTotal > targetSum) {
-        let need = nextTotal - targetSum;
-        const copy: InnateStats = { ...prev, [key]: nextVal };
-        for (const ok of ['str', 'agi', 'int', 'bon'] as const) {
-          if (ok === key || need <= 0) continue;
-          const take = Math.min(Math.max(0, copy[ok] - minStat), need);
-          copy[ok] -= take;
-          need -= take;
-        }
-        return need > 0 ? prev : copy;
-      }
-      return { ...prev, [key]: nextVal };
+      return nextVal === prev[key] ? prev : { ...prev, [key]: nextVal };
     });
   };
 
@@ -126,7 +114,7 @@ export function CharacterCreateView({
             <div key={slot.slotId} className="row-between sub-note">
               <span>
                 <span className="dim-sm">
-                  {slot.slotId === 'auto' ? '【自动存档】' : `${slot.slotLabel}（手动）`}
+                  {slot.slotId === 'auto' ? '【自动存档】' : `【${slot.slotLabel}】`}
                 </span>{' '}
                 <strong>{slot.playerName}</strong> · {slot.locationName} · {slot.realmName}
               </span>
@@ -178,7 +166,7 @@ export function CharacterCreateView({
         <div className="row-between dim-sm">
           <span>
             初始属性 {currentSum}/{targetSum}
-            {remaining > 0 ? `（余 ${remaining}）` : ''}
+            {remaining > 0 ? `（余 ${remaining}）` : '（已满，先减再加）'}
           </span>
           <div className="inline-row">
             {PRESETS.map(([lb, stats]) => (
@@ -212,7 +200,7 @@ export function CharacterCreateView({
                 <button
                   type="button"
                   className="chrome-action-btn"
-                  disabled={innate[key] >= maxStat}
+                  disabled={innate[key] >= maxStat || remaining <= 0}
                   aria-label={`增加${label}`}
                   data-testid={`stat-inc-${key}`}
                   onClick={() => adjustStat(key, 1)}
@@ -237,6 +225,11 @@ export function CharacterCreateView({
               {w.hint}
             </div>
           ))}
+          {gender !== 0 ? (
+            <div className="dim-sm" data-testid="gender-sect-hint">
+              注：八卦门仅收男弟子，花间阁仅收女弟子
+            </div>
+          ) : null}
         </div>
 
         <button

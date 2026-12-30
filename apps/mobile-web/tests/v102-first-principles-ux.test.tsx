@@ -184,7 +184,7 @@ describe('v1.0.2 First-Principles & Occam-Razor Mobile UX', () => {
     fireEvent.click(screen.getByTestId('quick-npc-direct-npc_wu_instructor'));
     expect(screen.getByTestId('learn-skill-basic_sword')).toBeDisabled();
     const banner = screen.getByTestId('npc-learn-exp-banner');
-    expect(banner.textContent).toContain('已达当前实战经验上限（11 / 需 12）');
+    expect(banner.textContent).toContain('实战经验不足（当前 11，下级需 12）');
     expect(banner.textContent).toContain('约 +');
     expect(screen.getByTestId('npc-learn-pot-line').textContent).toContain('实战经验 11 · 潜能 100');
 

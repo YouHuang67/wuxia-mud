@@ -222,7 +222,7 @@ const STAT_LABELS: Record<StatKey, string> = {
   max_food: '饱食上限',
   water: '饮水',
   max_water: '饮水上限',
-  exp: '江湖经验',
+  exp: '实战经验',
   pot: '潜能',
   gold: '银两',
   morals: '道德',
@@ -242,6 +242,15 @@ const STAT_LABELS: Record<StatKey, string> = {
   hit: '命中',
   eva: '闪避',
   realm_index: '武学境界',
+};
+
+const STAT_RATIO_LABELS: Record<StatRatioKey, string> = {
+  hp_to_maxhp: '气血比例',
+  maxhp_to_full_hp: '内伤健康度',
+  fp_to_maxfp: '内力比例',
+  mp_to_maxmp: '真气比例',
+  food_ratio: '饱食比例',
+  water_ratio: '饮水比例',
 };
 
 const OP_LABELS: Record<ComparisonOp, string> = {
@@ -265,6 +274,19 @@ export function explainConditions(
   }
   if ('any' in cond) {
     const met = evaluateCondition(state, cond, reg);
+    const teacherConds: Array<Extract<ConditionExpr, { type: 'teacher' }>> = [];
+    for (const c of cond.any) {
+      if ('type' in c && c.type === 'teacher' && c.op === '==' && c.value !== 'none') {
+        teacherConds.push(c);
+      } else {
+        teacherConds.length = 0;
+        break;
+      }
+    }
+    if (cond.any.length > 0 && teacherConds.length === cond.any.length) {
+      const names = teacherConds.map((c) => `【${reg.getNpc(c.value)?.name ?? c.value}】`);
+      return [{ met, label: `需拜${names.join('或')}为师` }];
+    }
     const subLabels = cond.any.flatMap((c) => explainConditions(state, c, reg)).map((e) => e.label);
     return [{ met, label: `满足其一：${subLabels.join(' 或 ')}` }];
   }
@@ -285,7 +307,7 @@ export function explainConditions(
     case 'stat_ratio': {
       const curPct = Math.round(readStatRatio(state, cond.key, reg) * 100);
       const targetPct = Math.round(cond.value * 100);
-      return [{ met, label: `状态比例需${OP_LABELS[cond.op]}${targetPct}%（当前${curPct}%）` }];
+      return [{ met, label: `${STAT_RATIO_LABELS[cond.key]}需${OP_LABELS[cond.op]}${targetPct}%（当前${curPct}%）` }];
     }
     case 'skill': {
       const skillName = reg.getSkill(cond.skill_id)?.name ?? cond.skill_id;
@@ -303,25 +325,25 @@ export function explainConditions(
       return [{ met, label: `需携有关键信物【${itemName}】` }];
     }
     case 'flag':
-      return [{ met, label: cond.value === false ? `尚未触发特定机缘` : `需先完成前置机缘` }];
+      return [{ met, label: cond.value === false ? '尚未触发前置剧情' : '需先完成前置试炼/剧情' }];
     case 'var':
       return [{ met, label: `历练条件需${OP_LABELS[cond.op]}${String(cond.value)}` }];
     case 'sect': {
-      const sectName =
-        cond.value === reg.naming.unaffiliated_sect_id
-          ? reg.naming.unaffiliated_title
-          : (reg.getSectMeta(cond.value)?.name ?? cond.value);
-      return [{ met, label: `门派需${OP_LABELS[cond.op]}【${sectName}】` }];
+      if (cond.value === reg.naming.unaffiliated_sect_id) {
+        return [{ met, label: cond.op === '==' ? '需尚未拜入门派' : '需已拜入门派' }];
+      }
+      const sectName = reg.getSectMeta(cond.value)?.name ?? cond.value;
+      return [{ met, label: cond.op === '==' ? `需拜入【${sectName}】` : `不可属于【${sectName}】` }];
     }
     case 'teacher': {
-      const teacherName =
-        cond.value === 'none'
-          ? '无师承'
-          : (reg.getNpc(cond.value)?.name ?? cond.value);
-      return [{ met, label: `师承需${OP_LABELS[cond.op]}【${teacherName}】` }];
+      if (cond.value === 'none') {
+        return [{ met, label: cond.op === '==' ? '需尚未拜师' : '需已有师承' }];
+      }
+      const teacherName = reg.getNpc(cond.value)?.name ?? cond.value;
+      return [{ met, label: cond.op === '==' ? `需拜【${teacherName}】为师` : `师父不可为【${teacherName}】` }];
     }
     case 'gender': {
-      const gLabel = cond.value === 'male' ? '男' : cond.value === 'female' ? '女' : '无性';
+      const gLabel = cond.value === 'male' ? '男' : cond.value === 'female' ? '女' : '隐匿';
       return [{ met, label: `性别需${OP_LABELS[cond.op]}${gLabel}` }];
     }
     case 'npc_killed': {

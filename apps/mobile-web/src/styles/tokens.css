@@ -204,6 +204,7 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 .header-combat-controls, .inline-row { display: inline-flex; align-items: center; gap: 4px; }
 
 .meta-sm, .more-nav-meta { font-size: 13px; color: var(--ink-sub); }
+.nowrap { white-space: nowrap; flex-shrink: 0; }
 .dim-sm { font-size: 12px; color: var(--ink-dim); }
 .sub-note { font-size: 14px; color: var(--ink-sub); }
 .dim-note { font-size: 14px; color: var(--ink-dim); }
@@ -291,7 +292,7 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 .confirm-cancel-btn, .confirm-danger-btn { justify-content: center; border-radius: 4px; font-size: var(--font-size-chrome); }
 .confirm-cancel-btn { min-width: 72px; padding: 0 12px; background: var(--bg-page); border: 1px solid var(--line-rule); color: var(--ink-sub); }
 .confirm-danger-btn { min-width: 88px; padding: 0 14px; background: var(--danger-fill); border: 1px solid var(--danger-fill); color: var(--danger-text); font-weight: 600; }
-.confirm-danger-btn[aria-disabled="true"], .confirm-cancel-btn[aria-disabled="true"] { opacity: 0.55; cursor: wait; }
+.confirm-danger-btn[aria-disabled="true"] { opacity: 0.55; cursor: wait; }
 
 .quick-drawer-panel { max-height: 410px; overflow-y: auto; scroll-padding-top: 56px; padding: 0 14px 8px; background: var(--bg-panel); border-top: 2px solid var(--ink-main); line-height: 1.55; }
 .quick-drawer-header { position: sticky; top: 0; z-index: 2; padding: 6px 0 4px; background: var(--bg-panel); border-bottom: 1px solid var(--line-rule); margin-bottom: 4px; }
@@ -308,6 +309,7 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 .rest-cmd-row:disabled { opacity: 0.62; cursor: not-allowed; }
 .rest-cmd-title { font-weight: 600; white-space: nowrap; flex: 0 0 auto; }
 .rest-cmd-meta { font-size: 12.5px; color: var(--ink-sub); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rest-fp-plus-box { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line-rule); }
 .next-step-hint { font-size: 12px; color: var(--ink-dim); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop-item-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; padding: 4px 10px; background: var(--bg-chip); border-radius: 4px; }
 .shop-item-info { min-width: 0; flex: 1 1 auto; }

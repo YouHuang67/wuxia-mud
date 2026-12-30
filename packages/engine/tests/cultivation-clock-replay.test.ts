@@ -226,7 +226,7 @@ describe('Cultivation Loop (Learn, 0-Pot Practice, 3-Mode Meditate FP, Pure-Wuxi
     expect(b4Full.nextState.player.hp).toBe(125);
     expect(b4Full.nextState.player.fp).toBe(9);
 
-    // Boundary 5: hasActiveSectForce && maxfp === 0 -> uninjured guides to 打坐修内; internal injury guides to 金创药/客栈/潜能修内 (W1-D1-02)
+    // Boundary 5: hasActiveSectForce && maxfp === 0 -> uninjured guides to 打坐修内; internal injury guides to 金创药/客栈 (never phantom 潜能修内)
     const sZeroMaxFp = createNewGame(
       { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 503 },
       reg,
@@ -246,11 +246,15 @@ describe('Cultivation Loop (Learn, 0-Pot Practice, 3-Mode Meditate FP, Pure-Wuxi
     const b5Inj = step(sZeroMaxFpInjured, { type: 'AUTO_RECOVER' }, reg);
     expect(b5Inj.accepted).toBe(false);
     expect(b5Inj.rejectReason).toContain('身负内伤');
-    expect(b5Inj.rejectReason).toContain('潜能修内');
+    expect(b5Inj.rejectReason).toContain('金创药');
+    expect(b5Inj.rejectReason).toContain('客栈休息');
+    expect(b5Inj.rejectReason).not.toContain('潜能修内');
     expect(b5Inj.rejectReason).not.toContain('打坐修内');
     const previewInj = selectRestMenuPreview(sZeroMaxFpInjured, reg);
     expect(previewInj.autoRecover.enabled).toBe(false);
-    expect(previewInj.autoRecover.disabledReason).toContain('潜能修内');
+    expect(previewInj.autoRecover.disabledReason).toContain('金创药');
+    expect(previewInj.autoRecover.disabledReason).toContain('客栈休息');
+    expect(previewInj.autoRecover.disabledReason).not.toContain('潜能修内');
     expect(previewInj.autoRecover.disabledReason).not.toContain('打坐修内');
 
     // Boundary 6 & 7: Uncooled bed with internal injury restores outer HP/FP first, then cures internal injury via inner-force loop in 1 log!

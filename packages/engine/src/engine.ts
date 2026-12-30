@@ -63,6 +63,7 @@ import { evaluateFlyToAnchorEligibility, selectDialogueTextFrame } from './queri
 import { CURRENT_SAVE_SCHEMA_VERSION } from './save.js';
 import type { GameState, SkillSlotKey } from './state-types.js';
 import {
+  SKILL_SLOT_LABELS_ZH,
   cloneState,
   createTextBlock,
   isNpcKilled,
@@ -674,7 +675,7 @@ export function step(
       const derived = derivePlayerStats(next.player, reg);
       const maxAllowed = Math.min(next.player.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2));
       next.player.fpPlus = clampInt(command.value, 0, Math.max(0, maxAllowed));
-      const msg = `内力加力已调至 ${next.player.fpPlus}（上限 ${Math.max(0, maxAllowed)}）。`;
+      const msg = `加力设为 ${next.player.fpPlus}（每次出招多耗 ${next.player.fpPlus} 内力换额外伤害；设 0 不耗内力，上限 ${Math.max(0, maxAllowed)}）。`;
       textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'plain', text: msg }]));
       return { nextState: next, events, textBlocks, accepted: true };
     }
@@ -757,8 +758,9 @@ export function step(
       }
       next.player.equippedSkills[slot] = command.skillId;
       syncPlayerDerivedCaps(next, reg);
-      const label = command.skillId ? `【${reg.getSkill(command.skillId)?.name ?? command.skillId}】` : '空';
-      const msg = `已将武学槽位调整为 ${label}。`;
+      const slotLabel = SKILL_SLOT_LABELS_ZH[slot];
+      const label = command.skillId ? `【${reg.getSkill(command.skillId)?.name ?? command.skillId}】` : '默认基本功';
+      const msg = `已将${slotLabel}槽调整为 ${label}。`;
       textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'plain', text: msg }]));
       return { nextState: next, events, textBlocks, accepted: true };
     }
@@ -906,15 +908,15 @@ export function step(
     case 'FLY_TO_ANCHOR': {
       const check = evaluateFlyToAnchorEligibility(next, command.anchorId, reg);
       if (!check.allowed) {
-        return rejectStep(next, check.reason ?? '当前无法施展轻功飞渡。');
+        return rejectStep(next, check.reason ?? '当前无法施展轻功速行。');
       }
       const entry = reg.flyAnchorsById.get(command.anchorId);
       if (!entry) {
-        return rejectStep(next, '未知的轻功飞渡锚点。');
+        return rejectStep(next, '未知的轻功速行地点。');
       }
       const targetNode = reg.getNode(entry.nodeId);
       if (!targetNode) {
-        return rejectStep(next, '飞渡目标场景不存在。');
+        return rejectStep(next, '轻功速行目标地点不存在。');
       }
       advanceVirtualTime(
         next,
@@ -923,7 +925,7 @@ export function step(
         reg,
       );
       next.player.fp = Math.max(0, next.player.fp - entry.anchor.fp_cost);
-      const flyMsg = `你提气纵身施展轻功，耗内 ${entry.anchor.fp_cost}，须臾飞渡至【${targetNode.name}】！`;
+      const flyMsg = `你施展轻功速行，耗内 ${entry.anchor.fp_cost}，须臾飞渡至【${targetNode.name}】！`;
       textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'emphasis', text: flyMsg }]));
       pushRecentLog(next, flyMsg);
       events.push({ type: 'STAT_CHANGED', summary: `fp -${entry.anchor.fp_cost}` });
@@ -989,7 +991,7 @@ export function step(
 
     case 'RESOLVE_REFORGE': {
       const res = resolveReforgeInPlace(next, command.decision, reg, syncPlayerDerivedCaps);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '重铸定夺失败。');
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '重铸选择失败。');
       return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
     }
   }

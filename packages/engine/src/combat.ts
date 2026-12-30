@@ -43,7 +43,13 @@ import type {
   GameState,
   SkillSlotKey,
 } from './state-types.js';
-import { createTextBlock, isNpcKilled, markNodeVisited, pushRecentLog } from './state-utils.js';
+import {
+  SKILL_SLOT_LABELS_ZH,
+  createTextBlock,
+  isNpcKilled,
+  markNodeVisited,
+  pushRecentLog,
+} from './state-utils.js';
 import {
   deriveNpcCombatProfile,
   derivePlayerStats,
@@ -393,13 +399,13 @@ function applyStatusEffectsInPlace(
         notes.push(`${who}缴械 ${eff.duration_rounds} 合`);
         break;
       case 'phantom_dodge':
-        notes.push(`${who}残影 ${eff.duration_rounds} 合`);
+        notes.push(`${who}残影(高闪避) ${eff.duration_rounds} 合`);
         break;
       case 'poison':
         notes.push(`${who}中毒(${delta}/合·${eff.duration_rounds}合)`);
         break;
       case 'pdef':
-        notes.push(`${who}${delta >= 0 ? `护体+${delta}` : `破防${delta}`}(${eff.duration_rounds}合)`);
+        notes.push(`${who}${delta >= 0 ? `加防+${delta}` : `破防${delta}`}(${eff.duration_rounds}合)`);
         break;
       case 'atk':
         notes.push(`${who}${delta >= 0 ? `加攻+${delta}` : `降攻${delta}`}(${eff.duration_rounds}合)`);
@@ -858,7 +864,7 @@ function resolveSingleStrikeCore(
     if (fpDrain > 0 && c.enemyFp > 0) {
       const drained = Math.min(c.enemyFp, fpDrain);
       c.enemyFp -= drained;
-      if (drained > 0) hitEffectNotes.push(`散敌内力 ${drained}`);
+      if (drained > 0) hitEffectNotes.push(`扣敌内力 ${drained}`);
     }
 
     // Active move lifesteal_pct (direct hit only!)
@@ -883,7 +889,7 @@ function resolveSingleStrikeCore(
       );
       if (heal > 0) {
         state.player.hp += heal;
-        hitEffectNotes.push(`嗜血 +${heal}`);
+        hitEffectNotes.push(`吸血 +${heal}`);
       }
     }
 
@@ -916,7 +922,7 @@ function resolveSingleStrikeCore(
     if (fpDrain > 0 && state.player.fp > 0) {
       const drained = Math.min(state.player.fp, fpDrain);
       state.player.fp -= drained;
-      if (drained > 0) hitEffectNotes.push(`被散内力 ${drained}`);
+      if (drained > 0) hitEffectNotes.push(`被扣内力 ${drained}`);
     }
 
     const activeLifesteal = params.activeMove?.lifesteal_pct ?? 0;
@@ -1062,8 +1068,8 @@ function executeSingleStrike(
   const c = state.activeCombat;
   const isPlayerHit = params.actorSide === 'enemy';
   const mainDamageText = isPlayerHit
-    ? `└ 【你】受创：气血 -${core.hpDamage}${core.internalInjury > 0 ? ` · 内伤上限 -${core.internalInjury}` : ''}`
-    : `└ ${params.targetName}：气血 -${core.hpDamage}${core.internalInjury > 0 ? ` · 内伤上限 -${core.internalInjury}` : ''}`;
+    ? `└ 【你】受创：气血 -${core.hpDamage}${core.internalInjury > 0 ? ` · 血上限 -${core.internalInjury}（内伤）` : ''}`
+    : `└ ${params.targetName}：气血 -${core.hpDamage}${core.internalInjury > 0 ? ` · 血上限 -${core.internalInjury}（内伤）` : ''}`;
 
   const remHp = isPlayerHit ? state.player.hp : (c?.enemyHp ?? 0);
   const remMax = isPlayerHit ? state.player.maxhp : (c?.enemyMaxHp ?? 1);
@@ -1370,8 +1376,8 @@ function handleEnemyTurnInPlace(
       const headerText = `【${npc.name}】运起架势·${moveSkill.name}「${move.name}」`;
       const detail =
         statusNotes.length > 0
-          ? `└ 态势：${statusNotes.join(' · ')}${move.fp_cost > 0 ? `（敌耗内 ${move.fp_cost}）` : ''}`
-          : `└ 态势：真气运转就绪`;
+          ? `└ 效果：${statusNotes.join(' · ')}${move.fp_cost > 0 ? `（敌耗内 ${move.fp_cost}）` : ''}`
+          : `└ 效果：真气运转就绪`;
       const beats: CombatBeat[] = [
         { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
         { beatKind: 'posture', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: `${castText}\n${detail}` }] },
@@ -1507,7 +1513,7 @@ function handleEnemyTurnInPlace(
     metaParts.push(...postNotes);
     const impactText =
       totalHpDamage > 0
-        ? `└ 【你】受创：连中 ${landedCount}/${attemptedCount} 招${parryCount > 0 ? `（招架 ${parryCount} 招）` : ''}，气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 内伤上限 -${totalInternalInjury}` : ''}`
+        ? `└ 【你】受创：连中 ${landedCount}/${attemptedCount} 招${parryCount > 0 ? `（招架 ${parryCount} 招）` : ''}，气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 血上限 -${totalInternalInjury}（内伤）` : ''}`
         : `└ 【你】身法灵动，${attemptedCount} 招尽数避过`;
     const beats: CombatBeat[] = [
       { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
@@ -1950,7 +1956,7 @@ export function resolveCombatAttackInPlace(
 
   if (c.playerStunRounds > 0) {
     c.playerStunRounds -= 1;
-    const headText = '【你 · 无法出招】身形被定住，本合无法出招、吸气或逃跑。';
+    const headText = '【你 · 定身】身形受制，本合暂不能出手、吸气或逃跑。';
     const impactText = `└ 你：定身跳过本合（余 ${c.playerStunRounds} 合）`;
     const beats: CombatBeat[] = [
       { beatKind: 'opening', spans: [{ kind: 'warning', text: headText }] },
@@ -2171,7 +2177,7 @@ export function resolveCombatSpecialInPlace(
     if (move.fp_cost > 0) metaParts.push(`你耗内 ${move.fp_cost}`);
     metaParts.push(...selfHpCostNotes, ...statusNotes);
     const headerText = `【你】架势·${skill.name}「${move.name}」`;
-    const postureLine = `└ 态势：${metaParts.length > 0 ? metaParts.join(' · ') : '蓄势完毕'}`;
+    const postureLine = `└ 效果：${metaParts.length > 0 ? metaParts.join(' · ') : '蓄势完毕'}`;
     const beats: CombatBeat[] = [
       { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
       {
@@ -2326,7 +2332,7 @@ export function resolveCombatSpecialInPlace(
         totalHpDamage += core.hpDamage;
         totalInternalInjury += core.internalInjury;
         hitSummaries.push(
-          `第${h + 1}击命中${core.bodyPart}（${core.damageWord}，-${core.hpDamage}${core.internalInjury > 0 ? `/内伤-${core.internalInjury}` : ''}）`,
+          `第${h + 1}击命中${core.bodyPart}（${core.damageWord}，-${core.hpDamage}${core.internalInjury > 0 ? `/血上限-${core.internalInjury}` : ''}）`,
         );
       } else if (core.outcome === 'parry') {
         parryCount += 1;
@@ -2355,9 +2361,9 @@ export function resolveCombatSpecialInPlace(
     if (totalHpDamage > 0) {
       let mainText: string;
       if (landedCount > 0 && parryCount > 0) {
-        mainText = `└ 合计：${npc.name} 连中 ${landedCount}/${attemptedCount} 招（另招架 ${parryCount} 招），气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 内伤上限 -${totalInternalInjury}` : ''}`;
+        mainText = `└ 合计：${npc.name} 连中 ${landedCount}/${attemptedCount} 招（另招架 ${parryCount} 招），气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 血上限 -${totalInternalInjury}（内伤）` : ''}`;
       } else if (landedCount > 0) {
-        mainText = `└ 合计：${npc.name} 连中 ${landedCount}/${attemptedCount} 招，气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 内伤上限 -${totalInternalInjury}` : ''}`;
+        mainText = `└ 合计：${npc.name} 连中 ${landedCount}/${attemptedCount} 招，气血 -${totalHpDamage}${totalInternalInjury > 0 ? ` · 血上限 -${totalInternalInjury}（内伤）` : ''}`;
       } else {
         mainText = `└ 合计：${npc.name} 招架卸力 ${parryCount}/${attemptedCount} 招，仍受余震气血 -${totalHpDamage}`;
       }
@@ -2585,8 +2591,9 @@ export function resolveCombatSwitchSkillInPlace(
   c.switchedSkillThisRound = true;
   syncPlayerDerivedCaps(state, reg);
 
-  const label = skillId ? `【${reg.getSkill(skillId)?.name ?? skillId}】` : '空（退回基本功）';
-  const msg = `你在战中迅速调整架势，将武学切换为 ${label}。`;
+  const slotLabel = SKILL_SLOT_LABELS_ZH[slot];
+  const label = skillId ? `【${reg.getSkill(skillId)?.name ?? skillId}】` : '默认基本功';
+  const msg = `你在战中迅速调整架势，将${slotLabel}槽切换为 ${label}。`;
   return {
     accepted: true,
     events: [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }],

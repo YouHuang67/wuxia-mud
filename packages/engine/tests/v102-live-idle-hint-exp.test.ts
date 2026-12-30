@@ -371,6 +371,17 @@ describe('v1.0.2 Wave 1: selectNextStepHint exp-wall truth & Zhou +50 starter ex
       maxedWuguan.player.skills[ts.skill_id] = { level: ts.max_level, progress: 0 };
     }
     maxedWuguan.rumors = [];
+    const maxedHint = selectNextStepHint(maxedWuguan, reg);
+    expect(maxedHint ?? '').not.toContain('可学武升级');
+    expect(maxedHint ?? '').not.toContain('实战经验不足');
+    // Once force is equipped & full (with synced fullHp) and player has joined a sect, hint cleanly returns null
+    maxedWuguan.player.equippedSkills.force = 'skill_guiyuan_force';
+    maxedWuguan.player.maxfp = 9999;
+    maxedWuguan.player.fp = 9999;
+    maxedWuguan.player.fullHp = 99999;
+    maxedWuguan.player.maxhp = 99999;
+    maxedWuguan.player.hp = 99999;
+    maxedWuguan.player.sectId = 'sect_lingxue';
     expect(selectNextStepHint(maxedWuguan, reg)).toBeNull();
   });
 

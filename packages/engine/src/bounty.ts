@@ -195,14 +195,14 @@ export function getBountyEligibility(
     return {
       canAccept: false,
       canClaim: false,
-      disabledReason: `正道悬赏需道德 ≥ ${threshold}（当前 ${state.player.morals}）`,
+      disabledReason: `正道悬赏需道德 ≥ ${threshold}（当前 ${state.player.morals}；布施或除恶可增道德）`,
     };
   }
   if (track === 'evil' && state.player.morals >= threshold) {
     return {
       canAccept: false,
       canClaim: false,
-      disabledReason: `邪道暗榜需道德 < ${threshold}（当前 ${state.player.morals}）`,
+      disabledReason: `邪道暗榜需道德 < ${threshold}（当前 ${state.player.morals}；仅限身入邪途者承接）`,
     };
   }
 
@@ -348,7 +348,7 @@ export function acceptBountyInPlace(
   state.activeBounty = bounty;
 
   const boardLabel = track === 'righteous' ? '正道悬赏' : '邪道暗榜';
-  const msg = `你从【${npc.name}】处接下${boardLabel}：前往【${targetNode.name}】缉拿「${chosenIdentity.title}·${chosenIdentity.name}」（赏银 ${rewardGold} 两 · 经验 ${rewardExp} · 潜能 ${rewardPot}，无时限催迫）。`;
+  const msg = `你从【${npc.name}】处接下${boardLabel}：前往【${targetNode.name}】缉拿「${chosenIdentity.title}·${chosenIdentity.name}」（赏银 ${rewardGold} 两 · 实战经验 ${rewardExp} · 潜能 ${rewardPot}，无时限催迫）。`;
   pushRecentLog(state, msg);
 
   return {
@@ -429,7 +429,7 @@ export function claimBountyInPlace(
   syncPlayerDerivedCaps(state, reg);
 
   const moralsStr = active.moralsDelta >= 0 ? `道德 +${active.moralsDelta}` : `道德 ${active.moralsDelta}`;
-  const msg = `你向【${npc.name}】交付【${active.targetName}】悬赏，领得赏银 ${goldGain} 两、经验 +${active.rewardExp}、潜能 +${active.rewardPot}（${moralsStr}）！`;
+  const msg = `你向【${npc.name}】交付【${active.targetName}】悬赏，领得赏银 ${goldGain} 两、实战经验 +${active.rewardExp}、潜能 +${active.rewardPot}（${moralsStr}）！`;
   pushRecentLog(state, msg);
 
   return {

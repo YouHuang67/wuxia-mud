@@ -118,21 +118,10 @@ const STORE_SLOTS_BAK = 'slots_bak';
 const STORE_PREFS = 'prefs';
 const PREFS_KEY = 'ui_preferences_v1';
 
-const KNOWN_PREF_KEYS = new Set([
-  'schemaVersion',
-  'theme',
-  'fontSizeBody',
-  'combatSpeed',
-  'textFade',
-  'handMode',
-  'showCharGauge',
-  'showCmdInput',
-  'extensions',
-]);
-
 function sanitizePreferences(raw: unknown): UiPreferences {
+  const d = DEFAULT_UI_PREFERENCES;
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return { ...DEFAULT_UI_PREFERENCES, extensions: {} };
+    return { ...d, extensions: {} };
   }
   const rec = raw as Record<string, unknown>;
   const extRaw = rec['extensions'];
@@ -141,24 +130,25 @@ function sanitizePreferences(raw: unknown): UiPreferences {
       ? { ...(extRaw as Record<string, unknown>) }
       : {};
   for (const [k, val] of Object.entries(rec)) {
-    if (!KNOWN_PREF_KEYS.has(k)) preservedExt[k] = val;
+    if (!(k in d)) preservedExt[k] = val;
   }
 
-  const d = DEFAULT_UI_PREFERENCES;
   const th = rec['theme'];
   const fs = rec['fontSizeBody'];
   const cs = rec['combatSpeed'];
   const hm = rec['handMode'];
+  const bool = (k: 'textFade' | 'showCharGauge' | 'showCmdInput') =>
+    typeof rec[k] === 'boolean' ? (rec[k] as boolean) : d[k];
 
   return {
     schemaVersion: 1,
     theme: th === 'paper' || th === 'night' || th === 'terminal' ? th : d.theme,
     fontSizeBody: fs === 15 || fs === 17 || fs === 19 || fs === 21 ? fs : d.fontSizeBody,
     combatSpeed: cs === 'beat' || cs === 'fast' || cs === 'instant' ? cs : d.combatSpeed,
-    textFade: typeof rec['textFade'] === 'boolean' ? rec['textFade'] : d.textFade,
+    textFade: bool('textFade'),
     handMode: hm === 'right' || hm === 'left' ? hm : d.handMode,
-    showCharGauge: typeof rec['showCharGauge'] === 'boolean' ? rec['showCharGauge'] : d.showCharGauge,
-    showCmdInput: typeof rec['showCmdInput'] === 'boolean' ? rec['showCmdInput'] : d.showCmdInput,
+    showCharGauge: bool('showCharGauge'),
+    showCmdInput: bool('showCmdInput'),
     extensions: preservedExt,
   };
 }
@@ -196,7 +186,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
     if (this.dbPromise) return this.dbPromise;
     this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
       if (typeof indexedDB === 'undefined') {
-        reject(new Error('不支持 IndexedDB'));
+        reject(new Error('当前浏览器不支持本地存档'));
         return;
       }
       const req = indexedDB.open(this.dbName, DB_VERSION);
@@ -351,7 +341,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
                 status: 'ok',
                 envelope: bRes.envelope,
                 recoveredFromBackup: true,
-                warningMessage: '主存档校验异常，已自动从备份恢复。',
+                warningMessage: '主存档读取异常，已自动从备份恢复。',
               };
             }
           }

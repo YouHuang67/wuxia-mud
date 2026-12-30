@@ -105,7 +105,7 @@ describe('Character Creation, Navigation, BriefMode & previousNodeId Invariants'
     expect(summary.shouldFoldExits).toBe(true);
 
     const foldNpcSpan = moveCrowd.textBlocks[0]?.spans.find((sp) => sp.text.includes('尚有 2 位在场人物'));
-    const foldExitSpan = moveCrowd.textBlocks[0]?.spans.find((sp) => sp.text.includes('其余 1 处门户'));
+    const foldExitSpan = moveCrowd.textBlocks[0]?.spans.find((sp) => sp.text.includes('其余 1 处出口'));
     expect(foldNpcSpan?.command).toEqual({ type: 'LOOK', expand: 'npcs' });
     expect(foldExitSpan?.command).toEqual({ type: 'LOOK', expand: 'exits' });
 
@@ -118,7 +118,7 @@ describe('Character Creation, Navigation, BriefMode & previousNodeId Invariants'
     // Expanding exits shows all 5 exits without fold indicator
     const expandedExits = step(moveCrowd.nextState, { type: 'LOOK', expand: 'exits' }, reg);
     const expandedExitText = expandedExits.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(expandedExitText).not.toContain('其余 1 处门户');
+    expect(expandedExitText).not.toContain('其余 1 处出口');
     expect(expandedExitText).toContain('西北·崖顶');
 
     // REST_AT_INN requires rest_spot (rejected on wilderness node_north AND safe_zone street node_hub),
@@ -266,7 +266,7 @@ describe('Pure-Text ASCII Map, EngineQuery Views & MUD Command Parser', () => {
 
     // Every map gridRow must be equal-length <= 14 pure fullwidth cells (M0-W2-E-04)
     expect(mapBlockBefore.gridRows).toBeDefined();
-    expect(mapBlockBefore.asciiHeader).toBe('【清溪谷舆图】');
+    expect(mapBlockBefore.asciiHeader).toBe('【清溪谷地图】');
     for (const row of mapBlockBefore.gridRows ?? []) {
       expect(row.length).toBe(14);
       for (const ch of row) {

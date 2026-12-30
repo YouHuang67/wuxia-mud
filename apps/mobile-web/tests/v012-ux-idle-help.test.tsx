@@ -303,7 +303,8 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     expect(view.textContent).not.toContain('外攻·负重');
     expect(view.textContent).not.toContain('命数');
     expect(view.textContent).toContain('【自动存档】');
-    expect(view.textContent).toContain('手动档1（手动）');
+    expect(view.textContent).toContain('【手动档1】');
+    expect(view.textContent).not.toContain('手动档1（手动）');
     expect(view.textContent).not.toContain('万兽山庄');
     expect(view.textContent).not.toContain('天师道');
 
@@ -392,7 +393,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     expect(store.getState().committedState!.player.potential).toBe(potBeforePractice); // Strictly 0 pot!
     expect(store.getState().committedState!.player.skills['skill_qingfeng_sword']!.level).toBeGreaterThan(10);
 
-    // Injure player -> 清风剑法 switches to 潜能速练 (STUDY_POT_SKILL) so player is never hard-blocked
+    // Injure player -> 清风剑法 switches to 耗潜能练 (STUDY_POT_SKILL) so player is never hard-blocked
     const inj = cloneState(store.getState().committedState!);
     inj.player.skills['skill_qingfeng_sword'] = { level: 10, progress: 0 };
     inj.player.maxhp = Math.max(10, inj.player.fullHp - 20);
@@ -402,7 +403,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     });
     fireEvent.click(screen.getByTestId('tab-skills'));
     const studyBtn = await screen.findByTestId('study-pot-skill-skill_qingfeng_sword');
-    expect(studyBtn).toHaveTextContent('潜能速练');
+    expect(studyBtn).toHaveTextContent('耗潜能练');
     fireEvent.click(studyBtn);
     expect(store.getState().committedState!.player.skills['skill_qingfeng_sword']!.level).toBeGreaterThan(10);
 

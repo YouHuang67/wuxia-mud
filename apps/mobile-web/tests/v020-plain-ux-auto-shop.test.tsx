@@ -186,7 +186,7 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
     // If battle didn't end on Round 1, verify active 1-row bar + hidden-tab pause!
     if (store.getState().autoCombatActive) {
       expect(screen.getByTestId('combat-auto-bar')).toBeInTheDocument();
-      expect(screen.getByTestId('combat-stop-auto-btn')).toHaveTextContent('暂停手操');
+      expect(screen.getByTestId('combat-stop-auto-btn')).toHaveTextContent('停止自动');
 
       // Background hide MUST pause auto-combat immediately!
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -325,12 +325,15 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
     expect(screen.getByTestId('char-age-line').textContent).toContain('100岁');
     expect(screen.getByTestId('char-age-line').textContent).toContain('返璞归真');
 
-    // Advance 10 seconds while character sheet stays open -> 1s preview refreshes displayed pot with 0 IDB writes!
+    // Advance 10 seconds while character sheet stays open -> 1s preview refreshes displayed pot (no duplicate (+N)!) with 0 IDB writes!
     nowSpy.mockReturnValue(t0 + 10_000);
     act(() => {
       vi.advanceTimersByTime(1100);
     });
-    expect(screen.getByTestId('overlay-sheet-character').textContent).toMatch(/潜能 \d+ \(\+\d+\)/);
+    const charOverlayText = screen.getByTestId('overlay-sheet-character').textContent ?? '';
+    const potMatch = /潜能 (\d+)/.exec(charOverlayText);
+    expect(Number(potMatch?.[1] ?? 0)).toBeGreaterThan(100);
+    expect(charOverlayText).not.toMatch(/潜能 \d+ \(\+\d+\)/);
     expect(saveSpy).not.toHaveBeenCalled();
 
     // Advance 6,048 seconds (1 real year at 1 week = 100 years) -> settles age 100 -> 101!

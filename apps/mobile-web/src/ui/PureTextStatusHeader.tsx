@@ -22,7 +22,7 @@ import { CyclingTextControl } from './CyclingTextControl.js';
 export const COMBAT_SPEED_OPTIONS: ReadonlyArray<{ label: string; value: CombatPlaybackSpeed }> = [
   { label: '慢', value: 'beat' },
   { label: '快', value: 'fast' },
-  { label: '瞬', value: 'instant' },
+  { label: '极速', value: 'instant' },
 ];
 
 export function formatVitalPair(cur: number, max: number): string {
@@ -51,27 +51,21 @@ const STATUS_PRIORITY_TOKENS = [
   '疾行',
 ] as const;
 
-function mapStatusKindWord(st: CombatStatusEntry): string {
-  switch (st.kind) {
-    case 'disarm':
-      return '缴械';
-    case 'phantom_dodge':
-      return '残影';
-    case 'poison':
-      return '中毒';
-    case 'atk':
-      return st.delta >= 0 ? '加攻' : '降攻';
-    case 'pdef':
-      return st.delta >= 0 ? '护体' : '破防';
-    case 'hit':
-      return st.delta >= 0 ? '凝神' : '目眩';
-    case 'eva':
-      return st.delta >= 0 ? '身法' : '迟缓';
-    case 'str':
-      return st.delta >= 0 ? '增力' : '乏力';
-    case 'agi':
-      return st.delta >= 0 ? '疾行' : '滞步';
-  }
+const STATUS_WORDS: Record<CombatStatusEntry['kind'], readonly [string, string]> = {
+  disarm: ['缴械', '缴械'],
+  phantom_dodge: ['残影', '残影'],
+  poison: ['中毒', '中毒'],
+  atk: ['加攻', '降攻'],
+  pdef: ['护体', '破防'],
+  hit: ['凝神', '目眩'],
+  eva: ['身法', '迟缓'],
+  str: ['增力', '乏力'],
+  agi: ['疾行', '滞步'],
+};
+
+export function mapStatusKindWord(st: CombatStatusEntry): string {
+  const pair = STATUS_WORDS[st.kind];
+  return st.delta >= 0 ? pair[0] : pair[1];
 }
 
 function statusBadgePriority(word: string): number {
@@ -267,7 +261,7 @@ export function PureTextStatusHeader({
               )}
               {isSelfInjured ? (
                 <span className="span-damage meta-sm">
-                  {aMaxHp >= 10000 ? '[内伤]' : `[伤·满${aFullHp}]`}
+                  {aMaxHp >= 10000 || p.fpPlus > 0 || selfStatusText ? '[伤]' : `[伤·满${aFullHp}]`}
                 </span>
               ) : null}
             </div>
@@ -276,7 +270,7 @@ export function PureTextStatusHeader({
               {aMaxFp > 0 || aFp > 0 ? (
                 <span className="meta-sm">
                   内 {formatVitalPair(aFp, aMaxFp)}
-                  {p.fpPlus > 0 ? `(+${p.fpPlus})` : ''}
+                  {p.fpPlus > 0 ? `(加力${p.fpPlus})` : ''}
                 </span>
               ) : null}
               {selfStatusText ? (
