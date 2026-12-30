@@ -176,6 +176,7 @@ export function App({ store }: AppProps): React.JSX.Element {
         onCancelExternalConfirm={() => s.clearExternalConfirm()}
         onFastForwardBeats={() => s.fastForwardBeats()}
         onOpenReplay={(battleId) => s.openReplay(battleId)}
+        onOpenNpcFromDialogue={(npcId, focusSection) => s.openNpcFromDialogue(npcId, focusSection)}
       />
 
       {showOverlay && s.activeOverlay ? (

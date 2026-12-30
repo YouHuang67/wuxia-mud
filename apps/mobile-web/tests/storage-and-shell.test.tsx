@@ -234,7 +234,11 @@ describe('Occam Razor minimalist shell, progressive disclosure, and zero-graphic
 
     // Move East to 悦来客栈, then GO_BACK to 安平镇西街 (default briefMode = first_full_revisit_brief)
     fireEvent.click(screen.getByTestId('quick-exit-anping_inn'));
-    fireEvent.click(screen.getByTestId('quick-back-btn'));
+    const backExit = screen.getByTestId('quick-exit-anping_west');
+    expect(backExit.getAttribute('data-back')).toBe('true');
+    expect(backExit.textContent).toContain('(回)');
+    expect(backExit.textContent).not.toContain('←');
+    fireEvent.click(backExit);
 
     // Historical 老水井 is disabled, and latest brief room_header exposes active Voronoi 环顾 link
     const revisitLook = screen.getByText('环顾');

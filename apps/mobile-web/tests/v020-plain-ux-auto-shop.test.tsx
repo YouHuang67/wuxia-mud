@@ -235,11 +235,11 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
 
     render(<App store={store} />);
 
-    // Open 孙二屠夫 (butcher shop via 更多(2) drawer) -> buy 1 鲜猪肉 (item_fresh_pork)
-    fireEvent.click(screen.getByTestId('quick-npcs-btn'));
-    const butcherNpcBtn = Array.from(
-      screen.getByTestId('quick-npcs-drawer').querySelectorAll('button'),
-    ).find((b) => b.textContent?.includes('孙二'))!;
+    // All 3 market NPCs render flat with 1-char role badges (0 folding into 更多(N)!)
+    expect(screen.queryByTestId('quick-npcs-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('quick-npc-direct-npc_anping_zhang_tailor').textContent).toContain('·商');
+    const butcherNpcBtn = screen.getByTestId('quick-npc-direct-npc_anping_sun_butcher');
+    expect(butcherNpcBtn.textContent).toContain('·商');
     fireEvent.click(butcherNpcBtn);
     expect(screen.getByTestId('shop-buy-section')).toBeInTheDocument();
     const goldBefore = store.getState().committedState!.player.gold;
@@ -249,11 +249,9 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
       store.getState().committedState!.inventory.some((i) => i.itemId === 'item_fresh_pork'),
     ).toBe(true);
 
-    // Open 钱掌柜 (pawnshop 70%) -> lists item_fresh_pork, strictly EXCLUDES equipped item_coarse_cloth & key_wuguan_badge!
-    fireEvent.click(screen.getByTestId('quick-npcs-btn'));
-    const pawnNpcBtn = Array.from(screen.getByTestId('quick-npcs-drawer').querySelectorAll('button')).find(
-      (b) => b.textContent?.includes('钱掌柜'),
-    )!;
+    // Open 钱掌柜 (pawnshop 70%) directly -> lists item_fresh_pork, strictly EXCLUDES equipped item_coarse_cloth & key_wuguan_badge!
+    const pawnNpcBtn = screen.getByTestId('quick-npc-direct-npc_anping_pawn_boss');
+    expect(pawnNpcBtn.textContent).toContain('·当');
     fireEvent.click(pawnNpcBtn);
 
     const pawnSection = screen.getByTestId('shop-pawn-section');

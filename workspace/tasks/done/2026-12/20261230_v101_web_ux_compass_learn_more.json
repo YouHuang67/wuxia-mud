@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v101_web_ux_compass_learn_more",
+  "rev": 6,
+  "title": "v101_web_ux_compass_learn_more",
+  "goal": "v1.0.1 Wave 1 mobile-web UX overhaul (0 touches to packages/** or content/**): (A) Dialogue->NPC service bridge (openNpcFromDialogue + up to 2 buttons below dialogue choices w/ stopPropagation), unfold all room NPCs w/ flex-wrap & 1-char role badges (倒>锻>赏>师>当>商>敌), surface core service/focusSection at top of NPC drawer w/ 学· prefix & 0-pot hint; (B) 12-direction pure-text spatial compass removing takeInlineBudget & quick-exits-drawer (N/NE/NW band, W/E 2-col locked Grid, S/SE/SW band, enter/out/up/down aux row, multi-exit dir numbering 北1·/北2·, (回) back suffix + data-testid=quick-exit-${targetNodeId} + data-back=true); (C) top-of-screen more-version-card (shared renderVersionUpdateCard preserving settings-version-card & 13/13 update-check tests) + plain-language 5-menu & 3-common-settings + collapsible 更多偏好; updated tests, 4-way compass viewport-smoke, and 4 real 360x780@2x screenshots (#515-#521)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v1.0.1",
+    "wave1",
+    "mobile-web"
+  ],
+  "created_at": "2026-12-30T12:03:24+08:00",
+  "updated_at": "2026-12-30T12:58:03+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "apps/mobile-web/coverage"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v101_web_ux_compass_learn_more",
+  "progress": {
+    "step": "",
+    "next_action": "Round 2 Dual-Model CR verification by cr-domain and cr-engineering",
+    "evidence": [
+      "docs/reviews/v1.0.1/cr-domain-wave1.md",
+      "docs/reviews/v1.0.1/cr-engineering-wave1.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "ui-v101-fixer",
+    "to": "cr-domain,cr-engineering",
+    "handed_off_at": "2026-12-30T12:51:43+08:00",
+    "summary": "Resolved all Wave 1 Round 1 P1/P2 findings (D1-01/02, D2-01/02, E1-01/02, E2-01/02), passed all WSL gates, and re-captured post-build 360x780 screenshots",
+    "next_action": "Round 2 Dual-Model CR verification by cr-domain and cr-engineering",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "a6e708aa2d581b5dd34a43ca27f25b273e74d629",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T12:58:03+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v1.0.1 Wave 1 UX overhaul passed Dual-Model Round 2 CR (cr-domain + cr-engineering PASS, 201/201 tests, VIEWPORT_SMOKE_OK, code_gzip9=181397B<184320B)",
+    "evidence": [
+      "docs/reviews/v1.0.1/cr-domain-wave1.md",
+      "docs/reviews/v1.0.1/cr-engineering-wave1.md"
+    ],
+    "artifacts": [],
+    "git_head": "a6e708aa2d581b5dd34a43ca27f25b273e74d629",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T12:03:24+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-30T12:03:43+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "ui-v101-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T12:34:28+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "ui-v101-dev",
+      "note": "handoff -> cr-domain,cr-engineering (open): Wave 1 mobile-web UX overhaul, tests, and 4 real 360x780 screenshots ready for Dual-Model CR (recovered after ui-v101-dev stalled before handoff)"
+    },
+    {
+      "ts": "2026-12-30T12:41:28+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "ui-v101-fixer",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T12:51:43+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "ui-v101-fixer",
+      "note": "handoff -> cr-domain,cr-engineering (open): Resolved all Wave 1 Round 1 P1/P2 findings (D1-01/02, D2-01/02, E1-01/02, E2-01/02), passed all WSL gates, and re-captured post-build 360x780 screenshots"
+    },
+    {
+      "ts": "2026-12-30T12:58:03+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v1.0.1 Wave 1 UX overhaul passed Dual-Model Round 2 CR (cr-domain + cr-engineering PASS, 201/201 tests, VIEWPORT_SMOKE_OK, code_gzip9=181397B<184320B)"
+    }
+  ],
+  "extensions": {}
+}

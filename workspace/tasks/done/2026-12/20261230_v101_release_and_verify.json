@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v101_release_and_verify",
+  "rev": 6,
+  "title": "v101_release_and_verify",
+  "goal": "v1.0.1 Wave 2 pre-release freeze & verification gate: bump 5 package.json & ENGINE_VERSION to 1.0.1 (pnpm-lock.yaml 0 diff), update CHANGELOG.md, run all 11 WSL release gates (typecheck, lint, 201/201 tests, content:balance-check, cleanroom, zero-graphics, build:pwa/cap + check:pwa-artifacts --all w/ 1.0.1 in JS, test:viewport + refreshed v1.0.1 v101-4-more-update-top.png), write docs/reviews/v1.0.1/v101-acceptance-report.md, and hand off to pm-checker & cr-domain before final seal/merge/tag/deploy (#535)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v1.0.1",
+    "wave2",
+    "release"
+  ],
+  "created_at": "2026-12-30T12:58:03+08:00",
+  "updated_at": "2026-12-30T13:27:15+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "packages/engine/src/save.ts",
+    "packages/engine/tests/save.test.ts",
+    "CHANGELOG.md",
+    "docs/reviews/v1.0.1",
+    "packages/engine/tests/v020-auto-shop-age-reconcile.test.ts",
+    "packages/engine/tests/v100-full-hero-systems.test.ts"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v101_release_and_verify",
+  "progress": {
+    "step": "Aligned ENGINE_VERSION assertions to 1.0.1 in save.test.ts, v020-auto-shop-age-reconcile.test.ts, and v100-full-hero-systems.test.ts",
+    "next_action": "Independent Release Gate CR by pm-checker and cr-domain",
+    "evidence": [
+      "docs/reviews/v1.0.1/v101-acceptance-report.md",
+      "CHANGELOG.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "release-v101-mgr",
+    "to": "pm-checker,cr-domain",
+    "handed_off_at": "2026-12-30T13:22:07+08:00",
+    "summary": "v1.0.1 version bump, CHANGELOG, 11-step WSL release gates, v1.0.1 More screenshot & v101-acceptance-report.md ready for Dual-Model Release CR",
+    "next_action": "Independent Release Gate CR by pm-checker and cr-domain",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "a6e708aa2d581b5dd34a43ca27f25b273e74d629",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T13:27:15+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.1 passed Dual-Model Release CR (cr-domain #541 + pm-checker #542 PASS), all 11 WSL gates green (201/201 tests, code_gzip9=181397B<184320B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.1 and GitHub Pages deploy",
+    "evidence": [
+      "docs/reviews/v1.0.1/v101-acceptance-report.md",
+      "CHANGELOG.md"
+    ],
+    "artifacts": [],
+    "git_head": "a6e708aa2d581b5dd34a43ca27f25b273e74d629",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T12:58:03+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2026-12-30T13:03:26+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-30T13:13:56+08:00",
+      "rev": 3,
+      "op": "release",
+      "actor": "pm-planner",
+      "note": "released -> open"
+    },
+    {
+      "ts": "2026-12-30T13:13:56+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "release-v101-mgr",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T13:22:07+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "release-v101-mgr",
+      "note": "handoff -> pm-checker,cr-domain (open): v1.0.1 version bump, CHANGELOG, 11-step WSL release gates, v1.0.1 More screenshot & v101-acceptance-report.md ready for Dual-Model Release CR"
+    },
+    {
+      "ts": "2026-12-30T13:27:15+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.1 passed Dual-Model Release CR (cr-domain #541 + pm-checker #542 PASS), all 11 WSL gates green (201/201 tests, code_gzip9=181397B<184320B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.1 and GitHub Pages deploy"
+    }
+  ],
+  "extensions": {}
+}

@@ -98,12 +98,12 @@ export type OverlayTab =
   | 'replay'
   | 'ending';
 
+export type NpcDrawerFocusSection = 'learn' | 'shop_buy' | 'shop_pawn' | 'bounty' | 'forge';
+
 export type QuickDrawerState =
   | null
-  | { kind: 'exits' }
-  | { kind: 'npcs' }
   | { kind: 'cultivate' }
-  | { kind: 'npc'; npcId: string }
+  | { kind: 'npc'; npcId: string; focusSection?: NpcDrawerFocusSection }
   | { kind: 'combat_specials' }
   | { kind: 'combat_items' }
   | { kind: 'combat_switch' };
@@ -205,6 +205,7 @@ export interface GameStoreState {
   openReplay(battleId?: string): void;
   openEndingSummary(endingId: string): void;
   toggleQuickDrawer(next: QuickDrawerState): void;
+  openNpcFromDialogue(npcId: string, focusSection?: NpcDrawerFocusSection): void;
   setBatchGranularity(granularity: BatchGranularity): void;
   runInstantBatch(plan: InstantBatchInput): void;
   studyManualBatch(itemId: string, skillId?: string, granularity?: BatchGranularity): void;
@@ -1388,7 +1389,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
               spans: [
                 {
                   kind: 'plain',
-                  text: '初到安平镇。点文中带下划线的景物可查看，点下方「人物」交谈或拜师，点「去向」走动。',
+                  text: '初到安平镇。点文中带下划线的景物可查看，点下方人物交谈或学武，按东西南北方向直接走动。',
                 },
               ],
             },
@@ -1988,6 +1989,22 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             return { quickDrawer: null };
           }
           return { quickDrawer: next };
+        });
+      },
+
+      openNpcFromDialogue(npcId: string, focusSection?: NpcDrawerFocusSection) {
+        const cur = get();
+        if (!cur.committedState) return;
+        if (cur.committedState.activeDialogue !== null) {
+          cur.dispatchCommand({ type: 'END_DIALOGUE' });
+        } else {
+          cur.settleIdleNow();
+        }
+        const after = get().committedState;
+        if (!after || after.activeDialogue !== null || after.activeCombat !== null) return;
+        set({
+          quickDrawer: focusSection ? { kind: 'npc', npcId, focusSection } : { kind: 'npc', npcId },
+          activeOverlay: null,
         });
       },
 

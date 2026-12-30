@@ -94,13 +94,13 @@ export interface PureTextOverlaySheetProps {
 }
 
 const TAB_TITLES: Record<OverlayTab, string> = {
-  character: '人物',
+  character: '人物属性',
   skills: '武学',
   inventory: '行囊',
-  map: '地图',
-  journal: '江湖录',
-  help: '新手帮助',
-  settings: '存档与设置',
+  map: '地图与轻功',
+  journal: '任务与记录',
+  help: '玩法指南',
+  settings: '存档与备份',
   more: '更多',
   replay: '战报回放',
   ending: '终局卷轴',
@@ -130,7 +130,7 @@ const SUB_TABS_UNDER_MORE = new Set<OverlayTab>(['character', 'map', 'journal', 
 const HELP_GUIDE_ITEMS: ReadonlyArray<readonly [string, string]> = [
   [
     '一 · 怎么玩（极简上手）',
-    '点正文里带下划线的景物可查看或触发奇遇；点下方「人物」交谈、拜师学武、接悬赏、锻神兵或买卖；在「地图 → 江湖总览」可凭轻功一键飞渡已探九州锚点。',
+    '点正文里带下划线的景物可查看或触发奇遇；下方按东西南北方向罗盘直接走动（来路标有「(回)」）；点人物名或对话下方的直达钮即可拜师学武、接悬赏、锻神兵或买卖；在「地图与轻功」可一键飞渡已探九州锚点。',
   ],
   [
     '二 · 血、内、潜能、经验与银两',
@@ -142,7 +142,7 @@ const HELP_GUIDE_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     '四 · 切磋、决斗、自动战斗与境界迷雾',
-    '「切磋（不掉血）」点到为止、战后满复且随时必成收手；「决斗」分生死，实力悬殊对手会显「看不透深浅 / 不可估量」并弹出警示；战中点「自动」可智能托管，被缴械会自动转用拳脚，危血或胜负抉择必暂停交还手操。',
+    '「切磋(不掉血)」点到为止、战后满复且随时必成收手；「决斗」分生死，实力悬殊对手会显「看不透深浅 / 不可估量」并弹出警示；战中点「自动」可智能托管，被缴械会自动转用拳脚，危血或胜负抉择必暂停交还手操。',
   ],
   [
     '五 · 挂机收益、驻颜、悬赏与归墟终局',
@@ -333,20 +333,73 @@ export function PureTextOverlaySheet({
   );
 
   const basicPrefRows: ReadonlyArray<PrefRow> = [
-    ['主题', opts([['宣纸', 'paper'], ['夜墨', 'night'], ['古屏', 'terminal']]), prefs.theme, (theme: ThemeId) => setPref({ theme }), 'pref-theme-cycle'],
+    ['配色', opts([['宣纸', 'paper'], ['夜墨', 'night'], ['古屏', 'terminal']]), prefs.theme, (theme: ThemeId) => setPref({ theme }), 'pref-theme-cycle'],
     ['字号', opts([['标准17', 17], ['舒朗19', 19], ['特大21', 21], ['紧凑15', 15]]), prefs.fontSizeBody, (fontSizeBody: BodyFontSizePx) => setPref({ fontSizeBody }), 'pref-fontsize-cycle'],
-    ['速度', COMBAT_SPEED_OPTIONS, prefs.combatSpeed, (combatSpeed: CombatPlaybackSpeed) => setPref({ combatSpeed }), 'pref-speed-cycle'],
+    ['战斗速度', COMBAT_SPEED_OPTIONS, prefs.combatSpeed, (combatSpeed: CombatPlaybackSpeed) => setPref({ combatSpeed }), 'pref-speed-cycle'],
   ];
 
   const advPrefRows: ReadonlyArray<PrefRow> = [
-    ['移动简述', opts([['熟路简景', 'first_full_revisit_brief'], ['每次详述', 'always_full']]), state.config.briefMode, (briefMode: BriefMode) => setCfg({ briefMode })],
-    ['交手入口', opts([['切磋+决斗', 'dual'], ['仅决斗', 'single']]), state.config.npcCombatEntryMode, (npcCombatEntryMode: NpcCombatEntryMode) => setCfg({ npcCombatEntryMode })],
-    ['战中规则', opts([['均衡', 'balanced'], ['经典', 'classic_free']]), state.config.combatFreeActionMode, (combatFreeActionMode: CombatFreeActionMode) => setCfg({ combatFreeActionMode })],
-    ['节奏', opts([['流畅', 'fast'], ['原速', 'classic']]), state.config.paceMode, (paceMode: PaceMode) => setCfg({ paceMode })],
-    ['文字淡入', opts([['开启', true], ['关闭', false]]), prefs.textFade, (textFade: boolean) => setPref({ textFade })],
-    ['单手位置', opts([['右手', 'right'], ['左手', 'left']]), prefs.handMode, (handMode: HandDockMode) => setPref({ handMode })],
-    ['命令输入框', opts([['隐藏', false], ['开启', true]]), prefs.showCmdInput, (showCmdInput: boolean) => setPref({ showCmdInput })],
+    ['重游地点', opts([['简要显示', 'first_full_revisit_brief'], ['每次详述', 'always_full']]), state.config.briefMode, (briefMode: BriefMode) => setCfg({ briefMode })],
+    ['打斗方式', opts([['切磋+决斗', 'dual'], ['仅决斗', 'single']]), state.config.npcCombatEntryMode, (npcCombatEntryMode: NpcCombatEntryMode) => setCfg({ npcCombatEntryMode })],
+    ['战中用药', opts([['每合限1次', 'balanced'], ['不限次数', 'classic_free']]), state.config.combatFreeActionMode, (combatFreeActionMode: CombatFreeActionMode) => setCfg({ combatFreeActionMode })],
+    ['成长速度', opts([['轻松快练', 'fast'], ['复古慢练', 'classic']]), state.config.paceMode, (paceMode: PaceMode) => setCfg({ paceMode })],
+    ['文字淡入', opts([['开', true], ['关', false]]), prefs.textFade, (textFade: boolean) => setPref({ textFade })],
+    ['单手习惯', opts([['右手', 'right'], ['左手', 'left']]), prefs.handMode, (handMode: HandDockMode) => setPref({ handMode })],
+    ['手动输命令', opts([['隐藏', false], ['显示', true]]), prefs.showCmdInput, (showCmdInput: boolean) => setPref({ showCmdInput })],
   ];
+
+  const renderVersionUpdateCard = (cardTestId: 'more-version-card' | 'settings-version-card') => (
+    <div className="soft-card" data-testid={cardTestId}>
+      <div className="row-between">
+        <div>
+          <strong>当前版本</strong>{' '}
+          <span className="sub-note" data-testid="app-version-text">
+            v{getAppVersion()}
+          </span>
+        </div>
+        <div className="inline-row">
+          {updateState.status === 'ready' ? (
+            <button
+              type="button"
+              className="chrome-action-btn is-pill is-active"
+              data-testid="apply-update-btn"
+              onClick={onReloadApp}
+            >
+              立即切换
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="chrome-action-btn is-pill"
+            disabled={updateState.status === 'checking'}
+            data-testid="check-update-btn"
+            onClick={handleCheckUpdate}
+          >
+            {updateState.status === 'checking' ? '检查中…' : '检查更新'}
+          </button>
+        </div>
+      </div>
+      {updateState.message ? (
+        <div
+          role="status"
+          className={`sub-note${
+            updateState.status === 'ready'
+              ? ' span-heal'
+              : updateState.status === 'error'
+                ? ' span-damage'
+                : ''
+          }`}
+          style={{ marginTop: '4px' }}
+          data-testid="update-status-text"
+        >
+          {updateState.message}
+          {updateState.status === 'ready' && (isCombatDisplayActive || state.activeCombat)
+            ? '（当前战局已实时存盘）'
+            : null}
+        </div>
+      ) : null}
+    </div>
+  );
 
   return (
     <section
@@ -435,14 +488,15 @@ export function PureTextOverlaySheet({
                   ? `传闻 ${jVm.rumors.length} 条`
                   : '日志与战报回放';
             const navEntries: ReadonlyArray<readonly [OverlayTab, string, string]> = [
-              ['character', '人物', `${charVm.name} · ${charVm.realmName} · ${charVm.age}岁`],
-              ['map', '地图', `${locationText} · 已探索 ${jVm.visitedCount} 处`],
-              ['journal', '江湖录', journalMeta],
-              ['help', '新手帮助', '上手 · 门派 · 战斗 · 终局'],
-              ['settings', '存档与设置', `本地 ${savedCount} 份 · v${getAppVersion()}`],
+              ['character', '人物属性', `${charVm.name} · ${charVm.realmName} · ${charVm.age}岁`],
+              ['map', '地图与轻功', `${locationText} · 已探 ${jVm.visitedCount} 处`],
+              ['journal', '任务与记录', journalMeta],
+              ['help', '玩法指南', '怎么玩 · 学武 · 战斗 · 结局'],
+              ['settings', '存档与备份', `本地 ${savedCount} 份 · 导出/导入`],
             ];
             return (
               <>
+                {renderVersionUpdateCard('more-version-card')}
                 {navEntries.map(([to, title, meta]) => (
                   <button
                     key={to}
@@ -455,14 +509,14 @@ export function PureTextOverlaySheet({
                     <span className="more-nav-meta">{meta}</span>
                   </button>
                 ))}
-                <div className="section-label">阅读设置</div>
+                <div className="section-label">常用设置</div>
                 {renderPrefRows(basicPrefRows)}
                 <InlineBtn
                   className="sub-note"
                   data-testid="toggle-advanced-prefs-btn"
                   onClick={() => setShowAdvancedPrefs((v) => !v)}
                 >
-                  {showAdvancedPrefs ? '收起进阶选项' : '进阶规则与操作选项'}
+                  {showAdvancedPrefs ? '收起更多偏好' : '更多偏好（一般不用改）'}
                 </InlineBtn>
                 {showAdvancedPrefs ? renderPrefRows(advPrefRows) : null}
               </>
@@ -1581,46 +1635,7 @@ export function PureTextOverlaySheet({
           </div>
 
           <div className="section-label">版本与更新</div>
-          <div className="soft-card" data-testid="settings-version-card">
-            <div className="row-between">
-              <div>
-                <strong>当前版本</strong>{' '}
-                <span className="sub-note" data-testid="app-version-text">
-                  v{getAppVersion()}
-                </span>
-              </div>
-              <InlineBtn
-                disabled={updateState.status === 'checking'}
-                data-testid="check-update-btn"
-                onClick={handleCheckUpdate}
-              >
-                {updateState.status === 'checking' ? '检查中…' : '检查更新'}
-              </InlineBtn>
-            </div>
-            {updateState.message ? (
-              <div
-                role="status"
-                className={`sub-note${
-                  updateState.status === 'ready'
-                    ? ' span-heal'
-                    : updateState.status === 'error'
-                      ? ' span-damage'
-                      : ''
-                }`}
-                data-testid="update-status-text"
-              >
-                {updateState.message}
-                {updateState.status === 'ready' && (isCombatDisplayActive || state.activeCombat)
-                  ? '（当前战局已实时存盘）'
-                  : null}
-              </div>
-            ) : null}
-            {updateState.status === 'ready' ? (
-              <InlineBtn data-testid="apply-update-btn" onClick={onReloadApp}>
-                立即切换
-              </InlineBtn>
-            ) : null}
-          </div>
+          {renderVersionUpdateCard('settings-version-card')}
         </div>
       ) : null}
     </section>

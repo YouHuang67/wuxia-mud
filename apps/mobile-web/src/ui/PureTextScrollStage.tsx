@@ -1,6 +1,8 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
 import {
+  formatCompactNumber,
   selectDialogueTextFrame,
+  selectNpcTextSheet,
   type ConfirmSpec,
   type GameCommand,
   type GameState,
@@ -9,7 +11,7 @@ import {
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
-import type { PostCombatReplayMeta } from '../store/gameStore.js';
+import type { NpcDrawerFocusSection, PostCombatReplayMeta } from '../store/gameStore.js';
 import { TextBlockView } from './TextBlockView.js';
 import { TwoStepConfirmPrompt } from './TwoStepConfirmPrompt.js';
 import {
@@ -37,6 +39,7 @@ export interface PureTextScrollStageProps {
   onCancelExternalConfirm?: () => void;
   onFastForwardBeats: () => void;
   onOpenReplay?: (battleId: string) => void;
+  onOpenNpcFromDialogue?: (npcId: string, focusSection?: NpcDrawerFocusSection) => void;
 }
 
 export const REVIEW_SCROLL_THRESHOLD_PX = 48;
@@ -59,6 +62,7 @@ export function PureTextScrollStage({
   onCancelExternalConfirm,
   onFastForwardBeats,
   onOpenReplay,
+  onOpenNpcFromDialogue,
 }: PureTextScrollStageProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const downPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -235,6 +239,68 @@ export function PureTextScrollStage({
         ),
     );
 
+  const dialogueShortcuts: Array<{
+    npcId: string;
+    focusSection: NpcDrawerFocusSection;
+    label: string;
+  }> = [];
+  if (committedState?.activeDialogue && !isCombatDisplayActive && onOpenNpcFromDialogue) {
+    const dlgFrame = selectDialogueTextFrame(committedState, registry);
+    if (dlgFrame && !dlgFrame.hasMoreLines) {
+      const npcSheet = selectNpcTextSheet(committedState, dlgFrame.npcId, registry);
+      if (npcSheet && !npcSheet.killed) {
+        if (npcSheet.teachableSkills.length > 0) {
+          const learnableCount = npcSheet.teachableSkills.filter((sk) => sk.canLearn).length;
+          const potText = formatCompactNumber(committedState.player.potential);
+          dialogueShortcuts.push({
+            npcId: npcSheet.npcId,
+            focusSection: 'learn',
+            label:
+              learnableCount > 0
+                ? `向【${npcSheet.name}】学武（可学 ${learnableCount} 门 · 潜能 ${potText}）`
+                : `查看【${npcSheet.name}】可授武功（${npcSheet.teachableSkills.length} 门 · 潜能 ${potText}）`,
+          });
+        }
+        if (npcSheet.forge) {
+          dialogueShortcuts.push({
+            npcId: npcSheet.npcId,
+            focusSection: 'forge',
+            label: npcSheet.forge.pendingWeapon
+              ? '比对出炉神兵'
+              : npcSheet.forge.hasCustomWeapon
+                ? '重铸本命神兵'
+                : '铸造本命神兵',
+          });
+        }
+        if (npcSheet.bountyBoard) {
+          const canClaim = npcSheet.actions.some((a) => a.command.type === 'CLAIM_BOUNTY');
+          dialogueShortcuts.push({
+            npcId: npcSheet.npcId,
+            focusSection: 'bounty',
+            label: canClaim
+              ? `向【${npcSheet.name}】领取悬赏赏格`
+              : `查看【${npcSheet.name}】${npcSheet.bountyBoard === 'evil' ? '暗榜' : '悬赏'}`,
+          });
+        }
+        if (npcSheet.shop && npcSheet.shop.buyItems.length > 0) {
+          dialogueShortcuts.push({
+            npcId: npcSheet.npcId,
+            focusSection: 'shop_buy',
+            label: `查看【${npcSheet.name}】货架（${npcSheet.shop.buyItems.length} 件）`,
+          });
+        }
+        if (npcSheet.shop?.canPawnSell) {
+          dialogueShortcuts.push({
+            npcId: npcSheet.npcId,
+            focusSection: 'shop_pawn',
+            label: `去【${npcSheet.name}】处典当换银`,
+          });
+        }
+      }
+    }
+  }
+  const visibleDialogueShortcuts = dialogueShortcuts.slice(0, 2);
+
   return (
     <main
       ref={containerRef}
@@ -302,6 +368,28 @@ export function PureTextScrollStage({
           </Fragment>
         );
       })}
+
+      {visibleDialogueShortcuts.length > 0 && onOpenNpcFromDialogue ? (
+        <div className="dialogue-service-bar" data-testid="dialogue-service-bar">
+          {visibleDialogueShortcuts.map((item, idx) => (
+            <button
+              key={item.focusSection}
+              type="button"
+              className={`dialogue-service-btn${idx === 0 ? ' is-primary' : ''}`}
+              data-testid={`dialogue-shortcut-${item.focusSection}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenNpcFromDialogue(item.npcId, item.focusSection);
+              }}
+            >
+              <span className="dialogue-service-label">{item.label}</span>
+              <span aria-hidden="true" className="dialogue-service-arrow">
+                →
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {externalConfirmRequest && !handledByPromptBlock ? (
         <TwoStepConfirmPrompt

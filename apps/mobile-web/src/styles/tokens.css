@@ -238,7 +238,8 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 .confirm-danger-btn { min-width: 88px; padding: 0 14px; background: var(--danger-fill); border: 1px solid var(--danger-fill); color: var(--danger-text); font-weight: 600; }
 .confirm-danger-btn[aria-disabled="true"], .confirm-cancel-btn[aria-disabled="true"] { opacity: 0.55; cursor: wait; }
 
-.quick-drawer-panel { max-height: 380px; overflow-y: auto; padding: 8px 14px; background: var(--bg-panel); border-top: 1px solid var(--line-rule); line-height: 1.55; }
+.quick-drawer-panel { max-height: 380px; overflow-y: auto; scroll-padding-top: 56px; padding: 0 14px 8px; background: var(--bg-panel); border-top: 1px solid var(--line-rule); line-height: 1.55; }
+.quick-drawer-header { position: sticky; top: 0; z-index: 2; padding: 6px 0 4px; background: var(--bg-panel); border-bottom: 1px solid var(--line-rule); margin-bottom: 4px; }
 .rest-cmd-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .rest-cmd-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; width: 100%; padding: 4px 10px; background: var(--bg-chip); border: none; border-radius: 4px; text-align: left; cursor: pointer; }
 .rest-cmd-row:disabled { opacity: 0.62; cursor: not-allowed; }
@@ -249,9 +250,30 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 .shop-item-info { min-width: 0; flex: 1 1 auto; }
 .shop-row-actions { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .context-dock, .combat-deck { padding: 6px 12px; background: var(--bg-panel); border-top: 1px solid var(--line-rule); display: flex; flex-direction: column; gap: 6px; }
-.context-quick-row { min-height: 44px; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+.context-quick-row { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 .dock-row-label { flex: 0 0 auto; font-size: 12px; color: var(--ink-dim); user-select: none; }
-.dock-row-items { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.dock-row-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dock-npc-btn { padding: 0 10px; }
+.npc-role-badge { font-size: 12px; opacity: 0.78; margin-left: 1px; }
+.npc-look-note { line-height: 1.45; margin: 2px 0 6px; }
+.npc-focused-section, .item-row.npc-focused-section { scroll-margin-top: 56px; padding: 6px 10px; margin: 4px 0; background: var(--bg-page); border-left: 3px solid var(--ink-accent); border-radius: 4px; }
+.npc-skill-btn { font-size: 13.5px; padding: 0 10px; }
+.compass-dock { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.compass-band { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: 100%; }
+.compass-band.is-center, .compass-slot-left.is-center, .compass-slot-right.is-center { justify-content: center; }
+.compass-band.is-left { justify-content: flex-start; }
+.compass-band.is-right { justify-content: flex-end; }
+.compass-band.is-spread { justify-content: space-between; }
+.compass-dual-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; width: 100%; align-items: center; }
+.compass-slot-left { grid-column: 1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 6px; min-width: 0; }
+.compass-slot-right { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; min-width: 0; }
+.compass-btn { font-size: 13.5px; padding: 0 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.compass-dir-tag { color: var(--ink-dim); margin-right: 1px; }
+.dialogue-service-bar { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line-rule); }
+.dialogue-service-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px 10px; background: var(--bg-panel); border: 1px solid var(--line-rule); border-radius: 4px; color: var(--ink-link); font-size: 13px; font-weight: 600; line-height: 1.4; text-align: left; cursor: pointer; }
+.dialogue-service-btn.is-primary { background: var(--ink-main); border-color: var(--ink-main); color: var(--bg-page); }
+.dialogue-service-label { flex: 1 1 auto; min-width: 0; text-align: left; }
+.dialogue-service-arrow { flex: 0 0 auto; margin-left: 8px; }
 .combat-deck-row { display: flex; justify-content: space-between; gap: 6px; min-height: 44px; }
 .combat-deck-row > .chrome-action-btn { flex: 1 1 0; min-width: 0; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
