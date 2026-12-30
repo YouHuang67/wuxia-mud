@@ -8,6 +8,7 @@ import {
   type CombatStatusEntry,
   type GameCommand,
   type GameState,
+  type PendingIdlePreview,
 } from '@wuxia/engine';
 import type React from 'react';
 import type { CombatPlaybackSpeed, UiPreferences } from '../platform/storage.js';
@@ -140,6 +141,7 @@ export interface PureTextStatusHeaderProps {
   activeOverlay: OverlayTab | null;
   isRestDrawerOpen: boolean;
   replayRoundCount: number;
+  liveIdlePreview?: PendingIdlePreview | null;
   prefs: UiPreferences;
   onToggleOverlay: (tab: OverlayTab) => void;
   onToggleRestDrawer: () => void;
@@ -158,6 +160,7 @@ export function PureTextStatusHeader({
   activeOverlay,
   isRestDrawerOpen,
   replayRoundCount,
+  liveIdlePreview = null,
   prefs,
   onToggleOverlay,
   onToggleRestDrawer,
@@ -329,47 +332,64 @@ export function PureTextStatusHeader({
   const hasInternalInjury = p.maxhp < derived.fullHp;
   const isCriticalHp = derived.fullHp > 0 && p.hp / derived.fullHp < 0.4;
   const hasFp = p.maxfp > 0 || p.fp > 0;
-  const hpPrefix = hasFp || isCriticalHp ? '血 ' : '气血 ';
   const nonInjuryAlert = state.overflowStash.length > 0 ? '临时存放' : null;
+  const liveExp = p.exp + (liveIdlePreview?.deltaExp ?? 0);
+  const livePot = p.potential + (liveIdlePreview?.deltaPot ?? 0);
+  const liveGold = p.gold + (liveIdlePreview?.deltaGold ?? 0);
 
   return (
-    <header className="status-header" data-testid="pure-text-status-header">
-      <button
-        type="button"
-        className="header-tap-left"
-        aria-pressed={activeOverlay === 'character'}
-        data-testid="header-location-line"
-        onClick={() => onToggleOverlay('character')}
-      >
-        <span>{locationText}</span>
-        {nonInjuryAlert ? <span className="span-damage dim-sm">· {nonInjuryAlert}</span> : null}
-      </button>
+    <header className="status-header is-explore" data-testid="pure-text-status-header">
+      <div className="header-top-row">
+        <button
+          type="button"
+          className="header-tap-left"
+          aria-pressed={activeOverlay === 'map'}
+          data-testid="header-location-line"
+          onClick={() => onToggleOverlay('map')}
+        >
+          <span>{locationText}</span>
+          <span className="header-caret" aria-hidden="true">
+            ▾
+          </span>
+          {nonInjuryAlert ? <span className="span-damage dim-sm">· {nonInjuryAlert}</span> : null}
+        </button>
+
+        <button
+          type="button"
+          className="header-tap-right"
+          aria-pressed={isRestDrawerOpen}
+          data-testid="header-resource-line"
+          onClick={onToggleRestDrawer}
+        >
+          <span className="hp-capsule">
+            {isCriticalHp ? (
+              <span className="hp-crit-badge" data-testid="explore-hp-crit-badge">
+                血 {formatVitalPair(p.hp, p.maxhp)}·危
+              </span>
+            ) : (
+              <span className={`hp-num${p.hp < p.maxhp || hasInternalInjury ? ' span-damage' : ''}`}>
+                血 {formatVitalPair(p.hp, p.maxhp)}
+              </span>
+            )}
+            {hasInternalInjury ? (
+              <span className="span-damage" data-testid="explore-internal-injury-tag">
+                [内伤]
+              </span>
+            ) : null}
+            {hasFp ? <span className="meta-sm">· 内 {formatVitalPair(p.fp, p.maxfp)}</span> : null}
+          </span>
+        </button>
+      </div>
 
       <button
         type="button"
-        className="header-tap-right"
-        aria-pressed={isRestDrawerOpen}
-        data-testid="header-resource-line"
-        onClick={onToggleRestDrawer}
+        className={`header-sub-strip${activeOverlay === 'character' ? ' is-active' : ''}`}
+        aria-pressed={activeOverlay === 'character'}
+        data-testid="header-live-resources"
+        onClick={() => onToggleOverlay('character')}
       >
-        <span className="hp-capsule">
-          {isCriticalHp ? (
-            <span className="hp-crit-badge" data-testid="explore-hp-crit-badge">
-              血 {formatVitalPair(p.hp, p.maxhp)}·危
-            </span>
-          ) : (
-            <span className={`hp-num${p.hp < p.maxhp || hasInternalInjury ? ' span-damage' : ''}`}>
-              {hpPrefix}
-              {formatVitalPair(p.hp, p.maxhp)}
-            </span>
-          )}
-          {hasInternalInjury ? (
-            <span className="span-damage" data-testid="explore-internal-injury-tag">
-              [内伤]
-            </span>
-          ) : null}
-          {hasFp ? <span className="meta-sm">· 内 {formatVitalPair(p.fp, p.maxfp)}</span> : null}
-        </span>
+        实战经验 {formatCompactNumber(liveExp)} · 潜能 {formatCompactNumber(livePot)} · 银两{' '}
+        {formatCompactNumber(liveGold)}两
       </button>
     </header>
   );

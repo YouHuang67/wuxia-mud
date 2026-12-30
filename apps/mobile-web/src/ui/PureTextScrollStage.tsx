@@ -3,7 +3,6 @@ import {
   formatCompactNumber,
   selectDialogueTextFrame,
   selectNpcTextSheet,
-  type ConfirmSpec,
   type GameCommand,
   type GameState,
   type TextBlock,
@@ -13,7 +12,6 @@ import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
 import type { NpcDrawerFocusSection, PostCombatReplayMeta } from '../store/gameStore.js';
 import { TextBlockView } from './TextBlockView.js';
-import { TwoStepConfirmPrompt } from './TwoStepConfirmPrompt.js';
 import {
   extractVisibleClientRects,
   findVoronoiNearestTarget,
@@ -32,11 +30,8 @@ export interface PureTextScrollStageProps {
   registry: ContentRegistry;
   prefs: UiPreferences;
   postCombatReplayMeta?: PostCombatReplayMeta | null;
-  externalConfirmRequest?: { seq: number; command: GameCommand; spec: ConfirmSpec } | null;
   onSetReviewing: (reviewing: boolean) => void;
   onDispatchCommand: (command: GameCommand) => void;
-  onStudyManualBatch?: (itemId: string, skillId?: string) => void;
-  onCancelExternalConfirm?: () => void;
   onFastForwardBeats: () => void;
   onOpenReplay?: (battleId: string) => void;
   onOpenNpcFromDialogue?: (npcId: string, focusSection?: NpcDrawerFocusSection) => void;
@@ -55,11 +50,8 @@ export function PureTextScrollStage({
   registry,
   prefs,
   postCombatReplayMeta = null,
-  externalConfirmRequest,
   onSetReviewing,
   onDispatchCommand,
-  onStudyManualBatch,
-  onCancelExternalConfirm,
   onFastForwardBeats,
   onOpenReplay,
   onOpenNpcFromDialogue,
@@ -75,7 +67,6 @@ export function PureTextScrollStage({
     rev: false,
     hid: false,
     post: false,
-    extSeq: 0,
   });
   trackRef.current.rev = isReviewing;
   trackRef.current.hid = hidden;
@@ -104,17 +95,15 @@ export function PureTextScrollStage({
   }, []);
 
   const isPostCombatChoice = committedState?.activeCombat?.phase === 'post_combat_choice';
-  const extSeq = externalConfirmRequest?.seq ?? 0;
 
   useLayoutEffect(() => {
     const t = trackRef.current;
-    const forcePin = (isPostCombatChoice && !t.post) || (extSeq > 0 && extSeq !== t.extSeq);
+    const forcePin = isPostCombatChoice && !t.post;
     t.post = isPostCombatChoice;
-    t.extSeq = extSeq;
     if (forcePin && t.rev) onSetReviewing(false);
     const el = containerRef.current;
     if (el && !hidden && (!isReviewing || forcePin)) pinToBottom(el);
-  }, [blocks, beatProgress, isReviewing, hidden, isPostCombatChoice, extSeq, onSetReviewing, pinToBottom]);
+  }, [blocks, beatProgress, isReviewing, hidden, isPostCombatChoice, onSetReviewing, pinToBottom]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -226,19 +215,6 @@ export function PureTextScrollStage({
     if (latestPromptIdx >= 0 && latestRoomHeaderIdx >= 0) break;
   }
 
-  const handledByPromptBlock =
-    latestPromptIdx >= 0 &&
-    Boolean(committedState?.activeDialogue || committedState?.activeCombat?.phase === 'post_combat_choice') &&
-    Boolean(
-      externalConfirmRequest &&
-        blocks[latestPromptIdx]?.spans.some(
-          (sp) =>
-            Boolean(sp.confirmSpec) &&
-            Boolean(sp.command) &&
-            JSON.stringify(sp.command) === JSON.stringify(externalConfirmRequest.command),
-        ),
-    );
-
   const dialogueShortcuts: Array<{
     npcId: string;
     focusSection: NpcDrawerFocusSection;
@@ -330,15 +306,12 @@ export function PureTextScrollStage({
             <TextBlockView
               block={block}
               ageTier={0}
-              textFade={prefs.textFade}
+              textFade={true}
               {...(visibleBeats !== undefined ? { visibleBeatCount: visibleBeats } : {})}
               isLatestPromptBlock={idx === latestPromptIdx}
               isLatestRoomHeader={idx === latestRoomHeaderIdx}
               isCombatDisplayActive={isCombatDisplayActive}
               committedState={committedState}
-              {...(idx === latestPromptIdx && handledByPromptBlock && externalConfirmRequest
-                ? { externalConfirmRequest }
-                : {})}
               onDispatchCommand={onDispatchCommand}
             />
             {showInlineReplay && postCombatReplayMeta && onOpenReplay ? (
@@ -391,27 +364,8 @@ export function PureTextScrollStage({
         </div>
       ) : null}
 
-      {externalConfirmRequest && !handledByPromptBlock ? (
-        <TwoStepConfirmPrompt
-          key={`ext_cmd_${externalConfirmRequest.seq}`}
-          mode="direct"
-          testIdPrefix="cmd-external-confirm"
-          confirmSpec={externalConfirmRequest.spec}
-          onCancel={() => onCancelExternalConfirm?.()}
-          onConfirm={() => {
-            const cmd = externalConfirmRequest.command;
-            onCancelExternalConfirm?.();
-            if (cmd.type === 'STUDY_MANUAL' && cmd.maxSteps === undefined && onStudyManualBatch) {
-              onStudyManualBatch(cmd.itemId, cmd.skillId);
-            } else {
-              onDispatchCommand(cmd);
-            }
-          }}
-        />
-      ) : null}
-
       {isReviewing ? (
-        <div className={`back-to-present-bar ${prefs.handMode === 'left' ? 'is-left' : 'is-right'}`}>
+        <div className="back-to-present-bar">
           <button
             type="button"
             className="back-to-present-btn"

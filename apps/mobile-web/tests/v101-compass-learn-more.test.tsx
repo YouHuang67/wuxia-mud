@@ -94,9 +94,10 @@ describe('v1.0.1 Dialogue-to-Service Bridge, 12-Dir Compass, Flat NPC Bar & Plai
 
     const swordBtn = screen.getByTestId('learn-skill-basic_sword');
     expect(swordBtn.textContent).toContain('学 · 基本剑法 0/');
-    const granBtn = screen.getByTestId('npc-learn-granularity-cycle');
-    expect(granBtn.textContent).toContain('学满');
-    expect(granBtn.className).not.toContain('is-pill');
+    const granToggle = screen.getByTestId('npc-learn-granularity-toggle');
+    expect(granToggle.textContent).toContain('学满');
+    expect(granToggle.textContent).toContain('升1级');
+    expect(screen.getByTestId('npc-learn-granularity-until_stop').getAttribute('aria-pressed')).toBe('true');
     const sparBtn = screen
       .getAllByTestId('npc-action-START_COMBAT')
       .find((b) => b.textContent?.includes('切磋'));
@@ -138,7 +139,7 @@ describe('v1.0.1 Dialogue-to-Service Bridge, 12-Dir Compass, Flat NPC Bar & Plai
 
     fireEvent.click(zeroShortcut);
     expect(screen.getByTestId('npc-learn-zero-pot-hint').textContent).toBe(
-      '潜能不足：挂机、切磋或打败强盗均可获得潜能',
+      '潜能不足：等待自动增长、做日常义工或击败野外恶徒均可获得潜能',
     );
 
     store.getState().disposeTimers();
@@ -529,7 +530,7 @@ describe('v1.0.1 Dialogue-to-Service Bridge, 12-Dir Compass, Flat NPC Bar & Plai
     await adapter.close();
   });
 
-  it('pins version & update check card at the top of 更多 hub with plain-language menus and collapsible preferences', async () => {
+  it('pins version & update check card at the top of 更多 hub with 4 plain-language menus, segmented settings, and zero advanced preferences', async () => {
     const reg = loadWuxiaWorldRegistryForTest();
     const adapter = new WebPlatformAdapter(`test_v101_more_hub_${Date.now()}`);
     const store = createGameStore(adapter, reg);
@@ -546,52 +547,43 @@ describe('v1.0.1 Dialogue-to-Service Bridge, 12-Dir Compass, Flat NPC Bar & Plai
 
     const moreSheet = screen.getByTestId('overlay-sheet-more');
     const moreVersionCard = screen.getByTestId('more-version-card');
-    const firstMenu = screen.getByTestId('more-open-character');
+    const firstMenu = screen.getByTestId('more-open-map');
     // Version card appears BEFORE menu items right at the top of 更多
     expect(moreVersionCard.compareDocumentPosition(firstMenu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('app-version-text').textContent).toMatch(/^v\d+\.\d+\.\d+/);
     expect(screen.getByTestId('check-update-btn')).toHaveTextContent('检查更新');
 
-    // 5 plain-language menu items
-    expect(screen.getByTestId('more-open-character').textContent).toContain('人物属性');
-    expect(screen.getByTestId('more-open-map').textContent).toContain('地图与轻功');
-    expect(screen.getByTestId('more-open-journal').textContent).toContain('任务与记录');
+    // 4 plain-language menu items (人物属性 promoted to bottom nav!)
+    expect(screen.queryByTestId('more-open-character')).not.toBeInTheDocument();
+    expect(screen.getByTestId('more-open-map').textContent).toContain('地图');
+    expect(screen.getByTestId('more-open-journal').textContent).toContain('悬赏与传闻');
     expect(screen.getByTestId('more-open-help').textContent).toContain('玩法指南');
-    expect(screen.getByTestId('more-open-settings').textContent).toContain('存档与备份');
+    expect(screen.getByTestId('more-open-settings').textContent).toContain('存档');
 
-    // 3 common settings in plain language; advanced preferences collapsed by default
+    // 3 common settings as segmented controls; advanced preferences completely removed
     expect(moreSheet.textContent).toContain('常用设置');
-    expect(screen.getByTestId('pref-theme-cycle').textContent).toContain('配色');
-    expect(screen.getByTestId('pref-fontsize-cycle').textContent).toContain('字号');
-    expect(screen.getByTestId('pref-speed-cycle').textContent).toContain('战斗速度');
+    expect(screen.getByTestId('pref-theme-group').textContent).toContain('宣纸');
+    expect(screen.getByTestId('pref-fontsize-group').textContent).toContain('特大');
+    expect(screen.getByTestId('pref-speed-group').textContent).toContain('极速');
+    expect(screen.queryByTestId('toggle-advanced-prefs-btn')).not.toBeInTheDocument();
+    expect(moreSheet.textContent).not.toContain('更多偏好');
     expect(moreSheet.textContent).not.toContain('重游地点');
     expect(moreSheet.textContent).not.toContain('熟路简景');
 
-    const toggleAdv = screen.getByTestId('toggle-advanced-prefs-btn');
-    expect(toggleAdv).toHaveTextContent('更多偏好（一般不用改）');
-    fireEvent.click(toggleAdv);
-    expect(toggleAdv).toHaveTextContent('收起更多偏好');
-    expect(moreSheet.textContent).toContain('重游地点');
-    expect(moreSheet.textContent).toContain('打斗方式');
-    expect(moreSheet.textContent).toContain('战中用药');
-    expect(moreSheet.textContent).toContain('成长速度');
-    expect(moreSheet.textContent).toContain('文字淡入');
-    expect(moreSheet.textContent).toContain('单手习惯');
-    expect(moreSheet.textContent).toContain('手动输命令');
-    expect(moreSheet.textContent).not.toContain('熟路简景');
-
-    // Check 玩法指南 mentions compass & (回)
+    // Check 玩法指南 shows 3 plain-language cards
     fireEvent.click(screen.getByTestId('more-open-help'));
     const helpSheet = screen.getByTestId('overlay-sheet-help');
-    expect(helpSheet.textContent).toContain('东西南北方向罗盘');
-    expect(helpSheet.textContent).toContain('(回)');
+    expect(helpSheet.querySelectorAll('.soft-card')).toHaveLength(3);
+    expect(helpSheet.textContent).toContain('怎么变强');
+    expect(helpSheet.textContent).toContain('回血与疗伤');
+    expect(helpSheet.textContent).toContain('切磋与决斗');
 
-    // Check 存档与备份 retains settings-version-card with unique check-update-btn
+    // Check 存档 no longer duplicates version card
     fireEvent.click(screen.getByTestId('back-to-more-btn'));
     fireEvent.click(screen.getByTestId('more-open-settings'));
     expect(screen.queryByTestId('more-version-card')).not.toBeInTheDocument();
-    expect(screen.getByTestId('settings-version-card')).toBeInTheDocument();
-    expect(screen.getAllByTestId('check-update-btn')).toHaveLength(1);
+    expect(screen.queryByTestId('settings-version-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('check-update-btn')).not.toBeInTheDocument();
 
     store.getState().disposeTimers();
     await adapter.close();

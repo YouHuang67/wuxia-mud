@@ -185,9 +185,8 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     expect(store.getState().committedState!.player.sectId).toBe(reg.naming.free_practitioner_sect_id);
     expect(store.getState().committedState!.player.skills['skill_qingfeng_sword']?.level).toBeGreaterThan(0);
 
-    // Character create/sheet unification check: 臂力 (0 膂力)
-    fireEvent.click(screen.getByTestId('tab-more'));
-    fireEvent.click(screen.getByTestId('more-open-character'));
+    // Character create/sheet unification check: 臂力 (0 膂力), direct 人物 bottom tab
+    fireEvent.click(screen.getByTestId('tab-character'));
     const charSheet = screen.getByTestId('overlay-sheet-character');
     expect(charSheet.textContent).toContain('臂力');
     expect(charSheet.textContent).not.toContain('膂力');
@@ -297,7 +296,7 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     expect(screen.getByTestId('journal-steles-progress').textContent).toContain('1 / 6');
     expect(screen.queryByTestId('journal-resolved-rumors')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('journal-toggle-resolved-rumors'));
-    expect(screen.getByTestId('journal-resolved-rumors').textContent).toContain('已了结');
+    expect(screen.getByTestId('journal-resolved-rumors').textContent).toContain('已完成');
 
     fireEvent.click(screen.getByTestId('journal-abandon-bounty-btn'));
     act(() => {
@@ -456,15 +455,16 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     render(<App store={store} />);
     fireEvent.click(screen.getByTestId('tab-inventory'));
 
-    // Live potential & granularity cycle visible when manuals exist
+    // Live potential & segmented granularity toggle visible when manuals exist
     expect(screen.getByTestId('inventory-manual-pot-line').textContent).toContain('潜能 50000');
-    const cycleBtn = screen.getByTestId('inventory-manual-granularity-cycle');
-    expect(cycleBtn.textContent).toContain('学满');
+    const toggleGroup = screen.getByTestId('inventory-manual-granularity-toggle');
+    expect(toggleGroup.textContent).toContain('学满');
+    expect(toggleGroup.textContent).toContain('升1级');
 
     // Toggle to 升1级 (one_step) -> single click must advance EXACTLY from lv 20 to lv 21
-    fireEvent.click(cycleBtn);
+    fireEvent.click(screen.getByTestId('inventory-manual-granularity-one_step'));
     expect(store.getState().batchGranularity).toBe('one_step');
-    expect(cycleBtn.textContent).toContain('升1级');
+    expect(screen.getByTestId('inventory-manual-granularity-one_step').getAttribute('aria-pressed')).toBe('true');
 
     const studyBtn = screen.getByTestId('study-manual-item_manual_test_fist-skill_qingfeng_sword');
     const prevLogCount = store.getState().committedState!.recentLogs.length;
@@ -474,7 +474,7 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     expect(store.getState().committedState!.recentLogs.length).toBe(Math.min(50, prevLogCount + 1));
 
     // Toggle back to 学满 (until_stop) -> single click jumps straight to manual cap (lv 30)
-    fireEvent.click(cycleBtn);
+    fireEvent.click(screen.getByTestId('inventory-manual-granularity-until_stop'));
     expect(store.getState().batchGranularity).toBe('until_stop');
     fireEvent.click(studyBtn);
     expect(store.getState().committedState!.player.skills['skill_qingfeng_sword']?.level).toBe(30);
@@ -551,7 +551,7 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     await adapter.close();
   });
 
-  it('[W1D-E1-01] guards all 4 high-risk exploration submitTextCommand paths with standalone 400ms TwoStepConfirmPrompt', async () => {
+  it('[W1D-E1-01] guards high-risk exploration actions via dedicated 400ms UI TwoStepConfirmPrompt with zero text-command bypass surface', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const reg = buildV100FeatureTestRegistry();
     const adapter = new WebPlatformAdapter(`test_v100_ext_confirm_${Date.now()}`);
@@ -565,7 +565,6 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     });
 
     const st = cloneState(store.getState().committedState!);
-    // Low exp vs npc_wu_instructor triggers realm-fog duel warning; unaffiliated + manual triggers Xiaoyao warning
     st.player.exp = 1000;
     st.player.potential = 2000;
     st.player.gold = 200000;
@@ -576,114 +575,35 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
     await store.getState().importFromWxm1(adapter.exportWxm1Code(st, reg.contentHash));
 
     render(<App store={store} />);
-    // Ensure pure exploration stage with ZERO prompt_choices blocks
-    expect(store.getState().blocks.some((b) => b.kind === 'prompt_choices')).toBe(false);
+    expect(screen.queryByTestId('cmd-input-form')).not.toBeInTheDocument();
 
-    // 1. Unaffiliated STUDY_MANUAL via submitTextCommand -> standalone 400ms confirm, cancel preserves unaffiliated, confirm joins Xiaoyao + batch studies!
-    let rStudy = { ok: true, requiresConfirm: false };
-    act(() => {
-      const r = store.getState().submitTextCommand('研读 破军拳谱');
-      rStudy = { ok: r.ok, requiresConfirm: Boolean(r.requiresConfirm) };
-    });
-    expect(rStudy.ok).toBe(false);
-    expect(rStudy.requiresConfirm).toBe(true);
-    expect(screen.getByTestId('cmd-external-confirm-confirm-box')).toBeInTheDocument();
-    expect(store.getState().committedState!.player.sectId).toBeNull();
-
-    // Cancel (after 400ms lock) clears externalConfirmRequest without executing
-    act(() => {
-      vi.advanceTimersByTime(450);
-    });
-    fireEvent.click(screen.getByTestId('cmd-external-confirm-cancel-btn'));
-    expect(screen.queryByTestId('cmd-external-confirm-confirm-box')).not.toBeInTheDocument();
-    expect(store.getState().committedState!.player.sectId).toBeNull();
-
-    // Re-submit -> immediate click ignored (<400ms) -> 400ms later executes & joins Xiaoyao
-    act(() => {
-      store.getState().submitTextCommand('研读 破军拳谱');
-    });
-    fireEvent.click(screen.getByTestId('cmd-external-confirm-accept-btn'));
+    // 1. Unaffiliated STUDY_MANUAL requires 400ms confirm; immediate click ignored; cancel preserves unaffiliated
+    fireEvent.click(screen.getByTestId('tab-inventory'));
+    fireEvent.click(screen.getByTestId('study-manual-item_manual_test_fist-skill_qingfeng_sword'));
+    expect(screen.getByTestId('study-manual-xiaoyao-confirm-box')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('study-manual-xiaoyao-accept-btn'));
     expect(store.getState().committedState!.player.sectId).toBeNull();
     act(() => {
       vi.advanceTimersByTime(450);
     });
-    fireEvent.click(screen.getByTestId('cmd-external-confirm-accept-btn'));
-    expect(store.getState().committedState!.player.sectId).toBe(reg.naming.free_practitioner_sect_id);
-    expect(store.getState().committedState!.player.skills['skill_qingfeng_sword']?.level).toBeGreaterThan(5);
+    fireEvent.click(screen.getByTestId('study-manual-xiaoyao-cancel-btn'));
+    expect(screen.queryByTestId('study-manual-xiaoyao-confirm-box')).not.toBeInTheDocument();
+    expect(store.getState().committedState!.player.sectId).toBeNull();
+    fireEvent.click(screen.getByTestId('tab-jianghu'));
 
-    // 2. Fogged overwhelming duel via submitTextCommand -> standalone 400ms confirm
-    let rDuel = { ok: true, requiresConfirm: false };
-    act(() => {
-      const r = store.getState().submitTextCommand('决斗 周教头');
-      rDuel = { ok: r.ok, requiresConfirm: Boolean(r.requiresConfirm) };
-    });
-    expect(rDuel.ok).toBe(false);
-    expect(rDuel.requiresConfirm).toBe(true);
+    // 2. Fogged overwhelming duel requires 400ms confirm inside NPC drawer
+    fireEvent.click(screen.getByTestId('quick-npc-direct-npc_wu_instructor'));
+    const duelBtn = Array.from(screen.getByTestId('quick-npc-sheet').querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === '决斗',
+    )!;
+    fireEvent.click(duelBtn);
+    expect(screen.getByTestId('npc-duel-warn-confirm-box')).toBeInTheDocument();
     expect(store.getState().committedState!.activeCombat).toBeNull();
-    expect(screen.getByTestId('cmd-external-confirm-confirm-box')).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(450);
     });
-    fireEvent.click(screen.getByTestId('cmd-external-confirm-cancel-btn'));
-    expect(screen.queryByTestId('cmd-external-confirm-confirm-box')).not.toBeInTheDocument();
-    expect(store.getState().committedState!.activeCombat).toBeNull();
-
-    // 3. ABANDON_BOUNTY via submitTextCommand -> standalone 400ms confirm
-    const stHigh = cloneState(store.getState().committedState!);
-    stHigh.player.exp = 350000;
-    stHigh.player.morals = 160;
-    stHigh.player.gold = 200000;
-    stHigh.player.customWeapon = {
-      id: CUSTOM_WEAPON_ITEM_ID,
-      weaponType: 'blade',
-      baseName: '断水',
-      prefixIndex: 1,
-      prefixName: '赤霄',
-      infixKind: 'guiyuan',
-      infixName: '归元',
-      infixValue: 10,
-      suffixStat: 'str',
-      suffixValue: 5,
-      atk: 80,
-      reforgeCount: 0,
-    };
-    await store.getState().importFromWxm1(adapter.exportWxm1Code(stHigh, reg.contentHash));
-    act(() => {
-      store.getState().dispatchCommand({ type: 'ACCEPT_BOUNTY', npcId: 'npc_wu_instructor' });
-    });
-    expect(store.getState().committedState!.activeBounty).toBeTruthy();
-
-    let rAbandon = { ok: true, requiresConfirm: false };
-    act(() => {
-      const r = store.getState().submitTextCommand('悬赏 放弃');
-      rAbandon = { ok: r.ok, requiresConfirm: Boolean(r.requiresConfirm) };
-    });
-    expect(rAbandon.ok).toBe(false);
-    expect(rAbandon.requiresConfirm).toBe(true);
-    expect(store.getState().committedState!.activeBounty).toBeTruthy();
-    expect(screen.getByTestId('cmd-external-confirm-confirm-box')).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(450);
-    });
-    fireEvent.click(screen.getByTestId('cmd-external-confirm-accept-btn'));
-    expect(store.getState().committedState!.activeBounty).toBeNull();
-
-    // 4. REFORGE_CUSTOM_WEAPON via submitTextCommand (cross-type blade -> staff) -> standalone 400ms confirm
-    let rReforge = { ok: true, requiresConfirm: false };
-    act(() => {
-      const r = store.getState().submitTextCommand('重铸 棍');
-      rReforge = { ok: r.ok, requiresConfirm: Boolean(r.requiresConfirm) };
-    });
-    expect(rReforge.ok).toBe(false);
-    expect(rReforge.requiresConfirm).toBe(true);
-    expect(store.getState().committedState!.player.pendingCustomWeapon ?? null).toBeNull();
-    const reforgeBox = screen.getByTestId('cmd-external-confirm-confirm-box');
-    expect(reforgeBox.textContent).toContain('从「刀」跨兵种改铸为「棍杖」');
-    act(() => {
-      vi.advanceTimersByTime(450);
-    });
-    fireEvent.click(screen.getByTestId('cmd-external-confirm-accept-btn'));
-    expect(store.getState().committedState!.player.pendingCustomWeapon?.weaponType).toBe('staff');
+    fireEvent.click(screen.getByTestId('npc-duel-warn-cancel-btn'));
+    expect(screen.queryByTestId('npc-duel-warn-confirm-box')).not.toBeInTheDocument();
 
     store.getState().disposeTimers();
     await adapter.close();

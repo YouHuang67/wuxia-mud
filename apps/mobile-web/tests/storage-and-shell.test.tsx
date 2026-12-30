@@ -139,18 +139,22 @@ describe('Occam Razor minimalist shell, progressive disclosure, and zero-graphic
 
     // Progressive disclosure: maxfp === 0 MUST NOT render 内0/0; scroll stage MUST NOT repeat 此处人物 / 去向
     expect(header.textContent).toContain('安平镇西街');
-    expect(header.textContent).toContain('气血 100/100');
+    expect(header.textContent).toContain('血 100/100');
+    expect(header.textContent).toContain('实战经验');
     expect(header.textContent).not.toContain('内0/0');
     expect(header.textContent).not.toContain('内 0/0');
     expect(stage.textContent).not.toContain('此处人物：');
     expect(stage.textContent).not.toContain('去向：');
 
-    // Bottom nav strictly 4 pure-text items without brackets: 江湖 · 武学 · 行囊 · 更多
+    // Bottom nav strictly 5 pure-text items without brackets: 江湖 · 人物 · 武学 · 行囊 · 更多
     const tabBtns = Array.from(tabNav.querySelectorAll('button'));
-    expect(tabBtns.map((b) => b.textContent)).toEqual(['江湖', '武学', '行囊', '更多']);
+    expect(tabBtns.map((b) => b.textContent)).toEqual(['江湖', '人物', '武学', '行囊', '更多']);
 
-    // Tap header -> opens 人物 sheet directly ( progressive: hides 内力 0/0, hides 健康满限 100, folds 50 realms )
+    // Top-left location opens Map directly; bottom 人物 tab opens Character directly
     fireEvent.click(screen.getByTestId('header-location-line'));
+    expect(await screen.findByTestId('overlay-sheet-map')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('tab-character'));
     const charSheet = await screen.findByTestId('overlay-sheet-character');
     expect(charSheet.textContent).not.toContain('健康满限');
     expect(charSheet.textContent).not.toContain('内力 0');
@@ -163,20 +167,17 @@ describe('Occam Razor minimalist shell, progressive disclosure, and zero-graphic
     expect(screen.queryByTestId('inv-keys-section')).not.toBeInTheDocument();
     expect(screen.queryByTestId('inv-overflow-section')).not.toBeInTheDocument();
 
-    // Open 更多 hub and switch theme + body font size to 21px
+    // Open 更多 hub and switch theme + body font size to 21px via segmented controls
     fireEvent.click(screen.getByTestId('tab-more'));
-    const themeBtn = await screen.findByTestId('pref-theme-cycle');
-    fireEvent.click(themeBtn);
+    fireEvent.click(await screen.findByTestId('pref-theme-night'));
     expect(store.getState().prefs.theme).toBe('night');
     expect(document.documentElement.getAttribute('data-theme')).toBe('night');
 
-    fireEvent.click(themeBtn);
+    fireEvent.click(screen.getByTestId('pref-theme-terminal'));
     expect(store.getState().prefs.theme).toBe('terminal');
     expect(document.documentElement.getAttribute('data-theme')).toBe('terminal');
 
-    const fontBtn = screen.getByTestId('pref-fontsize-cycle');
-    fireEvent.click(fontBtn); // 17 -> 19
-    fireEvent.click(fontBtn); // 19 -> 21
+    fireEvent.click(screen.getByTestId('pref-fontsize-21'));
     expect(store.getState().prefs.fontSizeBody).toBe(21);
 
     // Close overlay and verify scroll stage receives --font-size-body: 21px while header stays decoupled

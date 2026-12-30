@@ -358,7 +358,7 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     store.getState().disposeTimers();
   });
 
-  it('[P1 M0-W3B-D-02 / E-03] blocks submitTextCommand("kill" / "劈") from bypassing TwoStepConfirmPrompt', async () => {
+  it('[P1 M0-W3B-D-02 / E-03] omits legacy text-command input even if old prefs had showCmdInput=true and strictly enforces TwoStepConfirmPrompt on kill', async () => {
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
     });
@@ -398,22 +398,23 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
 
     render(<App store={store} />);
 
-    // Attempt to bypass confirm via short-command 'kill' and '劈'
-    let resKill = { ok: true, requiresConfirm: false };
+    // Legacy text command bar is permanently removed from UI even when legacy prefs have showCmdInput: true
+    expect(screen.queryByTestId('cmd-input-form')).not.toBeInTheDocument();
+
+    // Post-combat kill MUST pass dual 400ms TwoStepConfirmPrompt locks
+    const killBtn = screen.getByText('痛下杀手');
+    fireEvent.click(killBtn); // <400ms initial lock ignored
+    expect(screen.queryByTestId(/accept-btn$/)).not.toBeInTheDocument();
+
     act(() => {
-      const r = store.getState().submitTextCommand('kill');
-      resKill = { ok: r.ok, requiresConfirm: Boolean(r.requiresConfirm) };
+      vi.advanceTimersByTime(420);
     });
-    expect(resKill.ok).toBe(false);
-    expect(resKill.requiresConfirm).toBe(true);
+    fireEvent.click(killBtn);
+    const acceptBtn = screen.getByTestId(/accept-btn$/);
+    fireEvent.click(acceptBtn); // Immediate click (< 400ms morph lock) ignored!
     expect(store.getState().committedState?.activeCombat?.phase).toBe('post_combat_choice');
     expect(store.getState().committedState?.npcOverrides['npc_evil_ruffian']?.killed).not.toBe(true);
     expect(store.getState().committedState?.player.morals).toBe(128);
-
-    // Confirm box morphed into Step 2 with 400ms morph lock active
-    const acceptBtn = screen.getByTestId(/accept-btn$/);
-    fireEvent.click(acceptBtn); // Immediate click (< 400ms) ignored!
-    expect(store.getState().committedState?.activeCombat?.phase).toBe('post_combat_choice');
 
     act(() => {
       vi.advanceTimersByTime(420);

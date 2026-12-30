@@ -6,6 +6,8 @@ import type {
   IdleRateSnapshot,
   IdleRateTuple,
   IdleTickComputation,
+  PendingIdlePreview,
+  PendingIdlePreviewOptions,
   TextBlock,
 } from './protocol-types.js';
 import type { GameState } from './state-types.js';
@@ -264,6 +266,69 @@ export function resolveLegacyOfflineSessionSec(
   }
   const diffSec = Math.floor((nowUnixMs - legacy.startedAtUnixMs) / 1000);
   return diffSec > 0 ? diffSec : 0;
+}
+
+/**
+ * Pure read-only preview of pending real-time idle gains (0 state mutation, 0 RNG, 0 wall-clock calls).
+ * Mirrors settleWallIdleOnState / resolveWallIdleInPlace identically via floor((nowMs - lastWallClockMs) / 1000)
+ * and computeIdleTick mod-3600 fixed-point arithmetic so live exp/pot previews match real settlement with 0 drift.
+ */
+export function previewPendingIdle(
+  state: GameState,
+  reg: ContentRegistry,
+  nowMs: number,
+  options?: PendingIdlePreviewOptions,
+): PendingIdlePreview {
+  const toPreview = (tick: IdleTickComputation): PendingIdlePreview => ({
+    deltaPot: tick.deltaPot,
+    deltaExp: tick.deltaExp,
+    deltaGold: tick.deltaGold,
+    potPerHour: tick.effectiveRates[0],
+    expPerHour: tick.effectiveRates[1],
+    goldPerHour: tick.effectiveRates[2],
+    elapsedSeconds: tick.cappedSec,
+    nextCarry: tick.nextCarry,
+    reachedCap: tick.reachedCap,
+    hasAnyGain: tick.hasAnyGain,
+  });
+
+  if (state.activeCombat !== null || !Number.isFinite(nowMs)) {
+    return toPreview(computeIdleTick(state, reg, 0, options?.carry, options?.maxRates));
+  }
+
+  const safeNowMs = Math.floor(nowMs);
+
+  // One-shot legacy v0.1.0/v0.1.1 offlineSession parity with settleWallIdleOnState
+  if (state.offlineSession !== null) {
+    const legacySec = resolveLegacyOfflineSessionSec(state, safeNowMs) ?? 0;
+    return toPreview(computeIdleTick(state, reg, legacySec, [0, 0, 0]));
+  }
+
+  const lastMsRaw = options?.lastWallClockMs;
+  if (lastMsRaw === undefined || !Number.isFinite(lastMsRaw) || lastMsRaw < 0) {
+    return toPreview(computeIdleTick(state, reg, 0, options?.carry, options?.maxRates));
+  }
+  const safeLastMs = Math.floor(lastMsRaw);
+
+  if (options?.maxSeenWallMs !== undefined) {
+    if (!Number.isFinite(options.maxSeenWallMs) || options.maxSeenWallMs < 0) {
+      return toPreview(computeIdleTick(state, reg, 0, options.carry, options.maxRates));
+    }
+    if (safeNowMs < Math.floor(options.maxSeenWallMs)) {
+      return toPreview(computeIdleTick(state, reg, 0, options.carry, options.maxRates));
+    }
+  }
+
+  if (safeNowMs <= safeLastMs) {
+    return toPreview(computeIdleTick(state, reg, 0, options?.carry, options?.maxRates));
+  }
+
+  const rawSec = Math.floor((safeNowMs - safeLastMs) / 1000);
+  if (rawSec <= 0) {
+    return toPreview(computeIdleTick(state, reg, 0, options?.carry, options?.maxRates));
+  }
+
+  return toPreview(computeIdleTick(state, reg, rawSec, options?.carry, options?.maxRates));
 }
 
 export interface ResolveIdleOptions {

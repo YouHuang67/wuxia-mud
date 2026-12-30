@@ -32,9 +32,9 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
 
     render(<App store={store} />);
 
-    // Strictly 2 buttons in 46px exploration header
+    // 3 buttons in dual-row exploration header (top-left map, top-right rest, row-2 live resources -> character)
     const header = screen.getByTestId('pure-text-status-header');
-    expect(header.querySelectorAll('button')).toHaveLength(2);
+    expect(header.querySelectorAll('button')).toHaveLength(3);
     expect(screen.getByTestId('explore-hp-crit-badge')).toHaveTextContent('血 22/96·危');
     expect(screen.getByTestId('explore-internal-injury-tag')).toHaveTextContent('[内伤]');
 
@@ -111,9 +111,10 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     // 3) 歇息 MUST NOT appear on 安平镇西街 (no rest_spot, AUD-07)
     expect(screen.queryByTestId('quick-rest-inn-btn')).not.toBeInTheDocument();
 
-    // 4) Real-time idle rate note shows plain-language unlimited duration
+    // 4) Real-time idle rate note shows dual rates & unlimited duration
     const rateNote = screen.getByTestId('rest-idle-rate-note');
-    expect(rateNote.textContent).toContain('挂机收益');
+    expect(rateNote.textContent).toContain('自动增长：实战经验 +');
+    expect(rateNote.textContent).toContain('潜能 +');
     expect(rateNote.textContent).toContain('离线不限时');
 
     // Click 一键调息 -> inhales outer HP immediately (15 -> 29)!

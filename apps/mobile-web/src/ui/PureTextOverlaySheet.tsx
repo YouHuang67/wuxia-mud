@@ -13,15 +13,12 @@ import {
   selectRoomQuickSummary,
   selectSkillsTextList,
   type BatchGranularity,
-  type BriefMode,
-  type CombatFreeActionMode,
   type EndingSummaryVM,
   type GameCommand,
   type GameState,
   type GearSlotKey,
   type ManualStudyActionVM,
-  type NpcCombatEntryMode,
-  type PaceMode,
+  type PendingIdlePreview,
   type SkillSlotKey,
 } from '@wuxia/engine';
 import { useEffect, useRef, useState } from 'react';
@@ -30,7 +27,6 @@ import {
   triggerJsonDownload,
   type BodyFontSizePx,
   type CombatPlaybackSpeed,
-  type HandDockMode,
   type SaveSlotId,
   type SlotSummary,
   type ThemeId,
@@ -51,9 +47,8 @@ import {
   type OverlayTab,
 } from '../store/gameStore.js';
 import { AsciiGridBox } from './AsciiGridBox.js';
-import { BATCH_GRANULARITY_OPTIONS } from './ContextQuickTextRow.js';
-import { CyclingTextControl } from './CyclingTextControl.js';
-import { COMBAT_SPEED_OPTIONS } from './PureTextStatusHeader.js';
+import { BATCH_GRANULARITY_OPTIONS, COMPASS_DIR_LABELS } from './ContextQuickTextRow.js';
+import { SegmentedControl } from './CyclingTextControl.js';
 import { TextBlockView } from './TextBlockView.js';
 import { realmIndexToTierGroup } from './TextSpanButton.js';
 import { stripOuterBrackets, TwoStepConfirmPrompt } from './TwoStepConfirmPrompt.js';
@@ -72,7 +67,7 @@ export interface PureTextOverlaySheetProps {
   noticeBanner: string | null;
   overlayFeedback: string | null;
   lastIdlePotDelta?: IdlePotDeltaFlash | null;
-  getPendingIdlePot?: () => number;
+  liveIdlePreview?: PendingIdlePreview | null;
   onSelectOverlayTab: (tab: OverlayTab) => void;
   onOpenReplay: (battleId: string) => void;
   onOpenEnding?: (endingId: string) => void;
@@ -81,7 +76,6 @@ export interface PureTextOverlaySheetProps {
   onSetBatchGranularity: (g: BatchGranularity) => void;
   onRunInstantBatch: (plan: InstantBatchInput) => void;
   onStudyManualBatch?: (itemId: string, skillId?: string) => void;
-  onResolveOfflineNow?: () => void;
   onUpdatePrefs: (patch: Partial<UiPreferences>, options?: { debounceSave?: boolean }) => void;
   onSaveManualSlot: (slotId: SaveSlotId) => Promise<{ ok: boolean; message: string }>;
   onLoadSlot: (slotId: SaveSlotId) => Promise<{ ok: boolean; message: string }>;
@@ -97,10 +91,10 @@ const TAB_TITLES: Record<OverlayTab, string> = {
   character: '人物属性',
   skills: '武学',
   inventory: '行囊',
-  map: '地图与轻功',
-  journal: '任务与记录',
+  map: '地图',
+  journal: '悬赏与传闻',
   help: '玩法指南',
-  settings: '存档与备份',
+  settings: '存档',
   more: '更多',
   replay: '战报回放',
   ending: '终局卷轴',
@@ -125,28 +119,39 @@ const GEAR_SLOTS: ReadonlyArray<readonly [GearSlotKey, string]> = [
   ['rod', '渔具'],
 ];
 
-const SUB_TABS_UNDER_MORE = new Set<OverlayTab>(['character', 'map', 'journal', 'help', 'settings']);
+const SUB_TABS_UNDER_MORE = new Set<OverlayTab>(['map', 'journal', 'help', 'settings']);
+
+const THEME_OPTIONS: ReadonlyArray<{ label: string; value: ThemeId }> = [
+  { label: '宣纸', value: 'paper' },
+  { label: '夜墨', value: 'night' },
+  { label: '古屏', value: 'terminal' },
+];
+
+const FONT_SIZE_OPTIONS: ReadonlyArray<{ label: string; value: BodyFontSizePx }> = [
+  { label: '小', value: 15 },
+  { label: '中', value: 17 },
+  { label: '大', value: 19 },
+  { label: '特大', value: 21 },
+];
+
+const MORE_SPEED_OPTIONS: ReadonlyArray<{ label: string; value: CombatPlaybackSpeed }> = [
+  { label: '慢', value: 'beat' },
+  { label: '快', value: 'fast' },
+  { label: '极速', value: 'instant' },
+];
 
 const HELP_GUIDE_ITEMS: ReadonlyArray<readonly [string, string]> = [
   [
-    '一 · 怎么玩（极简上手）',
-    '点正文里带下划线的景物可查看或触发奇遇；下方按东西南北方向罗盘直接走动（来路标有「(回)」）；点人物名或对话下方的直达钮即可拜师学武、接悬赏、锻神兵或买卖；在「地图与轻功」可一键飞渡已探九州锚点。',
+    '一 · 怎么变强',
+    '用潜能找师父学武，实战经验决定武功能学到几级；挂机自动增长、做义工、接悬赏和除恶都能赚经验与潜能。学会门派武功后，在「武学」页点「自动配招」即可一键装好。',
   ],
   [
-    '二 · 血、内、潜能、经验与银两',
-    '气血分外伤（吸气/吃肉包恢复）与内伤（血上限降低，吃金创药、客栈休息或运功疗伤恢复）；内力放绝招、加力、飞渡并抬高血上限；潜能找师父学武；经验决定等级上限与境界；银两可买卖、重铸神兵，闲置物品可在当铺 7 折换银。',
+    '二 · 回血与疗伤',
+    '当前血量减少是外伤，点「休整」或吃食物就能补回；血上限降低是内伤，需要吃金创药、去客栈休息，或装配内功后运功疗伤。',
   ],
   [
-    '三 · 门派拜师、散人秘籍与自动配招',
-    '可拜入六大门派修习传承绝学，或在「行囊」直接研读秘籍自立「逍遥散人」；点「休整 → 打坐修内」免费拉满内力与血上限；在「武学」页点「自动配招」一键装配最优武功。',
-  ],
-  [
-    '四 · 切磋、决斗、自动战斗与境界迷雾',
-    '「切磋(不掉血)」点到为止、战后满复且随时必成收手；「决斗」分生死，实力悬殊对手会显「看不透深浅 / 不可估量」并弹出警示；战中点「自动」可智能托管，被缴械会自动转用拳脚，危血或胜负抉择必暂停交还手操。',
-  ],
-  [
-    '五 · 挂机收益、驻颜、悬赏与归墟终局',
-    '离线与日常操作均持续按时累积潜能、经验与银两，不限时长；真实时间约 1 周推进 100 岁，高境驻颜不老；可于安平县衙或中原暗榜接取动态悬赏，集齐六块玄岳古碑赴归墟古坛触发三结局与 11 档评语，通关后仍可继续游历。',
+    '三 · 切磋与决斗',
+    '「切磋」点到为止、战后自动回满且随时能收手，适合放心试招；「决斗」分生死，打赢可得实战经验、潜能和战利品，遇上看不透深浅的高手切莫轻敌。',
   ],
 ];
 
@@ -181,7 +186,7 @@ export function PureTextOverlaySheet({
   noticeBanner,
   overlayFeedback,
   lastIdlePotDelta = null,
-  getPendingIdlePot,
+  liveIdlePreview = null,
   onSelectOverlayTab,
   onOpenReplay,
   onOpenEnding,
@@ -200,7 +205,6 @@ export function PureTextOverlaySheet({
   onReturnToCreate,
   onReloadApp = reloadForAppUpdate,
 }: PureTextOverlaySheetProps): React.JSX.Element {
-  const [showAllRealms, setShowAllRealms] = useState(false);
   const [skillFilter, setSkillFilter] = useState<'all' | 'basic' | 'sect' | 'knowledge'>('all');
   const [mapScope, setMapScope] = useState<'region' | 'world'>('region');
   const [showResolvedRumors, setShowResolvedRumors] = useState(false);
@@ -210,10 +214,8 @@ export function PureTextOverlaySheet({
   const [pendingOverwriteSlot, setPendingOverwriteSlot] = useState<SlotSummary | null>(null);
   const [exportedCode, setExportedCode] = useState<string | null>(null);
   const [showImportPanel, setShowImportPanel] = useState(false);
-  const [showAdvancedPrefs, setShowAdvancedPrefs] = useState(false);
   const [pasteCodeInput, setPasteCodeInput] = useState('');
   const [localNotice, setLocalNotice] = useState<string | null>(null);
-  const [livePendingPot, setLivePendingPot] = useState(0);
   const [updateState, setUpdateState] = useState<{ status: UpdateCheckStatus; message: string }>(
     () => getPendingUpdateResult() ?? { status: 'idle', message: '' },
   );
@@ -231,33 +233,6 @@ export function PureTextOverlaySheet({
     setPendingAbandonBounty(false);
     setPendingEndingRestart(false);
   }, [tab]);
-
-  // #399 Redline 1 + [W1D-E1-02]: Read-only 1s memory preview on skills/character sheets or inventory with manuals (0 step / 0 IDB write)
-  const hasInventoryManuals =
-    tab === 'inventory' &&
-    state.inventory.some((entry) => {
-      const def = registry.getItem(entry.itemId);
-      return Boolean(def?.manual_skills && def.manual_skills.length > 0);
-    });
-  const shouldPollPot =
-    !isCombatDisplayActive &&
-    state.activeCombat === null &&
-    state.activeDialogue === null &&
-    (tab === 'skills' || tab === 'character' || hasInventoryManuals) &&
-    Boolean(getPendingIdlePot);
-  useEffect(() => {
-    if (!shouldPollPot || !getPendingIdlePot) {
-      setLivePendingPot(0);
-      return;
-    }
-    const refresh = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      setLivePendingPot(getPendingIdlePot());
-    };
-    refresh();
-    const timer = setInterval(refresh, 1000);
-    return () => clearInterval(timer);
-  }, [shouldPollPot, getPendingIdlePot, state.eventSeq]);
 
   const handleCheckUpdate = () => {
     if (updateState.status === 'checking') return;
@@ -280,7 +255,10 @@ export function PureTextOverlaySheet({
     registry.balance.clock.offline_cap_sec,
     registry.balance.clock.offline_advances_age,
   );
-  const displayPot = state.player.potential + livePendingPot;
+  const livePendingPot = liveIdlePreview?.deltaPot ?? 0;
+  const displayExp = charVm.exp + (liveIdlePreview?.deltaExp ?? 0);
+  const displayPot = charVm.potential + livePendingPot;
+  const displayGold = charVm.gold + (liveIdlePreview?.deltaGold ?? 0);
   const potDeltaBadge = livePendingPot > 0 ? livePendingPot : (lastIdlePotDelta?.amount ?? 0);
 
   const targetReplay =
@@ -305,101 +283,6 @@ export function PureTextOverlaySheet({
     onRunInstantBatch(plan);
   };
   const setPref = (patch: Partial<UiPreferences>) => onUpdatePrefs(patch, { debounceSave: true });
-  const setCfg = (patch: Partial<GameState['config']>) =>
-    onDispatchCommand({ type: 'SET_CONFIG', patch }, { debounceSave: true });
-
-  type PrefRow = readonly [
-    string,
-    ReadonlyArray<{ label: string; value: unknown }>,
-    unknown,
-    (v: never) => void,
-    string?,
-  ];
-  const opts = (pairs: ReadonlyArray<readonly [string, unknown]>) =>
-    pairs.map(([label, value]) => ({ label, value }));
-  const renderPrefRows = (rows: ReadonlyArray<PrefRow>) => (
-    <div className="soft-card row-wrap">
-      {rows.map(([label, options, cur, onPick, testId]) => (
-        <CyclingTextControl
-          key={label}
-          prefixLabel={label}
-          options={options}
-          currentValue={cur}
-          {...(testId ? { testId } : {})}
-          onSelectImmediate={(v) => onPick(v as never)}
-        />
-      ))}
-    </div>
-  );
-
-  const basicPrefRows: ReadonlyArray<PrefRow> = [
-    ['配色', opts([['宣纸', 'paper'], ['夜墨', 'night'], ['古屏', 'terminal']]), prefs.theme, (theme: ThemeId) => setPref({ theme }), 'pref-theme-cycle'],
-    ['字号', opts([['标准17', 17], ['舒朗19', 19], ['特大21', 21], ['紧凑15', 15]]), prefs.fontSizeBody, (fontSizeBody: BodyFontSizePx) => setPref({ fontSizeBody }), 'pref-fontsize-cycle'],
-    ['战斗速度', COMBAT_SPEED_OPTIONS, prefs.combatSpeed, (combatSpeed: CombatPlaybackSpeed) => setPref({ combatSpeed }), 'pref-speed-cycle'],
-  ];
-
-  const advPrefRows: ReadonlyArray<PrefRow> = [
-    ['重游地点', opts([['简要显示', 'first_full_revisit_brief'], ['每次详述', 'always_full']]), state.config.briefMode, (briefMode: BriefMode) => setCfg({ briefMode })],
-    ['打斗方式', opts([['切磋+决斗', 'dual'], ['仅决斗', 'single']]), state.config.npcCombatEntryMode, (npcCombatEntryMode: NpcCombatEntryMode) => setCfg({ npcCombatEntryMode })],
-    ['战中用药', opts([['每合限1次', 'balanced'], ['不限次数', 'classic_free']]), state.config.combatFreeActionMode, (combatFreeActionMode: CombatFreeActionMode) => setCfg({ combatFreeActionMode })],
-    ['成长速度', opts([['轻松快练', 'fast'], ['复古慢练', 'classic']]), state.config.paceMode, (paceMode: PaceMode) => setCfg({ paceMode })],
-    ['文字淡入', opts([['开', true], ['关', false]]), prefs.textFade, (textFade: boolean) => setPref({ textFade })],
-    ['单手习惯', opts([['右手', 'right'], ['左手', 'left']]), prefs.handMode, (handMode: HandDockMode) => setPref({ handMode })],
-    ['手动输命令', opts([['隐藏', false], ['显示', true]]), prefs.showCmdInput, (showCmdInput: boolean) => setPref({ showCmdInput })],
-  ];
-
-  const renderVersionUpdateCard = (cardTestId: 'more-version-card' | 'settings-version-card') => (
-    <div className="soft-card" data-testid={cardTestId}>
-      <div className="row-between">
-        <div>
-          <strong>当前版本</strong>{' '}
-          <span className="sub-note" data-testid="app-version-text">
-            v{getAppVersion()}
-          </span>
-        </div>
-        <div className="inline-row">
-          {updateState.status === 'ready' ? (
-            <button
-              type="button"
-              className="chrome-action-btn is-pill is-active"
-              data-testid="apply-update-btn"
-              onClick={onReloadApp}
-            >
-              立即切换
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="chrome-action-btn is-pill"
-            disabled={updateState.status === 'checking'}
-            data-testid="check-update-btn"
-            onClick={handleCheckUpdate}
-          >
-            {updateState.status === 'checking' ? '检查中…' : '检查更新'}
-          </button>
-        </div>
-      </div>
-      {updateState.message ? (
-        <div
-          role="status"
-          className={`sub-note${
-            updateState.status === 'ready'
-              ? ' span-heal'
-              : updateState.status === 'error'
-                ? ' span-damage'
-                : ''
-          }`}
-          style={{ marginTop: '4px' }}
-          data-testid="update-status-text"
-        >
-          {updateState.message}
-          {updateState.status === 'ready' && (isCombatDisplayActive || state.activeCombat)
-            ? '（当前战局已实时存盘）'
-            : null}
-        </div>
-      ) : null}
-    </div>
-  );
 
   return (
     <section
@@ -480,23 +363,72 @@ export function PureTextOverlaySheet({
           {(() => {
             const jVm = selectJournalTextList(state);
             const savedCount = slotSummaries.filter((s) => s.status === 'ok').length;
+            const activeRumorCount = state.rumors.filter((r) => r.status !== 'resolved').length;
             const journalMeta = jVm.activeBounty
               ? `悬赏：${jVm.activeBounty.targetName}`
               : (jVm.completedEndings?.length ?? 0) > 0
-                ? `已通 ${jVm.completedEndings!.length} 结局 · 传闻 ${jVm.rumors.length} 条`
-                : jVm.rumors.length > 0
-                  ? `传闻 ${jVm.rumors.length} 条`
-                  : '日志与战报回放';
+                ? `已通 ${jVm.completedEndings!.length} 结局 · 传闻 ${activeRumorCount} 条`
+                : activeRumorCount > 0
+                  ? `传闻 ${activeRumorCount} 条`
+                  : '悬赏 · 传闻 · 战报';
             const navEntries: ReadonlyArray<readonly [OverlayTab, string, string]> = [
-              ['character', '人物属性', `${charVm.name} · ${charVm.realmName} · ${charVm.age}岁`],
-              ['map', '地图与轻功', `${locationText} · 已探 ${jVm.visitedCount} 处`],
-              ['journal', '任务与记录', journalMeta],
-              ['help', '玩法指南', '怎么玩 · 学武 · 战斗 · 结局'],
-              ['settings', '存档与备份', `本地 ${savedCount} 份 · 导出/导入`],
+              ['map', '地图', `${locationText} · 已去过 ${jVm.visitedCount} 处`],
+              ['journal', '悬赏与传闻', journalMeta],
+              ['help', '玩法指南', '变强 · 疗伤 · 切磋与决斗'],
+              ['settings', '存档', `本地 ${savedCount} 份 · 导入/导出`],
             ];
             return (
               <>
-                {renderVersionUpdateCard('more-version-card')}
+                <div className="soft-card" data-testid="more-version-card">
+                  <div className="row-between">
+                    <div>
+                      <strong>当前版本</strong>{' '}
+                      <span className="sub-note" data-testid="app-version-text">
+                        v{getAppVersion()}
+                      </span>
+                    </div>
+                    <div className="inline-row">
+                      {updateState.status === 'ready' ? (
+                        <button
+                          type="button"
+                          className="chrome-action-btn is-pill is-active"
+                          data-testid="apply-update-btn"
+                          onClick={onReloadApp}
+                        >
+                          立即切换
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="chrome-action-btn is-pill"
+                        disabled={updateState.status === 'checking'}
+                        data-testid="check-update-btn"
+                        onClick={handleCheckUpdate}
+                      >
+                        {updateState.status === 'checking' ? '检查中…' : '检查更新'}
+                      </button>
+                    </div>
+                  </div>
+                  {updateState.message ? (
+                    <div
+                      role="status"
+                      className={`sub-note${
+                        updateState.status === 'ready'
+                          ? ' span-heal'
+                          : updateState.status === 'error'
+                            ? ' span-damage'
+                            : ''
+                      }`}
+                      style={{ marginTop: '4px' }}
+                      data-testid="update-status-text"
+                    >
+                      {updateState.message}
+                      {updateState.status === 'ready' && (isCombatDisplayActive || state.activeCombat)
+                        ? '（当前战局已实时存盘）'
+                        : null}
+                    </div>
+                  ) : null}
+                </div>
                 {navEntries.map(([to, title, meta]) => (
                   <button
                     key={to}
@@ -510,15 +442,41 @@ export function PureTextOverlaySheet({
                   </button>
                 ))}
                 <div className="section-label">常用设置</div>
-                {renderPrefRows(basicPrefRows)}
-                <InlineBtn
-                  className="sub-note"
-                  data-testid="toggle-advanced-prefs-btn"
-                  onClick={() => setShowAdvancedPrefs((v) => !v)}
-                >
-                  {showAdvancedPrefs ? '收起更多偏好' : '更多偏好（一般不用改）'}
-                </InlineBtn>
-                {showAdvancedPrefs ? renderPrefRows(advPrefRows) : null}
+                <div className="soft-card pref-seg-card">
+                  <div className="pref-seg-row">
+                    <span className="sub-note">配色</span>
+                    <SegmentedControl
+                      options={THEME_OPTIONS}
+                      currentValue={prefs.theme}
+                      onSelect={(theme) => setPref({ theme })}
+                      groupTestId="pref-theme-group"
+                      itemTestIdPrefix="pref-theme"
+                      ariaLabel="配色"
+                    />
+                  </div>
+                  <div className="pref-seg-row">
+                    <span className="sub-note">字号</span>
+                    <SegmentedControl
+                      options={FONT_SIZE_OPTIONS}
+                      currentValue={prefs.fontSizeBody}
+                      onSelect={(fontSizeBody) => setPref({ fontSizeBody })}
+                      groupTestId="pref-fontsize-group"
+                      itemTestIdPrefix="pref-fontsize"
+                      ariaLabel="字号"
+                    />
+                  </div>
+                  <div className="pref-seg-row">
+                    <span className="sub-note">战斗速度</span>
+                    <SegmentedControl
+                      options={MORE_SPEED_OPTIONS}
+                      currentValue={prefs.combatSpeed}
+                      onSelect={(combatSpeed) => setPref({ combatSpeed })}
+                      groupTestId="pref-speed-group"
+                      itemTestIdPrefix="pref-speed"
+                      ariaLabel="战斗速度"
+                    />
+                  </div>
+                </div>
               </>
             );
           })()}
@@ -545,7 +503,7 @@ export function PureTextOverlaySheet({
               <div>
                 <strong>{charVm.name}</strong>{' '}
                 <span className="sub-note" data-testid="char-age-line">
-                  {charVm.genderLabel} · {charVm.ageDisplayText} · {charVm.sectName}
+                  {charVm.genderLabel} · {charVm.ageDisplayText} · {charVm.faceLabel} · {charVm.sectName}
                   {charVm.teacherName ? `（师从${charVm.teacherName}）` : ''}
                 </span>
               </div>
@@ -553,35 +511,16 @@ export function PureTextOverlaySheet({
                 {timeText}
               </span>
             </div>
-            <div className="row-between">
-              <div>
-                境界{' '}
-                <span className={`realm-tier-${realmIndexToTierGroup(charVm.realmIndex)}`}>
-                  {charVm.realmName}
-                </span>{' '}
-                <span className="sub-note">
-                  {charVm.nextRealmName ? `· 下一阶 ${charVm.nextRealmName}` : '· 最高境界'}
-                </span>
-              </div>
-              <InlineBtn
-                className="meta-sm"
-                style={{ paddingRight: 0 }}
-                onClick={() => setShowAllRealms((v) => !v)}
-              >
-                {showAllRealms ? '收起境界' : '境界一览'}
-              </InlineBtn>
+            <div>
+              境界{' '}
+              <span className={`realm-tier-${realmIndexToTierGroup(charVm.realmIndex)}`}>
+                {charVm.realmName}
+              </span>{' '}
+              <span className="sub-note">
+                {charVm.nextRealmName ? `· 下一阶 ${charVm.nextRealmName}` : '· 最高境界'}
+              </span>
             </div>
           </div>
-
-          {showAllRealms ? (
-            <div className="soft-card row-wrap meta-sm" data-testid="fifty-realms-directory">
-              {registry.realms.realms.map((r) => (
-                <span key={r.index} className={`realm-tier-${realmIndexToTierGroup(r.index)}`}>
-                  {r.index}.{r.title}
-                </span>
-              ))}
-            </div>
-          ) : null}
 
           <div className="section-label">状态与资源</div>
           <div className="soft-card">
@@ -590,7 +529,7 @@ export function PureTextOverlaySheet({
               {charVm.maxhp < charVm.fullHp ? (
                 <>
                   {' '}
-                  <span className="span-damage">有内伤（正常血上限 {charVm.fullHp}）</span>{' '}
+                  <span className="span-damage">有内伤（满血上限 {charVm.fullHp}）</span>{' '}
                   {restVm.heal.enabled ? (
                     <InlineBtn onClick={() => onDispatchCommand({ type: 'HEAL_INJURY' })}>
                       运功疗伤
@@ -608,9 +547,9 @@ export function PureTextOverlaySheet({
               </div>
             ) : null}
             <div>
-              经验 {charVm.exp} · 潜能 {displayPot}
+              实战经验 {displayExp} · 潜能 {displayPot}
               {potDeltaBadge > 0 ? <span className="span-heal"> (+{potDeltaBadge})</span> : null} · 银两{' '}
-              {charVm.gold} 两
+              {displayGold} 两
             </div>
             <div className="dim-sm" data-testid="char-idle-rate-line">
               {idleRateText}
@@ -628,11 +567,11 @@ export function PureTextOverlaySheet({
               {fmtStat('根骨', charVm.derived.bon, charVm.innate.bon)}
             </div>
             <div className="sub-note">
-              攻击 {charVm.derived.atk} · 防御 {charVm.derived.pdef} · 力道{charVm.hitWeightLabel}
+              攻击 {charVm.derived.atk} · 防御 {charVm.derived.pdef}
             </div>
             <div className="sub-note" data-testid="char-morals-line">
               道德 {charVm.morals}（{charVm.moralsLabel}
-              {charVm.moralsHint ? ` · ${charVm.moralsHint}` : ''}） · 容貌{charVm.faceLabel}
+              {charVm.moralsHint ? ` · ${charVm.moralsHint}` : ''}）
             </div>
             {charVm.sectPassives && charVm.sectPassives.length > 0 ? (
               <div className="span-heal dim-sm" data-testid="char-sect-passives">
@@ -748,13 +687,14 @@ export function PureTextOverlaySheet({
                     {potDeltaBadge > 0 ? <span className="span-heal"> (+{potDeltaBadge})</span> : null}
                   </span>
                   {hasActionableSkill ? (
-                    <CyclingTextControl
-                      prefixLabel="单次"
-                      className="chrome-action-btn meta-sm"
+                    <SegmentedControl
                       options={BATCH_GRANULARITY_OPTIONS}
                       currentValue={batchGranularity}
-                      testId="skills-batch-cycle"
-                      onSelectImmediate={onSetBatchGranularity}
+                      onSelect={onSetBatchGranularity}
+                      groupTestId="skills-batch-toggle"
+                      itemTestIdPrefix="skills-batch"
+                      ariaLabel="练功方式"
+                      compact
                     />
                   ) : null}
                 </div>
@@ -969,13 +909,14 @@ export function PureTextOverlaySheet({
                     ) : null}
                   </span>
                   {invVm.items.some((it) => (it.manualActions?.length ?? 0) > 0) ? (
-                    <CyclingTextControl
-                      prefixLabel="单次"
-                      className="chrome-action-btn meta-sm"
+                    <SegmentedControl
                       options={BATCH_GRANULARITY_OPTIONS}
                       currentValue={batchGranularity}
-                      testId="inventory-manual-granularity-cycle"
-                      onSelectImmediate={onSetBatchGranularity}
+                      onSelect={onSetBatchGranularity}
+                      groupTestId="inventory-manual-granularity-toggle"
+                      itemTestIdPrefix="inventory-manual-granularity"
+                      ariaLabel="研读方式"
+                      compact
                     />
                   ) : null}
                 </div>
@@ -1125,40 +1066,71 @@ export function PureTextOverlaySheet({
             ))}
           </div>
           {(() => {
-            const mapBlock = selectAsciiMap(state, registry, mapScope);
             const quickRoom = selectRoomQuickSummary(state, registry);
             const anchors = selectFlyAnchorsTextList(state, registry);
+            const currentRegion = registry.getRegionForNode(state.currentNodeId);
+            const visitedSet = new Set(state.visitedNodeIds);
             return (
               <>
-                <AsciiGridBox
-                  {...(mapBlock.asciiHeader ? { header: stripOuterBrackets(mapBlock.asciiHeader) } : {})}
-                  gridRows={mapBlock.gridRows ?? []}
-                  {...(mapBlock.asciiLegend ? { legend: mapBlock.asciiLegend } : {})}
-                  testId="overlay-ascii-grid-box"
-                />
                 {mapScope === 'region' ? (
-                  <>
-                    <div className="section-label">相邻地点（{quickRoom.nodeName}）</div>
-                    <div className="row-wrap">
-                      {quickRoom.exits.map((ex) => (
-                        <button
-                          key={`${ex.dir}_${ex.targetNodeId}`}
-                          type="button"
-                          disabled={!ex.enabled}
-                          className="chrome-action-btn is-pill"
-                          onClick={() =>
-                            onDispatchCommand({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir })
-                          }
+                  (() => {
+                    const mapBlock = selectAsciiMap(state, registry, 'region');
+                    return (
+                      <>
+                        <AsciiGridBox
+                          {...(mapBlock.asciiHeader ? { header: stripOuterBrackets(mapBlock.asciiHeader) } : {})}
+                          gridRows={mapBlock.gridRows ?? []}
+                          legend="【当前】 ［已去过］"
+                          testId="overlay-ascii-grid-box"
+                        />
+                        <div className="section-label">相邻地点（{quickRoom.nodeName}）</div>
+                        <div className="row-wrap">
+                          {quickRoom.exits.map((ex, idx) => (
+                            <button
+                              key={`${ex.dir}_${ex.targetNodeId}_${idx}`}
+                              type="button"
+                              disabled={!ex.enabled}
+                              className="chrome-action-btn compass-btn"
+                              data-testid={`map-exit-${ex.targetNodeId}`}
+                              onClick={() =>
+                                onDispatchCommand({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir })
+                              }
+                            >
+                              <span className="compass-dir-tag">{COMPASS_DIR_LABELS[ex.dir] ?? ex.dir}·</span>
+                              {ex.label}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    );
+                  })()
+                ) : (
+                  <div data-testid="world-region-list">
+                    <div className="section-label">江湖区域</div>
+                    {registry.regions.map((region) => {
+                      const visitedInRegion = region.nodes.filter((n) => visitedSet.has(n.id)).length;
+                      const isHere = currentRegion?.region_id === region.region_id;
+                      return (
+                        <div
+                          key={region.region_id}
+                          className="fly-anchor-row"
+                          data-testid={`world-region-${region.region_id}`}
                         >
-                          {ex.label}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                ) : null}
+                          <div>
+                            <strong>{region.region_name}</strong>
+                            {isHere ? <span className="span-accent dim-sm"> · 当前在此</span> : null}
+                          </div>
+                          <span className="meta-sm">
+                            已去过 {visitedInRegion}/{region.nodes.length} 处
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 {anchors.length > 0 ? (
                   <div data-testid="fly-anchor-list">
-                    <div className="section-label">轻功飞渡（已探锚点 {anchors.length}）</div>
+                    <div className="section-label">轻功速行（已去过 {anchors.length} 处）</div>
                     {anchors.map((a) => (
                       <div key={a.anchorId} className="fly-anchor-row">
                         <div className="shop-item-info">
@@ -1170,8 +1142,9 @@ export function PureTextOverlaySheet({
                             {a.isCurrent
                               ? '当前所在地点'
                               : a.enabled
-                                ? `轻功 ≥${a.minDodgeEffLv} · 耗内 ${a.fpCost}`
-                                : (a.disabledReason ?? `轻功 ≥${a.minDodgeEffLv} · 耗内 ${a.fpCost}`)}
+                                ? `需轻功 ${a.minDodgeEffLv} 级 · 耗 ${a.fpCost} 内力`
+                                : (a.disabledReason?.replace(/轻功飞渡/g, '轻功速行') ??
+                                  `需轻功 ${a.minDodgeEffLv} 级 · 耗 ${a.fpCost} 内力`)}
                           </div>
                         </div>
                         <button
@@ -1183,7 +1156,7 @@ export function PureTextOverlaySheet({
                             onDispatchCommand({ type: 'FLY_TO_ANCHOR', anchorId: a.anchorId });
                           }}
                         >
-                          {a.isCurrent ? '当前所在' : `飞渡(${a.fpCost}内)`}
+                          {a.isCurrent ? '当前所在' : '前往'}
                         </button>
                       </div>
                     ))}
@@ -1243,14 +1216,14 @@ export function PureTextOverlaySheet({
                         : '追缉进行中'}
                     </div>
                     <div className="dim-sm">
-                      赏格：银两 {bounty.rewardGold} 两 · 经验 {bounty.rewardExp} · 潜能 {bounty.rewardPot}
+                      奖励：银两 {bounty.rewardGold} 两 · 实战经验 {bounty.rewardExp} · 潜能 {bounty.rewardPot}
                     </div>
                     {pendingAbandonBounty ? (
                       <TwoStepConfirmPrompt
                         mode="direct"
                         testIdPrefix="abandon-bounty"
                         confirmSpec={{
-                          warningText: `确认放弃对【${bounty.targetName}】的悬赏？（${bounty.status === 'completed' ? '已击败待领赏，放弃将失去本次赏格！' : '无惩罚，可随时重新接榜'}）`,
+                          warningText: `确认放弃对【${bounty.targetName}】的悬赏？（${bounty.status === 'completed' ? '已击败待领赏，放弃将失去本次奖励！' : '无惩罚，可随时重新接榜'}）`,
                           cancelLabel: '继续追缉',
                           confirmLabel: '确认放弃',
                           cooldownMs: 400,
@@ -1287,8 +1260,47 @@ export function PureTextOverlaySheet({
                   </div>
                 ) : null}
 
-                {replays.length > 0 ? (
+                <div className="section-label">江湖传闻</div>
+                {state.rumors.length === 0 ? (
+                  <div className="dim-note">尚未听闻传闻。不妨查看镇上告示景物或与镇民交谈。</div>
+                ) : (
                   <>
+                    {activeRumors.length > 0 ? (
+                      <div className="soft-card" data-testid="journal-active-rumors">
+                        {activeRumors.map((r) => (
+                          <div key={r.id}>{r.text}</div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="dim-note">当前无进行中的江湖传闻。</div>
+                    )}
+                    {resolvedRumors.length > 0 ? (
+                      <div style={{ marginTop: '6px' }}>
+                        <InlineBtn
+                          className="dim-sm"
+                          data-testid="journal-toggle-resolved-rumors"
+                          onClick={() => setShowResolvedRumors((v) => !v)}
+                        >
+                          {showResolvedRumors
+                            ? `收起已完成传闻（${resolvedRumors.length}）`
+                            : `展开已完成传闻（${resolvedRumors.length}）`}
+                        </InlineBtn>
+                        {showResolvedRumors ? (
+                          <div className="soft-card" data-testid="journal-resolved-rumors">
+                            {resolvedRumors.map((r) => (
+                              <div key={r.id} className="dim-sm">
+                                {r.text}（已完成）
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </>
+                )}
+
+                {replays.length > 0 ? (
+                  <div data-testid="journal-replays-section">
                     <div className="section-label">近期战报回放</div>
                     <div className="row-wrap">
                       {replays.map((rep) => (
@@ -1303,58 +1315,7 @@ export function PureTextOverlaySheet({
                         </button>
                       ))}
                     </div>
-                  </>
-                ) : null}
-
-                <div className="section-label">江湖传闻</div>
-                {state.rumors.length === 0 ? (
-                  <div className="dim-note">尚未听闻传闻。不妨查看镇上告示景物或与镇民交谈。</div>
-                ) : (
-                  <>
-                    {activeRumors.length > 0 ? (
-                      <div className="soft-card" data-testid="journal-active-rumors">
-                        {activeRumors.map((r) => (
-                          <div key={r.id}>{r.text}</div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="dim-note">当前无未了结的江湖传闻。</div>
-                    )}
-                    {resolvedRumors.length > 0 ? (
-                      <div style={{ marginTop: '6px' }}>
-                        <InlineBtn
-                          className="dim-sm"
-                          data-testid="journal-toggle-resolved-rumors"
-                          onClick={() => setShowResolvedRumors((v) => !v)}
-                        >
-                          {showResolvedRumors
-                            ? `收起已了结见闻（${resolvedRumors.length}）`
-                            : `展开已了结见闻（${resolvedRumors.length}）`}
-                        </InlineBtn>
-                        {showResolvedRumors ? (
-                          <div className="soft-card" data-testid="journal-resolved-rumors">
-                            {resolvedRumors.map((r) => (
-                              <div key={r.id} className="dim-sm">
-                                {r.text}（已了结）
-                              </div>
-                            ))}
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </>
-                )}
-                {jVm.recentLogs.length > 0 ? (
-                  <>
-                    <div className="section-label">近期日志</div>
-                    <div className="soft-card">
-                      {[...jVm.recentLogs].reverse().map((log, idx) => (
-                        <div key={idx} className="sub-note">
-                          {log}
-                        </div>
-                      ))}
-                    </div>
-                  </>
+                  </div>
                 ) : null}
               </>
             );
@@ -1463,15 +1424,14 @@ export function PureTextOverlaySheet({
             return (
               <div key={slot.slotId} className="soft-card row-between">
                 <div>
-                  <strong>{slot.slotLabel}</strong>{' '}
-                  <span className="dim-sm">{isAuto ? '（实时）' : '（手动）'}</span>
+                  <strong>{slot.slotLabel}</strong>
                   <div className="sub-note">
                     {slot.status === 'empty' ? (
-                      <span className="dim-note">空置</span>
+                      <span className="dim-note">空</span>
                     ) : slot.status === 'ok' ? (
                       <span>
                         {slot.playerName} · {slot.locationName} · {slot.realmName}
-                        {slot.recoveredFromBackup ? '（自备份恢复）' : ''}
+                        {slot.recoveredFromBackup ? ' · 已自动修复' : ''}
                       </span>
                     ) : (
                       <span className="span-damage">{slot.warningMessage}</span>
@@ -1502,7 +1462,7 @@ export function PureTextOverlaySheet({
                       data-testid={`overwrite-slot-${slot.slotId}`}
                       onClick={() => setPendingOverwriteSlot(slot)}
                     >
-                      {slot.status === 'future_locked' ? '高版本受保护' : '覆盖'}
+                      {slot.status === 'future_locked' ? '需更新后读取' : '覆盖'}
                     </InlineBtn>
                   ) : null}
                 </div>
@@ -1561,7 +1521,7 @@ export function PureTextOverlaySheet({
                 const json = onExportJson('manual_export');
                 if (json) {
                   triggerJsonDownload(`wuxia-${charVm.name}.json`, json);
-                  setLocalNotice('已导出 .json 存档文件。');
+                  setLocalNotice('已保存存档文件。');
                 }
               }}
             >
@@ -1594,13 +1554,13 @@ export function PureTextOverlaySheet({
                 className="code-textarea"
                 value={pasteCodeInput}
                 onChange={(e) => setPasteCodeInput(e.target.value)}
-                placeholder="粘贴 WXM1.<载荷>.<校验> 存档码恢复"
+                placeholder="粘贴之前复制的存档码"
                 aria-label="粘贴存档码恢复"
                 data-testid="wxm1-import-input"
               />
               <div className="row-between">
                 <label className="overlay-inline-btn">
-                  导入 .json 文件
+                  从文件导入
                   <input
                     type="file"
                     accept=".json,application/json"
@@ -1630,12 +1590,9 @@ export function PureTextOverlaySheet({
               data-testid="return-create-screen-btn"
               onClick={onReturnToCreate}
             >
-              返回开始界面
+              返回首页（可开新档）
             </InlineBtn>
           </div>
-
-          <div className="section-label">版本与更新</div>
-          {renderVersionUpdateCard('settings-version-card')}
         </div>
       ) : null}
     </section>

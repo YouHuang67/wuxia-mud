@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v102_engine_content_hint_exp",
+  "rev": 6,
+  "title": "v102_engine_content_hint_exp",
+  "goal": "v1.0.2 Wave 1 engine & content: extract shared evaluateTeachableSkill single source of truth for selectNpcTextSheet & selectNextStepHint (support read-only liveOverrides for live exp/pot unlock), export previewPendingIdle ({deltaPot,deltaExp,deltaGold,potPerHour,expPerHour}), fix starter exp onboarding (+50 exp on Zhou starter gift w/ 1-line plain rule note), rebuild wuxia-world bundle & pass all tests/balance-check",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-30T14:37:04+08:00",
+  "updated_at": "2026-12-30T16:00:23+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/engine/src",
+    "packages/engine/tests",
+    "content/packs/anping_town/dialogues.yaml",
+    "packages/content-schema/dist",
+    "content/dist",
+    "apps/mobile-web/public/content",
+    "docs/reviews/v1.0.2"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v102_engine_content_hint_exp",
+  "progress": {
+    "step": "",
+    "next_action": "Wave 1 Round 2 Dual-Model CR Sign-Off by cr-domain-v2 and cr-engineering",
+    "evidence": [
+      "docs/reviews/v1.0.2/cr-domain-wave1.md",
+      "docs/reviews/v1.0.2/cr-engineering-wave1.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "engine-v102-dev",
+    "to": "cr-domain-v2,cr-engineering",
+    "handed_off_at": "2026-12-30T15:24:20+08:00",
+    "summary": "Wave 1 Round 2 CR fixes complete: repeatable-only mark_cooldown chores ([V102-W1-D1-01]), recursive all+cooldown_ready ([V102-W1-D2-01]), killable evil non-boss 除恶 guard ([V102-W1-D2-02]), regression tests & all gates green",
+    "next_action": "Wave 1 Round 2 Dual-Model CR Sign-Off by cr-domain-v2 and cr-engineering",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "38ab6b26a992806d1726aedbbae1970215fa37f4",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T16:00:23+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.2 Wave 1 engine & content (previewPendingIdle, shared evaluateTeachableSkill/selectNextStepHint truth, liveOverrides, repeatable-chore & evil-only nearby exp scan, Zhou +50 starter exp) passed Dual-Model Round 2 CR (cr-domain-v2 #562 + cr-engineering-v2 #569 PASS, 207/207 tests, BALANCE-GATE-OK)",
+    "evidence": [
+      "docs/reviews/v1.0.2/cr-domain-wave1.md",
+      "docs/reviews/v1.0.2/cr-engineering-wave1.md"
+    ],
+    "artifacts": [],
+    "git_head": "38ab6b26a992806d1726aedbbae1970215fa37f4",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T14:37:04+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "release-v101-mgr",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-30T14:39:44+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "engine-v102-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T14:51:14+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "engine-v102-dev",
+      "note": "handoff -> cr-domain,cr-engineering (open): Wave 1 engine live idle preview, shared canLearn/nextStepHint truth, and Zhou +50 starter exp onboarding complete and tested"
+    },
+    {
+      "ts": "2026-12-30T15:18:33+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "engine-v102-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T15:24:20+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "engine-v102-dev",
+      "note": "handoff -> cr-domain-v2,cr-engineering (open): Wave 1 Round 2 CR fixes complete: repeatable-only mark_cooldown chores ([V102-W1-D1-01]), recursive all+cooldown_ready ([V102-W1-D2-01]), killable evil non-boss 除恶 guard ([V102-W1-D2-02]), regression tests & all gates green"
+    },
+    {
+      "ts": "2026-12-30T16:00:23+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.2 Wave 1 engine & content (previewPendingIdle, shared evaluateTeachableSkill/selectNextStepHint truth, liveOverrides, repeatable-chore & evil-only nearby exp scan, Zhou +50 starter exp) passed Dual-Model Round 2 CR (cr-domain-v2 #562 + cr-engineering-v2 #569 PASS, 207/207 tests, BALANCE-GATE-OK)"
+    }
+  ],
+  "extensions": {}
+}

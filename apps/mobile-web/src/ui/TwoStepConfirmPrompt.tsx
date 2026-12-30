@@ -15,7 +15,6 @@ export interface SpansPromptModeProps {
   mode: 'spans';
   spans: readonly TextSpan[];
   onExecuteCommand: (command: GameCommand) => void;
-  externalConfirmRequest?: { seq: number; command: GameCommand; spec: ConfirmSpec } | null;
   initialCooldownMs?: number;
   testIdPrefix?: string;
 }
@@ -43,20 +42,11 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
   } | null>(null);
   const [isMorphLocked, setIsMorphLocked] = useState(false);
 
-  const extReq = props.mode === 'spans' ? (props.externalConfirmRequest ?? null) : null;
-  const extSeq = extReq?.seq ?? 0;
-
   useEffect(() => {
     setIsInitialLocked(true);
     const t = setTimeout(() => setIsInitialLocked(false), initialWaitMs);
     return () => clearTimeout(t);
   }, [initialWaitMs]);
-
-  useEffect(() => {
-    if (extReq && extSeq > 0) {
-      setActiveConfirm({ spec: extReq.spec, command: extReq.command });
-    }
-  }, [extSeq, extReq]);
 
   useEffect(() => {
     if (!activeConfirm) {

@@ -124,6 +124,53 @@ export interface IdleTickComputation {
   hasAnyGain: boolean;
 }
 
+export interface PendingIdlePreviewOptions {
+  lastWallClockMs?: number;
+  maxSeenWallMs?: number;
+  carry?: IdleCarryTuple;
+  maxRates?: IdleRateTuple;
+}
+
+export interface PendingIdlePreview {
+  deltaPot: number;
+  deltaExp: number;
+  deltaGold: number;
+  potPerHour: number;
+  expPerHour: number;
+  goldPerHour: number;
+  elapsedSeconds: number;
+  nextCarry: [number, number, number];
+  reachedCap: boolean;
+  hasAnyGain: boolean;
+}
+
+export interface LiveResourceOverrides {
+  exp?: number;
+  potential?: number;
+  gold?: number;
+}
+
+export type TeachableSkillBlockKind =
+  | 'condition'
+  | 'max_level'
+  | 'max_learned_skills'
+  | 'potential'
+  | 'exp'
+  | 'gold';
+
+export interface TeachableSkillEvaluation {
+  skillId: string;
+  skillName: string;
+  currentLevel: number;
+  nextLevel: number;
+  maxLevel: number;
+  expReq: number;
+  tuitionGoldCost: number;
+  canLearn: boolean;
+  blockedBy: TeachableSkillBlockKind | null;
+  blockedReason?: string;
+}
+
 export type GameCommand =
   | { type: 'LOOK'; expand?: 'npcs' | 'exits' | 'all' }
   | { type: 'MOVE'; targetNodeId: string; dir?: string }
@@ -402,7 +449,14 @@ export interface NpcTextVM {
     maxLevel: number;
     canLearn: boolean;
     disabledReason?: string;
+    nextLevel?: number;
+    expReq?: number;
+    blockedBy?: TeachableSkillBlockKind | null;
+    tuitionGoldCost?: number;
   }>;
+  effectiveExp?: number;
+  effectivePotential?: number;
+  blockedByExpMinReq?: number | null;
   shop?: NpcShopVM;
   forge?: NpcForgeVM;
   bountyBoard?: 'righteous' | 'evil';

@@ -7,18 +7,15 @@ import {
   computeIdleTick,
   computeInjuryTierIndex,
   createNewGame,
-  formatCustomWeaponDisplayName,
   formatDialogueBlock,
   formatDialogueChoicesBlock,
-  parseTextCommand,
+  previewPendingIdle,
   reconcileStateWithRegistry,
   resolveCombatNpc,
   resolveLegacyOfflineSessionSec,
   selectCombatTextDeck,
   selectDialogueTextFrame,
   selectEndingSummary,
-  selectInventoryTextList,
-  selectNpcTextSheet,
   selectSceneTextView,
   step,
   stepBatch,
@@ -26,13 +23,13 @@ import {
   type BatchPlan,
   type CombatFrameSnapshot,
   type CombatStatusEntry,
-  type ConfirmSpec,
   type CreateGameOptions,
   type EndingSummaryVM,
   type GameCommand,
   type GameState,
   type IdleRateSnapshot,
   type IdleRateTuple,
+  type PendingIdlePreview,
   type TextBlock,
 } from '@wuxia/engine';
 import { createStore } from 'zustand';
@@ -114,12 +111,6 @@ export interface PresentedCombatMeta {
   readonly round: number;
 }
 
-export interface ExternalConfirmRequest {
-  readonly seq: number;
-  readonly command: GameCommand;
-  readonly spec: ConfirmSpec;
-}
-
 export interface CombatReplayRound {
   readonly round: number;
   readonly note?: string;
@@ -153,12 +144,6 @@ interface PlaybackStepItem {
   applyFrame?: CombatFrameSnapshot | null;
 }
 
-export interface SubmitTextCommandResult {
-  ok: boolean;
-  requiresConfirm?: boolean;
-  error?: string;
-}
-
 export type InstantBatchInput = Omit<BatchPlan, 'granularity'> & {
   granularity?: BatchGranularity;
 };
@@ -186,7 +171,6 @@ export interface GameStoreState {
   autoCombatActive: boolean;
   autoCombatNotice: string | null;
   lastIdlePotDelta: IdlePotDeltaFlash | null;
-  externalConfirmRequest: ExternalConfirmRequest | null;
   prefs: UiPreferences;
   slotSummaries: SlotSummary[];
   noticeBanner: string | null;
@@ -196,7 +180,6 @@ export interface GameStoreState {
   startNewGame(options: CreateGameOptions): Promise<void>;
   returnToCreateScreen(): void;
   dispatchCommand(command: GameCommand, options?: { debounceSave?: boolean }): void;
-  submitTextCommand(rawInput: string): SubmitTextCommandResult;
   fastForwardBeats(): void;
   startAutoCombat(): void;
   stopAutoCombat(reason?: string): void;
@@ -209,9 +192,9 @@ export interface GameStoreState {
   setBatchGranularity(granularity: BatchGranularity): void;
   runInstantBatch(plan: InstantBatchInput): void;
   studyManualBatch(itemId: string, skillId?: string, granularity?: BatchGranularity): void;
-  clearExternalConfirm(): void;
   settleIdleNow(nowUnixMs?: number): void;
   resolveOfflineNow(nowUnixMs?: number): void;
+  getPendingIdlePreview(nowUnixMs?: number): PendingIdlePreview;
   getPendingIdlePot(nowUnixMs?: number): number;
   getWallIdleMetaForTesting(): WallIdleMeta | null;
   updatePreferences(patch: Partial<UiPreferences>, options?: { debounceSave?: boolean }): void;
@@ -234,10 +217,11 @@ export function formatIdleRateSummary(
 ): string {
   const capTag = offlineCapSec > 0 ? `${Math.floor(offlineCapSec / 3600)}时封顶` : '离线不限时';
   const ageTag = advancesAge ? ' · 随真实时间增岁，高境驻颜' : '';
-  if (rates.hasActiveSectForce && rates.activeForceName) {
-    return `挂机收益：约 +${rates.potPerHour} 潜能/时（${rates.activeForceName} +${rates.bonusPct}% · ${capTag}${ageTag}）`;
-  }
-  return `挂机收益：约 +${rates.potPerHour} 潜能/时（装配门派内功可提速 · ${capTag}${ageTag}）`;
+  const forceTag =
+    rates.hasActiveSectForce && rates.activeForceName
+      ? `${rates.activeForceName} +${rates.bonusPct}% · `
+      : '';
+  return `自动增长：实战经验 +${rates.expPerHour}/时 · 潜能 +${rates.potPerHour}/时（${forceTag}${capTag}${ageTag}）`;
 }
 
 function parseTuple3(v: unknown, maxVal: number): [number, number, number] | null {
@@ -476,104 +460,6 @@ function capturePreCombatContext(
   return { frame: null, meta: null };
 }
 
-const WEAPON_TYPE_CN_LABELS: Record<'sword' | 'blade' | 'staff' | 'whip', string> = {
-  sword: '剑',
-  blade: '刀',
-  staff: '棍杖',
-  whip: '鞭',
-};
-
-function findRequiredConfirmSpec(
-  state: GameState,
-  blocks: readonly TextBlock[],
-  command: GameCommand,
-  reg: ContentRegistry,
-): ConfirmSpec | null {
-  if (
-    command.type === 'COMBAT_POST_CHOICE' &&
-    command.decision === 'kill' &&
-    state.activeCombat?.phase === 'post_combat_choice'
-  ) {
-    const killSpan = selectCombatTextDeck(state, reg)?.postCombatChoices?.spans.find(
-      (s) => s.command?.type === 'COMBAT_POST_CHOICE' && s.command.decision === 'kill' && s.confirmSpec,
-    );
-    if (killSpan?.confirmSpec) return killSpan.confirmSpec;
-  }
-  if (command.type === 'CHOOSE_DIALOGUE' && state.activeDialogue) {
-    const ch = selectDialogueTextFrame(state, reg)?.choices.find((c) => c.choiceId === command.choiceId);
-    if (ch?.confirmSpec) return ch.confirmSpec;
-  }
-  // [W1D-E1-01] Guard all 4 high-risk exploration commands entered via submitTextCommand
-  if (command.type === 'START_COMBAT' && command.mode === 'duel') {
-    const duelAction = selectNpcTextSheet(state, command.npcId, reg)?.actions.find(
-      (a) => a.command.type === 'START_COMBAT' && a.command.mode === 'duel' && a.confirmSpec,
-    );
-    if (duelAction?.confirmSpec) return duelAction.confirmSpec;
-  }
-  if (command.type === 'STUDY_MANUAL') {
-    const invItem = selectInventoryTextList(state, reg).items.find(
-      (it) => it.itemId === command.itemId,
-    );
-    const manuals = invItem?.manualActions ?? [];
-    const targetManual = command.skillId
-      ? manuals.find((m) => m.skillId === command.skillId)
-      : manuals.length === 1
-        ? manuals[0]
-        : undefined;
-    if (targetManual && targetManual.canStudy && targetManual.willJoinFreePractitioner) {
-      return {
-        warningText: `尚未拜师即研读《${targetManual.skillName}》，将自立为「逍遥散人」（此后无法再拜入六大门派；若想拜六派请先拜师再读），确认研读？`,
-        cancelLabel: '暂不研读',
-        confirmLabel: '确认研读',
-        cooldownMs: 400,
-      };
-    }
-  }
-  if (command.type === 'ABANDON_BOUNTY' && state.activeBounty) {
-    const completedWarn =
-      state.activeBounty.status === 'completed'
-        ? '已击败待领赏，放弃将失去本次赏格！'
-        : '无惩罚，可随时重新接榜';
-    return {
-      warningText: `确认放弃对【${state.activeBounty.targetName}】的悬赏？（${completedWarn}）`,
-      cancelLabel: '继续追缉',
-      confirmLabel: '确认放弃',
-      cooldownMs: 400,
-    };
-  }
-  if (command.type === 'REFORGE_CUSTOM_WEAPON') {
-    const forgeVm = selectNpcTextSheet(state, command.npcId, reg)?.forge;
-    if (forgeVm?.canReforge && forgeVm.currentWeapon) {
-      const curW = forgeVm.currentWeapon;
-      const targetType = command.weaponType ?? curW.weaponType;
-      const oldLabel = WEAPON_TYPE_CN_LABELS[curW.weaponType];
-      const newLabel = WEAPON_TYPE_CN_LABELS[targetType];
-      const typeNote =
-        targetType !== curW.weaponType
-          ? `注意：本次将从「${oldLabel}」跨兵种改铸为「${newLabel}」！`
-          : `目标兵种：「${newLabel}」（沿用原兵种）。`;
-      return {
-        warningText: `${typeNote}本次重铸需花费 ${forgeVm.reforgeGoldCost} 两（原兵「${formatCustomWeaponDisplayName(curW)}」将在新兵出炉后由你亲自比对留旧或换新），确认开炉？`,
-        cancelLabel: '暂不重铸',
-        confirmLabel: '确认开炉',
-        cooldownMs: 400,
-      };
-    }
-  }
-  const cmdJson = JSON.stringify(command);
-  for (let i = blocks.length - 1; i >= 0; i -= 1) {
-    const blk = blocks[i];
-    if (blk?.kind !== 'prompt_choices') continue;
-    for (const sp of blk.spans) {
-      if (sp.confirmSpec && sp.command && JSON.stringify(sp.command) === cmdJson) {
-        return sp.confirmSpec;
-      }
-    }
-    break;
-  }
-  return null;
-}
-
 let tabCounter = 0;
 
 export function createGameStore(adapter: PlatformAdapter, registry: ContentRegistry) {
@@ -591,7 +477,6 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
   let consecutiveFreeAutoTurns = 0;
   let bootPromise: Promise<void> | null = null;
   let uniqueBlockCounter = 0;
-  let confirmRequestSeq = 0;
   let battleSeq = 0;
   let potFlashSeq = 0;
   let activeStageRound: number | null = null;
@@ -1075,7 +960,6 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         postCombatReplayMeta: params.postReplayMeta,
         quickDrawer: params.drawer,
         activeOverlay: params.overlay,
-        externalConfirmRequest: null,
         overlayFeedback: params.overlay !== null ? params.feedback : null,
       };
 
@@ -1296,7 +1180,6 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         autoCombatActive: false,
         autoCombatNotice: null,
         lastIdlePotDelta: null,
-        externalConfirmRequest: null,
         overlayFeedback: null,
         ...(rollbackNotice ? { noticeBanner: rollbackNotice } : {}),
       });
@@ -1354,7 +1237,6 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       autoCombatActive: false,
       autoCombatNotice: null,
       lastIdlePotDelta: null,
-      externalConfirmRequest: null,
       prefs: { ...DEFAULT_UI_PREFERENCES },
       slotSummaries: [],
       noticeBanner: null,
@@ -1405,7 +1287,6 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           screen: 'create',
           activeOverlay: null,
           quickDrawer: null,
-          externalConfirmRequest: null,
           overlayFeedback: null,
         });
       },
@@ -1641,7 +1522,6 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
               blocks: nextBlocks,
               quickDrawer: drawer,
               activeOverlay: overlay,
-              externalConfirmRequest: null,
               overlayFeedback: overlay !== null ? feedback : null,
             });
             persistAutoSave(nextState, debounced);
@@ -1806,91 +1686,9 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           presentedCombatMeta: null,
           beatProgress: {},
           isPlayingBeats: false,
-          externalConfirmRequest: null,
           overlayFeedback: overlay !== null ? feedback : null,
         });
         persistAutoSave(nextState, debounced);
-      },
-
-      submitTextCommand(rawInput: string) {
-        const cur = get();
-        if (!cur.committedState) return { ok: false, error: '尚未进入江湖。' };
-        const parsed = parseTextCommand(rawInput, cur.committedState, registry);
-        if (!parsed.ok) {
-          const warn = stampIds([
-            {
-              id: `cmd_err_${Date.now()}`,
-              seq: cur.committedState.eventSeq,
-              kind: 'system_notice',
-              spans: [{ kind: 'warning', text: `· ${parsed.error}` }],
-            },
-          ]);
-          set((s) => ({
-            blocks:
-              s.committedState?.activeCombat || s.committedState?.activeDialogue
-                ? [...s.blocks, ...warn]
-                : applyExplorationStageBlocks(s.blocks, warn),
-          }));
-          return { ok: false, error: parsed.error };
-        }
-
-        let stateForConfirm = cur.committedState;
-        if (
-          !stateForConfirm.activeCombat &&
-          !stateForConfirm.activeDialogue &&
-          FORCE_FLUSH_COMMANDS.has(parsed.command.type)
-        ) {
-          const preIdle = settleWallIdleOnState(stateForConfirm, Date.now(), { forceFlush: true });
-          if (preIdle.settled) {
-            stateForConfirm = preIdle.state;
-            set((s) => ({
-              committedState: stateForConfirm,
-              blocks:
-                preIdle.blocks.length > 0
-                  ? applyExplorationStageBlocks(s.blocks, preIdle.blocks)
-                  : s.blocks,
-              ...(preIdle.rollbackNotice ? { noticeBanner: preIdle.rollbackNotice } : {}),
-            }));
-            if (preIdle.deltaPot > 0) flashIdlePotDelta(preIdle.deltaPot);
-            persistAutoSave(stateForConfirm, false);
-          }
-        }
-
-        const spec = findRequiredConfirmSpec(stateForConfirm, get().blocks, parsed.command, registry);
-        if (spec) {
-          const seq = ++confirmRequestSeq;
-          const isLethal =
-            parsed.command.type === 'START_COMBAT' ||
-            (parsed.command.type === 'COMBAT_POST_CHOICE' && parsed.command.decision === 'kill');
-          const gate = stampIds([
-            {
-              id: `cmd_confirm_gate_${seq}`,
-              seq: stateForConfirm.eventSeq,
-              kind: 'system_notice',
-              spans: [
-                {
-                  kind: 'warning',
-                  text: `· ［${isLethal ? '生死决断' : '操作确认'}］${spec.warningText}（请于确认框静候片刻后点选确认或取消，不可跳过二次确认）`,
-                },
-              ],
-            },
-          ]);
-          set((s) => ({
-            blocks:
-              s.committedState?.activeCombat || s.committedState?.activeDialogue
-                ? [...s.blocks, ...gate]
-                : applyExplorationStageBlocks(s.blocks, gate),
-            externalConfirmRequest: { seq, command: parsed.command, spec },
-          }));
-          return { ok: false, requiresConfirm: true, error: spec.warningText };
-        }
-
-        if (parsed.command.type === 'STUDY_MANUAL' && parsed.command.maxSteps === undefined) {
-          cur.studyManualBatch(parsed.command.itemId, parsed.command.skillId);
-          return { ok: true };
-        }
-        cur.dispatchCommand(parsed.command);
-        return { ok: true };
       },
 
       fastForwardBeats() {
@@ -1945,7 +1743,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         }
         set({
           activeOverlay: tab,
-          ...(tab !== null ? { quickDrawer: null } : {}),
+          quickDrawer: null,
           overlayFeedback: null,
         });
       },
@@ -2097,7 +1895,6 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             blocks: nextBlocks,
             postCombatReplayMeta:
               prevMeta && nextBlocks.some((b) => b.id === prevMeta.afterBlockId) ? prevMeta : null,
-            externalConfirmRequest: null,
             overlayFeedback: get().activeOverlay !== null ? feedback : null,
           });
           persistAutoSave(workingState, false);
@@ -2196,14 +1993,9 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           blocks: nextBlocks,
           postCombatReplayMeta:
             prevMeta && nextBlocks.some((b) => b.id === prevMeta.afterBlockId) ? prevMeta : null,
-          externalConfirmRequest: null,
           overlayFeedback: get().activeOverlay !== null ? feedback : null,
         });
         persistAutoSave(workingState, false);
-      },
-
-      clearExternalConfirm() {
-        set({ externalConfirmRequest: null });
       },
 
       settleIdleNow(nowUnixMs?: number) {
@@ -2240,14 +2032,40 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         get().settleIdleNow(nowUnixMs);
       },
 
-      getPendingIdlePot(nowUnixMs?: number) {
+      getPendingIdlePreview(nowUnixMs?: number): PendingIdlePreview {
         const st = get().committedState;
-        if (!st || st.activeCombat !== null || st.activeDialogue !== null || !wallMeta) return 0;
-        const nowMs = Math.floor(nowUnixMs ?? Date.now());
-        if (nowMs < wallMeta.lastTickWallMs || nowMs < wallMeta.maxSeenWallMs) return 0;
-        const rawSec = Math.floor((nowMs - wallMeta.lastTickWallMs) / 1000);
-        if (rawSec <= 0) return 0;
-        return computeIdleTick(st, registry, rawSec, wallMeta.carry).deltaPot;
+        if (!st) {
+          return {
+            deltaPot: 0,
+            deltaExp: 0,
+            deltaGold: 0,
+            potPerHour: 0,
+            expPerHour: 0,
+            goldPerHour: 0,
+            elapsedSeconds: 0,
+            nextCarry: [0, 0, 0],
+            reachedCap: false,
+            hasAnyGain: false,
+          };
+        }
+        const nowMs = st.activeDialogue !== null ? Number.NaN : Math.floor(nowUnixMs ?? Date.now());
+        return previewPendingIdle(
+          st,
+          registry,
+          nowMs,
+          wallMeta
+            ? {
+                lastWallClockMs: wallMeta.lastTickWallMs,
+                maxSeenWallMs: wallMeta.maxSeenWallMs,
+                carry: wallMeta.carry,
+                ...(wallMeta.combatEntryRates ? { maxRates: wallMeta.combatEntryRates } : {}),
+              }
+            : undefined,
+        );
+      },
+
+      getPendingIdlePot(nowUnixMs?: number) {
+        return get().getPendingIdlePreview(nowUnixMs).deltaPot;
       },
 
       getWallIdleMetaForTesting() {
@@ -2287,7 +2105,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
 
       async loadFromSlot(slotId: SaveSlotId, nowUnixMs?: number) {
         const loaded = await adapter.loadSlot(slotId);
-        if (loaded.status === 'empty') return reply(false, '该存档槽尚为空置。');
+        if (loaded.status === 'empty') return reply(false, '该存档还是空的。');
         if (loaded.status === 'error') return reply(false, loaded.error.message);
         const extra: TextBlock[] =
           loaded.recoveredFromBackup && loaded.warningMessage

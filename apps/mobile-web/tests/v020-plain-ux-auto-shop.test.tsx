@@ -57,9 +57,9 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
       await store.getState().importFromWxm1(adapter.exportWxm1Code(st, reg.contentHash));
     });
 
-    // Open 武学 sheet: 0 actionable skills -> skills-batch-cycle MUST BE HIDDEN!
+    // Open 武学 sheet: 0 actionable skills -> skills-batch-toggle MUST BE HIDDEN!
     fireEvent.click(screen.getByTestId('tab-skills'));
-    expect(screen.queryByTestId('skills-batch-cycle')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('skills-batch-toggle')).not.toBeInTheDocument();
     expect(screen.getByTestId('skills-auto-equip-btn')).toHaveTextContent('自动配招');
 
     // Click 自动配招 -> automatically equips 归元吐纳功 even when all slots were empty!
@@ -72,7 +72,8 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
     fireEvent.click(jumpBtn);
     expect(screen.queryByTestId('overlay-sheet-skills')).not.toBeInTheDocument();
     expect(screen.getByTestId('quick-npc-sheet')).toBeInTheDocument();
-    expect(screen.getByTestId('npc-learn-granularity-cycle').textContent).toContain('单次');
+    expect(screen.getByTestId('npc-learn-granularity-toggle').textContent).toContain('学满');
+    expect(screen.getByTestId('npc-learn-granularity-toggle').textContent).toContain('升1级');
 
     store.getState().disposeTimers();
     await adapter.close();
@@ -249,7 +250,8 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
       store.getState().committedState!.inventory.some((i) => i.itemId === 'item_fresh_pork'),
     ).toBe(true);
 
-    // Open 钱掌柜 (pawnshop 70%) directly -> lists item_fresh_pork, strictly EXCLUDES equipped item_coarse_cloth & key_wuguan_badge!
+    // Close butcher drawer (strict mutual exclusion hides dock while drawer is open), then open 钱掌柜
+    fireEvent.click(screen.getByTestId('tab-jianghu'));
     const pawnNpcBtn = screen.getByTestId('quick-npc-direct-npc_anping_pawn_boss');
     expect(pawnNpcBtn.textContent).toContain('·当');
     fireEvent.click(pawnNpcBtn);
@@ -319,7 +321,7 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
     saveSpy.mockClear();
 
     render(<App store={store} />);
-    fireEvent.click(screen.getByTestId('header-location-line'));
+    fireEvent.click(screen.getByTestId('header-live-resources'));
     expect(screen.getByTestId('char-age-line').textContent).toContain('100岁');
     expect(screen.getByTestId('char-age-line').textContent).toContain('返璞归真');
 

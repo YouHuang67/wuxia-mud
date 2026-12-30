@@ -1,6 +1,7 @@
 import type { ContentRegistry, WeaponType } from '@wuxia/content-schema';
 import {
   derivePlayerStats,
+  formatCompactNumber,
   formatCustomWeaponDisplayName,
   formatCustomWeaponSummary,
   resolveCombatNpc,
@@ -16,12 +17,13 @@ import {
   type ConfirmSpec,
   type GameCommand,
   type GameState,
+  type LiveResourceOverrides,
+  type PendingIdlePreview,
   type RoomQuickExitItem,
   type SkillSlotKey,
 } from '@wuxia/engine';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import type { UiPreferences } from '../platform/storage.js';
 import {
   formatIdleRateSummary,
   type IdlePotDeltaFlash,
@@ -30,7 +32,7 @@ import {
   type PresentedCombatMeta,
   type QuickDrawerState,
 } from '../store/gameStore.js';
-import { CyclingTextControl } from './CyclingTextControl.js';
+import { CyclingTextControl, SegmentedControl } from './CyclingTextControl.js';
 import { TwoStepConfirmPrompt } from './TwoStepConfirmPrompt.js';
 
 export interface ContextQuickTextRowProps {
@@ -43,13 +45,11 @@ export interface ContextQuickTextRowProps {
   autoCombatActive?: boolean;
   autoCombatNotice?: string | null;
   lastIdlePotDelta?: IdlePotDeltaFlash | null;
-  getPendingIdlePot?: () => number;
-  prefs: UiPreferences;
+  liveIdlePreview?: PendingIdlePreview | null;
   onDispatchCommand: (command: GameCommand, options?: { debounceSave?: boolean }) => void;
   onToggleDrawer: (drawer: QuickDrawerState) => void;
   onSetBatchGranularity: (granularity: BatchGranularity) => void;
   onRunInstantBatch: (plan: InstantBatchInput) => void;
-  onSubmitTextCommand: (raw: string) => void;
   onFastForwardBeats: () => void;
   onStartAutoCombat?: () => void;
   onStopAutoCombat?: (reason?: string) => void;
@@ -74,7 +74,7 @@ const WEAPON_TYPE_LABELS: Record<WeaponType, string> = {
   whip: '鞭',
 };
 
-const COMPASS_DIR_LABELS: Record<string, string> = {
+export const COMPASS_DIR_LABELS: Record<string, string> = {
   north: '北',
   south: '南',
   east: '东',
@@ -148,18 +148,15 @@ export function ContextQuickTextRow({
   autoCombatActive = false,
   autoCombatNotice = null,
   lastIdlePotDelta = null,
-  getPendingIdlePot,
-  prefs,
+  liveIdlePreview = null,
   onDispatchCommand,
   onToggleDrawer,
   onSetBatchGranularity,
   onRunInstantBatch,
-  onSubmitTextCommand,
   onFastForwardBeats,
   onStartAutoCombat,
   onStopAutoCombat,
 }: ContextQuickTextRowProps): React.JSX.Element | null {
-  const [cmdText, setCmdText] = useState('');
   const [pendingNpcConfirm, setPendingNpcConfirm] = useState<{
     command: GameCommand;
     spec: ConfirmSpec;
@@ -167,7 +164,6 @@ export function ContextQuickTextRow({
   const [forgeWeaponType, setForgeWeaponType] = useState<WeaponType>('sword');
   const [forgeBaseName, setForgeBaseName] = useState('');
   const [pendingReforgeConfirm, setPendingReforgeConfirm] = useState(false);
-  const [livePendingPot, setLivePendingPot] = useState(0);
 
   const activeNpcDrawerId = quickDrawer?.kind === 'npc' ? quickDrawer.npcId : null;
   const activeNpcFocusSection: NpcDrawerFocusSection | undefined =
@@ -193,55 +189,9 @@ export function ContextQuickTextRow({
     }
   }, [activeNpcDrawerId, activeNpcFocusSection]);
 
-  // #399 Redline 1: Read-only 1s memory preview only while NPC or rest drawer is open (0 step / 0 IDB write)
-  const shouldPollPot =
-    state.activeCombat === null &&
-    state.activeDialogue === null &&
-    (quickDrawer?.kind === 'npc' || quickDrawer?.kind === 'cultivate') &&
-    Boolean(getPendingIdlePot);
-  useEffect(() => {
-    if (!shouldPollPot || !getPendingIdlePot) {
-      setLivePendingPot(0);
-      return;
-    }
-    const refresh = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      setLivePendingPot(getPendingIdlePot());
-    };
-    refresh();
-    const timer = setInterval(refresh, 1000);
-    return () => clearInterval(timer);
-  }, [shouldPollPot, getPendingIdlePot, state.eventSeq]);
-
   if (state.activeDialogue !== null) return null;
 
   const closeDrawer = () => onToggleDrawer(null);
-
-  const cmdInputBar = prefs.showCmdInput ? (
-    <form
-      className="cmd-input-bar"
-      data-testid="cmd-input-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!cmdText.trim()) return;
-        onSubmitTextCommand(cmdText);
-        setCmdText('');
-      }}
-    >
-      <span aria-hidden="true">&gt;</span>
-      <input
-        type="text"
-        className="cmd-input-field"
-        value={cmdText}
-        onChange={(e) => setCmdText(e.target.value)}
-        placeholder="短令（如 北 / 环顾 / 吸气 / 打坐）"
-        aria-label="经典短指令输入"
-      />
-      <button type="submit" className="chrome-action-btn">
-        发送
-      </button>
-    </form>
-  ) : null;
 
   if (state.activeCombat === null && isPlayingBeats && presentedCombatMeta !== null) {
     return (
@@ -262,39 +212,33 @@ export function ContextQuickTextRow({
 
     if (deck.phase === 'post_combat_choice' && !isPlayingBeats) {
       return (
-        <>
-          <div className="context-dock">
-            <div className="context-quick-row" data-testid="post-combat-footer-hint">
-              <span className="sub-note">已击败对手，请在上方选择饶命或击杀</span>
-            </div>
+        <div className="context-dock">
+          <div className="context-quick-row" data-testid="post-combat-footer-hint">
+            <span className="sub-note">已击败对手，请在上方选择饶命或击杀</span>
           </div>
-          {cmdInputBar}
-        </>
+        </div>
       );
     }
 
     // #394 Redline 5: Active auto-combat collapses deck into a single 44px thumb-zone stop strip
     if (autoCombatActive && deck.phase === 'active') {
       return (
-        <>
-          <section className="combat-deck" aria-label="自动战斗托管中" data-testid="combat-command-deck">
-            <div className="combat-deck-row" style={{ alignItems: 'center' }} data-testid="combat-auto-bar">
-              <span className="sub-note" style={{ flex: '1 1 auto' }}>
-                托管出招中 · 第 {presentedCombatMeta?.round ?? deck.round} 合
-              </span>
-              <button
-                type="button"
-                className="chrome-action-btn is-pill is-active"
-                style={{ flex: '0 0 auto', padding: '0 14px' }}
-                data-testid="combat-stop-auto-btn"
-                onClick={() => onStopAutoCombat?.()}
-              >
-                暂停手操
-              </button>
-            </div>
-          </section>
-          {cmdInputBar}
-        </>
+        <section className="combat-deck" aria-label="自动战斗托管中" data-testid="combat-command-deck">
+          <div className="combat-deck-row" style={{ alignItems: 'center' }} data-testid="combat-auto-bar">
+            <span className="sub-note" style={{ flex: '1 1 auto' }}>
+              托管出招中 · 第 {presentedCombatMeta?.round ?? deck.round} 合
+            </span>
+            <button
+              type="button"
+              className="chrome-action-btn is-pill is-active"
+              style={{ flex: '0 0 auto', padding: '0 14px' }}
+              data-testid="combat-stop-auto-btn"
+              onClick={() => onStopAutoCombat?.()}
+            >
+              暂停手操
+            </button>
+          </div>
+        </section>
       );
     }
 
@@ -549,21 +493,35 @@ export function ContextQuickTextRow({
             </div>
           ) : null}
         </section>
-        {cmdInputBar}
       </>
     );
   }
 
   const p = state.player;
   const derived = derivePlayerStats(p, registry);
+  const deltaPot = liveIdlePreview?.deltaPot ?? 0;
+  const deltaExp = liveIdlePreview?.deltaExp ?? 0;
+  const deltaGold = liveIdlePreview?.deltaGold ?? 0;
+  const liveExp = p.exp + deltaExp;
+  const livePot = p.potential + deltaPot;
+  const liveGold = p.gold + deltaGold;
+  const liveOverrides: LiveResourceOverrides | undefined =
+    deltaPot > 0 || deltaExp > 0 || deltaGold > 0
+      ? { exp: liveExp, potential: livePot, gold: liveGold }
+      : undefined;
+
   const roomSummary = selectRoomQuickSummary(state, registry);
   const restVm = selectRestMenuPreview(state, registry);
-  const nextStepHint = selectNextStepHint(state, registry);
+  const nextStepHint = selectNextStepHint(state, registry, liveOverrides);
   const npcSheet =
-    quickDrawer?.kind === 'npc' ? selectNpcTextSheet(state, quickDrawer.npcId, registry) : null;
+    quickDrawer?.kind === 'npc'
+      ? selectNpcTextSheet(state, quickDrawer.npcId, registry, liveOverrides)
+      : null;
   const hasAnyInjury = p.hp < p.maxhp || p.maxhp < derived.fullHp;
-  const livePot = p.potential + livePendingPot;
-  const potBadge = livePendingPot > 0 ? livePendingPot : (lastIdlePotDelta?.amount ?? 0);
+  const potBadge = deltaPot > 0 ? deltaPot : (lastIdlePotDelta?.amount ?? 0);
+  const liveExpPerHour = liveIdlePreview?.expPerHour ?? restVm.idleRates.expPerHour;
+  const isExploreDrawerOpen =
+    (quickDrawer?.kind === 'npc' && Boolean(npcSheet)) || quickDrawer?.kind === 'cultivate';
 
   const backTargetId = roomSummary.backLink?.targetNodeId;
   const exitsByDir: Record<string, RoomQuickExitItem[]> = {};
@@ -591,7 +549,7 @@ export function ContextQuickTextRow({
         key={`${ex.dir}_${ex.targetNodeId}_${idx}`}
         type="button"
         disabled={!ex.enabled}
-        className="chrome-action-btn is-pill compass-btn"
+        className="chrome-action-btn compass-btn"
         title={ex.disabledReason}
         data-testid={testId}
         data-dir={ex.dir}
@@ -657,9 +615,6 @@ export function ContextQuickTextRow({
     );
   };
 
-  const westExits = exitsByDir['west'] ?? [];
-  const eastExits = exitsByDir['east'] ?? [];
-  const hasWestEastBand = westExits.length > 0 || eastExits.length > 0;
   const auxDirsPresent = COMPASS_AUX_DIRS.filter((d) => (exitsByDir[d]?.length ?? 0) > 0);
   const unmatchedBackLink =
     roomSummary.backLink &&
@@ -817,6 +772,10 @@ export function ContextQuickTextRow({
 
             if (npcSheet.teachableSkills.length > 0) {
               const isFocused = activeNpcFocusSection === 'learn';
+              const showExpDeficitBanner =
+                !npcSheet.teachableSkills.some((sk) => sk.canLearn) &&
+                npcSheet.blockedByExpMinReq !== null &&
+                npcSheet.blockedByExpMinReq !== undefined;
               sectionNodes.learn = (
                 <div
                   key="learn"
@@ -826,24 +785,32 @@ export function ContextQuickTextRow({
                   <div
                     ref={isFocused ? npcFocusSectionRef : undefined}
                     className="row-between"
-                    style={{ marginBottom: '6px' }}
+                    style={{ marginBottom: '6px', flexWrap: 'wrap', rowGap: '4px' }}
                   >
-                    <span className="sub-note span-emphasis" data-testid="npc-learn-pot-line">
-                      向师父学武（潜能 {livePot}
+                    <span className="meta-sm span-emphasis" data-testid="npc-learn-pot-line">
+                      向师父学武（实战经验 {formatCompactNumber(liveExp)} · 潜能 {formatCompactNumber(livePot)}
                       {potBadge > 0 ? <span className="span-heal"> (+{potBadge})</span> : null}）
                     </span>
-                    <CyclingTextControl
-                      prefixLabel="单次"
-                      className="chrome-action-btn meta-sm"
+                    <SegmentedControl
                       options={BATCH_GRANULARITY_OPTIONS}
                       currentValue={batchGranularity}
-                      testId="npc-learn-granularity-cycle"
-                      onSelectImmediate={onSetBatchGranularity}
+                      onSelect={onSetBatchGranularity}
+                      groupTestId="npc-learn-granularity-toggle"
+                      itemTestIdPrefix="npc-learn-granularity"
+                      ariaLabel="学武方式"
+                      compact
                     />
                   </div>
+                  {showExpDeficitBanner ? (
+                    <div className="npc-exp-banner" data-testid="npc-learn-exp-banner">
+                      已达当前实战经验上限（{formatCompactNumber(liveExp)} / 需{' '}
+                      {formatCompactNumber(npcSheet.blockedByExpMinReq!)}）：可点上方「交谈」领指点、做义工、除恶，或等自动增长（约 +
+                      {Math.max(1, Math.round(liveExpPerHour / 60))}/分）
+                    </div>
+                  ) : null}
                   {livePot === 0 ? (
                     <div className="dim-sm" style={{ margin: '2px 0 6px' }} data-testid="npc-learn-zero-pot-hint">
-                      潜能不足：挂机、切磋或打败强盗均可获得潜能
+                      潜能不足：等待自动增长、做日常义工或击败野外恶徒均可获得潜能
                     </div>
                   ) : null}
                   <div className="row-wrap">
@@ -888,7 +855,7 @@ export function ContextQuickTextRow({
                     style={{ marginBottom: '4px' }}
                   >
                     <span className="dim-note">剑炉神兵</span>
-                    <span className="meta-sm">现有银两 {p.gold} 两</span>
+                    <span className="meta-sm">现有银两 {liveGold} 两</span>
                   </div>
                   {npcSheet.forge.pendingWeapon && npcSheet.forge.currentWeapon ? (
                     <div className="soft-card" data-testid="forge-compare-box">
@@ -1090,11 +1057,11 @@ export function ContextQuickTextRow({
                     style={{ marginBottom: '4px' }}
                   >
                     <span className="dim-note">货架</span>
-                    <span className="meta-sm">现有银两 {p.gold} 两</span>
+                    <span className="meta-sm">现有银两 {liveGold} 两</span>
                   </div>
                   <div className="rest-cmd-list">
                     {npcSheet.shop.buyItems.map((it) => {
-                      const canBuy5 = it.stackable && it.canBuy && p.gold >= it.unitPrice * 5;
+                      const canBuy5 = it.stackable && it.canBuy && liveGold >= it.unitPrice * 5;
                       return (
                         <div key={it.itemId} className="shop-item-row">
                           <div className="shop-item-info">
@@ -1163,7 +1130,7 @@ export function ContextQuickTextRow({
                     style={{ marginBottom: '4px' }}
                   >
                     <span className="dim-note">典当换银（按原价 7 折收购）</span>
-                    <span className="meta-sm">现有 {p.gold} 两</span>
+                    <span className="meta-sm">现有 {liveGold} 两</span>
                   </div>
                   {npcSheet.shop.pawnItems.length === 0 ? (
                     <div className="dim-sm">
@@ -1280,82 +1247,76 @@ export function ContextQuickTextRow({
         </DrawerPanel>
       ) : null}
 
-      <div className="context-dock">
-        {nextStepHint ? (
-          <div className="next-step-hint" data-testid="next-step-hint">
-            {nextStepHint}
-          </div>
-        ) : null}
-
-        <div className="context-quick-row" data-testid="exploration-entity-row">
-          <span className="dock-row-label">{roomSummary.npcs.length > 0 ? '人物' : '静修'}</span>
-          <div className="dock-row-items">
-            {roomSummary.npcs.map((npc) => {
-              const isSel = quickDrawer?.kind === 'npc' && quickDrawer.npcId === npc.npcId;
-              const badge = getNpcRoleBadge(npc, state, registry);
-              return (
-                <button
-                  key={npc.npcId}
-                  type="button"
-                  className={`chrome-action-btn is-pill dock-npc-btn${isSel ? ' is-active' : ''}`}
-                  data-testid={`quick-npc-direct-${npc.npcId}`}
-                  onClick={() => onToggleDrawer(isSel ? null : { kind: 'npc', npcId: npc.npcId })}
-                >
-                  {npc.name}
-                  {badge ? <span className="npc-role-badge">·{badge}</span> : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            className={`chrome-action-btn${quickDrawer?.kind === 'cultivate' ? ' is-active' : hasAnyInjury ? ' span-damage' : ''}`}
-            data-testid="quick-cultivate-btn"
-            onClick={() =>
-              onToggleDrawer(quickDrawer?.kind === 'cultivate' ? null : { kind: 'cultivate' })
-            }
-          >
-            {hasAnyInjury ? '休整·伤' : '休整'}
-          </button>
-        </div>
-
-        <div className="compass-dock" aria-label="去向罗盘" data-testid="exploration-quick-row">
-          {renderTriBand('northwest', 'north', 'northeast', 'compass-band-north')}
-          {hasWestEastBand ? (
-            <div className="compass-dual-grid" data-testid="compass-band-we">
-              {westExits.length > 0 ? (
-                <div className="compass-slot-left">{renderDirList('west')}</div>
-              ) : null}
-              {eastExits.length > 0 ? (
-                <div className="compass-slot-right">{renderDirList('east')}</div>
-              ) : null}
+      {!isExploreDrawerOpen ? (
+        <div className="context-dock">
+          {nextStepHint ? (
+            <div className="next-step-hint" data-testid="next-step-hint">
+              {nextStepHint}
             </div>
           ) : null}
-          {renderTriBand('southwest', 'south', 'southeast', 'compass-band-south')}
-          {hasAuxBand ? (
-            <div className="compass-band is-center" data-testid="compass-band-aux">
-              {auxDirsPresent.map((d) => (
-                <Fragment key={d}>{renderDirList(d)}</Fragment>
-              ))}
-              {unmatchedBackLink ? (
-                <button
-                  type="button"
-                  className="chrome-action-btn is-pill compass-btn"
-                  data-testid={`quick-exit-${unmatchedBackLink.targetNodeId}`}
-                  data-back="true"
-                  onClick={() => onDispatchCommand({ type: 'GO_BACK' })}
-                >
-                  <span className="compass-dir-tag">返回·</span>
-                  {unmatchedBackLink.label.replace(/^(?:←\s*)?返回\s*/, '')}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      </div>
 
-      {cmdInputBar}
+          <div className="context-quick-row" data-testid="exploration-entity-row">
+            <span className="dock-row-label">{roomSummary.npcs.length > 0 ? '人物' : '静修'}</span>
+            <div className="dock-row-items">
+              {roomSummary.npcs.map((npc) => {
+                const badge = getNpcRoleBadge(npc, state, registry);
+                return (
+                  <button
+                    key={npc.npcId}
+                    type="button"
+                    className="chrome-action-btn is-pill dock-npc-btn"
+                    data-testid={`quick-npc-direct-${npc.npcId}`}
+                    onClick={() => onToggleDrawer({ kind: 'npc', npcId: npc.npcId })}
+                  >
+                    {npc.name}
+                    {badge ? <span className="npc-role-badge">·{badge}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              className={`chrome-action-btn${hasAnyInjury ? ' span-damage' : ''}`}
+              data-testid="quick-cultivate-btn"
+              onClick={() => onToggleDrawer({ kind: 'cultivate' })}
+            >
+              {hasAnyInjury ? '休整·伤' : '休整'}
+            </button>
+          </div>
+
+          <div className="compass-dock" aria-label="去向罗盘" data-testid="exploration-quick-row">
+            {renderTriBand('northwest', 'north', 'northeast', 'compass-band-north')}
+            <div className="compass-center-grid" data-testid="compass-band-we">
+              <div className="compass-slot-left">{renderDirList('west')}</div>
+              <span className="compass-center-anchor" data-testid="compass-center-anchor">
+                · {roomSummary.nodeName} ·
+              </span>
+              <div className="compass-slot-right">{renderDirList('east')}</div>
+            </div>
+            {renderTriBand('southwest', 'south', 'southeast', 'compass-band-south')}
+            {hasAuxBand ? (
+              <div className="compass-band is-center" data-testid="compass-band-aux">
+                {auxDirsPresent.map((d) => (
+                  <Fragment key={d}>{renderDirList(d)}</Fragment>
+                ))}
+                {unmatchedBackLink ? (
+                  <button
+                    type="button"
+                    className="chrome-action-btn compass-btn"
+                    data-testid={`quick-exit-${unmatchedBackLink.targetNodeId}`}
+                    data-back="true"
+                    onClick={() => onDispatchCommand({ type: 'GO_BACK' })}
+                  >
+                    <span className="compass-dir-tag">返回·</span>
+                    {unmatchedBackLink.label.replace(/^(?:←\s*)?返回\s*/, '')}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

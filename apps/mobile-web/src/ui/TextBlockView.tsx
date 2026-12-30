@@ -1,4 +1,4 @@
-import type { ConfirmSpec, GameCommand, GameState, TextBlock, TextSpan } from '@wuxia/engine';
+import type { GameCommand, GameState, TextBlock, TextSpan } from '@wuxia/engine';
 import type React from 'react';
 import { AsciiGridBox } from './AsciiGridBox.js';
 import { TextSpanButton } from './TextSpanButton.js';
@@ -13,7 +13,6 @@ export interface TextBlockViewProps {
   isLatestRoomHeader: boolean;
   isCombatDisplayActive: boolean;
   committedState: GameState | null;
-  externalConfirmRequest?: { seq: number; command: GameCommand; spec: ConfirmSpec } | null;
   onDispatchCommand: (command: GameCommand) => void;
 }
 
@@ -113,7 +112,6 @@ export function TextBlockView({
   isLatestRoomHeader,
   isCombatDisplayActive,
   committedState,
-  externalConfirmRequest,
   onDispatchCommand,
 }: TextBlockViewProps): React.JSX.Element {
   const kindClass = KIND_CLASSES[block.kind] ?? 'text-block';
@@ -159,7 +157,6 @@ export function TextBlockView({
           mode="spans"
           spans={block.spans}
           onExecuteCommand={onDispatchCommand}
-          {...(externalConfirmRequest ? { externalConfirmRequest } : {})}
           testIdPrefix={`block-${block.id}`}
         />,
       );

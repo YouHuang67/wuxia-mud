@@ -175,3 +175,48 @@ export function CyclingTextControl<T>({
     </button>
   );
 }
+
+export function SegmentedControl<T extends string | number>({
+  options,
+  currentValue,
+  onSelect,
+  groupTestId,
+  itemTestIdPrefix,
+  ariaLabel,
+  compact = false,
+}: {
+  options: readonly CyclingOption<T>[];
+  currentValue: T;
+  onSelect: (value: T) => void;
+  groupTestId?: string;
+  itemTestIdPrefix?: string;
+  ariaLabel?: string;
+  compact?: boolean;
+}): React.JSX.Element {
+  return (
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className={`seg-group${compact ? ' is-compact' : ''}`}
+      data-testid={groupTestId}
+    >
+      {options.map((opt) => {
+        const active = opt.value === currentValue;
+        return (
+          <button
+            key={String(opt.value)}
+            type="button"
+            aria-pressed={active}
+            className={`seg-btn${active ? ' is-active' : ''}`}
+            data-testid={itemTestIdPrefix ? `${itemTestIdPrefix}-${String(opt.value)}` : undefined}
+            onClick={() => {
+              if (!active) onSelect(opt.value);
+            }}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

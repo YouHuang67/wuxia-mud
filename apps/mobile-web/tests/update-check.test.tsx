@@ -116,14 +116,14 @@ describe('checkForAppUpdate native Service Worker lifecycle & race safety', () =
   it('returns unsupported when serviceWorker is unavailable or running inside Capacitor native shell', async () => {
     setMockServiceWorker(undefined);
     const noSw = await checkForAppUpdate();
-    expect(noSw).toEqual({ status: 'unsupported', message: '当前运行模式无需网页更新' });
+    expect(noSw).toEqual({ status: 'unsupported', message: '当前客户端暂不支持在线检查更新' });
 
     setMockServiceWorker(new MockServiceWorkerContainer(new MockRegistration()));
     (globalThis as { Capacitor?: { isNativePlatform: () => boolean } }).Capacitor = {
       isNativePlatform: () => true,
     };
     const capRes = await checkForAppUpdate();
-    expect(capRes).toEqual({ status: 'unsupported', message: '当前运行模式无需网页更新' });
+    expect(capRes).toEqual({ status: 'unsupported', message: '当前客户端暂不支持在线检查更新' });
   });
 
   it('returns offline when navigator.onLine is false', async () => {
@@ -139,7 +139,7 @@ describe('checkForAppUpdate native Service Worker lifecycle & race safety', () =
     setMockOnline(true);
 
     const res = await checkForAppUpdate();
-    expect(res).toEqual({ status: 'unregistered', message: '离线服务未就绪，可直接刷新页面' });
+    expect(res).toEqual({ status: 'unregistered', message: '暂无法检查更新，直接刷新页面即可获取新版' });
   });
 
   it('returns ready immediately when reg.waiting already exists', async () => {
@@ -170,7 +170,7 @@ describe('checkForAppUpdate native Service Worker lifecycle & race safety', () =
     const res = await checkForAppUpdate();
     expect(res).toEqual({
       status: 'latest',
-      message: '当前已是最新（v0.1.2）；若刚发布未满 10 分钟，CDN 可能仍在同步',
+      message: '当前已是最新版本（v0.1.2）；若刚发布不久，请过几分钟再试',
     });
     expect(sw.listenerCount('controllerchange')).toBe(1); // Only session watcher remains
     expect(reg.listenerCount('updatefound')).toBe(0);
@@ -389,7 +389,7 @@ describe('checkForAppUpdate native Service Worker lifecycle & race safety', () =
   });
 });
 
-describe('PureTextOverlaySheet settings tab version & update control', () => {
+describe('PureTextOverlaySheet more tab version & update control', () => {
   it('displays version, retains ready across reopen & repeat clicks, never auto-reloads, shows combat save notice, and cleans up on unmount', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('__APP_VERSION__', '0.1.2');
@@ -412,7 +412,7 @@ describe('PureTextOverlaySheet settings tab version & update control', () => {
 
     const reloadSpy = vi.fn();
     const baseProps = {
-      tab: 'settings' as const,
+      tab: 'more' as const,
       state,
       registry: reg,
       prefs: DEFAULT_UI_PREFERENCES,
@@ -429,7 +429,6 @@ describe('PureTextOverlaySheet settings tab version & update control', () => {
       onDispatchCommand: () => {},
       onSetBatchGranularity: () => {},
       onRunInstantBatch: () => {},
-      onResolveOfflineNow: () => {},
       onUpdatePrefs: () => {},
       onSaveManualSlot: async () => ({ ok: true, message: '' }),
       onLoadSlot: async () => ({ ok: true, message: '' }),

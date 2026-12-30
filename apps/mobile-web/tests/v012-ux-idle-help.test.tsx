@@ -353,27 +353,27 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
 
     const { container } = render(<App store={store} />);
 
-    // 1) 4 bottom tabs strictly preserved (no 5th tab!)
+    // 1) 5 bottom tabs: 江湖 | 人物 | 武学 | 行囊 | 更多
     const tabBtns = Array.from(screen.getByTestId('bottom-tab-nav').querySelectorAll('button'));
-    expect(tabBtns.map((b) => b.textContent)).toEqual(['江湖', '武学', '行囊', '更多']);
+    expect(tabBtns.map((b) => b.textContent)).toEqual(['江湖', '人物', '武学', '行囊', '更多']);
 
-    // 2) Character sheet: 0 food/water/mp, canonical 经验/潜能/银两 0 两 + real-time Zhoutian rate
-    fireEvent.click(screen.getByTestId('header-location-line'));
+    // 2) Character sheet: 0 food/water/mp, canonical 实战经验/潜能/银两 0 两 + dual-rate auto growth
+    fireEvent.click(screen.getByTestId('tab-character'));
     const charSheet = await screen.findByTestId('overlay-sheet-character');
     expect(charSheet.textContent).not.toContain('饱食');
     expect(charSheet.textContent).not.toContain('饮水');
     expect(charSheet.textContent).not.toContain('法力');
-    expect(charSheet.textContent).toContain('经验 5000 · 潜能 50 · 银两 0 两');
+    expect(charSheet.textContent).toContain('实战经验 5000 · 潜能 50 · 银两 0 两');
     expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('归元吐纳功');
     expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('离线不限时');
 
-    // 3) 更多 -> 新手帮助 (help sub-tab): 5 plain-language cards, 0 graphics, back-to-more works, 4 bottom tabs still 4
+    // 3) 更多 -> 玩法指南 (help sub-tab): 3 plain-language cards, 0 graphics, back-to-more works
     fireEvent.click(screen.getByTestId('tab-more'));
     fireEvent.click(await screen.findByTestId('more-open-help'));
     const helpSheet = await screen.findByTestId('overlay-sheet-help');
-    expect(helpSheet.textContent).toContain('怎么玩（极简上手）');
-    expect(helpSheet.textContent).toContain('门派拜师、散人秘籍与自动配招');
-    expect(helpSheet.textContent).toContain('切磋、决斗、自动战斗与境界迷雾');
+    expect(helpSheet.textContent).toContain('一 · 怎么变强');
+    expect(helpSheet.textContent).toContain('二 · 回血与疗伤');
+    expect(helpSheet.textContent).toContain('三 · 切磋与决斗');
     expect(screen.getByTestId('back-to-more-btn')).toBeInTheDocument();
     expect(container.querySelectorAll('svg, canvas, img')).toHaveLength(0);
 
@@ -424,11 +424,12 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     fireEvent.click(screen.getByTestId('combat-flee-btn'));
     expect(store.getState().committedState!.activeCombat).toBeNull();
 
-    // 6) Settings version card intact!
+    // 6) Version card lives exclusively on 更多 hub (duplicate settings-version-card removed!)
     fireEvent.click(screen.getByTestId('tab-more'));
-    fireEvent.click(await screen.findByTestId('more-open-settings'));
-    expect(await screen.findByTestId('settings-version-card')).toBeInTheDocument();
+    expect(await screen.findByTestId('more-version-card')).toBeInTheDocument();
     expect(screen.getByTestId('check-update-btn')).toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId('more-open-settings'));
+    expect(screen.queryByTestId('settings-version-card')).not.toBeInTheDocument();
 
     store.getState().disposeTimers();
     await adapter.close();
@@ -499,7 +500,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     const skillsSheet = await screen.findByTestId('overlay-sheet-skills');
     expect(screen.queryByTestId('equipped-skill-slots')).not.toBeInTheDocument();
     expect(screen.getByTestId('skills-auto-equip-btn')).toHaveTextContent('自动配招');
-    expect(screen.queryByTestId('skills-batch-cycle')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('skills-batch-toggle')).not.toBeInTheDocument();
     expect(skillsSheet.textContent).toContain('已学武功（1）· 潜能 77');
 
     store.getState().disposeTimers();

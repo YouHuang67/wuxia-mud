@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type React from 'react';
 import type { StoreApi } from 'zustand';
 import { useStore } from 'zustand';
@@ -16,12 +16,31 @@ export interface AppProps {
 
 export function App({ store }: AppProps): React.JSX.Element {
   const s = useStore(store);
+  const [, setIdleTick] = useState(0);
 
   useEffect(() => {
     if (!s.booted) {
       void s.boot();
     }
   }, [s]);
+
+  const committed = s.committedState;
+  const inDialogue = committed?.activeDialogue !== null;
+  const isCombatDisplayActive =
+    committed !== null &&
+    (committed.activeCombat !== null || (s.isPlayingBeats && s.presentedCombatMeta !== null));
+  const shouldPollLiveIdle =
+    s.screen === 'playing' && committed !== null && !isCombatDisplayActive && !inDialogue;
+
+  // Read-only 1s live idle preview heartbeat (0 step / 0 IDB write)
+  useEffect(() => {
+    if (!shouldPollLiveIdle) return;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      setIdleTick((n) => (n + 1) & 0x3fffffff);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [shouldPollLiveIdle]);
 
   // Wall-clock idle settlement on foreground return + mandatory auto-combat pause on background/hide (#394)
   useEffect(() => {
@@ -118,9 +137,7 @@ export function App({ store }: AppProps): React.JSX.Element {
   }
 
   const state = s.committedState;
-  const inDialogue = state.activeDialogue !== null;
-  const isCombatDisplayActive =
-    state.activeCombat !== null || (s.isPlayingBeats && s.presentedCombatMeta !== null);
+  const liveIdlePreview = shouldPollLiveIdle ? s.getPendingIdlePreview() : null;
   // V11-E1-05: During combat, ONLY the read-only 'replay' overlay is permitted!
   const showOverlay =
     s.activeOverlay !== null && (!isCombatDisplayActive || s.activeOverlay === 'replay');
@@ -149,6 +166,7 @@ export function App({ store }: AppProps): React.JSX.Element {
         activeOverlay={showOverlay ? s.activeOverlay : null}
         isRestDrawerOpen={!showOverlay && s.quickDrawer?.kind === 'cultivate'}
         replayRoundCount={replayRoundCount}
+        liveIdlePreview={liveIdlePreview}
         prefs={s.prefs}
         onToggleOverlay={handleToggleHeaderOverlay}
         onToggleRestDrawer={handleToggleRestDrawer}
@@ -169,11 +187,8 @@ export function App({ store }: AppProps): React.JSX.Element {
         registry={s.registry}
         prefs={s.prefs}
         postCombatReplayMeta={s.postCombatReplayMeta}
-        externalConfirmRequest={s.externalConfirmRequest}
         onSetReviewing={(r) => s.setReviewing(r)}
         onDispatchCommand={(cmd) => s.dispatchCommand(cmd)}
-        onStudyManualBatch={(itemId, skillId) => s.studyManualBatch(itemId, skillId)}
-        onCancelExternalConfirm={() => s.clearExternalConfirm()}
         onFastForwardBeats={() => s.fastForwardBeats()}
         onOpenReplay={(battleId) => s.openReplay(battleId)}
         onOpenNpcFromDialogue={(npcId, focusSection) => s.openNpcFromDialogue(npcId, focusSection)}
@@ -194,7 +209,7 @@ export function App({ store }: AppProps): React.JSX.Element {
           noticeBanner={s.noticeBanner}
           overlayFeedback={s.overlayFeedback}
           lastIdlePotDelta={s.lastIdlePotDelta}
-          getPendingIdlePot={() => s.getPendingIdlePot()}
+          liveIdlePreview={liveIdlePreview}
           onSelectOverlayTab={(nextTab) => s.setActiveOverlay(nextTab)}
           onOpenReplay={(battleId) => s.openReplay(battleId)}
           onOpenEnding={(endingId) => s.openEndingSummary(endingId)}
@@ -223,15 +238,11 @@ export function App({ store }: AppProps): React.JSX.Element {
           autoCombatActive={s.autoCombatActive}
           autoCombatNotice={s.autoCombatNotice}
           lastIdlePotDelta={s.lastIdlePotDelta}
-          getPendingIdlePot={() => s.getPendingIdlePot()}
-          prefs={s.prefs}
+          liveIdlePreview={liveIdlePreview}
           onDispatchCommand={(cmd, opts) => s.dispatchCommand(cmd, opts)}
           onToggleDrawer={(d) => s.toggleQuickDrawer(d)}
           onSetBatchGranularity={(g) => s.setBatchGranularity(g)}
           onRunInstantBatch={(plan) => s.runInstantBatch(plan)}
-          onSubmitTextCommand={(raw) => {
-            s.submitTextCommand(raw);
-          }}
           onFastForwardBeats={() => s.fastForwardBeats()}
           onStartAutoCombat={() => s.startAutoCombat()}
           onStopAutoCombat={(reason) => s.stopAutoCombat(reason)}

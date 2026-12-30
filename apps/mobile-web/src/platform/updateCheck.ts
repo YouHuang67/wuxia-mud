@@ -73,7 +73,7 @@ export async function checkForAppUpdate(
 
   const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
   if (isCap() || typeof sw?.getRegistration !== 'function') {
-    return mk('unsupported', '当前运行模式无需网页更新');
+    return mk('unsupported', '当前客户端暂不支持在线检查更新');
   }
   ensureControllerWatcher(sw);
   if (pendingReload) return READY;
@@ -86,7 +86,7 @@ export async function checkForAppUpdate(
     return ERR;
   }
   if (signal?.aborted) return ABORTED;
-  if (!reg) return mk('unregistered', '离线服务未就绪，可直接刷新页面');
+  if (!reg) return mk('unregistered', '暂无法检查更新，直接刷新页面即可获取新版');
   if (reg.waiting) return ((pendingReload = true), READY);
 
   return new Promise<UpdateCheckResult>((resolve) => {
@@ -143,7 +143,7 @@ export async function checkForAppUpdate(
         if (pendingReload || reg.waiting) finish(READY);
         else if (reg.installing) watch(reg.installing);
         else if (!sawUpdate) {
-          finish(mk('latest', `当前已是最新（v${version}）；若刚发布未满 10 分钟，CDN 可能仍在同步`));
+          finish(mk('latest', `当前已是最新版本（v${version}）；若刚发布不久，请过几分钟再试`));
         }
       })
       .catch(() => finish(ERR));

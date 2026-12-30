@@ -485,6 +485,8 @@ async function main() {
       const quickTops = [...quickRow.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top));
       const tabTops = [...tabNav.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top));
       const eastExit = document.querySelector('[data-testid="quick-exit-anping_west"]');
+      const centerAnchor = document.querySelector('[data-testid="compass-center-anchor"]');
+      const liveBar = document.querySelector('[data-testid="header-live-resources"]');
       return {
         scrollWidth: document.documentElement.scrollWidth,
         headerHeight: Math.round(header.getBoundingClientRect().height),
@@ -494,56 +496,72 @@ async function main() {
         entitySingleRow: new Set(entityTops).size === 1,
         quickSingleRow: new Set(quickTops).size === 1,
         tabSingleRow: new Set(tabTops).size === 1,
-        eastLockedRight: Boolean(eastExit && eastExit.getBoundingClientRect().left >= 165),
+        eastLockedRight: Boolean(eastExit && centerAnchor && eastExit.getBoundingClientRect().left >= centerAnchor.getBoundingClientRect().right),
+        hasCenterAnchor: Boolean(centerAnchor && centerAnchor.textContent.includes('安平小院')),
+        hasLiveBar: Boolean(liveBar && liveBar.textContent.includes('实战经验') && liveBar.textContent.includes('潜能')),
         hasNextHint: Boolean(hint && hint.textContent.includes('安平武馆')),
         hasZeroFpNoise: header.textContent.includes('内0/0') || header.textContent.includes('内 0/0'),
         graphicCount: document.querySelectorAll('svg, canvas, img').length,
       };
     `);
     assert(explore17.scrollWidth <= 360, `17px explore overflow: ${explore17.scrollWidth}`);
-    assert(explore17.headerHeight >= 44 && explore17.headerHeight <= 48, `Header height ${explore17.headerHeight}`);
-    assert(explore17.stageHeight >= 540, `Explore stage height ${explore17.stageHeight}`);
+    assert(explore17.headerHeight >= 58 && explore17.headerHeight <= 64, `Header height ${explore17.headerHeight}`);
+    assert(explore17.stageHeight >= 520, `Explore stage height ${explore17.stageHeight}`);
     assert(explore17.minBtnHeight >= 44, `Bottom button minHeight ${explore17.minBtnHeight}`);
-    assert(explore17.tabCount === 4 && explore17.entitySingleRow && explore17.quickSingleRow && explore17.tabSingleRow && explore17.eastLockedRight, `Explore dock layout error: ${JSON.stringify(explore17)}`);
+    assert(
+      explore17.tabCount === 5 &&
+        explore17.entitySingleRow &&
+        explore17.quickSingleRow &&
+        explore17.tabSingleRow &&
+        explore17.eastLockedRight &&
+        explore17.hasCenterAnchor &&
+        explore17.hasLiveBar,
+      `Explore dock layout error: ${JSON.stringify(explore17)}`,
+    );
     assert(explore17.hasNextHint && !explore17.hasZeroFpNoise && explore17.graphicCount === 0, `Explore flags failed: ${JSON.stringify(explore17)}`);
 
-    // Check [休整] drawer at 安平小院 (rest_spot: 'bed' -> shows 床榻小憩 + plain-language 一键恢复 + 挂机收益)
+    // Check [休整] drawer at 安平小院 (strict mutual exclusion hides .context-dock; dual idle rates shown)
     await clickSelector(cdp, '[data-testid="header-resource-line"]');
     await waitForSelector(cdp, '[data-testid="quick-cultivate-drawer"]');
     const restHome = await cdp.evalJson(`
-      const drawer = document.querySelector('[data-testid="quick-cultivate-drawer"]');
       const rate = document.querySelector('[data-testid="rest-idle-rate-note"]');
       return {
         scrollWidth: document.documentElement.scrollWidth,
+        dockHidden: !document.querySelector('.context-dock'),
         hasAutoRecover: Boolean(document.querySelector('[data-testid="quick-auto-recover-btn"]')?.textContent.includes('一键恢复')),
         hasBedRest: Boolean(document.querySelector('[data-testid="quick-rest-inn-btn"]')?.textContent.includes('床榻小憩')),
-        hasIdleRate: Boolean(rate && rate.textContent.includes('离线不限时')),
+        hasIdleRate: Boolean(rate && rate.textContent.includes('实战经验') && rate.textContent.includes('离线不限时')),
       };
     `);
-    assert(restHome.scrollWidth <= 360 && restHome.hasAutoRecover && restHome.hasBedRest && restHome.hasIdleRate, `Home rest drawer check failed: ${JSON.stringify(restHome)}`);
+    assert(restHome.scrollWidth <= 360 && restHome.dockHidden && restHome.hasAutoRecover && restHome.hasBedRest && restHome.hasIdleRate, `Home rest drawer check failed: ${JSON.stringify(restHome)}`);
     await clickSelector(cdp, '[data-testid="header-resource-line"]');
 
-    // 2. Move East to 安平镇西街 -> verify 4-way compass geometry, street rest has NO inn rest, inspect 青石老井 -> move East to 安平武馆
+    // 2. Move East to 安平镇西街 -> verify 1A center-anchored 4-way compass geometry, street rest has NO inn rest, inspect 青石老井 -> move East to 安平武馆
     await clickSelector(cdp, '[data-testid="quick-exit-anping_west"]');
     await sleep(60);
     const compassWest17 = await cdp.evalJson(`
       const n = document.querySelector('[data-testid="quick-exit-anping_north_road"]');
       const w = document.querySelector('[data-testid="quick-exit-anping_home"]');
+      const c = document.querySelector('[data-testid="compass-center-anchor"]');
       const e = document.querySelector('[data-testid="quick-exit-anping_wuguan"]');
       const s = document.querySelector('[data-testid="quick-exit-anping_market"]');
       const nr = n?.getBoundingClientRect();
       const wr = w?.getBoundingClientRect();
+      const cr = c?.getBoundingClientRect();
       const er = e?.getBoundingClientRect();
       const sr = s?.getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
         hasFoldExits: Boolean(document.querySelector('[data-testid="quick-exits-btn"]')),
-        allPresent: Boolean(nr && wr && er && sr),
+        allPresent: Boolean(nr && wr && cr && er && sr),
+        centerText: c?.textContent?.trim() ?? '',
         nTop: nr ? Math.round(nr.top) : -1,
         wTop: wr ? Math.round(wr.top) : -1,
         eTop: er ? Math.round(er.top) : -1,
         sTop: sr ? Math.round(sr.top) : -1,
-        wLeft: wr ? Math.round(wr.left) : -1,
+        wRight: wr ? Math.round(wr.right) : -1,
+        cLeft: cr ? Math.round(cr.left) : -1,
+        cRight: cr ? Math.round(cr.right) : -1,
         eLeft: er ? Math.round(er.left) : -1,
         westIsBack: w?.getAttribute('data-back') === 'true' && Boolean(w?.textContent?.includes('(回)')) && !w?.textContent?.includes('←'),
         minH: Math.round(Math.min(nr?.height ?? 0, wr?.height ?? 0, er?.height ?? 0, sr?.height ?? 0)),
@@ -553,10 +571,12 @@ async function main() {
       compassWest17.scrollWidth <= 360 &&
         !compassWest17.hasFoldExits &&
         compassWest17.allPresent &&
+        compassWest17.centerText.includes('安平镇西街') &&
         compassWest17.nTop < compassWest17.wTop &&
         Math.abs(compassWest17.wTop - compassWest17.eTop) <= 1 &&
         compassWest17.wTop < compassWest17.sTop &&
-        compassWest17.wLeft < compassWest17.eLeft &&
+        compassWest17.wRight <= compassWest17.cLeft &&
+        compassWest17.cRight <= compassWest17.eLeft &&
         compassWest17.westIsBack &&
         compassWest17.minH >= 44,
       `4-way compass geometry error at 安平镇西街: ${JSON.stringify(compassWest17)}`,
@@ -565,7 +585,7 @@ async function main() {
     await waitForSelector(cdp, '[data-testid="quick-cultivate-drawer"]');
     const hasStreetRestLeak = await cdp.evalJson(`return Boolean(document.querySelector('[data-testid="quick-rest-inn-btn"]'));`);
     assert(!hasStreetRestLeak, 'Street rest drawer leaked inn/bed button');
-    await clickSelector(cdp, '[data-testid="quick-cultivate-btn"]');
+    await clickSelector(cdp, '[data-testid="quick-cultivate-drawer"] .drawer-close-btn');
 
     await cdp.evalJson(`
       const well = [...document.querySelectorAll('.span-inspect-link')].find((s) => s.textContent.includes('青石老井'));
@@ -655,31 +675,40 @@ async function main() {
       const swordBtn = document.querySelector('[data-testid="learn-skill-basic_sword"]');
       const drawer = document.querySelector('[data-testid="quick-npc-sheet"]');
       const learnSec = document.querySelector('[data-testid="npc-learn-section"]');
-      const granBtn = document.querySelector('[data-testid="npc-learn-granularity-cycle"]');
+      const granToggle = document.querySelector('[data-testid="npc-learn-granularity-toggle"]');
+      const potLine = document.querySelector('[data-testid="npc-learn-pot-line"]');
+      const stage = document.querySelector('[data-testid="pure-text-scroll-stage"]');
       const sr = swordBtn?.getBoundingClientRect();
       const dr = drawer?.getBoundingClientRect();
       const drawerStyle = drawer ? getComputedStyle(drawer) : null;
       const secStyle = learnSec ? getComputedStyle(learnSec) : null;
       return {
         scrollWidth: document.documentElement.scrollWidth,
-        hasTabInv: Boolean(document.querySelector('[data-testid="tab-inventory"]')),
+        dockHidden: !document.querySelector('.context-dock'),
+        stageHeightWithDrawer: stage ? Math.round(stage.getBoundingClientRect().height) : 0,
+        hasTabChar: Boolean(document.querySelector('[data-testid="tab-character"]')),
         swordText: swordBtn?.textContent ?? '',
+        potLineText: potLine?.textContent ?? '',
         swordVisibleInDrawer: Boolean(sr && dr && sr.top >= dr.top && sr.bottom <= dr.bottom + 2),
         focusedPaddingLeft: secStyle?.paddingLeft ?? '',
         drawerScrollPaddingTop: drawerStyle?.scrollPaddingTop ?? '',
         focusedScrollMarginTop: secStyle?.scrollMarginTop ?? '',
-        granNoPill: Boolean(granBtn && !granBtn.className.includes('is-pill')),
+        hasSegmentedGran: Boolean(granToggle && granToggle.textContent.includes('学满') && granToggle.textContent.includes('升1级')),
       };
     `);
     assert(
       learnDrawer17.scrollWidth <= 360 &&
-        learnDrawer17.hasTabInv &&
+        learnDrawer17.dockHidden &&
+        learnDrawer17.stageHeightWithDrawer >= 160 &&
+        learnDrawer17.hasTabChar &&
         learnDrawer17.swordText.includes('学 · 基本剑法') &&
+        learnDrawer17.potLineText.includes('实战经验') &&
+        learnDrawer17.potLineText.includes('潜能') &&
         learnDrawer17.swordVisibleInDrawer &&
         learnDrawer17.focusedPaddingLeft === '10px' &&
         learnDrawer17.drawerScrollPaddingTop === '56px' &&
         learnDrawer17.focusedScrollMarginTop === '56px' &&
-        learnDrawer17.granNoPill,
+        learnDrawer17.hasSegmentedGran,
       `Dialogue->Learn drawer jump error: ${JSON.stringify(learnDrawer17)}`,
     );
     await clickSelector(cdp, '[data-testid="quick-npc-sheet"] .drawer-close-btn');
@@ -730,7 +759,8 @@ async function main() {
     const shopBuyMetrics = await cdp.evalJson(`return { scrollWidth: document.documentElement.scrollWidth };`);
     assert(shopBuyMetrics.scrollWidth <= 360, `Shop buy drawer overflow: ${shopBuyMetrics.scrollWidth}`);
 
-    // Open 钱掌柜 directly -> verify 70% pawn section & pawn item_fresh_pork
+    // Close 孙二屠夫 drawer via 江湖 tab -> open 钱掌柜 directly -> verify 70% pawn section & pawn item_fresh_pork
+    await clickSelector(cdp, '[data-testid="tab-jianghu"]');
     await clickSelector(cdp, '[data-testid="quick-npc-direct-npc_anping_pawn_boss"]');
     await waitForSelector(cdp, '[data-testid="shop-pawn-section"]');
     await clickSelector(cdp, '[data-testid="shop-sell-item_fresh_pork"]');
@@ -742,24 +772,31 @@ async function main() {
     await clickSelector(cdp, '[data-testid="tab-more"]');
     await waitForSelector(cdp, '[data-testid="more-version-card"]');
     const moreTop17 = await cdp.evalJson(`
+      const sheet = document.querySelector('[data-testid="overlay-sheet-more"]');
       const card = document.querySelector('[data-testid="more-version-card"]');
       const btn = document.querySelector('[data-testid="check-update-btn"]');
       const cr = card?.getBoundingClientRect();
       const br = btn?.getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
+        zeroVerticalScroll: Boolean(sheet && sheet.scrollHeight <= sheet.clientHeight + 2),
         cardTop: cr ? Math.round(cr.top) : -1,
         btnBottom: br ? Math.round(br.bottom) : -1,
         btnHeight: br ? Math.round(br.height) : 0,
+        menuCount: sheet ? sheet.querySelectorAll('.more-nav-item').length : 0,
+        hasAdvToggle: Boolean(document.querySelector('[data-testid="toggle-advanced-prefs-btn"]')),
         settingsLabel: document.querySelector('[data-testid="more-open-settings"]')?.textContent ?? '',
       };
     `);
     assert(
       moreTop17.scrollWidth <= 360 &&
-        moreTop17.cardTop >= 46 &&
+        moreTop17.zeroVerticalScroll &&
+        moreTop17.cardTop >= 58 &&
         moreTop17.btnBottom <= 300 &&
         moreTop17.btnHeight >= 44 &&
-        moreTop17.settingsLabel.includes('存档与备份'),
+        moreTop17.menuCount === 4 &&
+        !moreTop17.hasAdvToggle &&
+        moreTop17.settingsLabel.includes('存档'),
       `More tab top update card error: ${JSON.stringify(moreTop17)}`,
     );
     await clickSelector(cdp, '[data-testid="more-open-map"]');
@@ -777,10 +814,9 @@ async function main() {
     assert(map17.scrollWidth <= 360 && map17.gridWidth <= 328 && !map17.gridOverflow, `17px 12-node map error: ${JSON.stringify(map17)}`);
     assert(map17.cellCount === 14 * 9, `Expected 14x9=126 grid cells for 12-node Anping Town, got ${map17.cellCount}`);
 
-    // Switch body font 17px -> 19px -> 21px
+    // Switch body font 17px -> 21px via segmented control
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
-    await clickSelector(cdp, '[data-testid="pref-fontsize-cycle"]');
-    await clickSelector(cdp, '[data-testid="pref-fontsize-cycle"]');
+    await clickSelector(cdp, '[data-testid="pref-fontsize-21"]');
 
     // Settings + WXM1 export at 21px
     await clickSelector(cdp, '[data-testid="more-open-settings"]');
@@ -802,7 +838,7 @@ async function main() {
     assert(settings21.scrollWidth <= 360 && settings21.headerFontPx === '14px' && settings21.sheetFontPx === '21px', `21px settings error: ${JSON.stringify(settings21)}`);
     assert(settings21.wxm1ValidPrefix && settings21.wxm1Length <= 3000, `Invalid WXM1: ${settings21.wxm1Length}`);
 
-    // 新手帮助 (5 cards at 21px)
+    // 玩法指南 (3 plain-language cards at 21px)
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
     await clickSelector(cdp, '[data-testid="more-open-help"]');
     await waitForSelector(cdp, '[data-testid="overlay-sheet-help"]');
@@ -815,7 +851,7 @@ async function main() {
         graphicCount: document.querySelectorAll('svg, canvas, img').length,
       };
     `);
-    assert(help21.scrollWidth <= 360 && help21.cardCount === 5 && help21.tabCount === 4 && help21.graphicCount === 0, `21px help error: ${JSON.stringify(help21)}`);
+    assert(help21.scrollWidth <= 360 && help21.cardCount === 3 && help21.tabCount === 5 && help21.graphicCount === 0, `21px help error: ${JSON.stringify(help21)}`);
 
     // 12-node map at 21px
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
@@ -990,29 +1026,32 @@ async function main() {
     await sleep(460);
     await clickSelector(cdp, '[data-testid="abandon-bounty-accept-btn"]');
 
-    // 6b. Map -> 江湖总览 -> 9 fly anchors -> fly to 剑炉谷口
+    // 6b. Map -> 江湖总览 -> plain-text region list + 9 fly anchors -> fly to 剑炉谷口
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
     await clickSelector(cdp, '[data-testid="more-open-map"]');
     await clickSelector(cdp, '[data-testid="map-scope-world"]');
+    await waitForSelector(cdp, '[data-testid="world-region-list"]');
     await waitForSelector(cdp, '[data-testid="fly-anchor-list"]');
     const flyMetrics = await cdp.evalJson(`
+      const regionList = document.querySelector('[data-testid="world-region-list"]');
       return {
         scrollWidth: document.documentElement.scrollWidth,
+        hasRegionList: Boolean(regionList && regionList.textContent.includes('当前在此') && regionList.textContent.includes('已去过')),
         anchorCount: document.querySelectorAll('[data-testid^="fly-anchor-anchor_"]').length,
       };
     `);
-    assert(flyMetrics.scrollWidth <= 360 && flyMetrics.anchorCount === 9, `9-anchor fly check error: ${JSON.stringify(flyMetrics)}`);
+    assert(flyMetrics.scrollWidth <= 360 && flyMetrics.hasRegionList && flyMetrics.anchorCount === 9, `9-anchor fly check error: ${JSON.stringify(flyMetrics)}`);
     await clickSelector(cdp, '[data-testid="fly-anchor-anchor_jianlu_gate"]');
     await waitForSelector(cdp, '[data-testid="exploration-quick-row"]');
 
-    // 6c. Inventory -> Manual live pot + granularity control + 400ms Xiaoyao confirmation -> accept -> 逍遥散人
+    // 6c. Inventory -> Manual live pot + segmented granularity toggle + 400ms Xiaoyao confirmation -> accept -> 逍遥散人
     await clickSelector(cdp, '[data-testid="tab-inventory"]');
     await waitForSelector(cdp, '[data-testid="inventory-manual-pot-line"]');
     const manualBagMetrics = await cdp.evalJson(`
       return {
         scrollWidth: document.documentElement.scrollWidth,
         potText: document.querySelector('[data-testid="inventory-manual-pot-line"]')?.textContent ?? '',
-        granText: document.querySelector('[data-testid="inventory-manual-granularity-cycle"]')?.textContent ?? '',
+        granText: document.querySelector('[data-testid="inventory-manual-granularity-toggle"]')?.textContent ?? '',
       };
     `);
     assert(

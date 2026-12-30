@@ -1,4 +1,15 @@
-import type { ContentRegistry, Direction, ItemDef, NodeDef, NpcDef } from '@wuxia/content-schema';
+import type {
+  ConditionExpr,
+  ContentRegistry,
+  DialogueChoiceDef,
+  Direction,
+  EffectExpr,
+  ItemDef,
+  NodeDef,
+  NpcDef,
+  SkillDef,
+  TeachableSkillDef,
+} from '@wuxia/content-schema';
 import { getBountyEligibility, resolveCombatNpc } from './bounty.js';
 import { computeIdleRates } from './clock.js';
 import { buildPostCombatChoiceBlock, collectPlayerCombatActives } from './combat.js';
@@ -50,6 +61,7 @@ import type {
   FlyAnchorTextItem,
   InventoryTextVM,
   JournalTextVM,
+  LiveResourceOverrides,
   ManualStudyActionVM,
   NpcForgeVM,
   NpcShopBuyItemVM,
@@ -64,6 +76,8 @@ import type {
   SectAffinityHint,
   SkillTextItem,
   StatusHeaderVM,
+  TeachableSkillBlockKind,
+  TeachableSkillEvaluation,
   TextBlock,
 } from './protocol-types.js';
 import type { GameState, GearSlotKey, InnateStats, SkillSlotKey } from './state-types.js';
@@ -512,15 +526,141 @@ function buildNpcForgeVM(
   };
 }
 
+function applyLiveResourceOverrides(
+  state: GameState,
+  liveOverrides?: LiveResourceOverrides,
+): { effectiveState: GameState; effExp: number; effPotential: number; effGold: number } {
+  const effExp =
+    liveOverrides?.exp !== undefined && Number.isFinite(liveOverrides.exp)
+      ? Math.max(0, Math.floor(liveOverrides.exp))
+      : state.player.exp;
+  const effPotential =
+    liveOverrides?.potential !== undefined && Number.isFinite(liveOverrides.potential)
+      ? Math.max(0, Math.floor(liveOverrides.potential))
+      : state.player.potential;
+  const effGold =
+    liveOverrides?.gold !== undefined && Number.isFinite(liveOverrides.gold)
+      ? Math.max(0, Math.floor(liveOverrides.gold))
+      : state.player.gold;
+
+  if (
+    effExp === state.player.exp &&
+    effPotential === state.player.potential &&
+    effGold === state.player.gold
+  ) {
+    return { effectiveState: state, effExp, effPotential, effGold };
+  }
+
+  return {
+    effectiveState: {
+      ...state,
+      player: {
+        ...state.player,
+        exp: effExp,
+        potential: effPotential,
+        gold: effGold,
+      },
+    },
+    effExp,
+    effPotential,
+    effGold,
+  };
+}
+
+/**
+ * Single source of truth for evaluating whether a teachable skill can currently be learned.
+ * Shared by selectNpcTextSheet and selectNextStepHint; supports optional read-only liveOverrides
+ * so live exp/pot idle previews unlock canLearn on the exact second a gate is crossed.
+ */
+export function evaluateTeachableSkill(
+  state: GameState,
+  teachEntry: TeachableSkillDef,
+  reg: ContentRegistry,
+  liveOverrides?: LiveResourceOverrides,
+): TeachableSkillEvaluation {
+  const { effectiveState, effExp, effPotential, effGold } = applyLiveResourceOverrides(
+    state,
+    liveOverrides,
+  );
+  const skillDef = reg.getSkill(teachEntry.skill_id);
+  const learned = effectiveState.player.skills[teachEntry.skill_id];
+  const currentLevel = learned?.level ?? 0;
+  const globalMaxLevel = reg.balance.character.max_skill_level;
+  const effectiveMaxLevel = Math.min(teachEntry.max_level, globalMaxLevel);
+  const atMax = currentLevel >= effectiveMaxLevel;
+  const nextLevel = atMax ? currentLevel : currentLevel + 1;
+  const requiresExpGate = Boolean(skillDef && skillDef.slot_category !== 'knowledge');
+  const expReq = !atMax && requiresExpGate ? computeExpGateForSkillLevel(currentLevel) : 0;
+  const tuitionGoldCost =
+    !atMax && skillDef ? computeLearnTuitionCost(effectiveState, skillDef, reg).goldCost : 0;
+
+  let canLearn = true;
+  let blockedBy: TeachableSkillBlockKind | null = null;
+  let blockedReason: string | undefined;
+
+  if (!skillDef) {
+    canLearn = false;
+    blockedBy = 'condition';
+    blockedReason = '未知武学';
+  } else if (teachEntry.condition && !evaluateCondition(effectiveState, teachEntry.condition, reg)) {
+    canLearn = false;
+    blockedBy = 'condition';
+    blockedReason = formatUnmetReason(effectiveState, teachEntry.condition, reg) ?? '尚不满足请教条件';
+  } else if (currentLevel >= teachEntry.max_level) {
+    canLearn = false;
+    blockedBy = 'max_level';
+    blockedReason = `已达师父传授上限（${teachEntry.max_level} 级）`;
+  } else if (currentLevel >= globalMaxLevel) {
+    canLearn = false;
+    blockedBy = 'max_level';
+    blockedReason = `已满级（${globalMaxLevel} 级）`;
+  } else if (
+    !learned &&
+    Object.keys(effectiveState.player.skills).length >= reg.balance.character.max_learned_skills
+  ) {
+    canLearn = false;
+    blockedBy = 'max_learned_skills';
+    blockedReason = `已学武功已达上限（${reg.balance.character.max_learned_skills} 门）`;
+  } else if (effPotential < 1) {
+    canLearn = false;
+    blockedBy = 'potential';
+    blockedReason = '潜能不足';
+  } else if (requiresExpGate && effExp < expReq) {
+    canLearn = false;
+    blockedBy = 'exp';
+    blockedReason = `实战经验需 ≥ ${expReq}`;
+  } else if (tuitionGoldCost > 0 && effGold < tuitionGoldCost) {
+    canLearn = false;
+    blockedBy = 'gold';
+    blockedReason = `学费需 ${tuitionGoldCost} 两（现有 ${effGold} 两）`;
+  }
+
+  const evaluation: TeachableSkillEvaluation = {
+    skillId: teachEntry.skill_id,
+    skillName: skillDef?.name ?? teachEntry.skill_id,
+    currentLevel,
+    nextLevel,
+    maxLevel: teachEntry.max_level,
+    expReq,
+    tuitionGoldCost,
+    canLearn,
+    blockedBy,
+  };
+  if (blockedReason) evaluation.blockedReason = blockedReason;
+  return evaluation;
+}
+
 export function selectNpcTextSheet(
   state: GameState,
   npcId: string,
   reg: ContentRegistry,
+  liveOverrides?: LiveResourceOverrides,
 ): NpcTextVM | null {
-  const npc = resolveCombatNpc(state, npcId, reg);
+  const { effectiveState, effExp, effPotential } = applyLiveResourceOverrides(state, liveOverrides);
+  const npc = resolveCombatNpc(effectiveState, npcId, reg);
   if (!npc) return null;
-  const killed = isNpcKilled(state, npcId);
-  const perceived = resolvePerceivedNpcRealm(state.player, npc, reg);
+  const killed = isNpcKilled(effectiveState, npcId);
+  const perceived = resolvePerceivedNpcRealm(effectiveState.player, npc, reg);
   const duelConfirmSpec: ConfirmSpec | undefined =
     !perceived.known && perceived.duelWarning
       ? {
@@ -536,7 +676,7 @@ export function selectNpcTextSheet(
     if (npc.dialogue_root) {
       actions.push({ label: '交谈', command: { type: 'TALK_NPC', npcId: npc.id } });
     }
-    if (state.config.npcCombatEntryMode === 'dual') {
+    if (effectiveState.config.npcCombatEntryMode === 'dual') {
       if (npc.can_spar !== false) {
         actions.push({ label: '切磋', command: { type: 'START_COMBAT', npcId: npc.id, mode: 'spar' } });
       }
@@ -553,7 +693,7 @@ export function selectNpcTextSheet(
       });
     }
     if (npc.bounty_board) {
-      const elig = getBountyEligibility(state, npc, reg);
+      const elig = getBountyEligibility(effectiveState, npc, reg);
       if (elig.canClaim) {
         actions.push({
           label: '领赏',
@@ -569,51 +709,33 @@ export function selectNpcTextSheet(
     }
   }
 
+  let blockedByExpMinReq: number | null = null;
   const teachableSkills: NpcTextVM['teachableSkills'] = killed
     ? []
     : npc.teachable_skills.map((t) => {
-        const skillDef = reg.getSkill(t.skill_id);
-        const currentLevel = state.player.skills[t.skill_id]?.level ?? 0;
-        let canLearn = true;
-        let disabledReason: string | undefined;
-
-        if (t.condition && !evaluateCondition(state, t.condition, reg)) {
-          canLearn = false;
-          disabledReason = formatUnmetReason(state, t.condition, reg);
-        } else if (currentLevel >= t.max_level) {
-          canLearn = false;
-          disabledReason = `已达师父传授上限（${t.max_level} 级）`;
-        } else if (state.player.potential < 1) {
-          canLearn = false;
-          disabledReason = '潜能不足';
-        } else if (skillDef && skillDef.slot_category !== 'knowledge') {
-          const expReq = computeExpGateForSkillLevel(currentLevel);
-          if (state.player.exp < expReq) {
-            canLearn = false;
-            disabledReason = `实战经验需 ≥ ${expReq}`;
+        const ev = evaluateTeachableSkill(effectiveState, t, reg);
+        if (ev.blockedBy === 'exp') {
+          if (blockedByExpMinReq === null || ev.expReq < blockedByExpMinReq) {
+            blockedByExpMinReq = ev.expReq;
           }
         }
-        if (canLearn && skillDef) {
-          const tuition = computeLearnTuitionCost(state, skillDef, reg);
-          if (tuition.goldCost > 0 && state.player.gold < tuition.goldCost) {
-            canLearn = false;
-            disabledReason = `学费需 ${tuition.goldCost} 两（现有 ${state.player.gold} 两）`;
-          }
-        }
-
         const item: NpcTextVM['teachableSkills'][number] = {
-          skillId: t.skill_id,
-          skillName: skillDef?.name ?? t.skill_id,
-          currentLevel,
-          maxLevel: t.max_level,
-          canLearn,
+          skillId: ev.skillId,
+          skillName: ev.skillName,
+          currentLevel: ev.currentLevel,
+          maxLevel: ev.maxLevel,
+          nextLevel: ev.nextLevel,
+          expReq: ev.expReq,
+          tuitionGoldCost: ev.tuitionGoldCost,
+          canLearn: ev.canLearn,
+          blockedBy: ev.blockedBy,
         };
-        if (disabledReason) item.disabledReason = disabledReason;
+        if (ev.blockedReason) item.disabledReason = ev.blockedReason;
         return item;
       });
 
-  const shop = buildNpcShopVM(state, npc, killed, reg);
-  const forge = buildNpcForgeVM(state, npc, killed, reg);
+  const shop = buildNpcShopVM(effectiveState, npc, killed, reg);
+  const forge = buildNpcForgeVM(effectiveState, npc, killed, reg);
   const vm: NpcTextVM = {
     npcId: npc.id,
     name: npc.name,
@@ -625,6 +747,9 @@ export function selectNpcTextSheet(
     killed,
     actions,
     teachableSkills,
+    effectiveExp: effExp,
+    effectivePotential: effPotential,
+    blockedByExpMinReq,
   };
   if (npc.title) vm.title = npc.title;
   if (perceived.detailHint) vm.realmHint = perceived.detailHint;
@@ -1585,21 +1710,265 @@ function findBfsFirstStep(
   return null;
 }
 
+function extractGuaranteedExpGain(effects: readonly EffectExpr[] | undefined, depth = 0): number {
+  if (!effects || depth > 4) return 0;
+  let total = 0;
+  for (const eff of effects) {
+    if (eff.type === 'add_stat' && eff.key === 'exp' && eff.delta > 0) {
+      total += eff.delta;
+    } else if (eff.type === 'random_branch') {
+      let minBranchExp = Number.POSITIVE_INFINITY;
+      for (const branch of eff.branches) {
+        const bExp = extractGuaranteedExpGain(branch.effects, depth + 1);
+        if (bExp < minBranchExp) minBranchExp = bExp;
+      }
+      if (Number.isFinite(minBranchExp) && minBranchExp > 0) {
+        total += minBranchExp;
+      }
+    }
+  }
+  return total;
+}
+
+function hasRiskyOrCostlyEffect(
+  effects: readonly EffectExpr[] | undefined,
+  options: { disallowRemoveItem?: boolean } = {},
+  depth = 0,
+): boolean {
+  if (!effects || depth > 4) return false;
+  for (const eff of effects) {
+    if (
+      eff.type === 'start_combat' ||
+      eff.type === 'join_sect' ||
+      eff.type === 'trigger_ending'
+    ) {
+      return true;
+    }
+    if (options.disallowRemoveItem && eff.type === 'remove_item') {
+      return true;
+    }
+    if (eff.type === 'add_stat' && eff.delta < 0) {
+      return true;
+    }
+    if (eff.type === 'random_branch') {
+      if (eff.branches.some((b) => hasRiskyOrCostlyEffect(b.effects, options, depth + 1))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function extractLearnedSkillDef(
+  effects: readonly EffectExpr[] | undefined,
+  reg: ContentRegistry,
+): SkillDef | null {
+  if (!effects) return null;
+  for (const eff of effects) {
+    if (eff.type === 'learn_skill') {
+      const def = reg.getSkill(eff.skill_id);
+      if (def) return def;
+    }
+  }
+  return null;
+}
+
+function extractPrimarySkillCondition(
+  cond: ConditionExpr | null | undefined,
+): { skillId: string; value: number } | null {
+  if (!cond) return null;
+  if ('type' in cond && cond.type === 'skill' && (cond.op === '>=' || cond.op === '==')) {
+    return { skillId: cond.skill_id, value: cond.value };
+  }
+  if ('all' in cond) {
+    for (const child of cond.all) {
+      const found = extractPrimarySkillCondition(child);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+interface AvailableExpDialogueMatch {
+  npc: NpcDef;
+  choice: DialogueChoiceDef;
+  learnedSkill: SkillDef | null;
+  skillCond: { skillId: string; value: number } | null;
+  tier: number;
+}
+
+function findAvailableExpDialogueChoice(
+  state: GameState,
+  presentNpcs: readonly NpcDef[],
+  reg: ContentRegistry,
+): AvailableExpDialogueMatch | null {
+  let best: AvailableExpDialogueMatch | null = null;
+  for (const npc of presentNpcs) {
+    if (!npc.dialogue_root) continue;
+    const dlg = reg.getDialogue(npc.dialogue_root);
+    const entryNode = dlg?.nodes[dlg.entry_node ?? 'start'];
+    if (!entryNode) continue;
+
+    for (const choice of entryNode.choices) {
+      if (choice.requires_confirm) continue;
+      if (!evaluateCondition(state, choice.visibility_condition, reg)) continue;
+      if (!evaluateCondition(state, choice.enable_condition, reg)) continue;
+      if (hasRiskyOrCostlyEffect(choice.effects)) continue;
+      if (extractGuaranteedExpGain(choice.effects) <= 0) continue;
+
+      const learnedSkill = extractLearnedSkillDef(choice.effects, reg);
+      const skillCond = extractPrimarySkillCondition(choice.enable_condition);
+      const isRepeatable = Boolean(choice.effects?.some((e) => e.type === 'mark_cooldown'));
+      const tier = learnedSkill ? 1 : !isRepeatable ? 2 : 3;
+
+      if (!best || tier < best.tier) {
+        best = { npc, choice, learnedSkill, skillCond, tier };
+        if (tier === 1) return best;
+      }
+    }
+  }
+  return best;
+}
+
+function hasMarkCooldownEffect(effects: readonly EffectExpr[] | undefined, depth = 0): boolean {
+  if (!effects || depth > 4) return false;
+  for (const eff of effects) {
+    if (eff.type === 'mark_cooldown') return true;
+    if (
+      eff.type === 'random_branch' &&
+      eff.branches.some((b) => hasMarkCooldownEffect(b.effects, depth + 1))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isChoreEnableConditionEligible(
+  state: GameState,
+  cond: ConditionExpr | null | undefined,
+  reg: ContentRegistry,
+): 'ready' | 'cooldown' | 'blocked' {
+  if (!cond || evaluateCondition(state, cond, reg)) return 'ready';
+  if ('type' in cond && cond.type === 'cooldown_ready') return 'cooldown';
+  if ('all' in cond) {
+    let sawCooldown = false;
+    for (const child of cond.all) {
+      const childStatus = isChoreEnableConditionEligible(state, child, reg);
+      if (childStatus === 'blocked') return 'blocked';
+      if (childStatus === 'cooldown') sawCooldown = true;
+    }
+    return sawCooldown ? 'cooldown' : 'ready';
+  }
+  return 'blocked';
+}
+
+function collectNearbyReachableNodes(
+  state: GameState,
+  startNodeId: string,
+  maxHops: number,
+  reg: ContentRegistry,
+): Array<{ node: NodeDef; hops: number }> {
+  const results: Array<{ node: NodeDef; hops: number }> = [];
+  const visited = new Set<string>([startNodeId]);
+  const queue: Array<{ nodeId: string; hops: number }> = [{ nodeId: startNodeId, hops: 0 }];
+
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head];
+    head += 1;
+    if (!cur || cur.hops >= maxHops) continue;
+    const node = reg.getNode(cur.nodeId);
+    if (!node) continue;
+    for (const ex of getVisibleNodeExits(state, node, reg)) {
+      if (!evaluateCondition(state, ex.enable_condition, reg)) continue;
+      if (visited.has(ex.target)) continue;
+      const targetNode = reg.getNode(ex.target);
+      if (!targetNode) continue;
+      visited.add(ex.target);
+      const nextHops = cur.hops + 1;
+      results.push({ node: targetNode, hops: nextHops });
+      queue.push({ nodeId: ex.target, hops: nextHops });
+    }
+  }
+  return results;
+}
+
+function findNearbyExpSources(
+  state: GameState,
+  reg: ContentRegistry,
+): {
+  chore: { node: NodeDef; npc: NpcDef; choice: DialogueChoiceDef } | null;
+  hostile: { node: NodeDef; npc: NpcDef } | null;
+} {
+  const reachable = collectNearbyReachableNodes(state, state.currentNodeId, 4, reg);
+  let readyChore: { node: NodeDef; npc: NpcDef; choice: DialogueChoiceDef } | null = null;
+  let cooldownChore: { node: NodeDef; npc: NpcDef; choice: DialogueChoiceDef } | null = null;
+  let hostile: { node: NodeDef; npc: NpcDef } | null = null;
+
+  for (const { node } of reachable) {
+    const npcs = getVisibleNodeNpcs(state, node, reg).filter((n) => !isNpcKilled(state, n.id));
+    for (const npc of npcs) {
+      if (!readyChore && npc.dialogue_root) {
+        const dlg = reg.getDialogue(npc.dialogue_root);
+        const entryNode = dlg?.nodes[dlg.entry_node ?? 'start'];
+        if (entryNode) {
+          for (const choice of entryNode.choices) {
+            if (choice.requires_confirm) continue;
+            if (!evaluateCondition(state, choice.visibility_condition, reg)) continue;
+            if (!hasMarkCooldownEffect(choice.effects)) continue;
+            if (hasRiskyOrCostlyEffect(choice.effects, { disallowRemoveItem: true })) continue;
+            if (extractGuaranteedExpGain(choice.effects) <= 0) continue;
+            const elig = isChoreEnableConditionEligible(state, choice.enable_condition, reg);
+            if (elig === 'ready') {
+              readyChore = { node, npc, choice };
+              break;
+            }
+            if (elig === 'cooldown' && !cooldownChore) {
+              cooldownChore = { node, npc, choice };
+            }
+          }
+        }
+      }
+
+      if (
+        !hostile &&
+        npc.alignment === 'evil' &&
+        npc.killable !== false &&
+        !npc.is_boss &&
+        (npc.combat_stats.exp_reward ?? 0) > 0 &&
+        resolvePerceivedNpcRealm(state.player, npc, reg).threatLevel === 'normal'
+      ) {
+        hostile = { node, npc };
+      }
+    }
+    if (readyChore && hostile) break;
+  }
+
+  return {
+    chore: readyChore ?? cooldownChore,
+    hostile,
+  };
+}
+
 /**
  * Pure data-driven 1-line next-step exploration hint ([ENG-V020-03], zero hardcoded pack IDs or NPC names).
  * Self-consistent on both 3-node anping-demo and 12-node wuxia-world maps.
+ * Supports optional read-only liveOverrides so live idle exp/pot previews update hints identically to selectNpcTextSheet.
  */
 export function selectNextStepHint(
   state: GameState,
   reg: ContentRegistry,
+  liveOverrides?: LiveResourceOverrides,
 ): string | null {
   if (state.activeCombat || state.activeDialogue) {
     return null;
   }
 
-  const p = state.player;
+  const { effectiveState, effExp, effPotential } = applyLiveResourceOverrides(state, liveOverrides);
+  const p = effectiveState.player;
   const d = derivePlayerStats(p, reg);
-  const curNode = reg.getNode(state.currentNodeId);
+  const curNode = reg.getNode(effectiveState.currentNodeId);
 
   // 1) HP or internal injury damaged
   if (p.hp < d.fullHp || p.maxhp < d.fullHp) {
@@ -1615,12 +1984,17 @@ export function selectNextStepHint(
   // 2) Novice has not learned any martial/force skill yet -> guide dynamically to primary teacher
   const learnedSkillCount = Object.values(p.skills).filter((s) => s.level > 0).length;
   if (learnedSkillCount === 0) {
-    const teacherInfo = findPrimaryTeacherNode(state, reg);
+    const teacherInfo = findPrimaryTeacherNode(effectiveState, reg);
     if (teacherInfo) {
-      if (teacherInfo.node.id === state.currentNodeId) {
+      if (teacherInfo.node.id === effectiveState.currentNodeId) {
         return `提示：点「${teacherInfo.npc.name}」交谈，领取入门装备并学武`;
       }
-      const route = findBfsFirstStep(state, state.currentNodeId, teacherInfo.node.id, reg);
+      const route = findBfsFirstStep(
+        effectiveState,
+        effectiveState.currentNodeId,
+        teacherInfo.node.id,
+        reg,
+      );
       if (route) {
         const dirZh = DIR_HINT_ZH[route.dir];
         if (route.hops === 1) {
@@ -1632,16 +2006,75 @@ export function selectNextStepHint(
     }
   }
 
-  // 3) Potential >= 20 and a live teacher with learnable skills is in the current room
-  if (p.potential >= 20 && curNode) {
-    const presentTeacher = getVisibleNodeNpcs(state, curNode, reg).find(
-      (npc) =>
-        !isNpcKilled(state, npc.id) &&
-        (npc.role_tag === 'teacher' || npc.teachable_skills.length > 0) &&
-        npc.teachable_skills.some((ts) => (p.skills[ts.skill_id]?.level ?? 0) < ts.max_level),
+  // 3) Potential >= 20 with live teacher(s) in the current room — evaluated via shared evaluateTeachableSkill truth
+  if (effPotential >= 20 && curNode) {
+    const presentNpcs = getVisibleNodeNpcs(effectiveState, curNode, reg).filter(
+      (npc) => !isNpcKilled(effectiveState, npc.id),
     );
-    if (presentTeacher) {
-      return `提示：现有 ${p.potential} 潜能，点「${presentTeacher.name}」可学武升级`;
+    const presentTeachers = presentNpcs.filter(
+      (npc) => npc.role_tag === 'teacher' || npc.teachable_skills.length > 0,
+    );
+
+    let learnableTeacher: NpcDef | null = null;
+    let minExpReq: number | null = null;
+
+    for (const teacher of presentTeachers) {
+      let teacherCanLearnAny = false;
+      for (const ts of teacher.teachable_skills) {
+        const ev = evaluateTeachableSkill(effectiveState, ts, reg);
+        if (ev.canLearn) {
+          teacherCanLearnAny = true;
+          break;
+        }
+        if (ev.blockedBy === 'exp') {
+          if (minExpReq === null || ev.expReq < minExpReq) {
+            minExpReq = ev.expReq;
+          }
+        }
+      }
+      if (teacherCanLearnAny) {
+        learnableTeacher = teacher;
+        break;
+      }
+    }
+
+    if (learnableTeacher) {
+      return `提示：现有 ${effPotential} 潜能，点「${learnableTeacher.name}」可学武升级`;
+    }
+
+    // No present teacher has any learnable skill and at least one skill is exp-gated -> never show a false learn hint
+    if (minExpReq !== null) {
+      const dlgMatch = findAvailableExpDialogueChoice(effectiveState, presentNpcs, reg);
+      if (dlgMatch) {
+        if (dlgMatch.skillCond && dlgMatch.learnedSkill) {
+          const reqSkillName = reg.getSkill(dlgMatch.skillCond.skillId)?.name ?? dlgMatch.skillCond.skillId;
+          return `提示：「${reqSkillName}」已达 ${dlgMatch.skillCond.value} 级，点「${dlgMatch.npc.name}」交谈可领${dlgMatch.learnedSkill.name}与实战经验`;
+        }
+        if (dlgMatch.learnedSkill) {
+          return `提示：点「${dlgMatch.npc.name}」交谈「${dlgMatch.choice.label}」，可领${dlgMatch.learnedSkill.name}与实战经验`;
+        }
+        return `提示：实战经验不足（当前 ${effExp}，下级需 ${minExpReq}），点「${dlgMatch.npc.name}」交谈「${dlgMatch.choice.label}」可得实战经验`;
+      }
+
+      const nearby = findNearbyExpSources(effectiveState, reg);
+      const ways: string[] = [];
+      if (nearby.chore) {
+        const choreVerb = nearby.chore.choice.label.includes('义工')
+          ? '做义工'
+          : nearby.chore.choice.label.includes('打工')
+            ? '打工'
+            : nearby.chore.choice.label.includes('抄')
+              ? '代抄书卷'
+              : '做杂活';
+        ways.push(`去${nearby.chore.node.name}找${nearby.chore.npc.name}${choreVerb}`);
+      }
+      if (nearby.hostile) {
+        ways.push(`去${nearby.hostile.node.name}除恶`);
+      }
+      if (ways.length > 0) {
+        return `提示：实战经验不足（当前 ${effExp}，下级需 ${minExpReq}）：可${ways.join('、')}，或等待自动增长`;
+      }
+      return `提示：实战经验不足（当前 ${effExp}，下级需 ${minExpReq}）：可通过历练除恶或等待自动增长获取`;
     }
   }
 
@@ -1655,8 +2088,8 @@ export function selectNextStepHint(
   }
 
   // 5) Latest unresolved rumor
-  for (let i = state.rumors.length - 1; i >= 0; i -= 1) {
-    const rumor = state.rumors[i];
+  for (let i = effectiveState.rumors.length - 1; i >= 0; i -= 1) {
+    const rumor = effectiveState.rumors[i];
     if (rumor && rumor.status !== 'resolved') {
       return `传闻：${rumor.text}`;
     }

@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v102_web_ux_razor_compass_tabs",
+  "rev": 4,
+  "title": "v102_web_ux_razor_compass_tabs",
+  "goal": "v1.0.2 Wave 2 mobile-web First-Principles & Occam's-Razor UX overhaul: drawer/dock strict mutual exclusion, center-anchored N/S/E/W compass with crisp white exit chips, 5-tab bottom nav (江湖|人物|武学|行囊|更多) + top-left map tap + compact 24px live exp/pot/gold bar, live-unlocking NPC learn drawer w/ segmented toggle & exp-deficit banner, razor More cleanup (delete 7 advanced prefs UI, 50-realm wall, hitWeightLabel, recentLogs, duplicate settings version card; 3-card plain guide; segmented common settings; purge all dev jargon), updated tests + 5 real 360x780@2x screenshots & code_gzip9 <= 182,000 B",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-30T16:00:23+08:00",
+  "updated_at": "2026-12-30T17:05:28+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "apps/mobile-web/coverage",
+    "docs/reviews/v1.0.2"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v102_web_ux_razor_compass_tabs",
+  "progress": {
+    "step": "",
+    "next_action": "Independent dual CR by cr-domain-v2 and cr-engineering-v2 on apps/mobile-web diff, WSL gates, and 5 real 360x780@2x screenshots.",
+    "evidence": [
+      "wsl-pnpm -r typecheck: 4/4 Done (0 errors); lint & -r lint: 4/4 Done (0 errors, 0 warnings)",
+      "wsl-pnpm -r test: 34 files / 211 tests PASS (@wuxia/mobile-web 12/68 incl. v102-first-principles-ux.test.tsx 4/4)",
+      "build:pwa + check:pwa-artifacts --pwa: code_gzip9=178294 B (<=182000 B), world_gzip9=104735 B, sw_sri=6/6 (0 mismatch), zod_leaks=0; build:cap + --cap: 0 sw.js",
+      "test:viewport: VIEWPORT_SMOKE_OK (headerHeight=61, tabCount=5, moreTop17.zeroVerticalScroll=true, learnDrawer17.dockHidden=true, compassWest17.centerText='· 安平镇西街 ·'); cleanroom=0; zero-graphics=0",
+      "5 final 360x780@2x dist-pwa screenshots captured and visually inspected (0 overlap/overflow)",
+      "docs/reviews/v1.0.2/cr-domain-wave2.md",
+      "docs/reviews/v1.0.2/cr-engineering-wave2.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "ui-v102-dev",
+    "to": "cr-domain-v2,cr-engineering-v2",
+    "handed_off_at": "2026-12-30T16:51:22+08:00",
+    "summary": "v1.0.2 Wave 2 mobile-web first-principles UX refactor & Occam-razor cleanup complete (13 src + 10 test files, 0 diff on packages/content/package.json): live previewPendingIdle auto-unlock + guarded exp banner, dual-row live topbar + 5-tab bottom nav, strict drawer/dock mutual exclusion + 1A center-anchored compass, full More/Character/Map/Journal/Help/Save razor cleanup & zero jargon, dead parser/cmdInputBar removal reducing code_gzip9 to 178294 B.",
+    "next_action": "Independent dual CR by cr-domain-v2 and cr-engineering-v2 on apps/mobile-web diff, WSL gates, and 5 real 360x780@2x screenshots.",
+    "evidence": [
+      "wsl-pnpm -r typecheck: 4/4 Done (0 errors); lint & -r lint: 4/4 Done (0 errors, 0 warnings)",
+      "wsl-pnpm -r test: 34 files / 211 tests PASS (@wuxia/mobile-web 12/68 incl. v102-first-principles-ux.test.tsx 4/4)",
+      "build:pwa + check:pwa-artifacts --pwa: code_gzip9=178294 B (<=182000 B), world_gzip9=104735 B, sw_sri=6/6 (0 mismatch), zod_leaks=0; build:cap + --cap: 0 sw.js",
+      "test:viewport: VIEWPORT_SMOKE_OK (headerHeight=61, tabCount=5, moreTop17.zeroVerticalScroll=true, learnDrawer17.dockHidden=true, compassWest17.centerText='· 安平镇西街 ·'); cleanroom=0; zero-graphics=0",
+      "5 final 360x780@2x dist-pwa screenshots captured and visually inspected (0 overlap/overflow)"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "38ab6b26a992806d1726aedbbae1970215fa37f4",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T17:05:28+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.2 Wave 2 First-Principles & Occam's-Razor mobile-web overhaul passed Dual-Model CR (cr-domain-v2 #576 + cr-engineering-v2 #577 PASS, P0=0 P1=0, 211/211 tests, code_gzip9=178294B<=182000B, VIEWPORT_SMOKE_OK, 5 real 360x780 screenshots)",
+    "evidence": [
+      "wsl-pnpm -r typecheck: 4/4 Done (0 errors); lint & -r lint: 4/4 Done (0 errors, 0 warnings)",
+      "wsl-pnpm -r test: 34 files / 211 tests PASS (@wuxia/mobile-web 12/68 incl. v102-first-principles-ux.test.tsx 4/4)",
+      "build:pwa + check:pwa-artifacts --pwa: code_gzip9=178294 B (<=182000 B), world_gzip9=104735 B, sw_sri=6/6 (0 mismatch), zod_leaks=0; build:cap + --cap: 0 sw.js",
+      "test:viewport: VIEWPORT_SMOKE_OK (headerHeight=61, tabCount=5, moreTop17.zeroVerticalScroll=true, learnDrawer17.dockHidden=true, compassWest17.centerText='· 安平镇西街 ·'); cleanroom=0; zero-graphics=0",
+      "5 final 360x780@2x dist-pwa screenshots captured and visually inspected (0 overlap/overflow)",
+      "docs/reviews/v1.0.2/cr-domain-wave2.md",
+      "docs/reviews/v1.0.2/cr-engineering-wave2.md"
+    ],
+    "artifacts": [],
+    "git_head": "38ab6b26a992806d1726aedbbae1970215fa37f4",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T16:00:23+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "release-v101-mgr",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-30T16:01:51+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "ui-v102-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T16:51:22+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "ui-v102-dev",
+      "note": "handoff -> cr-domain-v2,cr-engineering-v2 (pending_review): v1.0.2 Wave 2 mobile-web first-principles UX refactor & Occam-razor cleanup complete (13 src + 10 test files, 0 diff on packages/content/package.json): live previewPendingIdle auto-unlock + guarded exp banner, dual-row live topbar + 5-tab bottom nav, strict drawer/dock mutual exclusion + 1A center-anchored compass, full More/Character/Map/Journal/Help/Save razor cleanup & zero jargon, dead parser/cmdInputBar removal reducing code_gzip9 to 178294 B."
+    },
+    {
+      "ts": "2026-12-30T17:05:28+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.2 Wave 2 First-Principles & Occam's-Razor mobile-web overhaul passed Dual-Model CR (cr-domain-v2 #576 + cr-engineering-v2 #577 PASS, P0=0 P1=0, 211/211 tests, code_gzip9=178294B<=182000B, VIEWPORT_SMOKE_OK, 5 real 360x780 screenshots)"
+    }
+  ],
+  "extensions": {}
+}

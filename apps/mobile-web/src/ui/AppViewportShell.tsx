@@ -11,7 +11,6 @@ const THEME_META_COLOR: Record<ThemeId, string> = {
 
 const MORE_GROUP_TABS = new Set<OverlayTab | null>([
   'more',
-  'character',
   'map',
   'journal',
   'help',
@@ -20,6 +19,7 @@ const MORE_GROUP_TABS = new Set<OverlayTab | null>([
 
 const NAV_ITEMS: ReadonlyArray<readonly [OverlayTab | null, string, string]> = [
   [null, '江湖', 'tab-jianghu'],
+  ['character', '人物', 'tab-character'],
   ['skills', '武学', 'tab-skills'],
   ['inventory', '行囊', 'tab-inventory'],
   ['more', '更多', 'tab-more'],

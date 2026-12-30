@@ -266,7 +266,7 @@ export function CharacterCreateView({
             rows={2}
             value={wxm1Input}
             onChange={(e) => setWxm1Input(e.target.value)}
-            placeholder="粘贴 WXM1.<载荷>.<校验> 存档码"
+            placeholder="粘贴之前复制的存档码"
             aria-label="存档码输入框"
             data-testid="create-wxm1-textarea"
             className="code-textarea"
