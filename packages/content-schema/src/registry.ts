@@ -14,6 +14,7 @@ import {
   type SkillDef,
   type WeaponType,
 } from './types.js';
+import { extractRumorTextMap } from './schemas.js';
 
 export function createContentRegistry(bundle: ContentBundle): ContentRegistry {
   if (bundle.schema_version > CONTENT_SCHEMA_VERSION) {
@@ -88,6 +89,8 @@ export function createContentRegistry(bundle: ContentBundle): ContentRegistry {
     dialoguesById.set(dlg.id, dlg);
   }
 
+  const rumorTextById = extractRumorTextMap(bundle);
+
   const realmTitles = Object.freeze(bundle.realms.realms.map((r) => r.title));
   const sectsMeta = Object.freeze([...bundle.naming.sects]);
 
@@ -121,6 +124,7 @@ export function createContentRegistry(bundle: ContentBundle): ContentRegistry {
     itemsById,
     dialoguesById,
     flyAnchorsById,
+    rumorTextById,
 
     getNode(id: string): NodeDef | undefined {
       return nodesById.get(id);

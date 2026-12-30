@@ -1030,5 +1030,7 @@ export function createMockBundle(): ContentBundle {
 }
 
 export function createMockRegistry(): ContentRegistry {
-  return createContentRegistry(assertValidContentBundle(createMockBundle()));
+  return createContentRegistry(
+    assertValidContentBundle(createMockBundle(), { strictPureWuxiaGates: false }),
+  );
 }

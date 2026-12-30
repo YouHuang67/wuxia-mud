@@ -1,0 +1,67 @@
+region_id: central_roads
+region_name: 中原官道
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: central_north_pass, col: 4, row: 0, label: "北境古道" }
+    - { node_id: central_crossroads, col: 4, row: 2, label: "中原驿道" }
+  edges: []
+
+nodes:
+  - id: central_crossroads
+    name: 中原驿道
+    outdoor: true
+    safe_zone: true
+    fly_anchor:
+      anchor_id: anchor_central_crossroads
+      label: 中原驿道
+      min_dodge_efflv: 30
+      fp_cost: 200
+    desc: |
+      官道南北纵横，车马络绎不绝。路畔凉亭悬着迎风招展的【茶棚招幌】，石墩旁立着一块朱漆斑驳的【暗榜木牌】。北行返安平南郊，东去则入云台山麓。
+    brief_desc: 南北商旅汇集的中原驿道，北回安平南郊，东通云台山麓。
+    inline_inspectables:
+      - keyword: 茶棚招幌
+        action_id: inspect_crossroads_tea
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_p2_q5_qingyan, text: "中原驿道茶客沈少游惦记安平客栈的桂花米糕，凑齐十份相赠或可换得青烟轻罗衫。" }
+          - { type: narrative, text: "茶棚里飘来清雅茶香，常驻于此的游商沈少游正四处搜罗中阶兵甲与安平客栈的桂花米糕。" }
+      - keyword: 暗榜木牌
+        action_id: inspect_crossroads_darkboard
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "木牌背面隐约刻着暗语：行事不拘礼法（道德低于一二八）的江湖客，可向亭角鬼手郎中阎九针承接邪道暗榜。" }
+    exits:
+      - { dir: north, target: anping_south_pond, label: 南郊清塘 }
+      - { dir: east,  target: yuntai_foot,       label: 云台山麓 }
+    npcs:
+      - npc_p2_shen_shaoyou
+      - npc_p2_yan_jiuzhen
+
+  - id: central_north_pass
+    name: 北境古道
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      北境山风呼啸，黄土古道在此分成三岔，路心矗立着饱经风霜的【三岔路碑】。往南可退回安平北郊，向西通镇远堡门，正北则直上寒玉山门。
+    brief_desc: 通往北境与雪岭的三岔古道，南返北郊，西去镇远堡，北上寒玉山。
+    inline_inspectables:
+      - keyword: 三岔路碑
+        action_id: inspect_north_pass_stele
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "石碑三面分别刻着「西往北境镇远堡·八卦门」「北赴寒玉山寨·凌雪剑派」「南归安平镇北郊」，字迹苍劲有力。" }
+    exits:
+      - { dir: south, target: anping_north_road, label: 北郊林道 }
+      - { dir: west,  target: zhenyuan_gate,     label: 镇远堡门 }
+      - { dir: north, target: hanmei_pass,       label: 寒玉山门 }
+    npcs: []

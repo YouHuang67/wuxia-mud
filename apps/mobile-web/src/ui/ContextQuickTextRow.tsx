@@ -1,6 +1,8 @@
-import type { ContentRegistry } from '@wuxia/content-schema';
+import type { ContentRegistry, WeaponType } from '@wuxia/content-schema';
 import {
   derivePlayerStats,
+  formatCustomWeaponDisplayName,
+  formatCustomWeaponSummary,
   selectCombatTextDeck,
   selectInventoryTextList,
   selectNextStepHint,
@@ -8,6 +10,7 @@ import {
   selectRestMenuPreview,
   selectRoomQuickSummary,
   selectSkillsTextList,
+  validateCustomWeaponBaseName,
   type BatchGranularity,
   type ConfirmSpec,
   type GameCommand,
@@ -53,6 +56,20 @@ export const BATCH_GRANULARITY_OPTIONS: ReadonlyArray<{ label: string; value: Ba
   { label: '学满', value: 'until_stop' },
   { label: '升1级', value: 'one_step' },
 ];
+
+const FORGE_WEAPON_TYPE_OPTIONS: ReadonlyArray<{ label: string; value: WeaponType }> = [
+  { label: '剑', value: 'sword' },
+  { label: '刀', value: 'blade' },
+  { label: '棍杖', value: 'staff' },
+  { label: '鞭', value: 'whip' },
+];
+
+const WEAPON_TYPE_LABELS: Record<WeaponType, string> = {
+  sword: '剑',
+  blade: '刀',
+  staff: '棍杖',
+  whip: '鞭',
+};
 
 const ROLE_GROUP_LABELS: Record<'teacher' | 'merchant' | 'resident' | 'hostile', string> = {
   teacher: '师父',
@@ -140,12 +157,20 @@ export function ContextQuickTextRow({
     command: GameCommand;
     spec: ConfirmSpec;
   } | null>(null);
+  const [forgeWeaponType, setForgeWeaponType] = useState<WeaponType>('sword');
+  const [forgeBaseName, setForgeBaseName] = useState('');
+  const [pendingReforgeConfirm, setPendingReforgeConfirm] = useState(false);
   const [livePendingPot, setLivePendingPot] = useState(0);
 
   const activeNpcDrawerId = quickDrawer?.kind === 'npc' ? quickDrawer.npcId : null;
+  const currentCustomWeaponType = state.player.customWeapon?.weaponType;
+  const hasPendingCustomWeapon = Boolean(state.player.pendingCustomWeapon);
   useEffect(() => {
     setPendingNpcConfirm(null);
-  }, [activeNpcDrawerId]);
+    setPendingReforgeConfirm(false);
+    setForgeBaseName('');
+    setForgeWeaponType(currentCustomWeaponType ?? 'sword');
+  }, [activeNpcDrawerId, currentCustomWeaponType, hasPendingCustomWeapon]);
 
   // #399 Redline 1: Read-only 1s memory preview only while NPC or rest drawer is open (0 step / 0 IDB write)
   const shouldPollPot =
@@ -688,29 +713,39 @@ export function ContextQuickTextRow({
         >
           <div className="sub-note">{npcSheet.lookDesc}</div>
           {npcSheet.actions.length > 0 ? (
-            <div className="row-wrap">
-              {npcSheet.actions.map((act, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={Boolean(act.disabledReason)}
-                  className="chrome-action-btn is-pill"
-                  data-testid={`npc-action-${act.command.type}`}
-                  onClick={() => {
-                    if (act.confirmSpec) {
-                      setPendingNpcConfirm({ command: act.command, spec: act.confirmSpec });
-                    } else {
-                      setPendingNpcConfirm(null);
-                      onDispatchCommand(act.command);
-                    }
-                  }}
-                >
-                  {act.command.type === 'START_COMBAT' && act.command.mode === 'spar'
-                    ? '切磋（不掉血）'
-                    : act.label}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="row-wrap">
+                {npcSheet.actions.map((act, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={Boolean(act.disabledReason)}
+                    title={act.disabledReason}
+                    className="chrome-action-btn is-pill"
+                    data-testid={`npc-action-${act.command.type}`}
+                    onClick={() => {
+                      if (act.confirmSpec) {
+                        setPendingNpcConfirm({ command: act.command, spec: act.confirmSpec });
+                      } else {
+                        setPendingNpcConfirm(null);
+                        onDispatchCommand(act.command);
+                      }
+                    }}
+                  >
+                    {act.command.type === 'START_COMBAT' && act.command.mode === 'spar'
+                      ? '切磋（不掉血）'
+                      : act.label}
+                  </button>
+                ))}
+              </div>
+              {npcSheet.actions
+                .filter((act) => Boolean(act.disabledReason))
+                .map((act, idx) => (
+                  <div key={`dis_${idx}`} className="dim-sm" data-testid={`npc-action-reason-${act.command.type}`}>
+                    {act.label}：{act.disabledReason}
+                  </div>
+                ))}
+            </>
           ) : null}
 
           {pendingNpcConfirm ? (
@@ -766,6 +801,197 @@ export function ContextQuickTextRow({
                   </button>
                 ))}
               </div>
+            </div>
+          ) : null}
+
+          {npcSheet.forge ? (
+            <div className="item-row" data-testid="npc-forge-section">
+              <div className="row-between" style={{ marginBottom: '4px' }}>
+                <span className="dim-note">剑炉神兵</span>
+                <span className="meta-sm">现有银两 {p.gold} 两</span>
+              </div>
+              {npcSheet.forge.pendingWeapon && npcSheet.forge.currentWeapon ? (
+                <div className="soft-card" data-testid="forge-compare-box">
+                  <div className="sub-note">重铸已出炉，请比对旧兵与新兵后定夺：</div>
+                  <div className="meta-sm" data-testid="forge-compare-old">
+                    旧兵：{formatCustomWeaponSummary(npcSheet.forge.currentWeapon)}
+                  </div>
+                  <div className="meta-sm span-heal" data-testid="forge-compare-new">
+                    新兵：{formatCustomWeaponSummary(npcSheet.forge.pendingWeapon)}
+                  </div>
+                  <div className="row-wrap" style={{ marginTop: '6px' }}>
+                    <button
+                      type="button"
+                      className="chrome-action-btn is-pill"
+                      data-testid="forge-keep-old-btn"
+                      onClick={() =>
+                        onDispatchCommand({ type: 'RESOLVE_REFORGE', decision: 'keep_old' })
+                      }
+                    >
+                      保留旧兵
+                    </button>
+                    <button
+                      type="button"
+                      className="chrome-action-btn is-pill is-active"
+                      data-testid="forge-use-new-btn"
+                      onClick={() =>
+                        onDispatchCommand({ type: 'RESOLVE_REFORGE', decision: 'use_new' })
+                      }
+                    >
+                      换用新兵
+                    </button>
+                  </div>
+                </div>
+              ) : !npcSheet.forge.hasCustomWeapon ? (
+                (() => {
+                  const forgeVm = npcSheet.forge;
+                  const trimmed = forgeBaseName.trim();
+                  const nameCheck = trimmed.length > 0 ? validateCustomWeaponBaseName(trimmed) : null;
+                  const canSubmit = forgeVm.canForge && Boolean(nameCheck?.ok);
+                  return (
+                    <div className="soft-card">
+                      <div className="dim-sm" style={{ marginBottom: '6px' }}>
+                        初铸条件：经验 ≥ {forgeVm.forgeMinExp} · 费用 {forgeVm.forgeGoldCost} 两（本名 2~4 纯简体汉字）
+                      </div>
+                      <div className="row-wrap" style={{ alignItems: 'center', marginBottom: '6px' }}>
+                        <CyclingTextControl
+                          prefixLabel="兵种"
+                          options={FORGE_WEAPON_TYPE_OPTIONS}
+                          currentValue={forgeWeaponType}
+                          testId="forge-weapon-type-cycle"
+                          onSelectImmediate={setForgeWeaponType}
+                        />
+                        <input
+                          type="text"
+                          className="forge-name-input"
+                          maxLength={4}
+                          value={forgeBaseName}
+                          onChange={(e) => setForgeBaseName(e.target.value)}
+                          placeholder="如：青霜"
+                          aria-label="神兵本名（2至4汉字）"
+                          data-testid="forge-name-input"
+                        />
+                      </div>
+                      {nameCheck && !nameCheck.ok ? (
+                        <div className="span-damage dim-sm" data-testid="forge-name-error">
+                          {nameCheck.reason}
+                        </div>
+                      ) : null}
+                      {forgeVm.forgeDisabledReason ? (
+                        <div className="dim-sm" data-testid="forge-disabled-reason">
+                          {forgeVm.forgeDisabledReason}
+                        </div>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="chrome-action-btn is-pill"
+                        disabled={!canSubmit}
+                        data-testid="forge-submit-btn"
+                        onClick={() => {
+                          if (!canSubmit || !nameCheck?.ok) return;
+                          onDispatchCommand({
+                            type: 'FORGE_CUSTOM_WEAPON',
+                            npcId: npcSheet.npcId,
+                            weaponType: forgeWeaponType,
+                            baseName: nameCheck.normalized,
+                          });
+                          setForgeBaseName('');
+                        }}
+                      >
+                        铸造神兵（{forgeVm.forgeGoldCost}两）
+                      </button>
+                    </div>
+                  );
+                })()
+              ) : (
+                (() => {
+                  const forgeVm = npcSheet.forge;
+                  const curWeapon = forgeVm.currentWeapon!;
+                  const trimmed = forgeBaseName.trim();
+                  const nameCheck = trimmed.length > 0 ? validateCustomWeaponBaseName(trimmed) : null;
+                  const nameValid = trimmed.length === 0 || Boolean(nameCheck?.ok);
+                  const canStartReforge = forgeVm.canReforge && nameValid;
+                  return (
+                    <div className="soft-card">
+                      <div className="meta-sm" data-testid="forge-current-weapon">
+                        当前本命神兵：{formatCustomWeaponSummary(curWeapon)}
+                      </div>
+                      <div className="dim-sm" style={{ margin: '4px 0 6px' }}>
+                        重铸可自由保留旧兵或换用新兵（需经验 ≥ {forgeVm.reforgeMinExp} · 费用 {forgeVm.reforgeGoldCost} 两）
+                      </div>
+                      <div className="row-wrap" style={{ alignItems: 'center', marginBottom: '6px' }}>
+                        <CyclingTextControl
+                          prefixLabel="兵种"
+                          options={FORGE_WEAPON_TYPE_OPTIONS}
+                          currentValue={forgeWeaponType}
+                          testId="forge-weapon-type-cycle"
+                          onSelectImmediate={setForgeWeaponType}
+                        />
+                        <input
+                          type="text"
+                          className="forge-name-input"
+                          maxLength={4}
+                          value={forgeBaseName}
+                          onChange={(e) => setForgeBaseName(e.target.value)}
+                          placeholder={`留空沿用「${curWeapon.baseName}」`}
+                          aria-label="重铸新名（可留空，2至4汉字）"
+                          data-testid="forge-name-input"
+                        />
+                      </div>
+                      {nameCheck && !nameCheck.ok ? (
+                        <div className="span-damage dim-sm" data-testid="forge-name-error">
+                          {nameCheck.reason}
+                        </div>
+                      ) : null}
+                      {forgeVm.reforgeDisabledReason ? (
+                        <div className="dim-sm" data-testid="forge-disabled-reason">
+                          {forgeVm.reforgeDisabledReason}
+                        </div>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="chrome-action-btn is-pill"
+                        disabled={!canStartReforge}
+                        data-testid="forge-reforge-btn"
+                        onClick={() => setPendingReforgeConfirm(true)}
+                      >
+                        重铸神兵（{forgeVm.reforgeGoldCost}两）
+                      </button>
+                      {pendingReforgeConfirm ? (
+                        <TwoStepConfirmPrompt
+                          mode="direct"
+                          testIdPrefix="forge-reforge-confirm"
+                          confirmSpec={{
+                            warningText: (() => {
+                              const oldTypeLabel = WEAPON_TYPE_LABELS[curWeapon.weaponType];
+                              const targetTypeLabel = WEAPON_TYPE_LABELS[forgeWeaponType];
+                              const crossTypeWarn =
+                                forgeWeaponType !== curWeapon.weaponType
+                                  ? `注意：本次将从「${oldTypeLabel}」跨兵种改铸为「${targetTypeLabel}」！`
+                                  : `目标兵种：「${targetTypeLabel}」（沿用原兵种）。`;
+                              return `${crossTypeWarn}本次重铸需花费 ${forgeVm.reforgeGoldCost} 两（原兵「${formatCustomWeaponDisplayName(curWeapon)}」将在新兵出炉后由你亲自比对留旧或换新），确认开炉？`;
+                            })(),
+                            cancelLabel: '暂不重铸',
+                            confirmLabel: '确认开炉',
+                            cooldownMs: 400,
+                          }}
+                          onCancel={() => setPendingReforgeConfirm(false)}
+                          onConfirm={() => {
+                            setPendingReforgeConfirm(false);
+                            onDispatchCommand({
+                              type: 'REFORGE_CUSTOM_WEAPON',
+                              npcId: npcSheet.npcId,
+                              weaponType: forgeWeaponType,
+                              ...(nameCheck?.ok ? { baseName: nameCheck.normalized } : {}),
+                            });
+                            setForgeBaseName('');
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })()
+              )}
             </div>
           ) : null}
 

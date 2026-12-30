@@ -372,7 +372,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     fireEvent.click(await screen.findByTestId('more-open-help'));
     const helpSheet = await screen.findByTestId('overlay-sheet-help');
     expect(helpSheet.textContent).toContain('怎么玩（极简上手）');
-    expect(helpSheet.textContent).toContain('打坐修内、免费自练与自动配招');
+    expect(helpSheet.textContent).toContain('门派拜师、散人秘籍与自动配招');
     expect(helpSheet.textContent).toContain('切磋、决斗、自动战斗与境界迷雾');
     expect(screen.getByTestId('back-to-more-btn')).toBeInTheDocument();
     expect(container.querySelectorAll('svg, canvas, img')).toHaveLength(0);

@@ -7,12 +7,15 @@ bundles:
   - id: wuxia-world
     packs:
       - anping_town
+      - pack2_sects
+      - pack3_jianghu_finale
     output: packages/content-schema/dist/wuxia-world.bundle.json
     balance_overrides:
       character:
         starter_node_id: anping_home
         respawn_node_id: anping_home
         max_learned_skills: 30
+        luck_cap: 100
       clock:
         real_age_year_sec: 6048
         offline_advances_age: true
@@ -23,6 +26,7 @@ bundles:
           - { max_level: 30,  gold_cost: 10 }
           - { max_level: 60,  gold_cost: 50 }
           - { max_level: 80,  gold_cost: 150 }
-          - { max_level: 100, gold_cost: 300 }
-          - { max_level: 120, gold_cost: 500 }
-          - { max_level: 255, gold_cost: 1000 }
+          - { max_level: 100, gold_cost: 400 }
+          - { max_level: 120, gold_cost: 900 }
+          - { max_level: 180, gold_cost: 2500 }
+          - { max_level: 255, gold_cost: 2500 }

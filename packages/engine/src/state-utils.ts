@@ -48,6 +48,17 @@ export function cloneState(state: GameState): GameState {
     inspectedOnceIds: [...state.inspectedOnceIds],
     player: {
       ...state.player,
+      ...(state.player.teacherId !== undefined ? { teacherId: state.player.teacherId } : {}),
+      ...(state.player.customWeapon !== undefined
+        ? { customWeapon: state.player.customWeapon ? { ...state.player.customWeapon } : null }
+        : {}),
+      ...(state.player.pendingCustomWeapon !== undefined
+        ? {
+            pendingCustomWeapon: state.player.pendingCustomWeapon
+              ? { ...state.player.pendingCustomWeapon }
+              : null,
+          }
+        : {}),
       skills: skillsCopy,
       equippedSkills: { ...state.player.equippedSkills },
       equippedGear: { ...state.player.equippedGear },
@@ -65,11 +76,23 @@ export function cloneState(state: GameState): GameState {
       ? {
           ...state.activeCombat,
           playerCooldowns: { ...state.activeCombat.playerCooldowns },
+          ...(state.activeCombat.enemyCooldowns !== undefined
+            ? { enemyCooldowns: { ...state.activeCombat.enemyCooldowns } }
+            : {}),
+          ...(state.activeCombat.activeStatuses !== undefined
+            ? { activeStatuses: state.activeCombat.activeStatuses.map((st) => ({ ...st })) }
+            : {}),
           ...(state.activeCombat.preSpar
             ? { preSpar: { ...state.activeCombat.preSpar } }
             : {}),
         }
       : null,
+    ...(state.activeBounty !== undefined
+      ? { activeBounty: state.activeBounty ? { ...state.activeBounty } : null }
+      : {}),
+    ...(state.completedEndings !== undefined
+      ? { completedEndings: [...state.completedEndings] }
+      : {}),
     offlineSession: state.offlineSession ? { ...state.offlineSession } : null,
     config: { ...state.config },
     eventSeq: state.eventSeq,

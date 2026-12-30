@@ -47,6 +47,26 @@ function readWorldBundle(): { rawBytes: Buffer; bundle: ContentBundle } {
   return { rawBytes, bundle };
 }
 
+function compileAnpingTownStandalone(): ContentBundle {
+  const targets = loadBundleTargets({
+    contentDir: DEFAULT_CONTENT_DIR,
+    outDir: DEFAULT_DIST_DIR,
+  });
+  const worldTarget = targets.find((t) => t.id === 'wuxia-world');
+  const compiled = compileContentFromDir({
+    contentDir: DEFAULT_CONTENT_DIR,
+    packIds: ['anping_town'],
+    bundleId: 'anping-town-standalone',
+    ...(worldTarget?.balanceOverrides ? { balanceOverrides: worldTarget.balanceOverrides } : {}),
+  });
+  expect(compiled.ok).toBe(true);
+  expect(compiled.issues).toEqual([]);
+  if (!compiled.bundle) {
+    throw new Error('Expected compiled anping_town standalone bundle');
+  }
+  return compiled.bundle;
+}
+
 describe('v0.2.0 Dual-Target content/bundles.yaml & Anping Town (wuxia-world) Bundle Audit', () => {
   it('declares frozen anping-demo and formal wuxia-world targets with exact balance_overrides isolation', () => {
     const targets = loadBundleTargets({
@@ -59,8 +79,8 @@ describe('v0.2.0 Dual-Target content/bundles.yaml & Anping Town (wuxia-world) Bu
     const worldTarget = targets.find((t) => t.id === 'wuxia-world');
     expect(demoTarget?.packs).toEqual(['anping_demo']);
     expect(demoTarget?.balanceOverrides).toBeUndefined();
-    expect(worldTarget?.packs).toEqual(['anping_town']);
-    expect(worldTarget?.balanceOverrides?.character).toEqual({
+    expect(worldTarget?.packs[0]).toBe('anping_town');
+    expect(worldTarget?.balanceOverrides?.character).toMatchObject({
       starter_node_id: 'anping_home',
       respawn_node_id: 'anping_home',
       max_learned_skills: 30,
@@ -105,15 +125,15 @@ describe('v0.2.0 Dual-Target content/bundles.yaml & Anping Town (wuxia-world) Bu
     expect(distWorld.balance.clock.offline_advances_age).toBe(true);
     expect(distWorld.balance.economy.tuition_mode).toBe('per_level');
 
-    // Strict UTF-8 no BOM, LF only, and gzip-9 <= 60 KiB (61,440 B)
+    // Strict UTF-8 no BOM, LF only, and gzip-9 <= 256 KiB (262,144 B)
     expect(worldBytes[0]).not.toBe(0xef);
     expect(worldBytes.toString('utf8').includes('\r\n')).toBe(false);
     const gzippedBytes = zlib.gzipSync(worldBytes, { level: 9 }).byteLength;
-    expect(gzippedBytes).toBeLessThanOrEqual(61_440);
+    expect(gzippedBytes).toBeLessThanOrEqual(262_144);
   });
 
-  it('validates 12-node BFS connectivity, bidirectional exits (1..4), 14-col fullwidth map, rest spots, and legacy IDs', () => {
-    const { bundle } = readWorldBundle();
+  it('validates Pack 1 standalone 12-node BFS connectivity, bidirectional exits (1..4), 14-col fullwidth map, rest spots, and legacy IDs', () => {
+    const bundle = compileAnpingTownStandalone();
     expect(validateContentBundle(bundle).ok).toBe(true);
     const reg = createContentRegistry(bundle);
 
@@ -200,8 +220,8 @@ describe('v0.2.0 Dual-Target content/bundles.yaml & Anping Town (wuxia-world) Bu
     ).toBe(false);
   });
 
-  it('validates 15 NPCs, 8 basic + 5 special/knowledge skills, shop anti-arbitrage, zero hunger/thirst, and L1 copy rules', () => {
-    const { bundle } = readWorldBundle();
+  it('validates Pack 1 standalone 15 NPCs, 8 basic + 5 special/knowledge skills, shop anti-arbitrage, zero hunger/thirst, and L1 copy rules', () => {
+    const bundle = compileAnpingTownStandalone();
     const reg = createContentRegistry(bundle);
 
     // 15 NPCs, all placed in rooms, preserving legacy IDs

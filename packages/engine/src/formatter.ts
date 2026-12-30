@@ -5,6 +5,7 @@ import type {
   NpcDef,
   RegionMapDef,
 } from '@wuxia/content-schema';
+import { buildBountyTargetNpc } from './bounty.js';
 import { evaluateCondition, formatUnmetReason } from './conditions.js';
 import type {
   DialogueTextVM,
@@ -108,6 +109,13 @@ export function getVisibleNodeNpcs(
     if (!npc) continue;
     if (!evaluateCondition(state, npc.spawn_condition, reg)) continue;
     result.push(npc);
+  }
+  if (
+    state.activeBounty &&
+    state.activeBounty.status === 'active' &&
+    state.activeBounty.targetNodeId === node.id
+  ) {
+    result.push(buildBountyTargetNpc(state.activeBounty, reg));
   }
   return result;
 }

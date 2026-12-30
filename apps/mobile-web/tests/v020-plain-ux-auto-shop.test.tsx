@@ -358,7 +358,7 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
     ) as unknown as typeof fetch;
 
     const reg = await loadWorldRegistry(mockFetchOk, './content/wuxia-world.test.json');
-    expect(reg.nodes.length).toBe(12);
+    expect(reg.nodes.length).toBe(44);
     expect(reg.getNode('anping_home')?.name).toBe('安平小院');
 
     const mockFetchFail = vi.fn(

@@ -2,6 +2,7 @@ import type { ContentRegistry, SkillDef } from '@wuxia/content-schema';
 import { advanceVirtualTime, formatIdleDurationZh } from './clock.js';
 import { evaluateCondition, formatUnmetReason } from './conditions.js';
 import { executeRestAtSpotInPlace } from './effects.js';
+import { resolvePlayerItemDef } from './forge.js';
 import {
   computeExpGateForSkillLevel,
   computeInhaleRecoveryCost,
@@ -1354,5 +1355,298 @@ export function autoRecoverInPlace(
     summary,
     events,
     textBlocks: [createTextBlock(state, 'system_notice', [{ kind: 'heal', text: summary }])],
+  };
+}
+
+/**
+ * Find the knowledge/literacy skill dynamically from ContentRegistry (zero hardcoded skill IDs).
+ */
+export function findLiteracySkillDef(reg: ContentRegistry): SkillDef | undefined {
+  return (
+    reg.skills.find((s) => s.tuition_profile === 'literacy') ??
+    reg.skills.find((s) => s.slot_category === 'knowledge')
+  );
+}
+
+/**
+ * Single-step manual reading (`STUDY_MANUAL`):
+ * - Verifies item ownership & manual_skills entry, literacy >= min_literacy (default 1), and optional condition.
+ * - If player is unaffiliated (`sectId == null || sectId == unaffiliated_sect_id`), automatically joins
+ *   `reg.naming.free_practitioner_sect_id` on first study!
+ * - Reuses the exact `learnSkillInPlace` potential + int + luck progress formula.
+ */
+export function studyManualInPlace(
+  state: GameState,
+  itemId: string,
+  skillId: string | undefined,
+  reg: ContentRegistry,
+  options?: CultivationTickOptions,
+): CultivationTickOutcome {
+  if (state.activeCombat) {
+    return {
+      accepted: false,
+      rejectReason: '战斗中无法静心研读秘籍。',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+  const hasItem = state.inventory.some((e) => e.itemId === itemId && e.quantity > 0);
+  const itemDef = resolvePlayerItemDef(state.player, reg, itemId);
+  if (!hasItem || !itemDef) {
+    return {
+      accepted: false,
+      rejectReason: '行囊中未找到该秘籍。',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+  const manualEntries = itemDef.manual_skills ?? [];
+  if (manualEntries.length === 0) {
+    return {
+      accepted: false,
+      rejectReason: `【${itemDef.name}】并非可研读的武学秘籍。`,
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+  const entry = skillId
+    ? manualEntries.find((m) => m.skill_id === skillId)
+    : manualEntries.length === 1
+      ? manualEntries[0]
+      : undefined;
+  if (!entry) {
+    return {
+      accepted: false,
+      rejectReason: `【${itemDef.name}】中未记载该门武学，请指明要研读的篇目。`,
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+  const skillDef = reg.getSkill(entry.skill_id);
+  if (!skillDef) {
+    return {
+      accepted: false,
+      rejectReason: '秘籍记载的武学数据缺失。',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  const litSkill = findLiteracySkillDef(reg);
+  const minLit = Math.max(1, entry.min_literacy ?? 1);
+  const curLit = litSkill ? (state.player.skills[litSkill.id]?.level ?? 0) : 0;
+  if (curLit < minLit) {
+    const litName = litSkill?.name ?? '读书识字';
+    return {
+      accepted: false,
+      rejectReason: `研读【${itemDef.name}】需【${litName}】≥ ${minLit} 级（当前 ${curLit} 级）。`,
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  if (entry.condition && !evaluateCondition(state, entry.condition, reg)) {
+    const reason = formatUnmetReason(state, entry.condition, reg) ?? '尚不满足研读此秘籍的条件。';
+    return {
+      accepted: false,
+      rejectReason: reason,
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  if (state.player.potential < 1) {
+    return {
+      accepted: false,
+      rejectReason: '潜能不足，请先历练积累潜能。',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  let learned = state.player.skills[entry.skill_id];
+  const isNewSkill = !learned;
+  if (!learned) {
+    if (Object.keys(state.player.skills).length >= reg.balance.character.max_learned_skills) {
+      return {
+        accepted: false,
+        rejectReason: `已学武功已达上限（${reg.balance.character.max_learned_skills} 门），无法再研习新武功。`,
+        breakthrough: false,
+        summary: '',
+        events: [],
+        textBlocks: [],
+      };
+    }
+    learned = { level: 0, progress: 0 };
+  }
+
+  if (learned.level >= entry.max_level || learned.level >= reg.balance.character.max_skill_level) {
+    return {
+      accepted: false,
+      rejectReason: `你的【${skillDef.name}】已研读至【${itemDef.name}】所载上限（${entry.max_level} 级）。`,
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  if (skillDef.slot_category !== 'knowledge') {
+    const expRequired = computeExpGateForSkillLevel(learned.level);
+    if (state.player.exp < expRequired) {
+      return {
+        accepted: false,
+        rejectReason: `实战经验不足（【${skillDef.name}】升级需经验 ≥ ${expRequired}，当前 ${state.player.exp}）。`,
+        breakthrough: false,
+        summary: '',
+        events: [],
+        textBlocks: [],
+      };
+    }
+  }
+
+  // Unaffiliated players studying a manual automatically join the free-practitioner sect
+  let joinedFreeSectNote = '';
+  const isUnaffiliated =
+    state.player.sectId === null || state.player.sectId === reg.naming.unaffiliated_sect_id;
+  if (isUnaffiliated) {
+    const freeSectId = reg.naming.free_practitioner_sect_id;
+    state.player.sectId = freeSectId;
+    const freeSectName = reg.getSectMeta(freeSectId)?.name ?? freeSectId;
+    joinedFreeSectNote = `你借秘籍自悟武道，正式自立【${freeSectName}】！`;
+  }
+
+  if (isNewSkill) {
+    state.player.skills[entry.skill_id] = learned;
+  }
+
+  const derived = derivePlayerStats(state.player, reg);
+  state.player.potential -= 1;
+
+  const rInt = nextInt(state.rngState, Math.max(1, derived.int));
+  state.rngState = rInt.next;
+  const rLuc = nextInt(state.rngState, Math.max(1, Math.floor(derived.luck / 5) + 1));
+  state.rngState = rLuc.next;
+
+  const gain = Math.max(1, Math.floor((Math.floor(derived.int / 2) + rInt.value) / 2) + rLuc.value);
+  const oldProgress = learned.progress;
+  const oldLevel = learned.level;
+  const threshold = computeSkillUpgradeThreshold(oldLevel);
+  const exactDeltaSec = computeSkillProgressTimeSec(
+    oldProgress,
+    gain,
+    oldLevel,
+    reg.balance.clock.cultivation_level_sec,
+  );
+
+  learned.progress += gain;
+  let breakthrough = false;
+  if (learned.progress >= threshold) {
+    learned.progress -= threshold;
+    learned.level += 1;
+    breakthrough = true;
+    if (oldLevel === 0 && learned.level >= 1) {
+      autoEquipNewSkillIfSlotEmpty(state, entry.skill_id, reg);
+    }
+  }
+
+  accumulateCultivationTime(state, exactDeltaSec, reg);
+
+  const coreSummary = breakthrough
+    ? `你细细研读【${itemDef.name}】，悟透【${skillDef.name}】要义，升至第 ${learned.level} 级！`
+    : `你研读【${itemDef.name}】体悟【${skillDef.name}】（${learned.level} 级，进度 ${learned.progress}/${computeSkillUpgradeThreshold(learned.level)}）。`;
+  const summary = joinedFreeSectNote ? `${joinedFreeSectNote}${coreSummary}` : coreSummary;
+
+  if (!options?.silentLog) {
+    pushRecentLog(state, summary);
+  }
+  return {
+    accepted: true,
+    breakthrough,
+    summary,
+    events: [{ type: 'CULTIVATION_PROGRESS', kind: 'learn', summary, breakthrough }],
+    textBlocks: [
+      createTextBlock(state, 'system_notice', [{ kind: breakthrough || joinedFreeSectNote ? 'emphasis' : 'plain', text: summary }]),
+    ],
+  };
+}
+
+export function studyManualCommandInPlace(
+  state: GameState,
+  itemId: string,
+  skillId: string | undefined,
+  maxSteps: number | undefined,
+  reg: ContentRegistry,
+): CultivationTickOutcome {
+  const stepsBudget = Math.max(1, Math.min(MAX_STUDY_TICKS, Math.floor(maxSteps ?? 1)));
+  if (stepsBudget <= 1) {
+    return studyManualInPlace(state, itemId, skillId, reg);
+  }
+
+  const itemDef = resolvePlayerItemDef(state.player, reg, itemId);
+  const targetSkillId =
+    skillId ?? (itemDef?.manual_skills?.length === 1 ? itemDef.manual_skills[0]?.skill_id : undefined);
+  const startLv = targetSkillId ? (state.player.skills[targetSkillId]?.level ?? 0) : 0;
+
+  let executed = 0;
+  let anyBreakthrough = false;
+  let lastSummary = '';
+  let stopReason: string | undefined;
+
+  for (let i = 0; i < stepsBudget; i += 1) {
+    const tick = studyManualInPlace(state, itemId, targetSkillId, reg, { silentLog: true });
+    if (!tick.accepted) {
+      stopReason = tick.rejectReason;
+      break;
+    }
+    executed += 1;
+    if (tick.breakthrough) anyBreakthrough = true;
+    lastSummary = tick.summary;
+  }
+
+  if (executed === 0) {
+    return {
+      accepted: false,
+      rejectReason: stopReason ?? '无法研读该秘籍。',
+      breakthrough: false,
+      summary: '',
+      events: [],
+      textBlocks: [],
+    };
+  }
+
+  const skillName = targetSkillId ? (reg.getSkill(targetSkillId)?.name ?? targetSkillId) : '武功';
+  const endLv = targetSkillId ? (state.player.skills[targetSkillId]?.level ?? startLv) : startLv;
+  const summary =
+    executed === 1
+      ? lastSummary
+      : endLv > startLv
+        ? `研读【${itemDef?.name ?? itemId}】${executed} 次：【${skillName}】升至第 ${endLv} 级（+${endLv - startLv} 级）${stopReason ? `（随后停止：${stopReason}）` : ''}。`
+        : `研读【${itemDef?.name ?? itemId}】${executed} 次：【${skillName}】当前第 ${endLv} 级${stopReason ? `（随后停止：${stopReason}）` : ''}。`;
+  pushRecentLog(state, summary);
+  return {
+    accepted: true,
+    breakthrough: anyBreakthrough,
+    summary,
+    events: [{ type: 'CULTIVATION_PROGRESS', kind: 'learn', summary, breakthrough: anyBreakthrough }],
+    textBlocks: [
+      createTextBlock(state, 'system_notice', [{ kind: anyBreakthrough ? 'emphasis' : 'plain', text: summary }]),
+    ],
   };
 }

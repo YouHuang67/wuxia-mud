@@ -1,0 +1,657 @@
+skills:
+  # ============================================================================
+  # 栖霞峰 · 花间阁（sect_huajian · 6 门纯武侠武学）
+  # ============================================================================
+  - id: skill_huajian_zhemei_hand
+    name: 折梅纤手
+    desc: 花间阁轻灵指掌功，借巧劲拂穴卸锋，出招灵巧迅疾，可作门派空手护身根基。
+    slot_category: unarmed
+    weapon_type: null
+    damage_category: claw
+    is_basic: false
+    required_basic: basic_unarmed
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 20
+      kf_dp: 10
+      kf_pp: 14
+      kf_damage: 20
+      kf_force: 34
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}轻舒素腕，一式「折梅探枝」指风拂向{target}{part}！"
+      - "{attacker}翩然错步，玉指点出「风动花影」疾袭{target}{part}！"
+    parry_prose:
+      - "{target}轻拂双袖，借巧劲一拨一引，悄然卸开{attacker}来招。"
+    actives: []
+
+  - id: skill_huajian_qingliu_blade
+    name: 青柳短刀
+    desc: 花间阁入门短刃刀术，刀姿轻捷宛若春柳拂风，连招收放自如，极易上手。
+    slot_category: weapon
+    weapon_type: blade
+    damage_category: slash
+    is_basic: false
+    required_basic: basic_blade
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 18
+      kf_dp: 8
+      kf_pp: 14
+      kf_damage: 36
+      kf_force: 20
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}手腕轻翻，手中{weapon}划出青弧，一式「青柳拂波」斜掠{target}{part}！"
+      - "{attacker}旋身送刃，{weapon}挟细风疾斩{target}{part}！"
+    parry_prose:
+      - "{target}刀背顺势轻搭一引，灵巧滑开{attacker}正面锋芒。"
+    actives:
+      - id: act_huajian_canghong
+        name: 风卷残红
+        desc: 短刃连旋递出灵巧二连斩，攻势绵密且收势无破绽。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 70
+        fp_cost: 42
+        mp_cost: 0
+        cooldown_rounds: 2
+        hits: 2
+        hit_bonus: 16
+        damage_multiplier: 0.9
+        flat_damage_bonus: 16
+        self_stun_rounds: 0
+        cast_prose: "{attacker}翩然旋身，手中{weapon}施出「风卷残红」，两道轻锐刀光连掠{target}{part}！"
+
+  - id: skill_huajian_jingdie_step
+    name: 惊蝶步
+    desc: 花间阁轻身步法，步履曼妙如彩蝶穿花，战中可运轻身架势大幅抬升身法闪避。
+    slot_category: dodge
+    weapon_type: null
+    damage_category: generic
+    is_basic: false
+    required_basic: basic_dodge
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 4
+      kf_dp: 26
+      kf_pp: 4
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    dodge_prose:
+      - "{target}步履轻盈如惊蝶穿花，衣袂微翻间飘出三尺，避过{attacker}来招。"
+      - "{target}足尖点地轻旋，身影似花瓣随风摇曳，叫{attacker}一击落空。"
+    actives:
+      - id: act_huajian_nichang
+        name: 霓裳轻身
+        desc: 不占出招回合，展开惊蝶轻身架势三合，显著提升自身身法闪避。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 80
+        fp_cost: 35
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: eva, delta: 22, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}足踏花影轻展衣袖，施出「霓裳轻身」，周身步位顿时飘忽难测！"
+
+  - id: skill_huajian_fanghua_force
+    name: 芳华养气诀
+    desc: 花间阁正宗内家养气心法，气息清润绵长，周天运转极快，兼具轻灵守御之效。
+    slot_category: force
+    weapon_type: null
+    damage_category: internal
+    is_basic: false
+    required_basic: basic_force
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    idle_rate_bonus: 0.3
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 8
+      kf_pp: 10
+      kf_damage: 0
+      kf_force: 32
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    actives: []
+
+  - id: skill_huajian_zhuyan_art
+    name: 驻颜清心录
+    desc: 花间阁秘传养颜清心经义，每精进十级永久增一点容貌，令容姿出尘不衰。
+    slot_category: knowledge
+    weapon_type: null
+    damage_category: internal
+    is_basic: false
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: { stat: face, divisor: 10 }
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: false
+      require_maxfp_ratio: 0
+    actives: []
+
+  - id: skill_huajian_liuxia_whip
+    name: 流霞长鞭
+    desc: 花间阁镇阁长鞭绝技，鞭影如流霞漫卷、精准灵动，擅长临战卷夺敌兵刃三合。
+    slot_category: weapon
+    weapon_type: whip
+    damage_category: generic
+    is_basic: false
+    required_basic: basic_whip
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 24
+      kf_dp: 12
+      kf_pp: 10
+      kf_damage: 52
+      kf_force: 30
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}轻抖素腕，{weapon}如流霞舒卷，一式「彩霞映水」抽向{target}{part}！"
+      - "{attacker}旋步甩臂，{weapon}化作长虹缠空疾落，直扫{target}{part}！"
+    parry_prose:
+      - "{target}抖起鞭花如圆盾旋转，以柔克刚将{attacker}锋芒悄然带偏。"
+    actives:
+      - id: act_huajian_fubing
+        name: 长袖拂兵
+        desc: 以长鞭巧劲卷扣敌方兵刃，命中后大概率临时缴械三合（绝不毁兵）。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 100
+        fp_cost: 55
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 1
+        hit_bonus: 24
+        damage_multiplier: 1.75
+        flat_damage_bonus: 28
+        status_effects:
+          - { target: enemy, kind: disarm, duration_rounds: 3, chance: 0.8 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}纤腕疾抖，手中{weapon}如灵蛇盘绕施出「长袖拂兵」，直卷{target}{part}！"
+      - id: act_huajian_luoxia
+        name: 落霞连鞭
+        desc: 催动鞭梢连环抽击三记，劲力透衣而入，如晚霞漫天连绵不绝。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 120
+        fp_cost: 68
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 3
+        hit_bonus: 22
+        damage_multiplier: 1.04
+        flat_damage_bonus: 28
+        self_stun_rounds: 1
+        cast_prose: "{attacker}凌空旋身，手中{weapon}使出「落霞连鞭」，三道鞭影连环疾抽{target}{part}！"
+
+  # ============================================================================
+  # 五指山 · 赤莲教（sect_chilian · 5 门纯武侠武学）
+  # ============================================================================
+  - id: skill_chilian_pozhen_fist
+    name: 破阵长拳
+    desc: 赤莲教南疆军阵重拳，大开大阖、势若奔雷，空手出拳亦具开碑裂石之威。
+    slot_category: unarmed
+    weapon_type: null
+    damage_category: blunt
+    is_basic: false
+    required_basic: basic_unarmed
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 10
+      kf_dp: 0
+      kf_pp: 18
+      kf_damage: 26
+      kf_force: 46
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}跨步沉肩，一式「破阵撞山」重拳直捣{target}{part}！"
+      - "{attacker}怒喝声中双拳齐进，刚烈拳风排空轰向{target}{part}！"
+    parry_prose:
+      - "{target}铁臂如闸横档身前，硬碰硬将{attacker}攻势震得微退。"
+    actives: []
+
+  - id: skill_chilian_yunhe_step
+    name: 云鹤纵步
+    desc: 赤莲教提纵步法，跃步矫健沉稳，既能避开要害，亦能稳固下盘助长招架。
+    slot_category: dodge
+    weapon_type: null
+    damage_category: generic
+    is_basic: false
+    required_basic: basic_dodge
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 18
+      kf_pp: 6
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    dodge_prose:
+      - "{target}纵身斜跃如云鹤展翅，稳稳落在三尺之外，躲开{attacker}重击。"
+      - "{target}借势提步腾空一转，轻巧避过了{attacker}凌厉一招。"
+    actives: []
+
+  - id: skill_chilian_huyuan_force
+    name: 赤莲护元功
+    desc: 赤莲教刚浑内功，真气炽烈沉雄，战中可催发赤炎激昂架势大幅提振臂力与命中。
+    slot_category: force
+    weapon_type: null
+    damage_category: internal
+    is_basic: false
+    required_basic: basic_force
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    idle_rate_bonus: 0.25
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 16
+      kf_damage: 0
+      kf_force: 44
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    actives:
+      - id: act_chilian_chiyan
+        name: 赤炎激昂
+        desc: 不占出招回合，鼓荡赤莲烈气三合，大幅提升自身臂力与出招命中。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 75
+        fp_cost: 35
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: str, delta: 16, duration_rounds: 3 }
+          - { target: self, kind: hit, delta: 16, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}丹田烈气翻涌，一声长啸使出「赤炎激昂」，周身气势如火如荼！"
+
+  - id: skill_chilian_xiayi_lore
+    name: 赤莲侠义录
+    desc: 赤莲教镇教修身经义，修满八十级且年满二十岁后按根骨大幅增厚满血气血上限。
+    slot_category: knowledge
+    weapon_type: null
+    damage_category: internal
+    is_basic: false
+    required_basic: null
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    hp_cap_bonus:
+      min_level: 80
+      min_age: 20
+      divisor: 10
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 0
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: false
+      require_maxfp_ratio: 0
+    actives: []
+
+  - id: skill_chilian_jifeng_staff
+    name: 疾风铁杖法
+    desc: 赤莲教镇教重杖绝学，铁壁招架稳如泰山，一杖砸落可破敌半数护甲直震内腑。
+    slot_category: weapon
+    weapon_type: staff
+    damage_category: blunt
+    is_basic: false
+    required_basic: basic_staff
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 10
+      kf_dp: 0
+      kf_pp: 28
+      kf_damage: 56
+      kf_force: 36
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}双手抡起{weapon}，一式「疾风扫叶」挟雷霆劲风横扫{target}{part}！"
+      - "{attacker}跃步沉腰，手中{weapon}如铁柱泰山压顶般直砸{target}{part}！"
+    parry_prose:
+      - "{target}横杖如铁壁封门，当的一声稳稳震开{attacker}来袭锋芒。"
+    actives:
+      - id: act_chilian_tieyue
+        name: 铁岳千钧
+        desc: 蓄满浑厚内劲重杖轰击，无视敌半数护甲并必留内伤，绝不毁伤兵刃。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 100
+        fp_cost: 65
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 1
+        hit_bonus: 22
+        damage_multiplier: 2.15
+        flat_damage_bonus: 48
+        ignore_pdef_pct: 0.5
+        internal_injury_mode: guaranteed
+        self_stun_rounds: 0
+        cast_prose: "{attacker}暴喝如雷，双臂抡动{weapon}施出「铁岳千钧」，千钧重劲直压{target}{part}！"
+      - id: act_chilian_hengsao
+        name: 疾风二连杖
+        desc: 杖影翻飞疾扫二连重击，攻势厚重连贯，稳压劲敌下盘。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 70
+        fp_cost: 46
+        mp_cost: 0
+        cooldown_rounds: 2
+        hits: 2
+        hit_bonus: 18
+        damage_multiplier: 1.16
+        flat_damage_bonus: 28
+        self_stun_rounds: 0
+        cast_prose: "{attacker}旋身挥动{weapon}使出「疾风二连杖」，双道沉重杖影连扫{target}{part}！"
+
+  # ============================================================================
+  # 东海孤岛 · 玄影门（sect_xuanying · 4 门纯武侠武学）
+  # ============================================================================
+  - id: skill_xuanying_wuding_fist
+    name: 无定奇拳
+    desc: 玄影门奇门贴身拳路，虚实莫测、偏锋取位，空手缠斗时专攻对手防守破绽。
+    slot_category: unarmed
+    weapon_type: null
+    damage_category: claw
+    is_basic: false
+    required_basic: basic_unarmed
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 18
+      kf_dp: 10
+      kf_pp: 10
+      kf_damage: 22
+      kf_force: 30
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}身形忽左忽右，一式「海雾藏锋」奇拳斜穿{target}{part}！"
+      - "{attacker}虚晃一掌骤改指爪，无声无息扣向{target}{part}！"
+    parry_prose:
+      - "{target}顺势偏身一拨，以奇巧角度化去{attacker}正面劲力。"
+    actives: []
+
+  - id: skill_xuanying_mizong_step
+    name: 幻影迷踪步
+    desc: 玄影门孤岛奇门轻功，行步诡谲如海雾残影，战中可化出残影大幅增强闪避。
+    slot_category: dodge
+    weapon_type: null
+    damage_category: generic
+    is_basic: false
+    required_basic: basic_dodge
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 8
+      kf_dp: 28
+      kf_pp: 0
+      kf_damage: 0
+      kf_force: 0
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    dodge_prose:
+      - "{target}身形一晃化出数道虚影，真身早已掠开半丈，避过{attacker}急攻。"
+      - "{target}踏雾折身瞬息移位，令{attacker}这一招尽数劈在残影之上。"
+    actives:
+      - id: act_xuanying_taying
+        name: 踏影留痕
+        desc: 不占出招回合，以极速步法在原地留下残影三合，大幅提高身法闪避率。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 100
+        fp_cost: 40
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: phantom_dodge, delta: 35, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}足踏迷踪奇位，施出「踏影留痕」，身周霎时现出数道迷离残影！"
+
+  - id: skill_xuanying_cangming_force
+    name: 沧溟潜息功
+    desc: 玄影门海岛潜息心法，吐纳隐秘迅疾，战中可扬出迷烟障目兼施暗毒扰敌。
+    slot_category: force
+    weapon_type: null
+    damage_category: internal
+    is_basic: false
+    required_basic: basic_force
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    idle_rate_bonus: 0.25
+    combat_modifiers:
+      kf_ap: 6
+      kf_dp: 8
+      kf_pp: 6
+      kf_damage: 0
+      kf_force: 34
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    actives:
+      - id: act_xuanying_miyan
+        name: 迷烟障目
+        desc: 催动暗劲扬出迷雾烟障，不占出招回合，压低敌方命中并附寒毒三合。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 65
+        fp_cost: 42
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 22
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: enemy, kind: hit, delta: -20, duration_rounds: 3 }
+          - { target: enemy, kind: poison, delta: 24, duration_rounds: 3, chance: 0.7 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}袖底寒烟乍起，施出「迷烟障目」，暗劲夹毒雾直罩{target}{part}！"
+
+  - id: skill_xuanying_duanchao_blade
+    name: 断潮快刀
+    desc: 玄影门孤岛快刀绝学，出刀疾如东海怒潮一浪叠一浪，连斩爆发冠绝东海。
+    slot_category: weapon
+    weapon_type: blade
+    damage_category: slash
+    is_basic: false
+    required_basic: basic_blade
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 22
+      kf_dp: 6
+      kf_pp: 12
+      kf_damage: 54
+      kf_force: 30
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}身形骤闪，手中{weapon}一式「断潮分浪」疾削{target}{part}！"
+      - "{attacker}反手掣刃如电，{weapon}寒光连闪直劈{target}{part}！"
+    parry_prose:
+      - "{target}快刃斜挑如浪退滩头，轻巧磕开{attacker}锋芒。"
+    actives:
+      - id: act_xuanying_sandie
+        name: 沧溟三叠刀
+        desc: 快刀连环疾斩三刀如浪叠潮涌，疾速凌厉、收发自如。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 105
+        fp_cost: 70
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 3
+        hit_bonus: 22
+        damage_multiplier: 1.16
+        flat_damage_bonus: 34
+        self_stun_rounds: 0
+        cast_prose: "{attacker}疾步如影，手中{weapon}施出「沧溟三叠刀」，三道冷冽刀光连斩{target}{part}！"
+
+  # ============================================================================
+  # 逍遥散人高阶秘籍补齐（2 门：惊澜断潮刀 / 太和养元功）
+  # ============================================================================
+  - id: skill_xiaoyao_jinglan_blade
+    name: 惊澜断潮刀
+    desc: 载于《断潮刀诀》的散人快刀绝学，刀意开阔奔放如东海惊澜，连斩锋锐无匹。
+    slot_category: weapon
+    weapon_type: blade
+    damage_category: slash
+    is_basic: false
+    required_basic: basic_blade
+    parry_requires_matching_attack: true
+    passive_stat_bonus: null
+    tuition_profile: null
+    combat_modifiers:
+      kf_ap: 20
+      kf_dp: 6
+      kf_pp: 16
+      kf_damage: 54
+      kf_force: 30
+    practice_constraints:
+      allow_practice: true
+      require_no_internal_injury: true
+      require_maxfp_ratio: 10
+    attack_prose:
+      - "{attacker}长笑一声，挥动{weapon}一式「惊澜破岸」斜劈{target}{part}！"
+      - "{attacker}大步疾转，手中{weapon}带起雪亮刀幕连削{target}{part}！"
+    parry_prose:
+      - "{target}横刀稳封门户，借旋腕巧劲荡开{attacker}来招。"
+    actives:
+      - id: act_jinglan_kuangzhan
+        name: 惊澜叠斩
+        desc: 散人快刀绝招，连环斩出三道奔腾刀气，威力惊人，斩毕略停一合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 100
+        fp_cost: 70
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 3
+        hit_bonus: 18
+        damage_multiplier: 0.98
+        flat_damage_bonus: 24
+        self_stun_rounds: 1
+        cast_prose: "{attacker}刀意暴涨，手中{weapon}施出「惊澜叠斩」，三道雪亮刀虹奔袭{target}{part}！"
+
+  - id: skill_xiaoyao_yangyuan_force
+    name: 太和养元功
+    desc: 载于《养元吐纳录》的散人上乘内功，气息醇厚中正，运转迅疾且可护脉御敌。
+    slot_category: force
+    weapon_type: null
+    damage_category: internal
+    is_basic: false
+    required_basic: basic_force
+    parry_requires_matching_attack: false
+    passive_stat_bonus: null
+    tuition_profile: null
+    idle_rate_bonus: 0.3
+    combat_modifiers:
+      kf_ap: 0
+      kf_dp: 8
+      kf_pp: 16
+      kf_damage: 0
+      kf_force: 40
+    practice_constraints:
+      allow_practice: false
+      require_no_internal_injury: true
+      require_maxfp_ratio: 0
+    actives:
+      - id: act_taihe_guiyuan
+        name: 太和护脉
+        desc: 催动太和醇厚真气护持经脉，三回合内显著抬升防御并稳固自身攻势。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 80
+        fp_cost: 42
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: pdef, delta: 30, duration_rounds: 3 }
+          - { target: self, kind: atk, delta: 10, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}吐气开声运转太和真气，施出「太和护脉」，周身气机顿时圆融如铁！"

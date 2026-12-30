@@ -9,6 +9,8 @@ import {
   type EffectExpr,
   type ItemDef,
   type NodeDef,
+  type PackManifestDef,
+  type PackPatchesDef,
   type SkillDef,
 } from './types.js';
 
@@ -79,6 +81,20 @@ export const DirectionSchema = z.enum([
 export const GenderIdSchema = z.enum(['male', 'female', 'unknown']);
 export const NpcAlignmentSchema = z.enum(['righteous', 'neutral', 'evil']);
 export const NpcRoleTagSchema = z.enum(['teacher', 'merchant', 'quest', 'villager', 'hostile']);
+export const NpcAiProfileSchema = z.enum(['basic', 'master', 'boss']);
+export const NpcBountyBoardTrackSchema = z.enum(['righteous', 'evil']);
+export const CombatStatusKindSchema = z.enum([
+  'atk',
+  'pdef',
+  'hit',
+  'eva',
+  'str',
+  'agi',
+  'phantom_dodge',
+  'disarm',
+  'poison',
+]);
+export const InternalInjuryModeSchema = z.enum(['normal', 'guaranteed', 'enhanced', 'none']);
 export const InnateStatKeySchema = z.enum(['str', 'agi', 'int', 'bon']);
 
 export const StatKeySchema = z.enum([
@@ -275,6 +291,13 @@ export const ConditionExprSchema: z.ZodType<ConditionExpr> = z.lazy(() =>
       .strict(),
     z
       .object({
+        type: z.literal('teacher'),
+        op: z.enum(['==', '!=']),
+        value: NonEmptyIdSchema,
+      })
+      .strict(),
+    z
+      .object({
         type: z.literal('gender'),
         op: z.enum(['==', '!=']),
         value: GenderIdSchema,
@@ -438,6 +461,28 @@ export const EffectExprSchema: z.ZodType<EffectExpr> = z.lazy(() =>
       .object({
         type: z.literal('rest_inn'),
         duration_sec: z.number().int().min(0),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('join_sect'),
+        sect_id: NonEmptyIdSchema,
+        teacher_id: NonEmptyIdSchema.nullable().optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('clear_combat_status'),
+        status: z.union([CombatStatusKindSchema, z.literal('all_negative')]).optional(),
+        statuses: z.array(CombatStatusKindSchema).min(1).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        type: z.literal('trigger_ending'),
+        ending_id: NonEmptyIdSchema,
+        title: NonEmptyTextSchema.optional(),
+        summary: NonEmptyTextSchema.optional(),
       })
       .strict(),
   ]),
@@ -799,6 +844,10 @@ export const NpcDefSchema = z
     killable: z.boolean(),
     can_spar: z.boolean().optional(),
     is_boss: z.boolean().optional(),
+    ai_profile: NpcAiProfileSchema.optional(),
+    bounty_board: NpcBountyBoardTrackSchema.optional(),
+    forge_smith: z.boolean().optional(),
+    forge_condition: ConditionExprSchema.nullable().optional(),
     spawn_condition: ConditionExprSchema.nullable().optional(),
     dialogue_root: NonEmptyIdSchema.nullable().optional(),
     shop: NpcShopDefSchema.optional(),
@@ -866,6 +915,26 @@ export const NpcDefSchema = z
   })
   .strict();
 
+export const ActiveStatusEffectDefSchema = z
+  .object({
+    target: z.enum(['self', 'enemy']),
+    kind: CombatStatusKindSchema,
+    delta: z.number().int().optional(),
+    duration_rounds: z.number().int().min(1).max(20),
+    chance: z.number().gt(0).lte(1).optional(),
+  })
+  .strict()
+  .refine((s) => !(s.kind === 'pdef' && s.delta !== undefined && s.delta > 35), {
+    message: 'status_effects pdef buff delta must be <= 35',
+  });
+
+export const BonusHitsWhenDefSchema = z
+  .object({
+    condition: ConditionExprSchema,
+    bonus_hits: z.number().int().min(1).max(5),
+  })
+  .strict();
+
 export const SkillActiveMoveDefSchema = z
   .object({
     id: NonEmptyIdSchema,
@@ -877,10 +946,17 @@ export const SkillActiveMoveDefSchema = z
     fp_cost: z.number().int().min(0),
     mp_cost: z.number().int().min(0),
     cooldown_rounds: z.number().int().min(0),
-    hits: z.number().int().min(1).max(5),
+    hits: z.number().int().min(0).max(6),
+    bonus_hits_when: BonusHitsWhenDefSchema.nullable().optional(),
     hit_bonus: z.number().int(),
-    damage_multiplier: z.number().gt(0),
+    damage_multiplier: z.number().min(0),
     flat_damage_bonus: z.number().int(),
+    ignore_pdef_pct: z.number().min(0).max(1).optional(),
+    internal_injury_mode: InternalInjuryModeSchema.optional(),
+    fp_drain: z.number().int().min(0).optional(),
+    self_hp_cost_pct: z.number().min(0).max(0.5).optional(),
+    lifesteal_pct: z.number().min(0).max(1).optional(),
+    status_effects: z.array(ActiveStatusEffectDefSchema).optional(),
     self_stun_rounds: z.number().int().min(0),
     target_stun_rounds: z.number().int().min(0).optional(),
     m_hit: z.number().int().min(20).max(500).optional(),
@@ -889,7 +965,13 @@ export const SkillActiveMoveDefSchema = z
     element: MagicElementSchema.nullable().optional(),
     cast_prose: ProseTemplateStringSchema,
   })
-  .strict();
+  .strict()
+  .refine((m) => m.hits === 0 || m.damage_multiplier > 0, {
+    message: 'damage_multiplier must be > 0 when hits > 0',
+  })
+  .refine((m) => m.hits + (m.bonus_hits_when?.bonus_hits ?? 0) <= 6, {
+    message: 'hits + bonus_hits_when.bonus_hits must be <= 6',
+  });
 
 export const SkillDefSchema = z
   .object({
@@ -906,6 +988,25 @@ export const SkillDefSchema = z
       .object({
         stat: z.enum(['str', 'agi', 'bon', 'int', 'face']),
         divisor: z.number().int().min(1),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    hp_cap_bonus: z
+      .object({
+        min_level: z.number().int().min(1).max(255),
+        min_age: z.number().int().min(1).max(120),
+        divisor: z.number().int().min(1),
+      })
+      .strict()
+      .nullable()
+      .optional(),
+    passive_lifesteal: z
+      .object({
+        min_level: z.number().int().min(1).max(255).optional(),
+        level_divisor: z.number().int().min(1),
+        max_ratio: z.number().gt(0).lte(0.3),
+        require_equipped: z.boolean().optional(),
       })
       .strict()
       .nullable()
@@ -947,6 +1048,15 @@ export const SkillDefSchema = z
     },
   );
 
+export const ItemManualSkillDefSchema = z
+  .object({
+    skill_id: NonEmptyIdSchema,
+    max_level: z.number().int().min(1).max(255),
+    min_literacy: z.number().int().min(1).max(255).optional(),
+    condition: ConditionExprSchema.nullable().optional(),
+  })
+  .strict();
+
 export const ItemDefSchema = z
   .object({
     id: NonEmptyIdSchema,
@@ -981,6 +1091,7 @@ export const ItemDefSchema = z
       .strict()
       .optional(),
     use_effects: z.array(EffectExprSchema).optional(),
+    manual_skills: z.array(ItemManualSkillDefSchema).optional(),
   })
   .strict()
   .refine(
@@ -1040,6 +1151,75 @@ export const DialogueDefSchema = z
     speaker: NonEmptyIdSchema,
     entry_node: NonEmptyIdSchema.optional(),
     nodes: z.record(NonEmptyIdSchema, DialogueNodeDefSchema),
+  })
+  .strict();
+
+export const PackManifestDefSchema: z.ZodType<PackManifestDef> = z
+  .object({
+    pack_id: NonEmptyIdSchema,
+    name: NonEmptyTextSchema,
+    version: NonEmptyTextSchema.optional(),
+    depends_on: z.array(NonEmptyIdSchema).optional(),
+    description: NonEmptyTextSchema.optional(),
+  })
+  .strict();
+
+export const NodePatchDefSchema = z
+  .object({
+    node_id: NonEmptyIdSchema,
+    add_exits: z.array(NodeExitDefSchema).optional(),
+    add_npcs: z.array(NonEmptyIdSchema).optional(),
+    add_inline_inspectables: z.array(InlineInspectableDefSchema).optional(),
+  })
+  .strict();
+
+export const DialoguePatchDefSchema = z
+  .object({
+    dialogue_id: NonEmptyIdSchema,
+    append_choices: z.record(NonEmptyIdSchema, z.array(DialogueChoiceDefSchema).min(1)).optional(),
+    add_nodes: z.record(NonEmptyIdSchema, DialogueNodeDefSchema).optional(),
+  })
+  .strict();
+
+export const NpcPatchDefSchema = z
+  .object({
+    npc_id: NonEmptyIdSchema,
+    set_bounty_board: NpcBountyBoardTrackSchema.optional(),
+    set_forge_smith: z.boolean().optional(),
+    set_forge_condition: ConditionExprSchema.nullable().optional(),
+    add_drops: z
+      .array(
+        z
+          .object({
+            item_id: NonEmptyIdSchema,
+            chance: z.number().gt(0).lte(1),
+            min: z.number().int().min(1),
+            max: z.number().int().min(1),
+          })
+          .strict()
+          .refine((d) => d.max >= d.min, { message: 'drop max must be >= min' }),
+      )
+      .optional(),
+    add_shop_stock: z.array(NpcShopStockEntryDefSchema).optional(),
+    add_teachable_skills: z
+      .array(
+        z
+          .object({
+            skill_id: NonEmptyIdSchema,
+            max_level: z.number().int().min(1).max(255),
+            condition: ConditionExprSchema.nullable().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+  })
+  .strict();
+
+export const PackPatchesDefSchema: z.ZodType<PackPatchesDef> = z
+  .object({
+    node_patches: z.array(NodePatchDefSchema).optional(),
+    dialogue_patches: z.array(DialoguePatchDefSchema).optional(),
+    npc_patches: z.array(NpcPatchDefSchema).optional(),
   })
   .strict();
 
@@ -1468,6 +1648,16 @@ function validateConditionRefs(
         });
       }
       break;
+    case 'teacher':
+      if (cond.value !== 'none' && !refs.npcs.has(cond.value)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${basePath}.value`,
+          message: `Condition "teacher" references unknown npc_id "${cond.value}"`,
+        });
+      }
+      break;
     case 'npc_killed':
     case 'npc_defeated':
       if (!refs.npcs.has(cond.npc_id)) {
@@ -1532,6 +1722,24 @@ function validateEffectRefs(
         });
       }
       break;
+    case 'join_sect':
+      if (!refs.sects.has(eff.sect_id)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${basePath}.sect_id`,
+          message: `Effect "join_sect" references unknown sect_id "${eff.sect_id}"`,
+        });
+      }
+      if (eff.teacher_id && !refs.npcs.has(eff.teacher_id)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${basePath}.teacher_id`,
+          message: `Effect "join_sect" references unknown teacher_id "${eff.teacher_id}"`,
+        });
+      }
+      break;
     case 'random_branch':
       eff.branches.forEach((branch, bIdx) => {
         branch.effects.forEach((subEff, sIdx) =>
@@ -1544,8 +1752,81 @@ function validateEffectRefs(
   }
 }
 
-export function validateContentBundle(rawInput: unknown): ContentValidationResult {
+export interface ValidateBundleOptions {
+  strictPureWuxiaGates?: boolean;
+}
+
+const LEGACY_WHIP_SLASH_EXEMPT_IDS = new Set(['basic_whip', 'item_leather_whip']);
+
+function walkEffectsRecursive(
+  effects: readonly EffectExpr[] | undefined,
+  basePath: string,
+  visitor: (eff: EffectExpr, effPath: string) => void,
+): void {
+  if (!effects) return;
+  for (let i = 0; i < effects.length; i += 1) {
+    const eff = effects[i];
+    if (!eff) continue;
+    const effPath = `${basePath}[${i}]`;
+    visitor(eff, effPath);
+    if (eff.type === 'random_branch') {
+      eff.branches.forEach((branch, bIdx) => {
+        walkEffectsRecursive(branch.effects, `${effPath}.branches[${bIdx}].effects`, visitor);
+      });
+    }
+  }
+}
+
+export function extractRumorTextMap(
+  bundle: Pick<ContentBundle, 'nodes' | 'items' | 'dialogues'>,
+  issues?: ContentValidationIssue[],
+): ReadonlyMap<string, string> {
+  const rumorMap = new Map<string, string>();
+  const recordRumor = (eff: EffectExpr, effPath: string): void => {
+    if (eff.type !== 'add_rumor') return;
+    const existing = rumorMap.get(eff.rumor_id);
+    if (existing !== undefined && existing !== eff.text && issues) {
+      issues.push({
+        level: 'error',
+        code: 'L2A_RUMOR_TEXT_CONFLICT',
+        path: `${effPath}.text`,
+        message: `Conflicting static rumor text for rumor_id "${eff.rumor_id}": expected "${existing}", got "${eff.text}"`,
+      });
+    } else if (existing === undefined) {
+      rumorMap.set(eff.rumor_id, eff.text);
+    }
+  };
+
+  bundle.nodes.forEach((node, nIdx) => {
+    node.inline_inspectables.forEach((ins, iIdx) => {
+      walkEffectsRecursive(ins.effects, `nodes[${nIdx}].inline_inspectables[${iIdx}].effects`, recordRumor);
+    });
+  });
+  bundle.items.forEach((item, idx) => {
+    walkEffectsRecursive(item.use_effects, `items[${idx}].use_effects`, recordRumor);
+  });
+  bundle.dialogues.forEach((dlg, dIdx) => {
+    for (const [nodeKey, dNode] of Object.entries(dlg.nodes)) {
+      dNode.choices.forEach((choice, cIdx) => {
+        walkEffectsRecursive(
+          choice.effects,
+          `dialogues[${dIdx}].nodes.${nodeKey}.choices[${cIdx}].effects`,
+          recordRumor,
+        );
+      });
+    }
+  });
+
+  return rumorMap;
+}
+
+export function validateContentBundle(
+  rawInput: unknown,
+  options?: ValidateBundleOptions,
+): ContentValidationResult {
+  const strictPureWuxiaGates = options?.strictPureWuxiaGates ?? true;
   const issues: ContentValidationIssue[] = [];
+  const warnings: ContentValidationIssue[] = [];
 
   // 1. Check forbidden graphic/coordinate fields anywhere in raw tree before parsing
   scanForbiddenGraphicFields(rawInput, '', issues);
@@ -1870,6 +2151,7 @@ export function validateContentBundle(rawInput: unknown): ContentValidationResul
       });
     }
     validateConditionRefs(npc.spawn_condition, `${npcPath}.spawn_condition`, refs, issues);
+    validateConditionRefs(npc.forge_condition, `${npcPath}.forge_condition`, refs, issues);
 
     npc.teachable_skills.forEach((ts, tIdx) => {
       if (!skillSet.has(ts.skill_id)) {
@@ -2025,7 +2307,7 @@ export function validateContentBundle(rawInput: unknown): ContentValidationResul
     }
   });
 
-  // 9. Skills: L2a checks
+  // 9. Skills: L2a checks + bonus_hits_when condition refs
   bundle.skills.forEach((skill, idx) => {
     const skillPath = `skills[${idx}]`;
     if (skill.required_basic) {
@@ -2045,13 +2327,35 @@ export function validateContentBundle(rawInput: unknown): ContentValidationResul
         });
       }
     }
+    skill.actives.forEach((move, mIdx) => {
+      if (move.bonus_hits_when) {
+        validateConditionRefs(
+          move.bonus_hits_when.condition,
+          `${skillPath}.actives[${mIdx}].bonus_hits_when.condition`,
+          refs,
+          issues,
+        );
+      }
+    });
   });
 
-  // 10. Items: L2a checks
+  // 10. Items: L2a checks (use_effects + manual_skills)
   bundle.items.forEach((item, idx) => {
     item.use_effects?.forEach((eff, eIdx) =>
       validateEffectRefs(eff, `items[${idx}].use_effects[${eIdx}]`, refs, issues),
     );
+    item.manual_skills?.forEach((ms, msIdx) => {
+      const msPath = `items[${idx}].manual_skills[${msIdx}]`;
+      if (!skillSet.has(ms.skill_id)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${msPath}.skill_id`,
+          message: `Item "${item.id}" manual_skills references unknown skill_id "${ms.skill_id}"`,
+        });
+      }
+      validateConditionRefs(ms.condition, `${msPath}.condition`, refs, issues);
+    });
   });
 
   // 11. Dialogues: L2a checks
@@ -2099,11 +2403,511 @@ export function validateContentBundle(rawInput: unknown): ContentValidationResul
     }
   });
 
-  if (issues.length > 0) {
-    return { ok: false, issues };
+  // 12. L2a Static Rumor Text Consistency (L2A_RUMOR_TEXT_CONFLICT)
+  extractRumorTextMap(bundle, issues);
+
+  // 13. L2a Graph Connectivity & Zero-FP Unconditional Escape BFS (strictly excluding fly_anchor! [PM-V100-P1-02])
+  if (bundle.nodes.length > 0 && nodeSet.has(bundle.balance.character.starter_node_id)) {
+    const starterId = bundle.balance.character.starter_node_id;
+    const forwardAdj = new Map<string, Set<string>>();
+    const reverseUncondAdj = new Map<string, Set<string>>();
+    for (const node of bundle.nodes) {
+      forwardAdj.set(node.id, new Set());
+      reverseUncondAdj.set(node.id, new Set());
+    }
+
+    for (const node of bundle.nodes) {
+      for (const exit of node.exits) {
+        if (!nodeSet.has(exit.target)) continue;
+        forwardAdj.get(node.id)?.add(exit.target);
+        if (!exit.visibility_condition && !exit.enable_condition) {
+          reverseUncondAdj.get(exit.target)?.add(node.id);
+        }
+      }
+      node.inline_inspectables.forEach((ins) => {
+        walkEffectsRecursive(ins.effects, '', (eff) => {
+          if (eff.type === 'teleport' && nodeSet.has(eff.target_node_id)) {
+            forwardAdj.get(node.id)?.add(eff.target_node_id);
+          }
+        });
+      });
+    }
+
+    // Also include dialogue teleports reachable from NPCs placed in nodes
+    const dialogueById = new Map(bundle.dialogues.map((d) => [d.id, d]));
+    const npcById = new Map(bundle.npcs.map((n) => [n.id, n]));
+    for (const node of bundle.nodes) {
+      for (const npcId of node.npcs) {
+        const npc = npcById.get(npcId);
+        const dlg = npc?.dialogue_root ? dialogueById.get(npc.dialogue_root) : undefined;
+        if (!dlg) continue;
+        for (const dNode of Object.values(dlg.nodes)) {
+          for (const ch of dNode.choices) {
+            walkEffectsRecursive(ch.effects, '', (eff) => {
+              if (eff.type === 'teleport' && nodeSet.has(eff.target_node_id)) {
+                forwardAdj.get(node.id)?.add(eff.target_node_id);
+              }
+            });
+          }
+        }
+      }
+    }
+
+    const forwardVisited = new Set<string>([starterId]);
+    const fQueue: string[] = [starterId];
+    for (let head = 0; head < fQueue.length; head += 1) {
+      const cur = fQueue[head];
+      if (!cur) continue;
+      for (const nxt of forwardAdj.get(cur) ?? []) {
+        if (!forwardVisited.has(nxt)) {
+          forwardVisited.add(nxt);
+          fQueue.push(nxt);
+        }
+      }
+    }
+    bundle.nodes.forEach((node, nIdx) => {
+      if (!forwardVisited.has(node.id)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_GRAPH_UNREACHABLE',
+          path: `nodes[${nIdx}].id`,
+          message: `Node "${node.id}" is unreachable from starter_node_id "${starterId}" without fly_anchor`,
+        });
+      }
+    });
+
+    const reverseVisited = new Set<string>([starterId]);
+    const rQueue: string[] = [starterId];
+    for (let head = 0; head < rQueue.length; head += 1) {
+      const cur = rQueue[head];
+      if (!cur) continue;
+      for (const prev of reverseUncondAdj.get(cur) ?? []) {
+        if (!reverseVisited.has(prev)) {
+          reverseVisited.add(prev);
+          rQueue.push(prev);
+        }
+      }
+    }
+    bundle.nodes.forEach((node, nIdx) => {
+      if (!reverseVisited.has(node.id)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_GRAPH_TRAP_NODE',
+          path: `nodes[${nIdx}].id`,
+          message: `Node "${node.id}" has no 0-FP unconditional walking return path back to starter_node_id "${starterId}" (fly_anchor excluded)`,
+        });
+      }
+    });
   }
 
-  return { ok: true, issues: [], bundle };
+  // 14. Gate-M2 & Gate-M3: Anti-255 Armor Overflow, Static Weapon Cap, Manual Protection
+  const maxArmorPdefBySlot = new Map<string, number>();
+  bundle.items.forEach((item, idx) => {
+    const itemPath = `items[${idx}]`;
+    if (codePointLength(item.name) > 10) {
+      issues.push({
+        level: 'error',
+        code: 'L1_GATE_M1_VIOLATION',
+        path: `${itemPath}.name`,
+        message: `Item "${item.id}" name "${item.name}" exceeds 10 characters`,
+      });
+    }
+    if (item.equip_slot === 'weapon' && (item.equip_stats?.atk ?? 0) > 95) {
+      issues.push({
+        level: 'error',
+        code: 'L1_GATE_M2_VIOLATION',
+        path: `${itemPath}.equip_stats.atk`,
+        message: `Static weapon "${item.id}" atk (${item.equip_stats?.atk}) exceeds Gate-M2 cap of 95`,
+      });
+    }
+    if (item.equip_slot && item.equip_slot !== 'weapon') {
+      const pdef = item.equip_stats?.pdef ?? 0;
+      if (pdef > 60) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M2_VIOLATION',
+          path: `${itemPath}.equip_stats.pdef`,
+          message: `Armor item "${item.id}" pdef (${pdef}) exceeds Gate-M2 single-piece cap of 60`,
+        });
+      }
+      const prevMax = maxArmorPdefBySlot.get(item.equip_slot) ?? 0;
+      if (pdef > prevMax) {
+        maxArmorPdefBySlot.set(item.equip_slot, pdef);
+      }
+    }
+    const isManual = item.type === 'manual' || (item.manual_skills && item.manual_skills.length > 0);
+    if (isManual && (item.droppable || item.sellable || item.burnable)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_GATE_M3_VIOLATION',
+        path: itemPath,
+        message: `Manual item "${item.id}" must set droppable=false, sellable=false, burnable=false`,
+      });
+    }
+  });
+  let totalMaxArmorPdef = 0;
+  for (const v of maxArmorPdefBySlot.values()) {
+    totalMaxArmorPdef += v;
+  }
+  if (totalMaxArmorPdef > 165) {
+    issues.push({
+      level: 'error',
+      code: 'L1_GATE_M2_VIOLATION',
+      path: 'items',
+      message: `Sum of max armor pdef across slots (${totalMaxArmorPdef}) exceeds Gate-M2 cap 165 (must leave safe headroom below 255 with +35 posture buff)`,
+    });
+  }
+
+  // 15. Gate-M1: Pure-Wuxia & Topology Discipline (0 magic, 0 maxmp, 0 food/water, whip damage_category, name lengths, node exits/npcs)
+  bundle.skills.forEach((skill, idx) => {
+    const skillPath = `skills[${idx}]`;
+    if (codePointLength(skill.name) > 8) {
+      issues.push({
+        level: 'error',
+        code: 'L1_GATE_M1_VIOLATION',
+        path: `${skillPath}.name`,
+        message: `Skill "${skill.id}" name "${skill.name}" exceeds 8 characters`,
+      });
+    }
+    skill.actives.forEach((move, mIdx) => {
+      if (codePointLength(move.name) > 8) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `${skillPath}.actives[${mIdx}].name`,
+          message: `Active move "${move.id}" name "${move.name}" exceeds 8 characters`,
+        });
+      }
+    });
+  });
+
+  if (strictPureWuxiaGates) {
+    bundle.skills.forEach((skill, idx) => {
+      const skillPath = `skills[${idx}]`;
+      if (skill.slot_category === 'magic') {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `${skillPath}.slot_category`,
+          message: `Gate-M1 prohibits magic slot_category on skill "${skill.id}"`,
+        });
+      }
+      if (
+        skill.weapon_type === 'whip' &&
+        !LEGACY_WHIP_SLASH_EXEMPT_IDS.has(skill.id) &&
+        skill.damage_category !== 'generic'
+      ) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `${skillPath}.damage_category`,
+          message: `Gate-M1 requires whip skill "${skill.id}" to use damage_category="generic"`,
+        });
+      }
+      skill.actives.forEach((move, mIdx) => {
+        if (move.kind === 'magic' || move.mp_cost > 0) {
+          issues.push({
+            level: 'error',
+            code: 'L1_GATE_M1_VIOLATION',
+            path: `${skillPath}.actives[${mIdx}]`,
+            message: `Gate-M1 prohibits magic active move or mp_cost > 0 on "${move.id}"`,
+          });
+        }
+      });
+    });
+
+    bundle.items.forEach((item, idx) => {
+      if (
+        item.weapon_type === 'whip' &&
+        !LEGACY_WHIP_SLASH_EXEMPT_IDS.has(item.id) &&
+        item.damage_category !== 'generic'
+      ) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `items[${idx}].damage_category`,
+          message: `Gate-M1 requires whip item "${item.id}" to use damage_category="generic"`,
+        });
+      }
+    });
+
+    bundle.npcs.forEach((npc, idx) => {
+      if (codePointLength(npc.name) > 6) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `npcs[${idx}].name`,
+          message: `NPC "${npc.id}" name "${npc.name}" exceeds 360x780 cap of 6 characters`,
+        });
+      }
+      if ((npc.combat_stats.maxmp ?? 0) > 0 || (npc.combat_stats.mp ?? 0) > 0) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `npcs[${idx}].combat_stats`,
+          message: `Gate-M1 prohibits mp/maxmp > 0 on pure-wuxia NPC "${npc.id}"`,
+        });
+      }
+    });
+
+    const rejectSurvivalEffect = (eff: EffectExpr, effPath: string): void => {
+      if (
+        (eff.type === 'add_stat' || eff.type === 'set_stat') &&
+        (eff.key === 'food' || eff.key === 'water')
+      ) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: effPath,
+          message: `Gate-M1 prohibits food/water survival mutation ("${eff.key}")`,
+        });
+      }
+    };
+    bundle.nodes.forEach((node, nIdx) => {
+      if (codePointLength(node.name) > 8) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `nodes[${nIdx}].name`,
+          message: `Node "${node.id}" name "${node.name}" exceeds 360x780 cap of 8 characters`,
+        });
+      }
+      if (codePointLength(node.desc.trim()) > 160) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `nodes[${nIdx}].desc`,
+          message: `Node "${node.id}" desc length (${codePointLength(node.desc.trim())}) exceeds 360x780 cap of 160 characters`,
+        });
+      }
+      if (node.brief_desc !== undefined && codePointLength(node.brief_desc.trim()) > 45) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `nodes[${nIdx}].brief_desc`,
+          message: `Node "${node.id}" brief_desc length (${codePointLength(node.brief_desc.trim())}) exceeds 360x780 cap of 45 characters`,
+        });
+      }
+      node.exits.forEach((ex, eIdx) => {
+        if (codePointLength(ex.label) > 6) {
+          issues.push({
+            level: 'error',
+            code: 'L1_GATE_M1_VIOLATION',
+            path: `nodes[${nIdx}].exits[${eIdx}].label`,
+            message: `Node "${node.id}" exit label "${ex.label}" exceeds 360x780 cap of 6 characters`,
+          });
+        }
+      });
+      if (node.exits.length < 1 || node.exits.length > 4) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `nodes[${nIdx}].exits`,
+          message: `Node "${node.id}" must have 1..4 exits, got ${node.exits.length}`,
+        });
+      }
+      if (node.npcs.length > 4) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `nodes[${nIdx}].npcs`,
+          message: `Node "${node.id}" has ${node.npcs.length} NPCs, exceeding hard cap of 4`,
+        });
+      } else if (node.npcs.length === 4) {
+        warnings.push({
+          level: 'warning',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `nodes[${nIdx}].npcs`,
+          message: `Node "${node.id}" has 4 NPCs (recommended <= 3 to avoid crowd folding)`,
+        });
+      }
+      node.inline_inspectables.forEach((ins, iIdx) => {
+        walkEffectsRecursive(ins.effects, `nodes[${nIdx}].inline_inspectables[${iIdx}].effects`, rejectSurvivalEffect);
+      });
+    });
+    bundle.items.forEach((item, idx) => {
+      walkEffectsRecursive(item.use_effects, `items[${idx}].use_effects`, rejectSurvivalEffect);
+    });
+
+    const hasDialogueExitEffect = (effects: readonly EffectExpr[] | undefined): boolean => {
+      if (!effects || effects.length === 0) return false;
+      let found = false;
+      walkEffectsRecursive(effects, '', (eff) => {
+        if (eff.type === 'start_combat' || eff.type === 'teleport') {
+          found = true;
+        }
+      });
+      return found;
+    };
+
+    bundle.dialogues.forEach((dlg, dIdx) => {
+      for (const [nodeKey, dNode] of Object.entries(dlg.nodes)) {
+        dNode.lines.forEach((line, lIdx) => {
+          if (codePointLength(line.text.trim()) > 100) {
+            issues.push({
+              level: 'error',
+              code: 'L1_GATE_M1_VIOLATION',
+              path: `dialogues[${dIdx}].nodes.${nodeKey}.lines[${lIdx}].text`,
+              message: `Dialogue "${dlg.id}.${nodeKey}" line exceeds 360x780 cap of 100 characters`,
+            });
+          }
+        });
+        dNode.choices.forEach((choice, cIdx) => {
+          if (codePointLength(choice.label) > 24) {
+            issues.push({
+              level: 'error',
+              code: 'L1_GATE_M1_VIOLATION',
+              path: `dialogues[${dIdx}].nodes.${nodeKey}.choices[${cIdx}].label`,
+              message: `Dialogue "${dlg.id}.${nodeKey}" choice label "${choice.label}" exceeds 360x780 cap of 24 characters`,
+            });
+          }
+          walkEffectsRecursive(
+            choice.effects,
+            `dialogues[${dIdx}].nodes.${nodeKey}.choices[${cIdx}].effects`,
+            rejectSurvivalEffect,
+          );
+        });
+      }
+
+      // L2A_DIALOGUE_NO_EXIT: every node reachable from entry_node must have a finite path to an exit choice
+      const entryKey = dlg.entry_node ?? 'start';
+      if (dlg.nodes[entryKey]) {
+        const reachable = new Set<string>([entryKey]);
+        const fwdQueue: string[] = [entryKey];
+        const revAdj = new Map<string, string[]>();
+        const exitCapable = new Set<string>();
+
+        while (fwdQueue.length > 0) {
+          const curKey = fwdQueue.shift()!;
+          const curNode = dlg.nodes[curKey];
+          if (!curNode) continue;
+          if (curNode.choices.length === 0) {
+            exitCapable.add(curKey);
+          }
+          for (const ch of curNode.choices) {
+            const targetKey = ch.next_node ?? null;
+            if (ch.end === true || !targetKey || !dlg.nodes[targetKey] || hasDialogueExitEffect(ch.effects)) {
+              exitCapable.add(curKey);
+            }
+            if (targetKey && dlg.nodes[targetKey] && ch.end !== true) {
+              const revList = revAdj.get(targetKey) ?? [];
+              revList.push(curKey);
+              revAdj.set(targetKey, revList);
+              if (!reachable.has(targetKey)) {
+                reachable.add(targetKey);
+                fwdQueue.push(targetKey);
+              }
+            }
+          }
+        }
+
+        const canExit = new Set<string>(exitCapable);
+        const revQueue: string[] = [...exitCapable];
+        while (revQueue.length > 0) {
+          const curKey = revQueue.shift()!;
+          for (const prevKey of revAdj.get(curKey) ?? []) {
+            if (!canExit.has(prevKey)) {
+              canExit.add(prevKey);
+              revQueue.push(prevKey);
+            }
+          }
+        }
+
+        for (const nodeKey of reachable) {
+          if (!canExit.has(nodeKey)) {
+            issues.push({
+              level: 'error',
+              code: 'L2A_DIALOGUE_NO_EXIT',
+              path: `dialogues[${dIdx}].nodes.${nodeKey}`,
+              message: `Dialogue "${dlg.id}" node "${nodeKey}" has no finite exit path (infinite dialogue loop)`,
+            });
+          }
+        }
+      }
+    });
+
+    // L2A_TEACHER_SOFTLOCK:
+    // 1) In any sect with >= 2 teaching mentors, lowest-tier entry mentor(s) MUST NOT lock teachable_skills with teacher == self
+    // 2) Every non-basic skill's required_basic must have at least one learnable source (NPC teachable_skills or Item manual_skills)
+    const containsSelfTeacherLock = (cond: ConditionExpr | null | undefined, npcId: string): boolean => {
+      if (!cond) return false;
+      if ('all' in cond) {
+        return cond.all.some((sub) => containsSelfTeacherLock(sub, npcId));
+      }
+      if ('any' in cond) {
+        return cond.any.some((sub) => containsSelfTeacherLock(sub, npcId));
+      }
+      if ('not' in cond) {
+        return containsSelfTeacherLock(cond.not, npcId);
+      }
+      if (cond.type === 'teacher') {
+        return cond.op === '==' && cond.value === npcId;
+      }
+      return false;
+    };
+
+    const mentorsBySect = new Map<
+      string,
+      Array<{ npc: ContentBundle['npcs'][number]; idx: number; maxCap: number }>
+    >();
+    const learnableSkillIds = new Set<string>();
+    bundle.npcs.forEach((npc, idx) => {
+      for (const ts of npc.teachable_skills) {
+        learnableSkillIds.add(ts.skill_id);
+      }
+      if (
+        npc.sect_id &&
+        npc.sect_id !== bundle.naming.unaffiliated_sect_id &&
+        npc.sect_id !== bundle.naming.free_practitioner_sect_id &&
+        npc.teachable_skills.length > 0
+      ) {
+        const maxCap = Math.max(...npc.teachable_skills.map((t) => t.max_level));
+        const list = mentorsBySect.get(npc.sect_id) ?? [];
+        list.push({ npc, idx, maxCap });
+        mentorsBySect.set(npc.sect_id, list);
+      }
+    });
+    bundle.items.forEach((item) => {
+      for (const ms of item.manual_skills ?? []) {
+        learnableSkillIds.add(ms.skill_id);
+      }
+    });
+
+    for (const [sectId, mentors] of mentorsBySect.entries()) {
+      if (mentors.length < 2) continue;
+      const minMaxCap = Math.min(...mentors.map((m) => m.maxCap));
+      for (const m of mentors) {
+        if (m.maxCap !== minMaxCap) continue;
+        m.npc.teachable_skills.forEach((ts, tIdx) => {
+          if (containsSelfTeacherLock(ts.condition, m.npc.id)) {
+            issues.push({
+              level: 'error',
+              code: 'L2A_TEACHER_SOFTLOCK',
+              path: `npcs[${m.idx}].teachable_skills[${tIdx}].condition`,
+              message: `Entry mentor "${m.npc.id}" of sect "${sectId}" must not lock teachable skill "${ts.skill_id}" with exclusive teacher == self (causes cutoff after promoting to senior master)`,
+            });
+          }
+        });
+      }
+    }
+
+    bundle.skills.forEach((skill, idx) => {
+      if (!skill.is_basic && skill.required_basic && !learnableSkillIds.has(skill.required_basic)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_TEACHER_SOFTLOCK',
+          path: `skills[${idx}].required_basic`,
+          message: `Non-basic skill "${skill.id}" requires basic skill "${skill.required_basic}", which has no NPC teacher or manual source in bundle`,
+        });
+      }
+    });
+  }
+
+  if (issues.length > 0) {
+    return warnings.length > 0 ? { ok: false, issues, warnings } : { ok: false, issues };
+  }
+
+  return warnings.length > 0 ? { ok: true, issues: [], warnings, bundle } : { ok: true, issues: [], bundle };
 }
 
 export class ContentValidationError extends Error {
@@ -2119,8 +2923,11 @@ export class ContentValidationError extends Error {
   }
 }
 
-export function assertValidContentBundle(rawInput: unknown): ContentBundle {
-  const res = validateContentBundle(rawInput);
+export function assertValidContentBundle(
+  rawInput: unknown,
+  options?: ValidateBundleOptions,
+): ContentBundle {
+  const res = validateContentBundle(rawInput, options);
   if (!res.ok || !res.bundle) {
     throw new ContentValidationError(res.issues);
   }

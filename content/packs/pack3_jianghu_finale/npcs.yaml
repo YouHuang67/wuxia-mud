@@ -1,0 +1,1756 @@
+npcs:
+  # ============================================================================
+  # 1-5. 栖霞峰 · 花间阁（5 位 NPC；[V1-REC-01] 仅女条件只挂 join_sect，绝不锁大门与切磋）
+  # ============================================================================
+  - id: npc_p3_huajian_meipopo
+    name: 梅婆婆
+    title: 花间阁迎客长老
+    gender: female
+    role_tag: teacher
+    sect_id: sect_huajian
+    alignment: righteous
+    kill_morals_delta: -15
+    look_desc: 银发簪梅、精神矍铄的慈蔼老妪，驻守栖霞山径接引女弟子入门，待四方男女客卿皆温和有礼。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p3_huajian_meipopo
+    teachable_skills:
+      - { skill_id: basic_force,                 max_level: 100, condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: basic_unarmed,               max_level: 100, condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: basic_blade,                 max_level: 100, condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: basic_whip,                  max_level: 100, condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: basic_dodge,                 max_level: 100, condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: basic_parry,                 max_level: 100, condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: skill_huajian_zhemei_hand,   max_level: 100, condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: skill_huajian_qingliu_blade, max_level: 100, condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: skill_huajian_jingdie_step,  max_level: 80,  condition: { type: sect, op: "==", value: sect_huajian } }
+      - { skill_id: skill_huajian_fanghua_force, max_level: 80,  condition: { type: sect, op: "==", value: sect_huajian } }
+    drops: []
+    combat_stats:
+      age: 64
+      str: 26
+      agi: 36
+      int: 34
+      bon: 32
+      hp: 680
+      maxhp: 680
+      full_hp: 680
+      fp: 720
+      maxfp: 720
+      fp_plus: 18
+      exp: 50000
+      atk: 26
+      pdef: 22
+      hit: 24
+      eva: 26
+      equipped_weapon_id: item_weapon_qingliu_blade
+      skill_levels:
+        basic_force: 100
+        basic_unarmed: 100
+        basic_blade: 100
+        basic_dodge: 100
+        basic_parry: 100
+        skill_huajian_zhemei_hand: 85
+        skill_huajian_qingliu_blade: 85
+        skill_huajian_jingdie_step: 85
+        skill_huajian_fanghua_force: 80
+      equipped_skills:
+        unarmed: skill_huajian_zhemei_hand
+        weapon: skill_huajian_qingliu_blade
+        dodge: skill_huajian_jingdie_step
+        force: skill_huajian_fanghua_force
+        parry: skill_huajian_qingliu_blade
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_huajian_qingmo
+    name: 侍墨清墨
+    title: 花间阁侍墨女官
+    gender: female
+    role_tag: quest
+    sect_id: sect_huajian
+    alignment: righteous
+    kill_morals_delta: -10
+    look_desc: 素青衫袖染着淡墨香的清秀女官，既负责考校入门弟子身手，亦四处寻觅名家紫毫毛笔。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p3_huajian_qingmo
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 22
+      str: 20
+      agi: 26
+      int: 26
+      bon: 22
+      hp: 340
+      maxhp: 340
+      full_hp: 340
+      fp: 220
+      maxfp: 220
+      fp_plus: 8
+      exp: 15000
+      atk: 15
+      pdef: 12
+      hit: 12
+      eva: 12
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 48
+        basic_dodge: 46
+        basic_parry: 46
+        basic_force: 45
+        skill_huajian_zhemei_hand: 40
+        skill_huajian_jingdie_step: 40
+        skill_huajian_fanghua_force: 38
+      equipped_skills:
+        unarmed: skill_huajian_zhemei_hand
+        weapon: null
+        dodge: skill_huajian_jingdie_step
+        force: skill_huajian_fanghua_force
+        parry: skill_huajian_zhemei_hand
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_huajian_su_wanci
+    name: 苏晚词
+    title: 花间阁墨梅师叔
+    gender: female
+    role_tag: teacher
+    sect_id: sect_huajian
+    alignment: righteous
+    kill_morals_delta: -18
+    look_desc: 一袭月白罗裙的温婉女侠，精擅折梅纤手与驻颜清心录，常于流霞花亭指点内功与仪态。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_huajian_su_wanci
+    teachable_skills:
+      - skill_id: basic_force
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: basic_unarmed
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: basic_dodge
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: basic_parry
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: skill_huajian_zhemei_hand
+        max_level: 170
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: skill_huajian_jingdie_step
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: skill_huajian_fanghua_force
+        max_level: 150
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: skill_huajian_zhuyan_art
+        max_level: 180
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+    drops: []
+    combat_stats:
+      age: 34
+      str: 32
+      agi: 42
+      int: 42
+      bon: 38
+      hp: 1120
+      maxhp: 1120
+      full_hp: 1120
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 26
+      exp: 140000
+      atk: 38
+      pdef: 32
+      hit: 30
+      eva: 30
+      equipped_weapon_id: null
+      skill_levels:
+        basic_force: 140
+        basic_unarmed: 140
+        basic_dodge: 145
+        basic_parry: 135
+        skill_huajian_zhemei_hand: 120
+        skill_huajian_jingdie_step: 125
+        skill_huajian_fanghua_force: 120
+      equipped_skills:
+        unarmed: skill_huajian_zhemei_hand
+        weapon: null
+        dodge: skill_huajian_jingdie_step
+        force: skill_huajian_fanghua_force
+        parry: skill_huajian_zhemei_hand
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_huajian_sang_feihong
+    name: 桑飞虹
+    title: 花间阁执鞭长老
+    gender: female
+    role_tag: teacher
+    sect_id: sect_huajian
+    alignment: righteous
+    kill_morals_delta: -18
+    look_desc: 绯衣飒爽、腰缠长鞭的英姿女侠，传授流霞长鞭与青柳短刀，平生最爱清越紫竹玉笛。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_huajian_sang_feihong
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_weapon_qingliu_blade }
+        - { item_id: item_weapon_silver_whip }
+    teachable_skills:
+      - skill_id: basic_blade
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: basic_whip
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: skill_huajian_qingliu_blade
+        max_level: 180
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+      - skill_id: skill_huajian_liuxia_whip
+        max_level: 140
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_huajian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "==", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }
+    drops: []
+    combat_stats:
+      age: 37
+      str: 34
+      agi: 44
+      int: 38
+      bon: 36
+      hp: 1160
+      maxhp: 1160
+      full_hp: 1160
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 28
+      exp: 145000
+      atk: 40
+      pdef: 32
+      hit: 32
+      eva: 32
+      equipped_weapon_id: item_weapon_silver_whip
+      skill_levels:
+        basic_force: 140
+        basic_unarmed: 135
+        basic_whip: 145
+        basic_dodge: 145
+        basic_parry: 135
+        skill_huajian_zhemei_hand: 115
+        skill_huajian_liuxia_whip: 120
+        skill_huajian_jingdie_step: 125
+        skill_huajian_fanghua_force: 120
+      equipped_skills:
+        unarmed: skill_huajian_zhemei_hand
+        weapon: skill_huajian_liuxia_whip
+        dodge: skill_huajian_jingdie_step
+        force: skill_huajian_fanghua_force
+        parry: skill_huajian_liuxia_whip
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_huajian_li_qingyi
+    name: 李清漪
+    title: 花间阁阁主
+    gender: female
+    role_tag: teacher
+    sect_id: sect_huajian
+    alignment: righteous
+    kill_morals_delta: -25
+    look_desc: 霞色轻纱映着清绝眉目的绝代女宗师，一手流霞长鞭出神入化，端坐芳华雅阁气度从容。
+    killable: false
+    can_spar: true
+    is_boss: true
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_huajian_li_qingyi
+    teachable_skills:
+      - { skill_id: basic_force,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: basic_unarmed,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: basic_blade,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: basic_whip,                  max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: basic_dodge,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: basic_parry,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_zhemei_hand,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_liuxia_whip,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_jingdie_step,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_fanghua_force, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_zhuyan_art,    max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+    drops: []
+    combat_stats:
+      age: 46
+      str: 42
+      agi: 56
+      int: 52
+      bon: 48
+      hp: 2250
+      maxhp: 2250
+      full_hp: 2250
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 54
+      exp: 920000
+      atk: 52
+      pdef: 44
+      hit: 40
+      eva: 42
+      equipped_weapon_id: item_weapon_liuxia_whip
+      skill_levels:
+        basic_force: 225
+        basic_unarmed: 225
+        basic_whip: 225
+        basic_dodge: 225
+        basic_parry: 225
+        skill_huajian_zhemei_hand: 200
+        skill_huajian_liuxia_whip: 200
+        skill_huajian_jingdie_step: 200
+        skill_huajian_fanghua_force: 200
+      equipped_skills:
+        unarmed: skill_huajian_zhemei_hand
+        weapon: skill_huajian_liuxia_whip
+        dodge: skill_huajian_jingdie_step
+        force: skill_huajian_fanghua_force
+        parry: skill_huajian_liuxia_whip
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  # ============================================================================
+  # 6-10. 五指山 · 赤莲教（5 位 NPC）
+  # ============================================================================
+  - id: npc_p3_chilian_yishi
+    name: 南疆义士
+    title: 五指山护商豪侠
+    gender: male
+    role_tag: quest
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -12
+    look_desc: 皮肤古铜、背负铁杖的豪迈汉子，在五指山卡照应过往商客，行囊珍藏金纹细鳞甲与紫竹玉笛。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p3_chilian_yishi
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_weapon_panlong_staff }
+        - { item_id: item_med_shengji_paste }
+        - { item_id: item_med_huichun_san }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 38
+      str: 34
+      agi: 28
+      int: 24
+      bon: 34
+      hp: 620
+      maxhp: 620
+      full_hp: 620
+      fp: 480
+      maxfp: 480
+      fp_plus: 16
+      exp: 35000
+      atk: 26
+      pdef: 20
+      hit: 16
+      eva: 14
+      equipped_weapon_id: item_weapon_panlong_staff
+      skill_levels:
+        basic_staff: 75
+        basic_unarmed: 70
+        basic_dodge: 65
+        basic_parry: 75
+        basic_force: 70
+        skill_chilian_jifeng_staff: 60
+        skill_chilian_yunhe_step: 60
+        skill_chilian_huyuan_force: 60
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_chilian_jifeng_staff
+        dodge: skill_chilian_yunhe_step
+        force: skill_chilian_huyuan_force
+        parry: skill_chilian_jifeng_staff
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_chilian_bully
+    name: 伪冒恶霸
+    title: 假借莲名恶徒
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 6
+    look_desc: 披着粗制红袍、手持熟铁棍在山卡强收过路银两的恶霸，败坏赤莲教清誉。
+    killable: true
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p3_chilian_bully
+    teachable_skills: []
+    drops:
+      - { item_id: item_jinchuang_yao, chance: 0.75, min: 1, max: 1 }
+      - { item_id: item_med_huichun_san, chance: 0.35, min: 1, max: 1 }
+    combat_stats:
+      age: 35
+      str: 25
+      agi: 21
+      int: 18
+      bon: 25
+      hp: 390
+      maxhp: 390
+      full_hp: 390
+      fp: 260
+      maxfp: 260
+      fp_plus: 10
+      exp: 18000
+      atk: 18
+      pdef: 14
+      hit: 12
+      eva: 10
+      equipped_weapon_id: item_oak_staff
+      skill_levels:
+        basic_staff: 54
+        basic_unarmed: 50
+        basic_dodge: 48
+        basic_parry: 50
+        basic_force: 45
+        skill_chilian_jifeng_staff: 44
+        skill_chilian_yunhe_step: 42
+        skill_chilian_huyuan_force: 42
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_chilian_jifeng_staff
+        dodge: skill_chilian_yunhe_step
+        force: skill_chilian_huyuan_force
+        parry: skill_chilian_jifeng_staff
+        magic: null
+      gold_drop: 240
+      exp_reward: 320
+      pot_reward: 200
+
+  - id: npc_p3_chilian_fang_zhishi
+    name: 方执事
+    title: 赤莲教外堂执事
+    gender: male
+    role_tag: teacher
+    sect_id: sect_chilian
+    alignment: righteous
+    kill_morals_delta: -15
+    look_desc: 浓眉阔肩、声若洪钟的赤莲教执事，不问男女出身，专在广场接引豪爽侠士筑牢拳杖根基。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p3_chilian_fang_zhishi
+    teachable_skills:
+      - { skill_id: basic_force,                max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: basic_unarmed,              max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: basic_staff,                max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: basic_dodge,                max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: basic_parry,                max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: skill_chilian_pozhen_fist,  max_level: 120, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: skill_chilian_jifeng_staff, max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: skill_chilian_yunhe_step,   max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: skill_chilian_huyuan_force, max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+      - { skill_id: skill_chilian_xiayi_lore,   max_level: 100, condition: { type: sect, op: "==", value: sect_chilian } }
+    drops: []
+    combat_stats:
+      age: 43
+      str: 36
+      agi: 28
+      int: 26
+      bon: 38
+      hp: 760
+      maxhp: 760
+      full_hp: 760
+      fp: 760
+      maxfp: 760
+      fp_plus: 20
+      exp: 55000
+      atk: 30
+      pdef: 26
+      hit: 18
+      eva: 16
+      equipped_weapon_id: item_weapon_panlong_staff
+      skill_levels:
+        basic_force: 100
+        basic_unarmed: 100
+        basic_staff: 100
+        basic_dodge: 95
+        basic_parry: 100
+        skill_chilian_pozhen_fist: 85
+        skill_chilian_jifeng_staff: 85
+        skill_chilian_yunhe_step: 80
+        skill_chilian_huyuan_force: 85
+      equipped_skills:
+        unarmed: skill_chilian_pozhen_fist
+        weapon: skill_chilian_jifeng_staff
+        dodge: skill_chilian_yunhe_step
+        force: skill_chilian_huyuan_force
+        parry: skill_chilian_jifeng_staff
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_chilian_tangzhu
+    name: 赤莲堂主
+    title: 赤莲教护法堂主
+    gender: male
+    role_tag: teacher
+    sect_id: sect_chilian
+    alignment: righteous
+    kill_morals_delta: -18
+    look_desc: 身披红铜护腕的威猛堂主，手持沉重铁杖巡视广场，专授进阶重杖破甲与护元心法。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_chilian_tangzhu
+    teachable_skills:
+      - skill_id: basic_force
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: basic_unarmed
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: basic_staff
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: basic_dodge
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: basic_parry
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: skill_chilian_pozhen_fist
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: skill_chilian_jifeng_staff
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: skill_chilian_yunhe_step
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: skill_chilian_huyuan_force
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+      - skill_id: skill_chilian_xiayi_lore
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_chilian }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }
+    drops: []
+    combat_stats:
+      age: 49
+      str: 44
+      agi: 34
+      int: 32
+      bon: 44
+      hp: 1240
+      maxhp: 1240
+      full_hp: 1240
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 30
+      exp: 150000
+      atk: 44
+      pdef: 38
+      hit: 26
+      eva: 22
+      equipped_weapon_id: item_weapon_panlong_staff
+      skill_levels:
+        basic_force: 140
+        basic_unarmed: 140
+        basic_staff: 140
+        basic_dodge: 130
+        basic_parry: 140
+        skill_chilian_pozhen_fist: 120
+        skill_chilian_jifeng_staff: 120
+        skill_chilian_yunhe_step: 120
+        skill_chilian_huyuan_force: 120
+      equipped_skills:
+        unarmed: skill_chilian_pozhen_fist
+        weapon: skill_chilian_jifeng_staff
+        dodge: skill_chilian_yunhe_step
+        force: skill_chilian_huyuan_force
+        parry: skill_chilian_jifeng_staff
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_chilian_yu_canglan
+    name: 余沧澜
+    title: 赤莲教教主
+    gender: male
+    role_tag: teacher
+    sect_id: sect_chilian
+    alignment: righteous
+    kill_morals_delta: -25
+    look_desc: 红袍黑髯、威严沉雄的南疆宗师，横杖坐于赤莲大殿，气血如炉，豪义闻于天下。
+    killable: false
+    can_spar: true
+    is_boss: true
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_chilian_yu_canglan
+    teachable_skills:
+      - { skill_id: basic_force,                max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: basic_unarmed,              max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: basic_staff,                max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: basic_dodge,                max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: basic_parry,                max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_pozhen_fist,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_jifeng_staff, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_yunhe_step,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_huyuan_force, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_xiayi_lore,   max_level: 200, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+    drops: []
+    combat_stats:
+      age: 58
+      str: 56
+      agi: 42
+      int: 42
+      bon: 56
+      hp: 2350
+      maxhp: 2350
+      full_hp: 2350
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 56
+      exp: 950000
+      atk: 58
+      pdef: 50
+      hit: 34
+      eva: 30
+      equipped_weapon_id: item_weapon_chilian_staff
+      skill_levels:
+        basic_force: 225
+        basic_unarmed: 225
+        basic_staff: 225
+        basic_dodge: 225
+        basic_parry: 225
+        skill_chilian_pozhen_fist: 200
+        skill_chilian_jifeng_staff: 200
+        skill_chilian_yunhe_step: 200
+        skill_chilian_huyuan_force: 200
+      equipped_skills:
+        unarmed: skill_chilian_pozhen_fist
+        weapon: skill_chilian_jifeng_staff
+        dodge: skill_chilian_yunhe_step
+        force: skill_chilian_huyuan_force
+        parry: skill_chilian_jifeng_staff
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  # ============================================================================
+  # 11-15. 东海孤岛 · 玄影门（5 位 NPC）
+  # ============================================================================
+  - id: npc_p3_xuanying_lu_xiaopang
+    name: 陆小胖
+    title: 孤岛馋嘴弟子
+    gender: male
+    role_tag: quest
+    sect_id: sect_xuanying
+    alignment: neutral
+    kill_morals_delta: -6
+    look_desc: 圆脸笑眯眯的玄影门看舟弟子，整日念叨安平镇悦来客栈的热肉包，怀里揣着一本奇书残本。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p3_xuanying_lu_xiaopang
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 20
+      str: 20
+      agi: 22
+      int: 20
+      bon: 22
+      hp: 300
+      maxhp: 300
+      full_hp: 300
+      fp: 140
+      maxfp: 140
+      fp_plus: 6
+      exp: 4000
+      atk: 12
+      pdef: 10
+      hit: 10
+      eva: 12
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 30
+        basic_dodge: 30
+        basic_parry: 30
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: basic_parry
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_xuanying_pirate
+    name: 海寇暗哨
+    title: 东海劫舟悍寇
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 8
+    look_desc: 裹着靛蓝头巾、佩短刀的精悍海寇，潜伏渡口礁石窥探玄影门虚实，身旁藏着劫来的木箱。
+    killable: true
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p3_xuanying_pirate
+    teachable_skills: []
+    drops:
+      - { item_id: item_jinchuang_yao, chance: 0.75, min: 1, max: 1 }
+      - { item_id: item_med_jiedu_pill, chance: 0.4, min: 1, max: 1 }
+    combat_stats:
+      age: 33
+      str: 24
+      agi: 26
+      int: 20
+      bon: 24
+      hp: 360
+      maxhp: 360
+      full_hp: 360
+      fp: 240
+      maxfp: 240
+      fp_plus: 8
+      exp: 16000
+      atk: 16
+      pdef: 12
+      hit: 12
+      eva: 12
+      equipped_weapon_id: item_iron_blade
+      skill_levels:
+        basic_blade: 50
+        basic_unarmed: 48
+        basic_dodge: 46
+        basic_parry: 46
+        basic_force: 45
+        skill_xuanying_wuding_fist: 42
+        skill_wuguan_yanhui_step: 42
+        skill_guiyuan_force: 40
+      equipped_skills:
+        unarmed: skill_xuanying_wuding_fist
+        weapon: basic_blade
+        dodge: skill_wuguan_yanhui_step
+        force: skill_guiyuan_force
+        parry: basic_parry
+        magic: null
+      gold_drop: 280
+      exp_reward: 360
+      pot_reward: 240
+
+  - id: npc_p3_xuanying_chenyuan
+    name: 沉渊
+    title: 玄影门渡崖教习
+    gender: male
+    role_tag: teacher
+    sect_id: sect_xuanying
+    alignment: neutral
+    kill_morals_delta: -12
+    look_desc: 黑袍裹身、神情寡淡的冷峻教习，立于听潮石崖迎风考校弟子奇门拳脚与迷踪步法。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p3_xuanying_chenyuan
+    teachable_skills:
+      - { skill_id: basic_force,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanying } }
+      - { skill_id: basic_unarmed,                 max_level: 100, condition: { type: sect, op: "==", value: sect_xuanying } }
+      - { skill_id: basic_blade,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanying } }
+      - { skill_id: basic_dodge,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanying } }
+      - { skill_id: basic_parry,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanying } }
+      - { skill_id: skill_xuanying_wuding_fist,    max_level: 120, condition: { type: sect, op: "==", value: sect_xuanying } }
+      - { skill_id: skill_xuanying_mizong_step,    max_level: 90,  condition: { type: sect, op: "==", value: sect_xuanying } }
+      - { skill_id: skill_xuanying_cangming_force, max_level: 80,  condition: { type: sect, op: "==", value: sect_xuanying } }
+    drops: []
+    combat_stats:
+      age: 39
+      str: 30
+      agi: 40
+      int: 34
+      bon: 32
+      hp: 720
+      maxhp: 720
+      full_hp: 720
+      fp: 780
+      maxfp: 780
+      fp_plus: 20
+      exp: 55000
+      atk: 28
+      pdef: 22
+      hit: 24
+      eva: 26
+      equipped_weapon_id: null
+      skill_levels:
+        basic_force: 95
+        basic_unarmed: 100
+        basic_dodge: 100
+        basic_parry: 95
+        skill_xuanying_wuding_fist: 90
+        skill_xuanying_mizong_step: 85
+        skill_xuanying_cangming_force: 80
+      equipped_skills:
+        unarmed: skill_xuanying_wuding_fist
+        weapon: null
+        dodge: skill_xuanying_mizong_step
+        force: skill_xuanying_cangming_force
+        parry: skill_xuanying_wuding_fist
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_xuanying_shen_moyi
+    name: 沈墨衣
+    title: 玄影门暗刃长老
+    gender: female
+    role_tag: teacher
+    sect_id: sect_xuanying
+    alignment: neutral
+    kill_morals_delta: -14
+    look_desc: 墨色劲装束身、腰悬狭长快刀的冷艳长老，刀出如海浪瞬至，专授断潮快刀与潜息心法。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_xuanying_shen_moyi
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_med_jiedu_pill }
+        - { item_id: item_med_shengji_paste }
+    teachable_skills:
+      - skill_id: basic_force
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+      - skill_id: basic_unarmed
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+      - skill_id: basic_blade
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+      - skill_id: basic_dodge
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+      - skill_id: basic_parry
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+      - skill_id: skill_xuanying_wuding_fist
+        max_level: 180
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+      - skill_id: skill_xuanying_duanchao_blade
+        max_level: 140
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+      - skill_id: skill_xuanying_mizong_step
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+      - skill_id: skill_xuanying_cangming_force
+        max_level: 150
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanying }
+            - any:
+                - { type: teacher, op: "==", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }
+    drops: []
+    combat_stats:
+      age: 35
+      str: 34
+      agi: 46
+      int: 38
+      bon: 36
+      hp: 1180
+      maxhp: 1180
+      full_hp: 1180
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 28
+      exp: 150000
+      atk: 42
+      pdef: 34
+      hit: 32
+      eva: 34
+      equipped_weapon_id: item_weapon_zhenyuan_blade
+      skill_levels:
+        basic_force: 140
+        basic_unarmed: 135
+        basic_blade: 145
+        basic_dodge: 145
+        basic_parry: 135
+        skill_xuanying_wuding_fist: 120
+        skill_xuanying_duanchao_blade: 125
+        skill_xuanying_mizong_step: 125
+        skill_xuanying_cangming_force: 120
+      equipped_skills:
+        unarmed: skill_xuanying_wuding_fist
+        weapon: skill_xuanying_duanchao_blade
+        dodge: skill_xuanying_mizong_step
+        force: skill_xuanying_cangming_force
+        parry: skill_xuanying_duanchao_blade
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_xuanying_xie_wuying
+    name: 谢无影
+    title: 玄影门岛主
+    gender: male
+    role_tag: teacher
+    sect_id: sect_xuanying
+    alignment: neutral
+    kill_morals_delta: -20
+    look_desc: 玄袍罩身、目光沉冷如夜海的孤岛宗师，身影似真似幻，一手断潮快刀名震东海。
+    killable: false
+    can_spar: true
+    is_boss: true
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_xuanying_xie_wuying
+    teachable_skills:
+      - { skill_id: basic_force,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: basic_unarmed,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: basic_blade,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: basic_dodge,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: basic_parry,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: skill_xuanying_wuding_fist,    max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: skill_xuanying_duanchao_blade, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: skill_xuanying_mizong_step,    max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: skill_xuanying_cangming_force, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+    drops: []
+    combat_stats:
+      age: 52
+      str: 46
+      agi: 58
+      int: 48
+      bon: 48
+      hp: 2300
+      maxhp: 2300
+      full_hp: 2300
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 56
+      exp: 940000
+      atk: 56
+      pdef: 45
+      hit: 40
+      eva: 42
+      equipped_weapon_id: item_weapon_duanchao_blade
+      skill_levels:
+        basic_force: 225
+        basic_unarmed: 225
+        basic_blade: 225
+        basic_dodge: 225
+        basic_parry: 225
+        skill_xuanying_wuding_fist: 200
+        skill_xuanying_duanchao_blade: 200
+        skill_xuanying_mizong_step: 200
+        skill_xuanying_cangming_force: 200
+      equipped_skills:
+        unarmed: skill_xuanying_wuding_fist
+        weapon: skill_xuanying_duanchao_blade
+        dodge: skill_xuanying_mizong_step
+        force: skill_xuanying_cangming_force
+        parry: skill_xuanying_duanchao_blade
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  # ============================================================================
+  # 16-17. 中原剑炉山谷（2 位 NPC：沈青霜四兵试炼 + 风百炼神兵锻铸）
+  # ============================================================================
+  - id: npc_p3_jianlu_shen_qingshuang
+    name: 沈青霜
+    title: 剑炉试剑夫人
+    gender: female
+    role_tag: quest
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -15
+    look_desc: 青衫素剑、眉宇英冽的女剑客，通晓剑、刀、杖、鞭四兵理路，在剑炉谷口主持开炉试炼。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_jianlu_shen_qingshuang
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 39
+      str: 32
+      agi: 34
+      int: 36
+      bon: 32
+      hp: 860
+      maxhp: 860
+      full_hp: 860
+      fp: 700
+      maxfp: 700
+      fp_plus: 16
+      exp: 150000
+      atk: 27
+      pdef: 19
+      hit: 24
+      eva: 22
+      equipped_weapon_id: item_weapon_hanmei_sword
+      skill_levels:
+        basic_sword: 114
+        basic_unarmed: 110
+        basic_dodge: 114
+        basic_parry: 114
+        basic_force: 110
+        skill_xuanzhen_liangyi_sword: 103
+        skill_xiaoyao_liufeng_step: 102
+        skill_xiaoyao_yangyuan_force: 100
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_xuanzhen_liangyi_sword
+        dodge: skill_xiaoyao_liufeng_step
+        force: skill_xiaoyao_yangyuan_force
+        parry: skill_xuanzhen_liangyi_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_jianlu_feng_bailian
+    name: 风百炼
+    title: 剑炉铸剑大匠
+    gender: male
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -20
+    look_desc: 赤膊围皮裙、须发沾着炭灰的魁梧铸剑大宗师，凭地火百炼之术为九州高手亲铸命名神兵。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    forge_smith: true
+    forge_condition:
+      type: flag
+      key: flag_p3_jianlu_trial_done
+      value: true
+    spawn_condition: null
+    dialogue_root: dlg_p3_jianlu_feng_bailian
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_weapon_liangyi_sword }
+        - { item_id: item_weapon_duanchao_blade }
+        - { item_id: item_weapon_chilian_staff }
+        - { item_id: item_weapon_liuxia_whip }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 57
+      str: 54
+      agi: 44
+      int: 46
+      bon: 52
+      hp: 2250
+      maxhp: 2250
+      full_hp: 2250
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 55
+      exp: 900000
+      atk: 54
+      pdef: 46
+      hit: 36
+      eva: 32
+      equipped_weapon_id: item_weapon_chilian_staff
+      skill_levels:
+        basic_force: 225
+        basic_unarmed: 225
+        basic_staff: 225
+        basic_dodge: 225
+        basic_parry: 225
+        skill_chilian_jifeng_staff: 200
+        skill_xiaoyao_liufeng_step: 200
+        skill_xiaoyao_yangyuan_force: 200
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_chilian_jifeng_staff
+        dodge: skill_xiaoyao_liufeng_step
+        force: skill_xiaoyao_yangyuan_force
+        parry: skill_chilian_jifeng_staff
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  # ============================================================================
+  # 18-23. 六岭匪寨（6 位平滑递增精英寨主：hp 1,100 -> 2,300，ai_profile: master）
+  # ============================================================================
+  - id: npc_p3_liuling_hanya_chief
+    name: 鸦羽寨主
+    title: 寒鸦岭大当家
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 8
+    look_desc: 披黑羽披风、目光阴鸷的瘦长匪首，轻功诡快，专在寒鸦岭劫掠北境商队。
+    killable: true
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_liuling_hanya_chief
+    teachable_skills: []
+    drops:
+      - { item_id: key_p3_map_chiyan, chance: 1.0, min: 1, max: 1 }
+      - { item_id: item_med_shengji_paste, chance: 0.75, min: 1, max: 1 }
+    combat_stats:
+      age: 37
+      str: 34
+      agi: 40
+      int: 30
+      bon: 34
+      hp: 1100
+      maxhp: 1100
+      full_hp: 1100
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 26
+      exp: 180000
+      atk: 36
+      pdef: 26
+      hit: 26
+      eva: 26
+      equipped_weapon_id: item_weapon_qingshuang_blade
+      skill_levels:
+        basic_blade: 145
+        basic_unarmed: 135
+        basic_dodge: 145
+        basic_parry: 135
+        basic_force: 130
+        skill_xuanying_duanchao_blade: 120
+        skill_xuanying_mizong_step: 120
+        skill_xuanying_cangming_force: 115
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_xuanying_duanchao_blade
+        dodge: skill_xuanying_mizong_step
+        force: skill_xuanying_cangming_force
+        parry: skill_xuanying_duanchao_blade
+        magic: null
+      gold_drop: 1800
+      exp_reward: 1800
+      pot_reward: 1200
+
+  - id: npc_p3_liuling_chiyan_chief
+    name: 赤岩悍首
+    title: 赤岩堡大当家
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 10
+    look_desc: 满脸虬髯、膀阔腰圆的赤膊悍匪，一双铁掌刚猛沉雄，死守赤岩堡险隘。
+    killable: true
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_liuling_chiyan_chief
+    teachable_skills: []
+    drops:
+      - { item_id: key_p3_map_duanhun, chance: 1.0, min: 1, max: 1 }
+      - { item_id: item_med_shengji_paste, chance: 0.8, min: 1, max: 1 }
+    combat_stats:
+      age: 41
+      str: 42
+      agi: 36
+      int: 32
+      bon: 42
+      hp: 1350
+      maxhp: 1350
+      full_hp: 1350
+      fp: 1500
+      maxfp: 1500
+      fp_plus: 32
+      exp: 280000
+      atk: 42
+      pdef: 32
+      hit: 28
+      eva: 26
+      equipped_weapon_id: item_weapon_zhenyuan_blade
+      skill_levels:
+        basic_blade: 165
+        basic_unarmed: 160
+        basic_dodge: 155
+        basic_parry: 165
+        basic_force: 155
+        skill_bagua_kaishan_blade: 140
+        skill_bagua_tagang_step: 135
+        skill_bagua_zhenyue_force: 135
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_bagua_kaishan_blade
+        dodge: skill_bagua_tagang_step
+        force: skill_bagua_zhenyue_force
+        parry: skill_bagua_kaishan_blade
+        magic: null
+      gold_drop: 2400
+      exp_reward: 2600
+      pot_reward: 1700
+
+  - id: npc_p3_liuling_duanhun_chief
+    name: 断魂刀魁
+    title: 断魂涧大当家
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 10
+    look_desc: 面容冷峭的独眼刀客，单刀快狠准绝，常年把守断魂涧吊桥勒索四方行商。
+    killable: true
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_liuling_duanhun_chief
+    teachable_skills: []
+    drops:
+      - { item_id: key_p3_map_tieji, chance: 1.0, min: 1, max: 1 }
+      - { item_id: item_med_huichun_san, chance: 0.85, min: 1, max: 1 }
+    combat_stats:
+      age: 43
+      str: 44
+      agi: 44
+      int: 36
+      bon: 44
+      hp: 1600
+      maxhp: 1600
+      full_hp: 1600
+      fp: 1800
+      maxfp: 1800
+      fp_plus: 38
+      exp: 420000
+      atk: 46
+      pdef: 36
+      hit: 32
+      eva: 30
+      equipped_weapon_id: item_weapon_duanchao_blade
+      skill_levels:
+        basic_blade: 185
+        basic_unarmed: 175
+        basic_dodge: 180
+        basic_parry: 180
+        basic_force: 175
+        skill_xiaoyao_jinglan_blade: 160
+        skill_xiaoyao_liufeng_step: 155
+        skill_xiaoyao_yangyuan_force: 155
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_xiaoyao_jinglan_blade
+        dodge: skill_xiaoyao_liufeng_step
+        force: skill_xiaoyao_yangyuan_force
+        parry: skill_xiaoyao_jinglan_blade
+        magic: null
+      gold_drop: 3200
+      exp_reward: 3600
+      pot_reward: 2400
+
+  - id: npc_p3_liuling_tieji_chief
+    name: 铁棘重锤
+    title: 铁棘坡大当家
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 12
+    look_desc: 身披铁甲、手执沉重精钢杖的巨汉寨主，声如破锣，以铁壁防身横行铁棘坡。
+    killable: true
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_liuling_tieji_chief
+    teachable_skills: []
+    drops:
+      - { item_id: key_p3_map_shuanglang, chance: 1.0, min: 1, max: 1 }
+      - { item_id: item_med_shengji_paste, chance: 0.9, min: 1, max: 1 }
+    combat_stats:
+      age: 46
+      str: 50
+      agi: 40
+      int: 36
+      bon: 50
+      hp: 1850
+      maxhp: 1850
+      full_hp: 1850
+      fp: 2200
+      maxfp: 2200
+      fp_plus: 44
+      exp: 580000
+      atk: 50
+      pdef: 42
+      hit: 30
+      eva: 28
+      equipped_weapon_id: item_weapon_chilian_staff
+      skill_levels:
+        basic_staff: 200
+        basic_unarmed: 190
+        basic_dodge: 185
+        basic_parry: 200
+        basic_force: 195
+        skill_chilian_jifeng_staff: 175
+        skill_chilian_yunhe_step: 170
+        skill_chilian_huyuan_force: 175
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_chilian_jifeng_staff
+        dodge: skill_chilian_yunhe_step
+        force: skill_chilian_huyuan_force
+        parry: skill_chilian_jifeng_staff
+        magic: null
+      gold_drop: 4200
+      exp_reward: 4800
+      pot_reward: 3100
+
+  - id: npc_p3_liuling_shuanglang_chief
+    name: 霜狼毒手
+    title: 霜狼坞大当家
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 12
+    look_desc: 裹着银灰狼裘、十指隐现暗红血劲的凶悍邪徒，兼修毒雾与邪爪，威慑山坞一带。
+    killable: true
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_liuling_shuanglang_chief
+    teachable_skills: []
+    drops:
+      - { item_id: key_p3_map_heifeng, chance: 1.0, min: 1, max: 1 }
+      - { item_id: item_med_jiedu_pill, chance: 0.9, min: 1, max: 2 }
+    combat_stats:
+      age: 45
+      str: 48
+      agi: 50
+      int: 42
+      bon: 48
+      hp: 2050
+      maxhp: 2050
+      full_hp: 2050
+      fp: 2400
+      maxfp: 2400
+      fp_plus: 44
+      exp: 760000
+      atk: 52
+      pdef: 42
+      hit: 35
+      eva: 34
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 215
+        basic_dodge: 215
+        basic_parry: 210
+        basic_force: 210
+        skill_xiaoyao_chisha_claw: 190
+        skill_xuanying_mizong_step: 190
+        skill_xuanying_cangming_force: 185
+      equipped_skills:
+        unarmed: skill_xiaoyao_chisha_claw
+        weapon: null
+        dodge: skill_xuanying_mizong_step
+        force: skill_xuanying_cangming_force
+        parry: skill_xiaoyao_chisha_claw
+        magic: null
+      gold_drop: 5500
+      exp_reward: 6200
+      pot_reward: 4000
+
+  - id: npc_p3_liuling_heifeng_chief
+    name: 黑风总舵主
+    title: 六岭群匪大头领
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 16
+    look_desc: 黑甲披肩、目光如鹰隼的六岭总头领，曾与各派高手平分秋色，威震北境群盗。
+    killable: true
+    can_spar: true
+    is_boss: true
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p3_liuling_heifeng_chief
+    teachable_skills: []
+    drops:
+      - { item_id: item_med_huiyang_pill, chance: 1.0, min: 1, max: 1 }
+    combat_stats:
+      age: 50
+      str: 52
+      agi: 50
+      int: 46
+      bon: 52
+      hp: 2300
+      maxhp: 2300
+      full_hp: 2300
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 56
+      exp: 920000
+      atk: 56
+      pdef: 48
+      hit: 38
+      eva: 36
+      equipped_weapon_id: item_weapon_duanchao_blade
+      skill_levels:
+        basic_blade: 225
+        basic_unarmed: 225
+        basic_dodge: 225
+        basic_parry: 225
+        basic_force: 225
+        skill_bagua_kaishan_blade: 200
+        skill_xiaoyao_pojun_fist: 200
+        skill_xiaoyao_liufeng_step: 200
+        skill_xiaoyao_yangyuan_force: 200
+      equipped_skills:
+        unarmed: skill_xiaoyao_pojun_fist
+        weapon: skill_bagua_kaishan_blade
+        dodge: skill_xiaoyao_liufeng_step
+        force: skill_xiaoyao_yangyuan_force
+        parry: skill_bagua_kaishan_blade
+        magic: null
+      gold_drop: 8000
+      exp_reward: 8500
+      pot_reward: 5500
+
+  # ============================================================================
+  # 24-25. 归墟古坛（2 位精确互斥终局 Boss：morals >= 100 正道/自在 vs morals < 100 入魔）
+  # ============================================================================
+  - id: npc_p3_guixu_shadow
+    name: 黑衣剑尊
+    title: 归墟心影真身
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: 0
+    look_desc: 褪去斗笠的玄衣大宗师，双目深邃如星海，对侠义正道显黑衣真身，对自在行者化心影论剑。
+    killable: false
+    can_spar: true
+    is_boss: true
+    ai_profile: boss
+    spawn_condition:
+      type: stat
+      key: morals
+      op: ">="
+      value: 100
+    dialogue_root: dlg_p3_guixu_shadow
+    teachable_skills: []
+    drops:
+      - { item_id: item_med_huiyang_pill, chance: 1.0, min: 1, max: 1 }
+    combat_stats:
+      age: 48
+      str: 54
+      agi: 62
+      int: 56
+      bon: 58
+      hp: 3750
+      maxhp: 3750
+      full_hp: 3750
+      fp: 3000
+      maxfp: 3000
+      fp_plus: 64
+      exp: 1200000
+      atk: 62
+      pdef: 52
+      hit: 44
+      eva: 48
+      equipped_weapon_id: item_weapon_liangyi_sword
+      skill_levels:
+        basic_sword: 235
+        basic_unarmed: 235
+        basic_dodge: 235
+        basic_parry: 235
+        basic_force: 235
+        skill_xuanzhen_liangyi_sword: 215
+        skill_xuanzhen_liangyi_fist: 215
+        skill_xuanying_mizong_step: 215
+        skill_xiaoyao_yangyuan_force: 215
+      equipped_skills:
+        unarmed: skill_xuanzhen_liangyi_fist
+        weapon: skill_xuanzhen_liangyi_sword
+        dodge: skill_xuanying_mizong_step
+        force: skill_xiaoyao_yangyuan_force
+        parry: skill_xuanzhen_liangyi_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 12000
+      pot_reward: 8000
+
+  - id: npc_p3_guixu_mingxin
+    name: 明心禅师
+    title: 归墟渡劫大宗师
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -25
+    look_desc: 褪去布衣伪装的绝世高僧，周身内劲如江河奔涌，为阻入魔强徒扰乱九州而亲镇归墟古坛。
+    killable: false
+    can_spar: true
+    is_boss: true
+    ai_profile: boss
+    spawn_condition:
+      type: stat
+      key: morals
+      op: "<"
+      value: 100
+    dialogue_root: dlg_p3_guixu_mingxin
+    teachable_skills: []
+    drops:
+      - { item_id: item_med_huiyang_pill, chance: 1.0, min: 1, max: 1 }
+    combat_stats:
+      age: 58
+      str: 56
+      agi: 54
+      int: 56
+      bon: 58
+      hp: 3000
+      maxhp: 3000
+      full_hp: 3000
+      fp: 3000
+      maxfp: 3000
+      fp_plus: 64
+      exp: 1350000
+      atk: 62
+      pdef: 52
+      hit: 42
+      eva: 54
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 235
+        basic_dodge: 235
+        basic_parry: 235
+        basic_force: 235
+        skill_xiaoyao_pojun_fist: 215
+        skill_xuanying_mizong_step: 215
+        skill_xuanzhen_liangyi_force: 215
+      equipped_skills:
+        unarmed: skill_xiaoyao_pojun_fist
+        weapon: null
+        dodge: skill_xuanying_mizong_step
+        force: skill_xuanzhen_liangyi_force
+        parry: skill_xiaoyao_pojun_fist
+        magic: null
+      gold_drop: 0
+      exp_reward: 12000
+      pot_reward: 8000

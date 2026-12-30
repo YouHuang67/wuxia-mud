@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v100_web_full_ux_and_budget",
+  "rev": 11,
+  "title": "v100_web_full_ux_and_budget",
+  "goal": "v1.0.0 Wave D: full plain-language 4-tab mobile-web UI (Qinggong FLY_TO_ANCHOR in map overview, bag STUDY_MANUAL w/ 400ms Xiaoyao guard, character sect/passives/morals + unify 膂力->臂力, journal active bounty/400ms abandon/collapsible resolved rumors/6-stele progress + NPC drawer bounty actions, Sword Forge 2-4 Hanzi forge/reforge compare + equippedEntries M1-PLAN-E-03 fix, 92px combat header max 2 status badges + disarm weapon disable, activeOverlay ending scroll + 11 epithets + continue/new-game, exportWxm1Code w/ rumorTextById), update scripts/check-pwa-artifacts.mjs (180 KiB code / 256 KiB world / 44 nodes / 6/6 sha256 SRI / 0 Zod / cap 0 sw.js), update v020-plain-ux-auto-shop.test.tsx (44 nodes) & 44-node viewport-smoke.mjs + 8 real 360x780@2x screenshots (#450/#452-#454/#482)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v1.0.0",
+    "wave-d",
+    "mobile-web"
+  ],
+  "created_at": "2026-12-30T09:22:51+08:00",
+  "updated_at": "2026-12-30T11:26:13+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/vite.config.ts",
+    "apps/mobile-web/vitest.config.ts",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "apps/mobile-web/coverage",
+    "scripts/check-pwa-artifacts.mjs"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v100_web_full_ux_and_budget",
+  "progress": {
+    "step": "Applied all Round 2 fixes (3 P1 + 4 P2) and regression tests; launching full 9-step verification suite",
+    "next_action": "Wave D Round 2 independent Dual-CR verification by cr-domain and cr-engineering (including high-res visual re-check of all 8 updated 360x780@2x screenshots).",
+    "evidence": [
+      "4-pkg pnpm -r typecheck/lint/test + root pnpm lint: 31/31 files 193/193 tests PASS; build:pwa + check:pwa-artifacts --pwa: Node zlib9 code=176,882B (GNU gzip-9=176,194B / 172.06 KiB < 180 KiB), world=104,609B (GNU gzip-9=103,716B / 101.29 KiB <= 256 KiB), sw_sri=6/6 sha256 0 mismatch, zod_leaks=0; build:cap sw_files=0; test:viewport VIEWPORT_SMOKE_OK (44 nodes, 9 anchors, worldBundleRequests=1, consoleErrors=0); check:cleanroom 0/139; check:zero-graphics 0/94; hygiene 35 files 0 BOM/CRLF/Emoji/any/jargon/膂力; NO_ORPHAN_PROCESSES; 8x 360x780@2x PNGs visually inspected & verified.",
+      "31/31 files 193/193 tests PASS; check:pwa-artifacts --pwa & --cap PASS (code GNU gzip-9=176,194B < 184,320B, world=103,716B <= 262,144B, 6/6 SRI, zod_leaks=0, cap sw_files=0); test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0); cleanroom=0/139; zero-graphics=0/94; 8 PNGs saved to both brain dirs.",
+      "4-pkg pnpm -r typecheck/lint/test + root pnpm lint: 31/31 files 196/196 tests PASS (mobile-web 10/10 59t); build:pwa + check-pwa-artifacts --pwa: Node zlib9 code=179,340B (GNU gzip-9=178,624B / 174.44 KiB < 180 KiB), world=104,609B (GNU gzip-9=103,716B / 101.29 KiB <= 256 KiB), sw_sri=6/6 sha256 0 mismatch, zod_leaks=0; build:cap --cap: sw_files=0 (5 files); test:viewport VIEWPORT_SMOKE_OK (44 nodes, 9 anchors, worldBundleRequests=1, consoleErrors=0, hasLeaveDialogueBtn=false, epitaphBorderLeftWidth=3px); check:cleanroom 0/139; check:zero-graphics 0/94; hygiene 35 files 0 BOM/CRLF/Emoji/膂力; NO_ORPHAN_PROCESSES; all 8 360x780@2x PNGs re-captured & synced to both brain dirs.",
+      "docs/reviews/v1.0.0/cr-domain-waveD.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 8/8 screenshots verified)",
+      "docs/reviews/v1.0.0/cr-engineering-waveD.md (Carbon High Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 196/196 tests, code 178,671 B, world 103,716 B, 6/6 SRI, VIEWPORT_SMOKE_OK)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/src/platform/storage.ts",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/App.tsx",
+      "apps/mobile-web/src/ui/CharacterCreateView.tsx",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/src/ui/ContextQuickTextRow.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/styles/tokens.css",
+      "apps/mobile-web/tests/v100-full-ux-and-features.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs",
+      "scripts/check-pwa-artifacts.mjs"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "web-v100-fixer",
+    "to": "cr-domain,cr-engineering",
+    "handed_off_at": "2026-12-30T11:18:48+08:00",
+    "summary": "Wave D Round 2 CR fixes complete (3/3 P1 + 4/4 P2 closed inside exclusive --scope, 0 touch to package.json/packages/content/sealed tasks): V100-WD-D1-01/W1D-E1-02 studyManualBatch (forceFlush + until_stop maxSteps=20000 + one_step exact +1 lv tight loop with clean single recentLog) & inventory live pot/granularity toggle; V100-WD-D1-02/D2-02 forgeWeaponType sync + cross-type 400ms warning + staff->棍杖; W1D-E1-01 submitTextCommand 4 exploration high-risk 400ms guards (with pre-confirm idle flush) + standalone PureTextScrollStage TwoStepConfirmPrompt + clearExternalConfirm; V100-WD-D2-01 character header flex-start + clean banner clear; W1D-E2-01 tokens.css var(--ink-accent); W1D-E2-02 hide header 暂离 on ending overlay.",
+    "next_action": "Wave D Round 2 independent Dual-CR verification by cr-domain and cr-engineering (including high-res visual re-check of all 8 updated 360x780@2x screenshots).",
+    "evidence": [
+      "4-pkg pnpm -r typecheck/lint/test + root pnpm lint: 31/31 files 196/196 tests PASS (mobile-web 10/10 59t); build:pwa + check-pwa-artifacts --pwa: Node zlib9 code=179,340B (GNU gzip-9=178,624B / 174.44 KiB < 180 KiB), world=104,609B (GNU gzip-9=103,716B / 101.29 KiB <= 256 KiB), sw_sri=6/6 sha256 0 mismatch, zod_leaks=0; build:cap --cap: sw_files=0 (5 files); test:viewport VIEWPORT_SMOKE_OK (44 nodes, 9 anchors, worldBundleRequests=1, consoleErrors=0, hasLeaveDialogueBtn=false, epitaphBorderLeftWidth=3px); check:cleanroom 0/139; check:zero-graphics 0/94; hygiene 35 files 0 BOM/CRLF/Emoji/膂力; NO_ORPHAN_PROCESSES; all 8 360x780@2x PNGs re-captured & synced to both brain dirs."
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T11:26:13+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v1.0.0 Wave D complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Delivered all 6 plain-language v1.0.0 mobile-web UI surfaces (Qinggong 9-anchor FLY_TO_ANCHOR, bag STUDY_MANUAL batch learn + 400ms Xiaoyao confirm, character sect/passives/morals + unified 臂力, journal bounty/400ms abandon/collapsible resolved rumors/6-stele progress, Sword Forge 2-4 Hanzi forge/reforge compare + equippedEntries fix, 92px combat header max 2 status badges + disarm weapon disable, activeOverlay ending scroll + 11 epithets + continue/new-game, 400ms free-command confirm guard, exportWxm1Code w/ rumorTextById), upgraded scripts/check-pwa-artifacts.mjs (180 KiB / 256 KiB / 44 nodes / 6/6 sha256 SRI / 0 Zod / cap 0 sw.js), 196/196 tests PASS (mobile-web 59/59), GNU gzip-9 code=178,671 B (<184,320 B) & world=103,716 B (<=262,144 B), VIEWPORT_SMOKE_OK & 8 real 360x780@2x screenshots verified.",
+    "evidence": [
+      "4-pkg pnpm -r typecheck/lint/test + root pnpm lint: 31/31 files 193/193 tests PASS; build:pwa + check:pwa-artifacts --pwa: Node zlib9 code=176,882B (GNU gzip-9=176,194B / 172.06 KiB < 180 KiB), world=104,609B (GNU gzip-9=103,716B / 101.29 KiB <= 256 KiB), sw_sri=6/6 sha256 0 mismatch, zod_leaks=0; build:cap sw_files=0; test:viewport VIEWPORT_SMOKE_OK (44 nodes, 9 anchors, worldBundleRequests=1, consoleErrors=0); check:cleanroom 0/139; check:zero-graphics 0/94; hygiene 35 files 0 BOM/CRLF/Emoji/any/jargon/膂力; NO_ORPHAN_PROCESSES; 8x 360x780@2x PNGs visually inspected & verified.",
+      "31/31 files 193/193 tests PASS; check:pwa-artifacts --pwa & --cap PASS (code GNU gzip-9=176,194B < 184,320B, world=103,716B <= 262,144B, 6/6 SRI, zod_leaks=0, cap sw_files=0); test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, consoleErrors=0); cleanroom=0/139; zero-graphics=0/94; 8 PNGs saved to both brain dirs.",
+      "4-pkg pnpm -r typecheck/lint/test + root pnpm lint: 31/31 files 196/196 tests PASS (mobile-web 10/10 59t); build:pwa + check-pwa-artifacts --pwa: Node zlib9 code=179,340B (GNU gzip-9=178,624B / 174.44 KiB < 180 KiB), world=104,609B (GNU gzip-9=103,716B / 101.29 KiB <= 256 KiB), sw_sri=6/6 sha256 0 mismatch, zod_leaks=0; build:cap --cap: sw_files=0 (5 files); test:viewport VIEWPORT_SMOKE_OK (44 nodes, 9 anchors, worldBundleRequests=1, consoleErrors=0, hasLeaveDialogueBtn=false, epitaphBorderLeftWidth=3px); check:cleanroom 0/139; check:zero-graphics 0/94; hygiene 35 files 0 BOM/CRLF/Emoji/膂力; NO_ORPHAN_PROCESSES; all 8 360x780@2x PNGs re-captured & synced to both brain dirs.",
+      "docs/reviews/v1.0.0/cr-domain-waveD.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 8/8 screenshots verified)",
+      "docs/reviews/v1.0.0/cr-engineering-waveD.md (Carbon High Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 196/196 tests, code 178,671 B, world 103,716 B, 6/6 SRI, VIEWPORT_SMOKE_OK)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/vite.config.ts",
+      "apps/mobile-web/src/platform/storage.ts",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/App.tsx",
+      "apps/mobile-web/src/ui/CharacterCreateView.tsx",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/src/ui/ContextQuickTextRow.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/styles/tokens.css",
+      "apps/mobile-web/tests/v100-full-ux-and-features.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs",
+      "scripts/check-pwa-artifacts.mjs"
+    ],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T09:22:51+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-30T09:23:18+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T09:36:04+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "mobile-architect",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-30T10:13:04+08:00",
+      "rev": 4,
+      "op": "stale_lease_takeover",
+      "actor": "mobile-architect",
+      "note": "reaped stale lease of mobile-architect (expired 2026-12-30T10:06:04+08:00)"
+    },
+    {
+      "ts": "2026-12-30T10:34:14+08:00",
+      "rev": 5,
+      "op": "update",
+      "actor": "mobile-architect",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-30T10:34:14+08:00",
+      "rev": 6,
+      "op": "handoff",
+      "actor": "mobile-architect",
+      "note": "handoff -> cr-domain,cr-engineering (open): Wave D v1.0.0 full 44-node plain-language mobile UI (6 new features + M1-PLAN-E-03 customWeapon fix + resolveCombatNpc bounty combat + rumorTextById WXM1 + 臂力 unification), zero-Zod Vite shim (code 172.06 KiB < 180 KiB, world 101.29 KiB <= 256 KiB, 6/6 sha256 SRI, 0 cap SW), 44-node viewport-smoke, and 8 polished 360x780@2x screenshots complete."
+    },
+    {
+      "ts": "2026-12-30T10:46:54+08:00",
+      "rev": 7,
+      "op": "claim",
+      "actor": "mobile-architect",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T11:04:34+08:00",
+      "rev": 8,
+      "op": "update",
+      "actor": "mobile-architect",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-30T11:05:35+08:00",
+      "rev": 9,
+      "op": "takeover",
+      "actor": "web-v100-fixer",
+      "note": "takeover from mobile-architect: Coordinator replaced killed mobile-architect with web-v100-fixer (#501/#502)"
+    },
+    {
+      "ts": "2026-12-30T11:18:48+08:00",
+      "rev": 10,
+      "op": "handoff",
+      "actor": "web-v100-fixer",
+      "note": "handoff -> cr-domain,cr-engineering (open): Wave D Round 2 CR fixes complete (3/3 P1 + 4/4 P2 closed inside exclusive --scope, 0 touch to package.json/packages/content/sealed tasks): V100-WD-D1-01/W1D-E1-02 studyManualBatch (forceFlush + until_stop maxSteps=20000 + one_step exact +1 lv tight loop with clean single recentLog) & inventory live pot/granularity toggle; V100-WD-D1-02/D2-02 forgeWeaponType sync + cross-type 400ms warning + staff->棍杖; W1D-E1-01 submitTextCommand 4 exploration high-risk 400ms guards (with pre-confirm idle flush) + standalone PureTextScrollStage TwoStepConfirmPrompt + clearExternalConfirm; V100-WD-D2-01 character header flex-start + clean banner clear; W1D-E2-01 tokens.css var(--ink-accent); W1D-E2-02 hide header 暂离 on ending overlay."
+    },
+    {
+      "ts": "2026-12-30T11:26:13+08:00",
+      "rev": 11,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v1.0.0 Wave D complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Delivered all 6 plain-language v1.0.0 mobile-web UI surfaces (Qinggong 9-anchor FLY_TO_ANCHOR, bag STUDY_MANUAL batch learn + 400ms Xiaoyao confirm, character sect/passives/morals + unified 臂力, journal bounty/400ms abandon/collapsible resolved rumors/6-stele progress, Sword Forge 2-4 Hanzi forge/reforge compare + equippedEntries fix, 92px combat header max 2 status badges + disarm weapon disable, activeOverlay ending scroll + 11 epithets + continue/new-game, 400ms free-command confirm guard, exportWxm1Code w/ rumorTextById), upgraded scripts/check-pwa-artifacts.mjs (180 KiB / 256 KiB / 44 nodes / 6/6 sha256 SRI / 0 Zod / cap 0 sw.js), 196/196 tests PASS (mobile-web 59/59), GNU gzip-9 code=178,671 B (<184,320 B) & world=103,716 B (<=262,144 B), VIEWPORT_SMOKE_OK & 8 real 360x780@2x screenshots verified."
+    }
+  ],
+  "extensions": {}
+}

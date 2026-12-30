@@ -14,10 +14,12 @@ import {
   formatCliStatusLine,
   parseTextCommand,
   reconcileStateWithRegistry,
+  resolvePlayerItemDef,
   selectAsciiMap,
   selectCharacterTextSheet,
   selectCombatTextDeck,
   selectDialogueTextFrame,
+  selectFlyAnchorsTextList,
   selectInventoryTextList,
   selectJournalTextList,
   selectNpcTextSheet,
@@ -303,6 +305,7 @@ export class CliGameSession {
       const wxm1 = encodeSaveCode(this.state, {
         contentHash: this.reg.contentHash,
         savedAtIso: this.clockIso(),
+        rumorTextById: this.reg.rumorTextById,
       });
       return {
         output: `【江湖密令（共 ${wxm1.length} 字）】\n${wxm1}`,
@@ -468,6 +471,50 @@ export class CliGameSession {
     if (verb === 'expand') {
       const expand = restArgs[0] === 'npcs' || restArgs[0] === 'exits' ? restArgs[0] : 'all';
       return this.dispatchCommand({ type: 'LOOK', expand }, false);
+    }
+
+    if ((verb === 'fly' || verb === '飞渡') && restArgs.length === 0) {
+      const anchors = selectFlyAnchorsTextList(this.state, this.reg);
+      if (anchors.length === 0) {
+        return { output: '尚未踏足任何轻功飞渡锚点。', shouldExit: false, state: this.state };
+      }
+      this.currentMenu = [];
+      const lines = ['【已解锁轻功飞渡锚点】（输入编号或 飞渡 <地名>）：'];
+      for (const a of anchors) {
+        const idx = this.currentMenu.length + 1;
+        this.currentMenu.push({
+          index: idx,
+          label: `飞渡·${a.label}`,
+          command: { type: 'FLY_TO_ANCHOR', anchorId: a.anchorId },
+          ...(a.disabledReason ? { disabledReason: a.disabledReason } : {}),
+        });
+        const status = a.enabled ? `可飞渡（耗内 ${a.fpCost}）` : (a.disabledReason ?? '暂不可飞');
+        lines.push(`  [${idx}] ${a.label}${a.regionName ? ` · ${a.regionName}` : ''} — ${status}`);
+      }
+      return { output: lines.join('\n'), shouldExit: false, state: this.state };
+    }
+
+    if ((verb === 'bounty' || verb === '悬赏') && restArgs.length === 0) {
+      const curNode = this.reg.getNode(this.state.currentNodeId);
+      const hasIssuerHere = Boolean(
+        curNode?.npcs.some((id) => {
+          const n = this.reg.getNpc(id);
+          return Boolean(n && n.bounty_board && !this.state.npcOverrides[id]?.killed);
+        }),
+      );
+      if (!hasIssuerHere) {
+        const b = this.state.activeBounty;
+        if (!b) {
+          return { output: '当前无在身悬赏（前往悬赏发榜人处输入 悬赏 接榜）。', shouldExit: false, state: this.state };
+        }
+        const trackLabel = b.track === 'righteous' ? '正道悬赏' : '邪道暗榜';
+        const statusLabel = b.status === 'completed' ? '已击败，待回发榜人处领赏' : `出没于【${b.targetNodeName}】`;
+        return {
+          output: `【${trackLabel}】目标：${b.targetTitle}·${b.targetName} | 进展：${statusLabel} | 赏银 ${b.rewardGold} 两（输入 悬赏 放弃 可放弃）`,
+          shouldExit: false,
+          state: this.state,
+        };
+      }
     }
 
     // 6) Delegate all standard MUD short commands directly to @wuxia/engine parseTextCommand!
@@ -670,7 +717,7 @@ export class CliGameSession {
 
   private resolveInventoryItemId(token: string): string | null {
     for (const entry of this.state.inventory) {
-      const def = this.reg.getItem(entry.itemId);
+      const def = resolvePlayerItemDef(this.state.player, this.reg, entry.itemId);
       if (entry.itemId === token || def?.name === token) return entry.itemId;
     }
     return null;

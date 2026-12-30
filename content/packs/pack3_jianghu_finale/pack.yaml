@@ -1,0 +1,7 @@
+pack_id: pack3_jianghu_finale
+name: 九州余派与归墟终局
+version: "1.0.0"
+depends_on:
+  - anping_town
+  - pack2_sects
+description: 接通南疆驿道、花间阁、赤莲教、玄影门、剑炉山谷、六岭匪寨与归墟古坛，补齐全图 44 节点、59 位人物、49 门纯武侠武学、自铸神兵试炼与六碑三结局。

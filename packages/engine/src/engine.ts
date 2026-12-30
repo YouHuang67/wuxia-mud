@@ -1,5 +1,6 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
 import { applyAutoEquipBestInPlace, resolveCombatAutoTurnInPlace } from './auto.js';
+import { abandonBountyInPlace, acceptBountyInPlace, claimBountyInPlace } from './bounty.js';
 import { advanceVirtualTime, resolveWallIdleInPlace } from './clock.js';
 import {
   resolveCombatAttackInPlace,
@@ -20,6 +21,7 @@ import {
   meditateMpInPlace,
   practiceSkillInPlace,
   recoverHpOutOfCombatInPlace,
+  studyManualCommandInPlace,
   studyPotSkillCommandInPlace,
 } from './cultivation.js';
 import {
@@ -34,6 +36,12 @@ import {
   isItemPawnable,
   removeItemInPlace,
 } from './effects.js';
+import {
+  forgeCustomWeaponInPlace,
+  reforgeCustomWeaponInPlace,
+  resolvePlayerItemDef,
+  resolveReforgeInPlace,
+} from './forge.js';
 import {
   formatAsciiMapBlock,
   formatDialogueBlock,
@@ -51,7 +59,7 @@ import type {
   GameEvent,
   TextBlock,
 } from './protocol-types.js';
-import { selectDialogueTextFrame } from './queries.js';
+import { evaluateFlyToAnchorEligibility, selectDialogueTextFrame } from './queries.js';
 import { CURRENT_SAVE_SCHEMA_VERSION } from './save.js';
 import type { GameState, SkillSlotKey } from './state-types.js';
 import {
@@ -632,7 +640,7 @@ export function step(
       if (!npc.shop || (npc.shop.mode !== 'pawn' && npc.shop.mode !== 'both')) {
         return rejectStep(next, `【${npc.name}】不收典当物品。`);
       }
-      const itemDef = reg.getItem(command.itemId);
+      const itemDef = resolvePlayerItemDef(next.player, reg, command.itemId);
       if (!itemDef) {
         return rejectStep(next, '未找到该物品。');
       }
@@ -771,7 +779,7 @@ export function step(
         if (!res.accepted) return rejectStep(next, res.rejectReason ?? '战中无法使用该物。');
         return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
       }
-      const item = reg.getItem(command.itemId);
+      const item = resolvePlayerItemDef(next.player, reg, command.itemId);
       if (!item) return rejectStep(next, '未找到该物品。');
       if (!item.usable_out_of_combat) {
         return rejectStep(next, `【${item.name}】当前无法直接使用。`);
@@ -798,7 +806,7 @@ export function step(
 
     case 'DROP_ITEM': {
       if (next.activeCombat) return rejectStep(next, '战斗中无法整理背包丢弃物品。');
-      const item = reg.getItem(command.itemId);
+      const item = resolvePlayerItemDef(next.player, reg, command.itemId);
       if (!item) return rejectStep(next, '未找到该物品。');
       if (item.key_item || !item.droppable) {
         return rejectStep(next, `【${item.name}】为重要信物或不可丢弃物品，无法丢弃。`);
@@ -893,6 +901,96 @@ export function step(
           : '临时存放当前为空或背包仍无空位。';
       textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'plain', text: msg }]));
       return { nextState: next, events, textBlocks, accepted: true };
+    }
+
+    case 'FLY_TO_ANCHOR': {
+      const check = evaluateFlyToAnchorEligibility(next, command.anchorId, reg);
+      if (!check.allowed) {
+        return rejectStep(next, check.reason ?? '当前无法施展轻功飞渡。');
+      }
+      const entry = reg.flyAnchorsById.get(command.anchorId);
+      if (!entry) {
+        return rejectStep(next, '未知的轻功飞渡锚点。');
+      }
+      const targetNode = reg.getNode(entry.nodeId);
+      if (!targetNode) {
+        return rejectStep(next, '飞渡目标场景不存在。');
+      }
+      advanceVirtualTime(
+        next,
+        reg.balance.clock.walk_step_sec,
+        { consumeSurvival: false },
+        reg,
+      );
+      next.player.fp = Math.max(0, next.player.fp - entry.anchor.fp_cost);
+      const flyMsg = `你提气纵身施展轻功，耗内 ${entry.anchor.fp_cost}，须臾飞渡至【${targetNode.name}】！`;
+      textBlocks.push(createTextBlock(next, 'system_notice', [{ kind: 'emphasis', text: flyMsg }]));
+      pushRecentLog(next, flyMsg);
+      events.push({ type: 'STAT_CHANGED', summary: `fp -${entry.anchor.fp_cost}` });
+      // [ENG-V100-04] Strictly clear previousNodeId to block zero-FP cross-region GO_BACK exploit!
+      enterNodeAndEmit(next, entry.nodeId, null, reg, events, textBlocks);
+      return { nextState: next, events, textBlocks, accepted: true };
+    }
+
+    case 'STUDY_MANUAL': {
+      const res = studyManualCommandInPlace(
+        next,
+        command.itemId,
+        command.skillId,
+        command.maxSteps,
+        reg,
+      );
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法研读该秘籍。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
+    case 'ACCEPT_BOUNTY': {
+      const res = acceptBountyInPlace(next, command.npcId, reg);
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法接取悬赏。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
+    case 'ABANDON_BOUNTY': {
+      const res = abandonBountyInPlace(next);
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法放弃悬赏。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
+    case 'CLAIM_BOUNTY': {
+      const res = claimBountyInPlace(next, command.npcId, reg);
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法交付领赏。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
+    case 'FORGE_CUSTOM_WEAPON': {
+      const res = forgeCustomWeaponInPlace(
+        next,
+        command.npcId,
+        command.weaponType,
+        command.baseName,
+        reg,
+        syncPlayerDerivedCaps,
+      );
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '铸剑失败。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
+    case 'REFORGE_CUSTOM_WEAPON': {
+      const res = reforgeCustomWeaponInPlace(
+        next,
+        command.npcId,
+        command.weaponType,
+        command.baseName,
+        reg,
+      );
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '重铸失败。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+    }
+
+    case 'RESOLVE_REFORGE': {
+      const res = resolveReforgeInPlace(next, command.decision, reg, syncPlayerDerivedCaps);
+      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '重铸定夺失败。');
+      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
     }
   }
 }

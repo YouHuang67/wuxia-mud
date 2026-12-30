@@ -2,8 +2,10 @@ import type { ContentRegistry } from '@wuxia/content-schema';
 import {
   derivePlayerStats,
   formatCompactNumber,
+  resolveCombatNpc,
   resolvePerceivedNpcRealm,
   type CombatFrameSnapshot,
+  type CombatStatusEntry,
   type GameCommand,
   type GameState,
 } from '@wuxia/engine';
@@ -28,15 +30,105 @@ export function formatVitalPair(cur: number, max: number): string {
     : `${cur}/${max}`;
 }
 
-function extractCompactStunTag(labels: readonly string[], isSelf: boolean): string | null {
-  for (const lb of labels) {
-    if (isSelf ? lb.startsWith('自身僵直') : lb.includes('定身')) {
-      const m = /(\d+)合/.exec(lb);
-      const word = isSelf ? '停手' : '定身';
-      return m?.[1] ? `[${word}${m[1]}合]` : `[${word}]`;
+const STATUS_PRIORITY_TOKENS = [
+  '停手',
+  '定身',
+  '缴械',
+  '中毒',
+  '残影',
+  '破防',
+  '护体',
+  '加攻',
+  '降攻',
+  '目眩',
+  '凝神',
+  '迟缓',
+  '身法',
+  '乏力',
+  '增力',
+  '滞步',
+  '疾行',
+] as const;
+
+function mapStatusKindWord(st: CombatStatusEntry): string {
+  switch (st.kind) {
+    case 'disarm':
+      return '缴械';
+    case 'phantom_dodge':
+      return '残影';
+    case 'poison':
+      return '中毒';
+    case 'atk':
+      return st.delta >= 0 ? '加攻' : '降攻';
+    case 'pdef':
+      return st.delta >= 0 ? '护体' : '破防';
+    case 'hit':
+      return st.delta >= 0 ? '凝神' : '目眩';
+    case 'eva':
+      return st.delta >= 0 ? '身法' : '迟缓';
+    case 'str':
+      return st.delta >= 0 ? '增力' : '乏力';
+    case 'agi':
+      return st.delta >= 0 ? '疾行' : '滞步';
+  }
+}
+
+function statusBadgePriority(word: string): number {
+  const idx = STATUS_PRIORITY_TOKENS.indexOf(word as (typeof STATUS_PRIORITY_TOKENS)[number]);
+  return idx >= 0 ? idx : STATUS_PRIORITY_TOKENS.length;
+}
+
+/**
+ * Formats at most 2 compact status tags (plus `+N` overflow badge if >2) to strictly preserve
+ * the 92px 2-row combat header height at 360px@21px without wrapping.
+ */
+export function formatCompactStatusBadges(
+  labels: readonly string[] | null,
+  enemyName: string,
+  isSelf: boolean,
+  fallbackStatuses?: readonly CombatStatusEntry[],
+  fallbackStunRounds = 0,
+  maxBadges = 2,
+): string[] {
+  const rawEntries: Array<{ word: string; rounds: number | null }> = [];
+
+  if (labels !== null) {
+    for (const lb of labels) {
+      const isPlayerLabel = lb.startsWith('自身');
+      if (isSelf && !isPlayerLabel) continue;
+      if (!isSelf && isPlayerLabel) continue;
+      const body = isPlayerLabel
+        ? lb.slice(2)
+        : enemyName && lb.startsWith(enemyName)
+          ? lb.slice(enemyName.length)
+          : lb;
+      const m = /^([^\d(（]+)(?:[（(]?(\d+)合[）)]?)?/.exec(body.trim());
+      if (!m?.[1]) continue;
+      let word = m[1].trim();
+      if (isSelf && (word === '僵直' || word === '定身')) {
+        word = '停手';
+      }
+      const rounds = m[2] ? Number.parseInt(m[2], 10) : null;
+      rawEntries.push({ word, rounds: Number.isFinite(rounds) ? rounds : null });
+    }
+  } else {
+    if (fallbackStunRounds > 0) {
+      rawEntries.push({ word: isSelf ? '停手' : '定身', rounds: fallbackStunRounds });
+    }
+    if (fallbackStatuses) {
+      const side = isSelf ? 'player' : 'enemy';
+      for (const st of fallbackStatuses) {
+        if (st.side !== side || st.remainingRounds <= 0) continue;
+        rawEntries.push({ word: mapStatusKindWord(st), rounds: st.remainingRounds });
+      }
     }
   }
-  return null;
+
+  rawEntries.sort((a, b) => statusBadgePriority(a.word) - statusBadgePriority(b.word));
+  const badges = rawEntries.map((e) => (e.rounds ? `[${e.word}${e.rounds}合]` : `[${e.word}]`));
+  const cap = Math.max(1, maxBadges);
+  if (badges.length <= cap) return badges;
+  return [...badges.slice(0, cap), `+${badges.length - cap}`];
 }
 
 export interface PureTextStatusHeaderProps {
@@ -81,7 +173,7 @@ export function PureTextStatusHeader({
   const combatMeta = ac ?? (isPlayingBeats && presentedCombatMeta ? presentedCombatMeta : null);
 
   if (combatMeta) {
-    const enemyNpc = registry.getNpc(combatMeta.enemyId);
+    const enemyNpc = resolveCombatNpc(state, combatMeta.enemyId, registry);
     const enemyName = enemyNpc?.name ?? combatMeta.enemyId;
     const enemyRealm = enemyNpc ? resolvePerceivedNpcRealm(p, enemyNpc, registry).displayLabel : '';
     const modeTitle = combatMeta.mode === 'spar' ? '切磋' : '决斗';
@@ -100,16 +192,24 @@ export function PureTextStatusHeader({
     const tInjuryFull = pf ? pf.targetInjuryText : getEnemyExternalInjury(tHp, tFullHp, registry);
     const tInjury = tInjuryFull.split('，')[0] ?? tInjuryFull;
 
-    const selfStun = pf
-      ? extractCompactStunTag(pf.activeStatusLabels, true)
-      : (ac?.playerStunRounds ?? 0) > 0
-        ? `[停手${ac!.playerStunRounds}合]`
-        : null;
-    const enemyStun = pf
-      ? extractCompactStunTag(pf.activeStatusLabels, false)
-      : (ac?.enemyStunRounds ?? 0) > 0
-        ? `[定身${ac!.enemyStunRounds}合]`
-        : null;
+    const selfBadges = formatCompactStatusBadges(
+      pf ? pf.activeStatusLabels : null,
+      enemyName,
+      true,
+      ac?.activeStatuses,
+      ac?.playerStunRounds ?? 0,
+    );
+    const enemyBadgeCap = Array.from(enemyRealm).length >= 4 ? 1 : 2;
+    const enemyBadges = formatCompactStatusBadges(
+      pf ? pf.activeStatusLabels : null,
+      enemyName,
+      false,
+      ac?.activeStatuses,
+      ac?.enemyStunRounds ?? 0,
+      enemyBadgeCap,
+    );
+    const selfStatusText = selfBadges.length > 0 ? selfBadges.join('') : null;
+    const enemyStatusText = enemyBadges.length > 0 ? enemyBadges.join('') : null;
 
     const isSelfCrit = aFullHp > 0 && aHp / aFullHp < 0.4;
     const isSelfInjured = aMaxHp < aFullHp;
@@ -176,7 +276,11 @@ export function PureTextStatusHeader({
                   {p.fpPlus > 0 ? `(+${p.fpPlus})` : ''}
                 </span>
               ) : null}
-              {selfStun ? <span className="span-warning meta-sm">{selfStun}</span> : null}
+              {selfStatusText ? (
+                <span className="span-warning meta-sm" data-testid="combat-self-status-badges">
+                  {selfStatusText}
+                </span>
+              ) : null}
             </div>
           </div>
 
@@ -188,9 +292,12 @@ export function PureTextStatusHeader({
             </div>
 
             <div className="combat-versus-right">
-              <span className={enemyStun ? 'span-accent meta-sm' : 'meta-sm'}>
+              <span
+                className={enemyStatusText ? 'span-accent meta-sm' : 'meta-sm'}
+                data-testid="combat-enemy-status-badges"
+              >
                 {enemyRealm ? `${enemyRealm}·` : ''}
-                {enemyStun ?? tInjury}
+                {enemyStatusText ?? tInjury}
               </span>
             </div>
           </div>
@@ -205,14 +312,16 @@ export function PureTextStatusHeader({
         <div className="header-combat-title" data-testid="header-location-line">
           {locationText}
         </div>
-        <button
-          type="button"
-          className="chrome-action-btn"
-          data-testid="header-leave-dialogue-btn"
-          onClick={() => onDispatchCommand({ type: 'END_DIALOGUE' })}
-        >
-          暂离
-        </button>
+        {activeOverlay !== 'ending' ? (
+          <button
+            type="button"
+            className="chrome-action-btn"
+            data-testid="header-leave-dialogue-btn"
+            onClick={() => onDispatchCommand({ type: 'END_DIALOGUE' })}
+          >
+            暂离
+          </button>
+        ) : null}
       </header>
     );
   }

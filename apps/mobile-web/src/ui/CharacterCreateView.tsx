@@ -20,7 +20,7 @@ export interface CharacterCreateViewProps {
 }
 
 const STAT_META: ReadonlyArray<readonly [keyof InnateStats, string, string]> = [
-  ['str', '膂力', '伤害·格挡'],
+  ['str', '臂力', '伤害·格挡'],
   ['agi', '敏捷', '命中·先手'],
   ['int', '悟性', '练功快·闪避'],
   ['bon', '根骨', '气血·内力'],

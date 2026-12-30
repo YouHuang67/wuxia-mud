@@ -1,14 +1,15 @@
-import type {
-  CharacterTextSheetVM,
-  CombatBeat,
-  CombatTextDeckVM,
-  ConfirmSpec,
-  GameCommand,
-  InventoryTextVM,
-  JournalTextVM,
-  NpcTextVM,
-  SkillTextItem,
-  TextBlock,
+import {
+  formatCustomWeaponSummary,
+  type CharacterTextSheetVM,
+  type CombatBeat,
+  type CombatTextDeckVM,
+  type ConfirmSpec,
+  type GameCommand,
+  type InventoryTextVM,
+  type JournalTextVM,
+  type NpcTextVM,
+  type SkillTextItem,
+  type TextBlock,
 } from '@wuxia/engine';
 
 export interface NumberedCliAction {
@@ -239,18 +240,58 @@ export function renderNpcSheet(
     }
   }
 
+  if (vm.forge) {
+    lines.push('剑炉神兵锻造：');
+    if (vm.forge.currentWeapon) {
+      lines.push(`  当前神兵：${formatCustomWeaponSummary(vm.forge.currentWeapon)}`);
+    }
+    if (vm.forge.pendingWeapon) {
+      lines.push(`  待定新兵：${formatCustomWeaponSummary(vm.forge.pendingWeapon)}`);
+      const idxKeep = menuAccumulator.length + 1;
+      menuAccumulator.push({
+        index: idxKeep,
+        label: '保留旧兵',
+        command: { type: 'RESOLVE_REFORGE', decision: 'keep_old' },
+      });
+      const idxNew = menuAccumulator.length + 1;
+      menuAccumulator.push({
+        index: idxNew,
+        label: '换用新兵',
+        command: { type: 'RESOLVE_REFORGE', decision: 'use_new' },
+      });
+      lines.push(`  定夺：[${idxKeep}]保留旧兵  [${idxNew}]换用新兵`);
+    } else if (!vm.forge.hasCustomWeapon) {
+      lines.push(
+        vm.forge.canForge
+          ? `  可初铸（需经验 ${vm.forge.forgeMinExp} · 银 ${vm.forge.forgeGoldCost} 两；输入 铸剑 <剑|刀|棍|鞭> <2~4字>）`
+          : `  初铸暂不可用：${vm.forge.forgeDisabledReason ?? '条件未达'}`,
+      );
+    } else {
+      lines.push(
+        vm.forge.canReforge
+          ? `  可重铸（需经验 ${vm.forge.reforgeMinExp} · 银 ${vm.forge.reforgeGoldCost} 两；输入 重铸 [兵种] [2~4字]）`
+          : `  重铸暂不可用：${vm.forge.reforgeDisabledReason ?? '条件未达'}`,
+      );
+    }
+  }
+
   return lines.join('\n');
 }
 
 export function renderCharacterSheet(vm: CharacterTextSheetVM): string {
+  const teacherPart = vm.teacherName ? `（师从${vm.teacherName}）` : '';
+  const moralsNote = vm.moralsHint ? ` · ${vm.moralsHint}` : '';
   const lines: string[] = [
-    `【角色属性】${vm.name}（${vm.genderLabel} · ${vm.ageDisplayText} · ${vm.sectName}）`,
+    `【角色属性】${vm.name}（${vm.genderLabel} · ${vm.ageDisplayText} · ${vm.sectName}${teacherPart}）`,
     `武学境界：${vm.realmName}${vm.nextRealmName ? `（下境：${vm.nextRealmName}）` : ''} | 力道：${vm.hitWeightLabel} | 容貌：${vm.faceLabel}`,
-    `道德：${vm.morals}（${vm.moralsLabel}） | 经验：${vm.exp} | 潜能：${vm.potential} | 银两：${vm.gold}`,
+    `道德：${vm.morals}（${vm.moralsLabel}${moralsNote}） | 经验：${vm.exp} | 潜能：${vm.potential} | 银两：${vm.gold}`,
     `气血：${vm.hp}/${vm.maxhp}/${vm.fullHp}（健康 ${vm.injuryPct}%） | 内力：${vm.fp}/${vm.maxfp}/${vm.fullFp}`,
     `初始属性：臂${vm.innate.str} 敏${vm.innate.agi} 悟${vm.innate.int} 根${vm.innate.bon}（容${vm.innate.fac} 福${vm.innate.luc}）`,
     `当前属性：臂${vm.derived.str} 敏${vm.derived.agi} 悟${vm.derived.int} 根${vm.derived.bon} | 攻${vm.derived.atk} 防${vm.derived.pdef}`,
   ];
+  if (vm.sectPassives && vm.sectPassives.length > 0) {
+    lines.push(`门派被动：${vm.sectPassives.join(' · ')}`);
+  }
   return lines.join('\n');
 }
 
@@ -282,7 +323,11 @@ export function renderInventory(vm: InventoryTextVM): string {
     for (const item of vm.items) {
       const eq = item.equipped ? '[已装备]' : '';
       const diff = item.equipDiff && item.equipDiff.length > 0 ? ` (${item.equipDiff.join(' ')})` : '';
-      lines.push(`  - ${item.name} ×${item.quantity} ${eq}${diff}：${item.desc}`);
+      const manualHint =
+        item.manualActions && item.manualActions.length > 0
+          ? ` [可研读:${item.manualActions.map((m) => m.skillName).join('/')}]`
+          : '';
+      lines.push(`  - ${item.name} ×${item.quantity} ${eq}${diff}${manualHint}：${item.desc}`);
     }
   }
   if (vm.keyCollectibles.length > 0) {
@@ -302,6 +347,15 @@ export function renderInventory(vm: InventoryTextVM): string {
 
 export function renderJournal(vm: JournalTextVM): string {
   const lines: string[] = [`【江湖录】（已探足迹：${vm.visitedCount} 处）`];
+  if (vm.activeBounty) {
+    const b = vm.activeBounty;
+    const track = b.track === 'righteous' ? '正道悬赏' : '邪道暗榜';
+    const st = b.status === 'completed' ? '已击败待领赏' : `出没于【${b.targetNodeName}】`;
+    lines.push(`当前${track}：${b.targetTitle}·${b.targetName}（${st} · 赏银 ${b.rewardGold} 两）`);
+  }
+  if (vm.completedEndings && vm.completedEndings.length > 0) {
+    lines.push(`已通结局：${vm.completedEndings.join('、')}`);
+  }
   if (vm.rumors.length > 0) {
     lines.push('江湖传闻：');
     for (const r of vm.rumors) {
@@ -326,6 +380,11 @@ export function renderHelpText(): string {
     '  北/南/东/西 (n/s/e/w) : 朝指定方向移动；back / 退回 : 一键返回上一处',
     '  look / l / 环顾       : 查看当前完整景物；看 <目标> : 查看景物或人物',
     '  map / 地图 [九州]     : 展开 14 列纯全角区域地图或江湖总览',
+    '  fly / 飞渡 [锚点]     : 查看已解锁锚点并施展轻功跨区飞渡',
+    '  read / 研读 <秘籍> [武功] [次数] : 研读江湖秘籍残卷',
+    '  bounty / 悬赏 [接|领|放弃]       : 接取、交付或放弃正邪动态悬赏',
+    '  forge / 铸剑 <剑|刀|棍|鞭> <本名> : 在剑炉自铸 2~4 字本命神兵',
+    '  reforge / 重铸 [留旧|换新|<兵种> <本名>] : 重铸并比对神兵属性',
     '  talk / 交谈 <人名>    : 开启人物对话；spar / 切磋 <人名>；duel / 决斗 <人名>',
     '  买 <物品> [数量]      : 向在场商铺购买商品；卖 <物品> [数量] : 在当铺 7 折典当',
     '  配招                  : 一键自动配招（配招 <槽位> <武功|空> 可手调单槽）',

@@ -11,6 +11,7 @@ import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
 import type { PostCombatReplayMeta } from '../store/gameStore.js';
 import { TextBlockView } from './TextBlockView.js';
+import { TwoStepConfirmPrompt } from './TwoStepConfirmPrompt.js';
 import {
   extractVisibleClientRects,
   findVoronoiNearestTarget,
@@ -32,6 +33,8 @@ export interface PureTextScrollStageProps {
   externalConfirmRequest?: { seq: number; command: GameCommand; spec: ConfirmSpec } | null;
   onSetReviewing: (reviewing: boolean) => void;
   onDispatchCommand: (command: GameCommand) => void;
+  onStudyManualBatch?: (itemId: string, skillId?: string) => void;
+  onCancelExternalConfirm?: () => void;
   onFastForwardBeats: () => void;
   onOpenReplay?: (battleId: string) => void;
 }
@@ -52,6 +55,8 @@ export function PureTextScrollStage({
   externalConfirmRequest,
   onSetReviewing,
   onDispatchCommand,
+  onStudyManualBatch,
+  onCancelExternalConfirm,
   onFastForwardBeats,
   onOpenReplay,
 }: PureTextScrollStageProps): React.JSX.Element {
@@ -217,6 +222,19 @@ export function PureTextScrollStage({
     if (latestPromptIdx >= 0 && latestRoomHeaderIdx >= 0) break;
   }
 
+  const handledByPromptBlock =
+    latestPromptIdx >= 0 &&
+    Boolean(committedState?.activeDialogue || committedState?.activeCombat?.phase === 'post_combat_choice') &&
+    Boolean(
+      externalConfirmRequest &&
+        blocks[latestPromptIdx]?.spans.some(
+          (sp) =>
+            Boolean(sp.confirmSpec) &&
+            Boolean(sp.command) &&
+            JSON.stringify(sp.command) === JSON.stringify(externalConfirmRequest.command),
+        ),
+    );
+
   return (
     <main
       ref={containerRef}
@@ -252,7 +270,9 @@ export function PureTextScrollStage({
               isLatestRoomHeader={idx === latestRoomHeaderIdx}
               isCombatDisplayActive={isCombatDisplayActive}
               committedState={committedState}
-              {...(idx === latestPromptIdx && externalConfirmRequest ? { externalConfirmRequest } : {})}
+              {...(idx === latestPromptIdx && handledByPromptBlock && externalConfirmRequest
+                ? { externalConfirmRequest }
+                : {})}
               onDispatchCommand={onDispatchCommand}
             />
             {showInlineReplay && postCombatReplayMeta && onOpenReplay ? (
@@ -282,6 +302,25 @@ export function PureTextScrollStage({
           </Fragment>
         );
       })}
+
+      {externalConfirmRequest && !handledByPromptBlock ? (
+        <TwoStepConfirmPrompt
+          key={`ext_cmd_${externalConfirmRequest.seq}`}
+          mode="direct"
+          testIdPrefix="cmd-external-confirm"
+          confirmSpec={externalConfirmRequest.spec}
+          onCancel={() => onCancelExternalConfirm?.()}
+          onConfirm={() => {
+            const cmd = externalConfirmRequest.command;
+            onCancelExternalConfirm?.();
+            if (cmd.type === 'STUDY_MANUAL' && cmd.maxSteps === undefined && onStudyManualBatch) {
+              onStudyManualBatch(cmd.itemId, cmd.skillId);
+            } else {
+              onDispatchCommand(cmd);
+            }
+          }}
+        />
+      ) : null}
 
       {isReviewing ? (
         <div className={`back-to-present-bar ${prefs.handMode === 'left' ? 'is-left' : 'is-right'}`}>

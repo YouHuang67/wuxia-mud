@@ -1,5 +1,14 @@
-import type { ContentRegistry, EffectExpr, ItemDef, MaxStatRefKey, NodeRestSpot } from '@wuxia/content-schema';
+import type {
+  CombatStatusKind,
+  ContentRegistry,
+  EffectExpr,
+  ItemDef,
+  MaxStatRefKey,
+  NodeRestSpot,
+} from '@wuxia/content-schema';
 import { advanceVirtualTime } from './clock.js';
+import { computeEndingEpitaph, resolveEndingTitleAndSummary } from './ending.js';
+import { resolvePlayerItemDef } from './forge.js';
 import { clampInt } from './formulas.js';
 import { nextFloat } from './prng.js';
 import type { GameEvent } from './protocol-types.js';
@@ -91,7 +100,7 @@ export function giveItemInPlace(
   reg: ContentRegistry,
 ): GiveItemResult {
   const safeCount = Math.max(1, Math.floor(count));
-  const itemDef = reg.getItem(itemId);
+  const itemDef = resolvePlayerItemDef(state.player, reg, itemId);
   if (!itemDef) {
     return { added: 0, toOverflow: 0, keyCollected: false, deduplicated: false };
   }
@@ -165,7 +174,7 @@ export function removeItemInPlace(
   reg: ContentRegistry,
 ): boolean {
   const safeCount = Math.max(1, Math.floor(count));
-  const itemDef = reg.getItem(itemId);
+  const itemDef = resolvePlayerItemDef(state.player, reg, itemId);
   if (itemDef?.key_item) {
     return false;
   }
@@ -207,7 +216,7 @@ export function equipItemInPlace(
   itemId: string,
   reg: ContentRegistry,
 ): { ok: boolean; message: string } {
-  const itemDef = reg.getItem(itemId);
+  const itemDef = resolvePlayerItemDef(state.player, reg, itemId);
   if (!itemDef || !itemDef.equip_slot) {
     return { ok: false, message: '该物品无法穿戴或装备。' };
   }
@@ -313,9 +322,25 @@ export interface ItemUseEffectivenessResult {
   reason?: string;
 }
 
+function matchesClearStatusTarget(
+  kind: CombatStatusKind,
+  delta: number,
+  status?: CombatStatusKind | 'all_negative',
+  statuses?: CombatStatusKind[],
+): boolean {
+  if (statuses && statuses.length > 0) {
+    return statuses.includes(kind);
+  }
+  if (status && status !== 'all_negative') {
+    return kind === status;
+  }
+  return kind === 'poison' || kind === 'disarm' || delta < 0;
+}
+
 /**
  * AUD-14: Sequentially simulates stat/recovery effects on a lightweight resource snapshot
  * so consumables are NEVER wasted when all target attributes are already full.
+ * Also allows antidotes (`clear_combat_status`) whenever the player has a matching combat status!
  */
 export function checkItemUseEffectiveness(
   state: GameState,
@@ -341,11 +366,29 @@ export function checkItemUseEffectiveness(
   let simWater = p.water;
 
   let hasRecoveryEffect = false;
+  let hasClearStatusEffect = false;
+  let matchedClearableStatus = false;
   let totalGain = 0;
   const targetKinds = new Set<'hp' | 'fp' | 'mp' | 'food' | 'water'>();
 
   for (const eff of effects) {
     if (eff.type === 'narrative') continue;
+
+    if (eff.type === 'clear_combat_status') {
+      hasClearStatusEffect = true;
+      const activeStatuses = state.activeCombat?.activeStatuses ?? [];
+      if (
+        activeStatuses.some(
+          (st) =>
+            st.side === 'player' &&
+            st.remainingRounds > 0 &&
+            matchesClearStatusTarget(st.kind, st.delta, eff.status, eff.statuses),
+        )
+      ) {
+        matchedClearableStatus = true;
+      }
+      continue;
+    }
 
     if (eff.type === 'heal_pct') {
       hasRecoveryEffect = true;
@@ -503,8 +546,11 @@ export function checkItemUseEffectiveness(
     return { effective: true };
   }
 
-  if (!hasRecoveryEffect || totalGain > 0) {
+  if (matchedClearableStatus || (!hasRecoveryEffect && !hasClearStatusEffect) || totalGain > 0) {
     return { effective: true };
+  }
+  if (hasClearStatusEffect && !hasRecoveryEffect) {
+    return { effective: false, reason: `当前并未中毒或受负面状态影响，无需使用【${item.name}】。` };
   }
 
   if (targetKinds.size === 1 && targetKinds.has('food')) {
@@ -896,6 +942,74 @@ export function applyEffectsInPlace(
       case 'rest_inn': {
         const restRes = executeRestAtSpotInPlace(state, 'inn', reg, outEvents, eff.duration_sec);
         narrations.push(...restRes.narrations);
+        break;
+      }
+      case 'join_sect': {
+        state.player.sectId = eff.sect_id;
+        if (eff.teacher_id !== undefined) {
+          state.player.teacherId = eff.teacher_id;
+        }
+        const sectName =
+          eff.sect_id === reg.naming.unaffiliated_sect_id
+            ? reg.naming.unaffiliated_title
+            : (reg.getSectMeta(eff.sect_id)?.name ?? eff.sect_id);
+        const teacherName = eff.teacher_id ? (reg.getNpc(eff.teacher_id)?.name ?? eff.teacher_id) : null;
+        const msg = teacherName
+          ? `你正式拜入【${sectName}】，师从【${teacherName}】！`
+          : `你已归入【${sectName}】门下！`;
+        narrations.push(msg);
+        pushRecentLog(state, msg);
+        outEvents.push({
+          type: 'STAT_CHANGED',
+          summary: teacherName ? `join_sect:${sectName}:${teacherName}` : `join_sect:${sectName}`,
+        });
+        break;
+      }
+      case 'clear_combat_status': {
+        const c = state.activeCombat;
+        if (c?.activeStatuses && c.activeStatuses.length > 0) {
+          const beforeCount = c.activeStatuses.length;
+          c.activeStatuses = c.activeStatuses.filter(
+            (st) =>
+              st.side !== 'player' ||
+              !matchesClearStatusTarget(st.kind, st.delta, eff.status, eff.statuses),
+          );
+          const cleared = beforeCount - c.activeStatuses.length;
+          if (cleared > 0) {
+            const label = eff.status === 'poison' || (eff.statuses?.length === 1 && eff.statuses[0] === 'poison')
+              ? '解除中毒'
+              : '清除负面状态';
+            recoveryNotes.push(label);
+            outEvents.push({ type: 'STAT_CHANGED', summary: label });
+          }
+        }
+        break;
+      }
+      case 'trigger_ending': {
+        if (!state.completedEndings) {
+          state.completedEndings = [];
+        }
+        const isFirstClear = !state.completedEndings.includes(eff.ending_id);
+        if (isFirstClear) {
+          state.completedEndings.push(eff.ending_id);
+        }
+        const epitaph = computeEndingEpitaph(state, reg);
+        const meta = resolveEndingTitleAndSummary(eff.ending_id, {
+          ...(eff.title !== undefined ? { title: eff.title } : {}),
+          ...(eff.summary !== undefined ? { summary: eff.summary } : {}),
+        });
+        const msg = `【终局卷轴·${meta.title}】${meta.summary} 江湖留评：「${epitaph.epitaphTitle}」——${epitaph.epitaphDesc}`;
+        narrations.push(msg);
+        pushRecentLog(state, `达成结局【${meta.title}】· 江湖评语「${epitaph.epitaphTitle}」`);
+        outEvents.push({
+          type: 'ENDING_TRIGGERED',
+          endingId: eff.ending_id,
+          title: meta.title,
+          summary: meta.summary,
+          epitaphTitle: epitaph.epitaphTitle,
+          epitaphDesc: epitaph.epitaphDesc,
+          isFirstClear,
+        });
         break;
       }
     }

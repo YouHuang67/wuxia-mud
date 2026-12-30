@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
+### Added
+
+- **全九州 44 节点 / 11 大区域纯武侠完整江湖（`wuxia-world`）**：在不改动冻结基线 `anping-demo` 与 `anping_town` 的前提下，以跨包只增式 `patches.yaml` 编译器无缝并入 `pack2_sects` 与 `pack3_jianghu_finale`，扩展至 **44 个互通节点（含 9 处轻功飞渡锚点、全区 14 列纯全角舆图、0 内力双向安全退路）、59 位原创人物、49 门纯武侠武学（0 法术 / 0 食水）、82 件物品（含 14 件 `dedup_key` 关键信物）、59 组对话与 10 条连环奇遇**，涵盖安平古镇、中原南北官道、六大纯武侠门派（玄真观、八卦门、凌雪剑派、花间阁、赤莲教、玄影门，完整保留八卦男 / 花间女传统门规且仅挂 `join_sect` 绝不锁大门与取碑切磋）、逍遥散人、中原剑炉山谷、六岭匪寨纵深与归墟古坛。
+- **全英雄坛八大底层核心架构（`SaveEnvelope v1` 100% 向后兼容 `v0.1.0 ~ v0.2.0` 老档）**：
+  1. **门派师承阶梯**：新增 `teacherId`、`join_sect`、`teacher` 条件与一代入门师父按门派放行防断学门禁（`L2A_TEACHER_SOFTLOCK`），并全面支持赤莲厚血（`hp_cap_bonus`）、花间驻颜（`face_bonus` 联动容貌与冻龄）、邪道吸血（`passive_lifesteal <= 0.30`）三大门派与武学被动；
+  2. **轻功飞渡（`FLY_TO_ANCHOR`）**：在 `地图 → 江湖总览` 直飞已探 9 处九州锚点（支持安全室内起飞，明示有效轻功与耗内）；
+  3. **散人秘籍研读（`STUDY_MANUAL`）**：在 `行囊` 直出研读及「学满 / 升 1 级」批研读，无门派首次研读走 400ms 二次确认并归入「逍遥散人」，绝不误锁六派；
+  4. **战中深度状态 + 高阶 NPC AI + 自动战斗升级**：支持多段连招（`hits <= 6` 与 `bonus_hits_when` 六剑落梅）、9 类战中状态（攻防命闪/臂身/残影/缴械/中毒，单发 `+pdef <= 35`、缴械零毁装战后自动归还、招架严格零副作用）、`clear_combat_status` 解毒丹、`NpcDef.ai_profile`（`basic / master / boss` 含内功槽护体绝招），以及 `auto.ts` 缴械自动切拳脚、姿态/6 剑识别与严格零自动耗药铁律；
+  5. **正邪双轨动态悬赏（`ACCEPT_BOUNTY` / `ABANDON_BOUNTY`）**：正派陈捕头与邪道阎九针按玩家实战经验与条件可达 BFS 动态生成逃犯，取消 20 分钟超时清空压迫并设 `15,000` 两单次赏银封顶；
+  6. **剑炉自铸神兵与重铸对比（`FORGE_CUSTOM_WEAPON` / `REFORGE_CUSTOM_WEAPON` / `RESOLVE_REFORGE`）**：支持四兵试炼门控、`2~4` 纯简体汉字命名与洁净室校验、`resolvePlayerItemDef` 全链统一解析及断线安全的旧/新神兵上下行对比；
+  7. **六块玄岳古碑与归墟古坛三结局（`trigger_ending`）**：切磋胜出饶命赠碑与决斗双路 `dedup_key` 集碑，按 `morals` 三分域开启正道 / 入魔 / 自在三条终局对决，落盘 `completedEndings` 并展示纯文字终局书卷与 **11 档纯武侠评语**，支持通关后「继续游历江湖」；
+  8. **终盘满档 `WXM1 <= 3,000` 压缩与自动化平衡门禁**：`encodeSaveCode` 剥离静态传闻文本并在读档时由 `reconcileStateWithRegistry` 无损回填；新增 `scripts/check-balance.mjs`（`pnpm content:balance-check`）固化 `Gate-M4..M6`（514 场确定性对阵、7 派 DPS 极差 `<= ±18%`、0 平局 0 异常）并接入 `.github/workflows/deploy.yml`。
+- **手机端 4 底栏全功能大白话 UI 与理性包体预算**：在严守 0 图形 / 0 Emoji / 4 底栏 / `360×780 @ 17px/21px` 零横溢前提下落地全部 6 处 `v1.0.0` 纯文字交互（含探索态 4 类高危短指令 400ms 拦截、`92px` 双行对战顶栏最多 2 枚状态短标、全仓统一「臂力」），并升级 `scripts/check-pwa-artifacts.mjs`（代码包 `< 180 KiB`、44 节点外置世界包 `<= 256 KiB`、`6/6` Workbox `sha256` SRI、`zod_leaks = 0`、`dist-cap` 严格 `0 sw.js`）。
+
+### Changed
+
+- 同步将根及 4 个子包共 5 份 `package.json` 升版至 `"1.0.0"`，与 `ENGINE_VERSION = '1.0.0'` 及产物体内 `__APP_VERSION__ = "1.0.0"` 保持单一真源一致；升级 `.github/workflows/deploy.yml` 在云端 CI 强制串联执行 `content:lint`、`content:build`、`content:balance-check`、4 包 `typecheck`、`lint`、`test`、`cleanroom`、`zero-graphics`、`build:pwa + check-pwa-artifacts --pwa` 与 `build:cap + check-pwa-artifacts --cap`。
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

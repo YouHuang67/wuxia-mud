@@ -100,7 +100,11 @@ export interface PlatformAdapter {
   loadPreferences(): Promise<UiPreferences>;
   savePreferences(prefs: UiPreferences): Promise<void>;
   exportJsonString(state: GameState, slotId: string, contentHash: string): string;
-  exportWxm1Code(state: GameState, contentHash: string): string;
+  exportWxm1Code(
+    state: GameState,
+    contentHash: string,
+    rumorTextById?: ReadonlyMap<string, string>,
+  ): string;
   importJsonString(rawJson: string): SaveLoadResult;
   importWxm1Code(rawCode: string): SaveLoadResult;
 }
@@ -445,10 +449,15 @@ export class WebPlatformAdapter implements PlatformAdapter {
     });
   }
 
-  exportWxm1Code(state: GameState, contentHash: string): string {
+  exportWxm1Code(
+    state: GameState,
+    contentHash: string,
+    rumorTextById?: ReadonlyMap<string, string>,
+  ): string {
     return encodeSaveCode(state, {
       contentHash,
       savedAtIso: new Date().toISOString(),
+      ...(rumorTextById ? { rumorTextById } : {}),
     });
   }
 

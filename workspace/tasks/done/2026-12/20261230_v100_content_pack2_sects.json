@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v100_content_pack2_sects",
+  "rev": 6,
+  "title": "v100_content_pack2_sects",
+  "goal": "v1.0.0 Wave B: Pack 2 pure-wuxia content expansion (central crossroads + Xuanzhen/Bagua/Lingxue 3 sects + Xiaoyao early manuals + dual-track bounty): update content/bundles.yaml (anping-demo frozen bit-identical; wuxia-world packs=[anping_town, pack2_sects], luck_cap=100, literacy tuition tiers 60..180), additive-only pack2_sects/patches.yaml (zero edits to anping_town or content/core/*: road exits, anping_inn Chu Hanjiang, Chen Butou righteous bounty, Gu Xiansheng literacy 60->180, brass glasses backup), +13 nodes (total 25, 14-col ascii_layout, 1<=exits<=4), +19 NPCs (total 34, <=3/room, Yan Jiuzhen evil bounty, Bagua male lock on join_sect only, gen-1 sect-only anti-lockout), 15 sect skills + 3 manuals + quests #4-#6, compile wuxia-world.bundle.json (<=150 KiB gzip-9), add pack2-sects-bundle.test.ts (using compileContentFromDir [PM-V100-P0-01]) & pack2-sects-integration.test.ts (#451/#453/#454/#469)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v1.0.0",
+    "wave-b",
+    "content"
+  ],
+  "created_at": "2026-12-30T08:26:11+08:00",
+  "updated_at": "2026-12-30T09:11:43+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "content/bundles.yaml",
+    "content/packs/pack2_sects",
+    "packages/content-schema/dist",
+    "packages/content-schema/tests/pack2-sects-bundle.test.ts",
+    "packages/engine/tests/pack2-sects-integration.test.ts"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v100_content_pack2_sects",
+  "progress": {
+    "step": "",
+    "next_action": "Wave B Round 2 verification by cr-domain & cr-engineering.",
+    "evidence": [
+      "content:lint & content:build PASS: anping-demo frozen hash 9a356704a90a (FROZEN_DIFF=0); wuxia-world hash c76d270c244f (25 nodes, 34 NPCs, 32 skills, 47 items, 34 dialogues, gzip-9=70270 B <= 153600 B)",
+      "pnpm -r typecheck (4/4 incl. mobile-web) PASS; pnpm lint 0 errors/0 warnings; vitest 125/125 PASS (content-schema 27/27, engine 91/91, cli-runner 7/7)",
+      "check:cleanroom 123 files 0 violations; check:zero-graphics 0 violations; play:cli --bundle world smoke PASS; 14 files 0 BOM / 0 CRLF",
+      "content:lint & content:build PASS: anping-demo 9a356704a90a (FROZEN_DIFF=0); wuxia-world 6392f0836c45 (25 nodes, 34 NPCs, 32 skills, 47 items, 34 dialogues)",
+      "pnpm -r typecheck (4/4) PASS; pnpm lint 0 errors/0 warnings; vitest 128/128 PASS (content-schema 27/27, engine 94/94 [pack2-sects-integration 1.79s], cli-runner 7/7)",
+      "check:cleanroom 123 files 0 violations; check:zero-graphics 81 files 0 violations; 14 files 0 BOM / 0 CRLF",
+      "docs/reviews/v1.0.0/cr-domain-waveB.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 40-fight/group Monte Carlo verified)",
+      "docs/reviews/v1.0.0/cr-engineering-waveB.md (Carbon High Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, FROZEN_DIFF=0, 128/128 tests PASS, 70,440 B gzip-9)"
+    ],
+    "artifacts": [
+      "content/bundles.yaml",
+      "content/packs/pack2_sects/pack.yaml",
+      "content/packs/pack2_sects/patches.yaml",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "packages/content-schema/tests/pack2-sects-bundle.test.ts",
+      "packages/engine/tests/pack2-sects-integration.test.ts",
+      "content/packs/pack2_sects/npcs.yaml",
+      "content/packs/pack2_sects/skills.yaml",
+      "content/packs/pack2_sects/items.yaml",
+      "content/packs/pack2_sects/dialogues.yaml"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "content-p2-dev",
+    "to": "cr-domain,cr-engineering",
+    "handed_off_at": "2026-12-30T09:06:10+08:00",
+    "summary": "v1.0.0 Wave B Round 2: Closed [V100-WB-D1-01] (NPC HP/FP/fp_plus calibration + fixed-seed spar winnability & realm-fog tests), [V100-WB-D1-02] (act_chisha_ranmai 8% desc), [W1B-E1-01] (manual sect_xiaoyao lock warnings + dedicated mentor lines + regression tests), and [W1B-E1-02] (25-node + 15-rumor WXM1 <= 2400 round-trip test).",
+    "next_action": "Wave B Round 2 verification by cr-domain & cr-engineering.",
+    "evidence": [
+      "content:lint & content:build PASS: anping-demo 9a356704a90a (FROZEN_DIFF=0); wuxia-world 6392f0836c45 (25 nodes, 34 NPCs, 32 skills, 47 items, 34 dialogues)",
+      "pnpm -r typecheck (4/4) PASS; pnpm lint 0 errors/0 warnings; vitest 128/128 PASS (content-schema 27/27, engine 94/94 [pack2-sects-integration 1.79s], cli-runner 7/7)",
+      "check:cleanroom 123 files 0 violations; check:zero-graphics 81 files 0 violations; 14 files 0 BOM / 0 CRLF"
+    ],
+    "artifacts": [
+      "content/packs/pack2_sects/npcs.yaml",
+      "content/packs/pack2_sects/skills.yaml",
+      "content/packs/pack2_sects/items.yaml",
+      "content/packs/pack2_sects/dialogues.yaml",
+      "content/packs/pack2_sects/patches.yaml",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "packages/content-schema/tests/pack2-sects-bundle.test.ts",
+      "packages/engine/tests/pack2-sects-integration.test.ts"
+    ],
+    "open_questions": [],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T09:11:43+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v1.0.0 Wave B complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Pack 2 pure-wuxia content expansion (central crossroads + Xuanzhen/Bagua/Lingxue 3 sects + Xiaoyao early manuals + dual-track bounty) delivered strictly via additive patches.yaml with FROZEN_DIFF=0 on content/core/*, anping_demo (9a356704a90a) & anping_town. Compiled wuxia-world.bundle.json (6392f0836c45: 25 nodes, 34 NPCs, 32 skills, 47 items, 34 dialogues, GNU gzip-9 = 70,440 B / 68.79 KiB <= 153,600 B), Monte-Carlo calibrated combat tiers, 128/128 tests PASS (4-pkg typecheck PASS, eslint 0, cleanroom 0, zero-graphics 0, WXM1 <= 2400 << 3000).",
+    "evidence": [
+      "content:lint & content:build PASS: anping-demo frozen hash 9a356704a90a (FROZEN_DIFF=0); wuxia-world hash c76d270c244f (25 nodes, 34 NPCs, 32 skills, 47 items, 34 dialogues, gzip-9=70270 B <= 153600 B)",
+      "pnpm -r typecheck (4/4 incl. mobile-web) PASS; pnpm lint 0 errors/0 warnings; vitest 125/125 PASS (content-schema 27/27, engine 91/91, cli-runner 7/7)",
+      "check:cleanroom 123 files 0 violations; check:zero-graphics 0 violations; play:cli --bundle world smoke PASS; 14 files 0 BOM / 0 CRLF",
+      "content:lint & content:build PASS: anping-demo 9a356704a90a (FROZEN_DIFF=0); wuxia-world 6392f0836c45 (25 nodes, 34 NPCs, 32 skills, 47 items, 34 dialogues)",
+      "pnpm -r typecheck (4/4) PASS; pnpm lint 0 errors/0 warnings; vitest 128/128 PASS (content-schema 27/27, engine 94/94 [pack2-sects-integration 1.79s], cli-runner 7/7)",
+      "check:cleanroom 123 files 0 violations; check:zero-graphics 81 files 0 violations; 14 files 0 BOM / 0 CRLF",
+      "docs/reviews/v1.0.0/cr-domain-waveB.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 40-fight/group Monte Carlo verified)",
+      "docs/reviews/v1.0.0/cr-engineering-waveB.md (Carbon High Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, FROZEN_DIFF=0, 128/128 tests PASS, 70,440 B gzip-9)"
+    ],
+    "artifacts": [
+      "content/bundles.yaml",
+      "content/packs/pack2_sects/pack.yaml",
+      "content/packs/pack2_sects/patches.yaml",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "packages/content-schema/tests/pack2-sects-bundle.test.ts",
+      "packages/engine/tests/pack2-sects-integration.test.ts",
+      "content/packs/pack2_sects/npcs.yaml",
+      "content/packs/pack2_sects/skills.yaml",
+      "content/packs/pack2_sects/items.yaml",
+      "content/packs/pack2_sects/dialogues.yaml"
+    ],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T08:26:11+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-30T08:26:29+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "content-p2-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T08:50:48+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "content-p2-dev",
+      "note": "handoff -> cr-domain,cr-engineering (pending_review): v1.0.0 Wave B Pack 2 (pack2_sects): +13 nodes (25 total, 5 regions, 5 fly anchors), +19 NPCs (34 total, <=3/room), 15 sect skills + 4 free-practitioner manual skills (32 total), dual-track righteous/evil bounties, Quests #4-#6 (6-hit Hanmei unlock + brass glasses anti-softlock), and legacy v0.1.2/v0.2.0 save migration."
+    },
+    {
+      "ts": "2026-12-30T09:01:48+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "content-p2-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T09:06:10+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "content-p2-dev",
+      "note": "handoff -> cr-domain,cr-engineering (pending_review): v1.0.0 Wave B Round 2: Closed [V100-WB-D1-01] (NPC HP/FP/fp_plus calibration + fixed-seed spar winnability & realm-fog tests), [V100-WB-D1-02] (act_chisha_ranmai 8% desc), [W1B-E1-01] (manual sect_xiaoyao lock warnings + dedicated mentor lines + regression tests), and [W1B-E1-02] (25-node + 15-rumor WXM1 <= 2400 round-trip test)."
+    },
+    {
+      "ts": "2026-12-30T09:11:43+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v1.0.0 Wave B complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Pack 2 pure-wuxia content expansion (central crossroads + Xuanzhen/Bagua/Lingxue 3 sects + Xiaoyao early manuals + dual-track bounty) delivered strictly via additive patches.yaml with FROZEN_DIFF=0 on content/core/*, anping_demo (9a356704a90a) & anping_town. Compiled wuxia-world.bundle.json (6392f0836c45: 25 nodes, 34 NPCs, 32 skills, 47 items, 34 dialogues, GNU gzip-9 = 70,440 B / 68.79 KiB <= 153,600 B), Monte-Carlo calibrated combat tiers, 128/128 tests PASS (4-pkg typecheck PASS, eslint 0, cleanroom 0, zero-graphics 0, WXM1 <= 2400 << 3000)."
+    }
+  ],
+  "extensions": {}
+}

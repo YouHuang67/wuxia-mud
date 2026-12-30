@@ -7,21 +7,28 @@ import {
   computeIdleTick,
   computeInjuryTierIndex,
   createNewGame,
+  formatCustomWeaponDisplayName,
   formatDialogueBlock,
   formatDialogueChoicesBlock,
   parseTextCommand,
   reconcileStateWithRegistry,
+  resolveCombatNpc,
   resolveLegacyOfflineSessionSec,
   selectCombatTextDeck,
   selectDialogueTextFrame,
+  selectEndingSummary,
+  selectInventoryTextList,
+  selectNpcTextSheet,
   selectSceneTextView,
   step,
   stepBatch,
   type BatchGranularity,
   type BatchPlan,
   type CombatFrameSnapshot,
+  type CombatStatusEntry,
   type ConfirmSpec,
   type CreateGameOptions,
+  type EndingSummaryVM,
   type GameCommand,
   type GameState,
   type IdleRateSnapshot,
@@ -50,7 +57,12 @@ const FORCE_FLUSH_COMMANDS = new Set<GameCommand['type']>([
   'LEARN_SKILL',
   'PRACTICE_SKILL',
   'STUDY_POT_SKILL',
+  'STUDY_MANUAL',
   'AUTO_EQUIP_BEST',
+  'CLAIM_BOUNTY',
+  'FORGE_CUSTOM_WEAPON',
+  'REFORGE_CUSTOM_WEAPON',
+  'RESOLVE_REFORGE',
   'START_COMBAT',
   'TALK_NPC',
 ]);
@@ -83,7 +95,8 @@ export type OverlayTab =
   | 'help'
   | 'settings'
   | 'more'
-  | 'replay';
+  | 'replay'
+  | 'ending';
 
 export type QuickDrawerState =
   | null
@@ -163,6 +176,7 @@ export interface GameStoreState {
   postCombatReplayMeta: PostCombatReplayMeta | null;
   isReviewing: boolean;
   activeOverlay: OverlayTab | null;
+  activeEnding: EndingSummaryVM | null;
   quickDrawer: QuickDrawerState;
   batchGranularity: BatchGranularity;
   presentedFrame: CombatFrameSnapshot | null;
@@ -189,9 +203,12 @@ export interface GameStoreState {
   setReviewing(reviewing: boolean): void;
   setActiveOverlay(tab: OverlayTab | null): void;
   openReplay(battleId?: string): void;
+  openEndingSummary(endingId: string): void;
   toggleQuickDrawer(next: QuickDrawerState): void;
   setBatchGranularity(granularity: BatchGranularity): void;
   runInstantBatch(plan: InstantBatchInput): void;
+  studyManualBatch(itemId: string, skillId?: string, granularity?: BatchGranularity): void;
+  clearExternalConfirm(): void;
   settleIdleNow(nowUnixMs?: number): void;
   resolveOfflineNow(nowUnixMs?: number): void;
   getPendingIdlePot(nowUnixMs?: number): number;
@@ -391,13 +408,38 @@ function makeCombatFrame(
   };
 }
 
+function formatCombatStatusLabelForPreFrame(st: CombatStatusEntry, enemyName: string): string {
+  const prefix = st.side === 'player' ? '自身' : enemyName;
+  const r = st.remainingRounds;
+  switch (st.kind) {
+    case 'disarm':
+      return `${prefix}缴械(${r}合)`;
+    case 'phantom_dodge':
+      return `${prefix}残影(${r}合)`;
+    case 'poison':
+      return `${prefix}中毒(${r}合)`;
+    case 'atk':
+      return `${prefix}${st.delta >= 0 ? '加攻' : '降攻'}(${r}合)`;
+    case 'pdef':
+      return `${prefix}${st.delta >= 0 ? '护体' : '破防'}(${r}合)`;
+    case 'hit':
+      return `${prefix}${st.delta >= 0 ? '凝神' : '目眩'}(${r}合)`;
+    case 'eva':
+      return `${prefix}${st.delta >= 0 ? '身法' : '迟缓'}(${r}合)`;
+    case 'str':
+      return `${prefix}${st.delta >= 0 ? '增力' : '乏力'}(${r}合)`;
+    case 'agi':
+      return `${prefix}${st.delta >= 0 ? '疾行' : '滞步'}(${r}合)`;
+  }
+}
+
 function buildPreCombatForNpc(
   prevState: GameState,
   enemyId: string,
   mode: 'spar' | 'duel',
   reg: ContentRegistry,
 ): { frame: CombatFrameSnapshot | null; meta: PresentedCombatMeta } {
-  const cs = reg.getNpc(enemyId)?.combat_stats;
+  const cs = resolveCombatNpc(prevState, enemyId, reg)?.combat_stats;
   return {
     meta: { enemyId, mode, round: 1 },
     frame: cs ? makeCombatFrame(prevState.player, cs.hp, cs.maxhp, cs.full_hp, reg, []) : null,
@@ -411,10 +453,17 @@ function capturePreCombatContext(
 ): { frame: CombatFrameSnapshot | null; meta: PresentedCombatMeta | null } {
   const c = prevState.activeCombat;
   if (c) {
-    const enemyName = reg.getNpc(c.enemyId)?.name ?? c.enemyId;
+    const enemyName = resolveCombatNpc(prevState, c.enemyId, reg)?.name ?? c.enemyId;
     const labels: string[] = [];
-    if (c.playerStunRounds > 0) labels.push(`自身僵直(${c.playerStunRounds}合)`);
+    if (c.playerStunRounds > 0) labels.push(`自身定身(${c.playerStunRounds}合)`);
     if (c.enemyStunRounds > 0) labels.push(`${enemyName}定身(${c.enemyStunRounds}合)`);
+    if (c.activeStatuses) {
+      for (const st of c.activeStatuses) {
+        if (st.remainingRounds > 0) {
+          labels.push(formatCombatStatusLabelForPreFrame(st, enemyName));
+        }
+      }
+    }
     return {
       meta: { enemyId: c.enemyId, mode: c.mode, round: c.round },
       frame: makeCombatFrame(prevState.player, c.enemyHp, c.enemyMaxHp, c.enemyFullHp, reg, labels),
@@ -425,6 +474,13 @@ function capturePreCombatContext(
   }
   return { frame: null, meta: null };
 }
+
+const WEAPON_TYPE_CN_LABELS: Record<'sword' | 'blade' | 'staff' | 'whip', string> = {
+  sword: '剑',
+  blade: '刀',
+  staff: '棍杖',
+  whip: '鞭',
+};
 
 function findRequiredConfirmSpec(
   state: GameState,
@@ -445,6 +501,63 @@ function findRequiredConfirmSpec(
   if (command.type === 'CHOOSE_DIALOGUE' && state.activeDialogue) {
     const ch = selectDialogueTextFrame(state, reg)?.choices.find((c) => c.choiceId === command.choiceId);
     if (ch?.confirmSpec) return ch.confirmSpec;
+  }
+  // [W1D-E1-01] Guard all 4 high-risk exploration commands entered via submitTextCommand
+  if (command.type === 'START_COMBAT' && command.mode === 'duel') {
+    const duelAction = selectNpcTextSheet(state, command.npcId, reg)?.actions.find(
+      (a) => a.command.type === 'START_COMBAT' && a.command.mode === 'duel' && a.confirmSpec,
+    );
+    if (duelAction?.confirmSpec) return duelAction.confirmSpec;
+  }
+  if (command.type === 'STUDY_MANUAL') {
+    const invItem = selectInventoryTextList(state, reg).items.find(
+      (it) => it.itemId === command.itemId,
+    );
+    const manuals = invItem?.manualActions ?? [];
+    const targetManual = command.skillId
+      ? manuals.find((m) => m.skillId === command.skillId)
+      : manuals.length === 1
+        ? manuals[0]
+        : undefined;
+    if (targetManual && targetManual.canStudy && targetManual.willJoinFreePractitioner) {
+      return {
+        warningText: `尚未拜师即研读《${targetManual.skillName}》，将自立为「逍遥散人」（此后无法再拜入六大门派；若想拜六派请先拜师再读），确认研读？`,
+        cancelLabel: '暂不研读',
+        confirmLabel: '确认研读',
+        cooldownMs: 400,
+      };
+    }
+  }
+  if (command.type === 'ABANDON_BOUNTY' && state.activeBounty) {
+    const completedWarn =
+      state.activeBounty.status === 'completed'
+        ? '已击败待领赏，放弃将失去本次赏格！'
+        : '无惩罚，可随时重新接榜';
+    return {
+      warningText: `确认放弃对【${state.activeBounty.targetName}】的悬赏？（${completedWarn}）`,
+      cancelLabel: '继续追缉',
+      confirmLabel: '确认放弃',
+      cooldownMs: 400,
+    };
+  }
+  if (command.type === 'REFORGE_CUSTOM_WEAPON') {
+    const forgeVm = selectNpcTextSheet(state, command.npcId, reg)?.forge;
+    if (forgeVm?.canReforge && forgeVm.currentWeapon) {
+      const curW = forgeVm.currentWeapon;
+      const targetType = command.weaponType ?? curW.weaponType;
+      const oldLabel = WEAPON_TYPE_CN_LABELS[curW.weaponType];
+      const newLabel = WEAPON_TYPE_CN_LABELS[targetType];
+      const typeNote =
+        targetType !== curW.weaponType
+          ? `注意：本次将从「${oldLabel}」跨兵种改铸为「${newLabel}」！`
+          : `目标兵种：「${newLabel}」（沿用原兵种）。`;
+      return {
+        warningText: `${typeNote}本次重铸需花费 ${forgeVm.reforgeGoldCost} 两（原兵「${formatCustomWeaponDisplayName(curW)}」将在新兵出炉后由你亲自比对留旧或换新），确认开炉？`,
+        cancelLabel: '暂不重铸',
+        confirmLabel: '确认开炉',
+        cooldownMs: 400,
+      };
+    }
   }
   const cmdJson = JSON.stringify(command);
   for (let i = blocks.length - 1; i >= 0; i -= 1) {
@@ -1127,7 +1240,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (workingState.activeCombat !== null) {
         initialBlocks.push(...idleBlocks, ...extraBlocks);
         const enemyName =
-          registry.getNpc(workingState.activeCombat.enemyId)?.name ??
+          resolveCombatNpc(workingState, workingState.activeCombat.enemyId, registry)?.name ??
           workingState.activeCombat.enemyId;
         if (workingState.activeCombat.phase === 'post_combat_choice') {
           initialBlocks.push({
@@ -1173,6 +1286,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         postCombatReplayMeta: null,
         isReviewing: false,
         activeOverlay: null,
+        activeEnding: null,
         quickDrawer: null,
         presentedFrame: null,
         presentedCombatMeta: null,
@@ -1229,6 +1343,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       postCombatReplayMeta: null,
       isReviewing: false,
       activeOverlay: null,
+      activeEnding: null,
       quickDrawer: null,
       batchGranularity: 'until_stop',
       presentedFrame: null,
@@ -1333,9 +1448,11 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         const stepBlocks = stampIds(res.textBlocks);
         const isNowInCombat = nextState.activeCombat !== null;
         const startedEv = res.events.find((e) => e.type === 'COMBAT_STARTED');
+        const endingEv = res.events.find((e) => e.type === 'ENDING_TRIGGERED');
 
         let drawer = get().quickDrawer;
         let overlay = get().activeOverlay;
+        let nextEnding = get().activeEnding;
 
         if (command.type === 'INTERACT_NPC' && res.accepted) {
           drawer = { kind: 'npc', npcId: command.npcId };
@@ -1344,11 +1461,14 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           command.type === 'MOVE' ||
           command.type === 'GO_BACK' ||
           command.type === 'TELEPORT' ||
+          command.type === 'FLY_TO_ANCHOR' ||
           command.type === 'TALK_NPC' ||
           command.type === 'START_COMBAT'
         ) {
           drawer = null;
-          if (command.type !== 'TELEPORT') overlay = null;
+          if (command.type !== 'TELEPORT' && (command.type !== 'FLY_TO_ANCHOR' || res.accepted)) {
+            overlay = null;
+          }
         } else if (
           command.type === 'COMBAT_SPECIAL' ||
           command.type === 'COMBAT_USE_ITEM' ||
@@ -1360,6 +1480,16 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         if (nextState.activeDialogue !== null) {
           drawer = null;
           overlay = null;
+        }
+        if (endingEv) {
+          stopAutoCombatInternal();
+          drawer = null;
+          overlay = 'ending';
+          nextEnding = selectEndingSummary(nextState, endingEv.endingId, registry, {
+            title: endingEv.title,
+            summary: endingEv.summary,
+          });
+          set({ activeEnding: nextEnding });
         }
 
         let feedback: string | null = res.rejectReason ?? null;
@@ -1422,7 +1552,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
 
           const newId = `battle_${++battleSeq}`;
           const enemyId = startedEv?.enemyId ?? nextState.activeCombat?.enemyId ?? 'unknown';
-          const enemyName = startedEv?.enemyName ?? registry.getNpc(enemyId)?.name ?? enemyId;
+          const enemyName =
+            startedEv?.enemyName ?? resolveCombatNpc(nextState, enemyId, registry)?.name ?? enemyId;
           const mode = startedEv?.mode ?? nextState.activeCombat?.mode ?? 'spar';
           const fallbackCtx = !preFrame ? buildPreCombatForNpc(prevState, enemyId, mode, registry) : null;
           const resolvedPreFrame = preFrame ?? fallbackCtx?.frame ?? null;
@@ -1538,7 +1669,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
                 {
                   battleId,
                   enemyId: prevC.enemyId,
-                  enemyName: registry.getNpc(prevC.enemyId)?.name ?? prevC.enemyId,
+                  enemyName: resolveCombatNpc(prevState, prevC.enemyId, registry)?.name ?? prevC.enemyId,
                   mode: prevC.mode,
                 },
                 actionRound,
@@ -1669,6 +1800,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           postCombatReplayMeta: nextPostReplay,
           quickDrawer: drawer,
           activeOverlay: overlay,
+          activeEnding: nextEnding,
           presentedFrame: null,
           presentedCombatMeta: null,
           beatProgress: {},
@@ -1701,29 +1833,61 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           return { ok: false, error: parsed.error };
         }
 
-        const spec = findRequiredConfirmSpec(cur.committedState, cur.blocks, parsed.command, registry);
+        let stateForConfirm = cur.committedState;
+        if (
+          !stateForConfirm.activeCombat &&
+          !stateForConfirm.activeDialogue &&
+          FORCE_FLUSH_COMMANDS.has(parsed.command.type)
+        ) {
+          const preIdle = settleWallIdleOnState(stateForConfirm, Date.now(), { forceFlush: true });
+          if (preIdle.settled) {
+            stateForConfirm = preIdle.state;
+            set((s) => ({
+              committedState: stateForConfirm,
+              blocks:
+                preIdle.blocks.length > 0
+                  ? applyExplorationStageBlocks(s.blocks, preIdle.blocks)
+                  : s.blocks,
+              ...(preIdle.rollbackNotice ? { noticeBanner: preIdle.rollbackNotice } : {}),
+            }));
+            if (preIdle.deltaPot > 0) flashIdlePotDelta(preIdle.deltaPot);
+            persistAutoSave(stateForConfirm, false);
+          }
+        }
+
+        const spec = findRequiredConfirmSpec(stateForConfirm, get().blocks, parsed.command, registry);
         if (spec) {
           const seq = ++confirmRequestSeq;
+          const isLethal =
+            parsed.command.type === 'START_COMBAT' ||
+            (parsed.command.type === 'COMBAT_POST_CHOICE' && parsed.command.decision === 'kill');
           const gate = stampIds([
             {
               id: `cmd_confirm_gate_${seq}`,
-              seq: cur.committedState.eventSeq,
+              seq: stateForConfirm.eventSeq,
               kind: 'system_notice',
               spans: [
                 {
                   kind: 'warning',
-                  text: `· ［生死决断］${spec.warningText}（请于确认框静候片刻后点选确认或取消，不可跳过二次确认）`,
+                  text: `· ［${isLethal ? '生死决断' : '操作确认'}］${spec.warningText}（请于确认框静候片刻后点选确认或取消，不可跳过二次确认）`,
                 },
               ],
             },
           ]);
           set((s) => ({
-            blocks: [...s.blocks, ...gate],
+            blocks:
+              s.committedState?.activeCombat || s.committedState?.activeDialogue
+                ? [...s.blocks, ...gate]
+                : applyExplorationStageBlocks(s.blocks, gate),
             externalConfirmRequest: { seq, command: parsed.command, spec },
           }));
           return { ok: false, requiresConfirm: true, error: spec.warningText };
         }
 
+        if (parsed.command.type === 'STUDY_MANUAL' && parsed.command.maxSteps === undefined) {
+          cur.studyManualBatch(parsed.command.itemId, parsed.command.skillId);
+          return { ok: true };
+        }
         cur.dispatchCommand(parsed.command);
         return { ok: true };
       },
@@ -1774,10 +1938,15 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           get().openReplay();
           return;
         }
+        set({ noticeBanner: null });
         if (tab !== null) {
           get().settleIdleNow();
         }
-        set({ activeOverlay: tab, overlayFeedback: null });
+        set({
+          activeOverlay: tab,
+          ...(tab !== null ? { quickDrawer: null } : {}),
+          overlayFeedback: null,
+        });
       },
 
       openReplay(battleId?: string) {
@@ -1788,6 +1957,19 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           activeOverlay: 'replay',
           selectedReplayBattleId:
             battleId ?? cur.activeBattleId ?? cur.selectedReplayBattleId ?? cur.combatReplays[0]?.battleId ?? null,
+          quickDrawer: null,
+          overlayFeedback: null,
+        });
+      },
+
+      openEndingSummary(endingId: string) {
+        stopAutoCombatInternal();
+        const st = get().committedState;
+        if (!st) return;
+        const summary = selectEndingSummary(st, endingId, registry);
+        set({
+          activeOverlay: 'ending',
+          activeEnding: summary,
           quickDrawer: null,
           overlayFeedback: null,
         });
@@ -1850,6 +2032,161 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             prevMeta && nextBlocks.some((b) => b.id === prevMeta.afterBlockId) ? prevMeta : null,
         });
         persistAutoSave(res.nextState, false);
+      },
+
+      studyManualBatch(itemId: string, skillId?: string, granularity?: BatchGranularity) {
+        const cur = get();
+        if (!cur.committedState || cur.committedState.activeCombat || cur.committedState.activeDialogue) {
+          return;
+        }
+        flushPlaybackQueueSynchronously();
+        if (abortIfStaleTab(cur.committedState)) return;
+
+        const nowMs = Date.now();
+        let workingState = cur.committedState;
+        const incoming: TextBlock[] = [];
+        const preIdle = settleWallIdleOnState(workingState, nowMs, { forceFlush: true });
+        workingState = preIdle.state;
+        incoming.push(...preIdle.blocks);
+        if (preIdle.rollbackNotice) set({ noticeBanner: preIdle.rollbackNotice });
+        if (preIdle.deltaPot > 0) flashIdlePotDelta(preIdle.deltaPot);
+
+        const effectiveGranularity = granularity ?? cur.batchGranularity;
+        const MAX_MANUAL_STEPS = 20_000;
+
+        if (effectiveGranularity === 'until_stop') {
+          const res = step(
+            workingState,
+            {
+              type: 'STUDY_MANUAL',
+              itemId,
+              ...(skillId ? { skillId } : {}),
+              maxSteps: MAX_MANUAL_STEPS,
+            },
+            registry,
+          );
+          workingState = res.nextState;
+          const stepBlocks = stampIds(res.textBlocks);
+          incoming.push(...stepBlocks);
+          const feedback =
+            res.rejectReason ??
+            stepBlocks[stepBlocks.length - 1]?.spans.map((s) => s.text).join('').trim() ??
+            null;
+          const hdr = stampIds([selectSceneTextView(workingState, registry).headerBlock])[0]!;
+          const nextBlocks = applyExplorationStageBlocks(get().blocks, incoming, hdr);
+          const prevMeta = get().postCombatReplayMeta;
+          set({
+            committedState: workingState,
+            blocks: nextBlocks,
+            postCombatReplayMeta:
+              prevMeta && nextBlocks.some((b) => b.id === prevMeta.afterBlockId) ? prevMeta : null,
+            externalConfirmRequest: null,
+            overlayFeedback: get().activeOverlay !== null ? feedback : null,
+          });
+          persistAutoSave(workingState, false);
+          return;
+        }
+
+        // [W1D-E1-02] Exact +1 level tight loop for 'one_step' (or single tick for 'single')
+        const itemDef = registry.getItem(itemId);
+        const targetSkillId =
+          skillId ?? (itemDef?.manual_skills?.length === 1 ? itemDef.manual_skills[0]?.skill_id : undefined);
+        const startLv = targetSkillId ? (workingState.player.skills[targetSkillId]?.level ?? 0) : 0;
+        const prevSectId = workingState.player.sectId;
+        const prevRecentLogs = [...workingState.recentLogs];
+        const stepLimit = effectiveGranularity === 'single' ? 1 : MAX_MANUAL_STEPS;
+
+        let executed = 0;
+        let lastReject: string | undefined;
+        let lastBlock: TextBlock | undefined;
+        for (let i = 0; i < stepLimit; i += 1) {
+          const res = step(
+            workingState,
+            {
+              type: 'STUDY_MANUAL',
+              itemId,
+              ...(targetSkillId ? { skillId: targetSkillId } : {}),
+              maxSteps: 1,
+            },
+            registry,
+          );
+          if (!res.accepted) {
+            lastReject = res.rejectReason;
+            break;
+          }
+          workingState = res.nextState;
+          executed += 1;
+          lastBlock = res.textBlocks[res.textBlocks.length - 1];
+          const curLv = targetSkillId ? (workingState.player.skills[targetSkillId]?.level ?? startLv) : startLv;
+          if (curLv > startLv) {
+            break;
+          }
+        }
+
+        let feedback: string | null = null;
+        if (executed === 0) {
+          const reason = lastReject ?? '无法研读该秘籍。';
+          feedback = reason;
+          incoming.push(
+            ...stampIds([
+              {
+                id: `study_rej_${workingState.eventSeq}`,
+                seq: workingState.eventSeq,
+                kind: 'system_notice',
+                spans: [{ kind: 'warning', text: reason }],
+              },
+            ]),
+          );
+        } else {
+          const endLv = targetSkillId ? (workingState.player.skills[targetSkillId]?.level ?? startLv) : startLv;
+          const skillName = targetSkillId ? (registry.getSkill(targetSkillId)?.name ?? targetSkillId) : '武功';
+          const joinedFreeSectNote =
+            executed > 1 &&
+            prevSectId !== workingState.player.sectId &&
+            workingState.player.sectId === registry.naming.free_practitioner_sect_id
+              ? `你借秘籍自悟武道，正式自立【${registry.getSectMeta(workingState.player.sectId)?.name ?? workingState.player.sectId}】！`
+              : '';
+          const summary =
+            executed === 1 && lastBlock
+              ? lastBlock.spans.map((s) => s.text).join('').trim()
+              : endLv > startLv
+                ? `${joinedFreeSectNote}研读【${itemDef?.name ?? itemId}】${executed} 次：【${skillName}】升至第 ${endLv} 级（+${endLv - startLv} 级）。`
+                : `${joinedFreeSectNote}研读【${itemDef?.name ?? itemId}】${executed} 次：【${skillName}】当前第 ${endLv} 级${lastReject ? `（随后停止：${lastReject}）` : ''}。`;
+          if (executed > 1) {
+            workingState = {
+              ...workingState,
+              recentLogs: [...prevRecentLogs, summary].slice(-50),
+            };
+          }
+          feedback = summary;
+          incoming.push(
+            ...stampIds([
+              {
+                id: `study_batch_${workingState.eventSeq}`,
+                seq: workingState.eventSeq,
+                kind: 'system_notice',
+                spans: [{ kind: endLv > startLv ? 'emphasis' : 'plain', text: summary }],
+              },
+            ]),
+          );
+        }
+
+        const hdr = stampIds([selectSceneTextView(workingState, registry).headerBlock])[0]!;
+        const nextBlocks = applyExplorationStageBlocks(get().blocks, incoming, hdr);
+        const prevMeta = get().postCombatReplayMeta;
+        set({
+          committedState: workingState,
+          blocks: nextBlocks,
+          postCombatReplayMeta:
+            prevMeta && nextBlocks.some((b) => b.id === prevMeta.afterBlockId) ? prevMeta : null,
+          externalConfirmRequest: null,
+          overlayFeedback: get().activeOverlay !== null ? feedback : null,
+        });
+        persistAutoSave(workingState, false);
+      },
+
+      clearExternalConfirm() {
+        set({ externalConfirmRequest: null });
       },
 
       settleIdleNow(nowUnixMs?: number) {
@@ -1978,7 +2315,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
 
       exportCurrentWxm1() {
         const st = get().committedState;
-        return st ? adapter.exportWxm1Code(st, registry.contentHash) : null;
+        return st ? adapter.exportWxm1Code(st, registry.contentHash, registry.rumorTextById) : null;
       },
 
       exportCurrentJson(slotId = 'exported') {

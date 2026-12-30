@@ -1,5 +1,6 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
 import { Inflate, deflateSync } from 'fflate';
+import { CUSTOM_WEAPON_ITEM_ID, resolvePlayerItemDef } from './forge.js';
 import {
   base64UrlToBytes,
   bytesToBase64Url,
@@ -13,7 +14,7 @@ import { cloneState, markNodeVisited } from './state-utils.js';
 import { syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '0.2.0';
+export const ENGINE_VERSION = '1.0.0';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -276,6 +277,73 @@ const REQUIRED_ACTIVE_COMBAT_NUMBERS = [
   'escapeFailCount',
 ] as const;
 
+const VALID_COMBAT_STATUS_KINDS = new Set([
+  'atk',
+  'pdef',
+  'hit',
+  'eva',
+  'str',
+  'agi',
+  'phantom_dodge',
+  'disarm',
+  'poison',
+]);
+
+const VALID_WEAPON_TYPES = new Set(['sword', 'blade', 'staff', 'whip']);
+const VALID_INFIX_KINDS = new Set(['zhuixing', 'liufeng', 'guiyuan', 'handu']);
+const VALID_SUFFIX_STATS = new Set(['str', 'agi', 'int', 'bon', 'face']);
+
+function isValidCustomWeaponSpec(v: unknown): boolean {
+  if (!isPlainObject(v)) return false;
+  return (
+    typeof v['id'] === 'string' &&
+    v['id'].length > 0 &&
+    typeof v['weaponType'] === 'string' &&
+    VALID_WEAPON_TYPES.has(v['weaponType']) &&
+    typeof v['baseName'] === 'string' &&
+    v['baseName'].length > 0 &&
+    isFiniteNumber(v['prefixIndex']) &&
+    typeof v['prefixName'] === 'string' &&
+    typeof v['infixKind'] === 'string' &&
+    VALID_INFIX_KINDS.has(v['infixKind']) &&
+    typeof v['infixName'] === 'string' &&
+    isFiniteNumber(v['infixValue']) &&
+    typeof v['suffixStat'] === 'string' &&
+    VALID_SUFFIX_STATS.has(v['suffixStat']) &&
+    isFiniteNumber(v['suffixValue']) &&
+    isFiniteNumber(v['atk']) &&
+    isFiniteNumber(v['reforgeCount'])
+  );
+}
+
+function isValidActiveBounty(v: unknown): boolean {
+  if (!isPlainObject(v)) return false;
+  return (
+    typeof v['id'] === 'string' &&
+    (v['track'] === 'righteous' || v['track'] === 'evil') &&
+    typeof v['issuerNpcId'] === 'string' &&
+    typeof v['targetNodeId'] === 'string' &&
+    typeof v['targetNodeName'] === 'string' &&
+    typeof v['targetName'] === 'string' &&
+    typeof v['targetTitle'] === 'string' &&
+    typeof v['enemyId'] === 'string' &&
+    isFiniteNumber(v['scaledExp']) &&
+    isFiniteNumber(v['scaledHp']) &&
+    isFiniteNumber(v['scaledAtk']) &&
+    isFiniteNumber(v['scaledPdef']) &&
+    isFiniteNumber(v['scaledStr']) &&
+    isFiniteNumber(v['scaledAgi']) &&
+    isFiniteNumber(v['scaledInt']) &&
+    isFiniteNumber(v['scaledBon']) &&
+    isFiniteNumber(v['scaledEffLv']) &&
+    isFiniteNumber(v['rewardGold']) &&
+    isFiniteNumber(v['rewardExp']) &&
+    isFiniteNumber(v['rewardPot']) &&
+    isFiniteNumber(v['moralsDelta']) &&
+    (v['status'] === 'active' || v['status'] === 'completed')
+  );
+}
+
 function isValidActiveCombat(v: unknown): boolean {
   if (!isPlainObject(v)) return false;
   if (typeof v['enemyId'] !== 'string' || v['enemyId'].length === 0) return false;
@@ -291,6 +359,31 @@ function isValidActiveCombat(v: unknown): boolean {
   const cds = v['playerCooldowns'];
   if (!isPlainObject(cds)) return false;
   if (!Object.values(cds).every((cd) => isFiniteNumber(cd))) return false;
+  if (v['enemyCooldowns'] !== undefined) {
+    const eCds = v['enemyCooldowns'];
+    if (!isPlainObject(eCds) || !Object.values(eCds).every((cd) => isFiniteNumber(cd))) {
+      return false;
+    }
+  }
+  if (v['activeStatuses'] !== undefined) {
+    const statuses = v['activeStatuses'];
+    if (
+      !Array.isArray(statuses) ||
+      !statuses.every(
+        (st) =>
+          isPlainObject(st) &&
+          typeof st['id'] === 'string' &&
+          (st['side'] === 'player' || st['side'] === 'enemy') &&
+          typeof st['kind'] === 'string' &&
+          VALID_COMBAT_STATUS_KINDS.has(st['kind']) &&
+          isFiniteNumber(st['delta']) &&
+          isFiniteNumber(st['remainingRounds']) &&
+          (st['sourceName'] === undefined || typeof st['sourceName'] === 'string'),
+      )
+    ) {
+      return false;
+    }
+  }
   if (v['preSpar'] !== undefined) {
     const snap = v['preSpar'];
     if (
@@ -401,6 +494,12 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
 
   if (raw['activeDialogue'] !== null && !isValidActiveDialogue(raw['activeDialogue'])) return false;
   if (raw['activeCombat'] !== null && !isValidActiveCombat(raw['activeCombat'])) return false;
+  if (raw['activeBounty'] !== undefined && raw['activeBounty'] !== null && !isValidActiveBounty(raw['activeBounty'])) {
+    return false;
+  }
+  if (raw['completedEndings'] !== undefined && !isValidStringArray(raw['completedEndings'])) {
+    return false;
+  }
   if (raw['offlineSession'] !== null && !isValidOfflineSession(raw['offlineSession'])) return false;
 
   const p = raw['player'];
@@ -408,6 +507,21 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
   if (typeof p['name'] !== 'string') return false;
   if (p['gender'] !== 0 && p['gender'] !== 1 && p['gender'] !== 2) return false;
   if (!isStringOrNull(p['sectId'])) return false;
+  if (p['teacherId'] !== undefined && !isStringOrNull(p['teacherId'])) return false;
+  if (
+    p['customWeapon'] !== undefined &&
+    p['customWeapon'] !== null &&
+    !isValidCustomWeaponSpec(p['customWeapon'])
+  ) {
+    return false;
+  }
+  if (
+    p['pendingCustomWeapon'] !== undefined &&
+    p['pendingCustomWeapon'] !== null &&
+    !isValidCustomWeaponSpec(p['pendingCustomWeapon'])
+  ) {
+    return false;
+  }
 
   for (const field of REQUIRED_PLAYER_NUMERIC_FIELDS) {
     if (!isFiniteNumber(p[field])) return false;
@@ -492,16 +606,53 @@ function inflateBounded(compressed: Uint8Array, maxBytes: number): Uint8Array | 
 
 /**
  * Encode a compact clipboard-safe "江湖密令" (WXM1.<b64url>.<crc32>).
- * Automatically strips display-only `recentLogs` to stay strictly <= 3,000 chars for WeChat single-message paste.
+ * - Strips display-only `recentLogs`
+ * - [ENG-V100-01] Strips static rumor text matching `rumorTextById` to empty string `''`
+ *   (strictly preserving string type so `isValidCoreGameState` never rejects it; restored by `reconcileStateWithRegistry`).
  */
 export function encodeSaveCode(
   state: GameState,
-  options: { contentHash: string; savedAtIso: string },
+  options: {
+    contentHash: string;
+    savedAtIso: string;
+    rumorTextById?: ReadonlyMap<string, string>;
+  },
 ): string {
+  const compactRumors = state.rumors.map((r) => {
+    const staticText = options.rumorTextById?.get(r.id);
+    if (staticText !== undefined && staticText === r.text) {
+      return r.status !== undefined ? { id: r.id, text: '', status: r.status } : { id: r.id, text: '' };
+    }
+    return { ...r };
+  });
+
   const compactState: GameState = {
     ...state,
+    rumors: compactRumors,
     recentLogs: [],
   };
+  // Trim empty optional fields for tighter WXM1 payload while keeping every required key intact
+  if (compactState.cooldowns && Object.keys(compactState.cooldowns).length === 0) {
+    delete compactState.cooldowns;
+  }
+  if (compactState.activeBounty === null) {
+    delete compactState.activeBounty;
+  }
+  if (compactState.completedEndings && compactState.completedEndings.length === 0) {
+    delete compactState.completedEndings;
+  }
+  const compactPlayer = { ...compactState.player };
+  if (compactPlayer.teacherId === null) {
+    delete compactPlayer.teacherId;
+  }
+  if (compactPlayer.customWeapon === null) {
+    delete compactPlayer.customWeapon;
+  }
+  if (compactPlayer.pendingCustomWeapon === null) {
+    delete compactPlayer.pendingCustomWeapon;
+  }
+  compactState.player = compactPlayer;
+
   const payloadObj = {
     v: CURRENT_SAVE_SCHEMA_VERSION,
     h: options.contentHash.slice(0, 16),
@@ -671,14 +822,43 @@ export function reconcileStateWithRegistry(
     }
   }
 
-  // Facet 3: Active combat
+  // [ENG-V100-01] Losslessly backfill static rumor texts stripped by WXM1 encodeSaveCode
+  for (const r of next.rumors) {
+    if (!r.text) {
+      const staticText = reg.rumorTextById.get(r.id);
+      if (staticText !== undefined) {
+        r.text = staticText;
+      }
+    }
+  }
+
+  // Validate activeBounty against current registry (clear if target node or issuer NPC removed)
+  if (next.activeBounty) {
+    if (
+      !reg.getNode(next.activeBounty.targetNodeId) ||
+      !reg.getNpc(next.activeBounty.issuerNpcId)
+    ) {
+      next.activeBounty = null;
+    }
+  }
+
+  // Facet 3: Active combat (preserve dynamic bounty combat targets as well as static NPCs)
   if (next.activeCombat !== null) {
-    if (!reg.getNpc(next.activeCombat.enemyId)) {
+    const isBountyEnemy =
+      next.activeBounty != null && next.activeBounty.enemyId === next.activeCombat.enemyId;
+    if (!isBountyEnemy && !reg.getNpc(next.activeCombat.enemyId)) {
       next.activeCombat = null;
     } else {
       for (const moveId of Object.keys(next.activeCombat.playerCooldowns)) {
         if (!reg.getActiveMove(moveId)) {
           delete next.activeCombat.playerCooldowns[moveId];
+        }
+      }
+      if (next.activeCombat.enemyCooldowns) {
+        for (const moveId of Object.keys(next.activeCombat.enemyCooldowns)) {
+          if (!reg.getActiveMove(moveId)) {
+            delete next.activeCombat.enemyCooldowns[moveId];
+          }
         }
       }
     }
@@ -694,7 +874,7 @@ export function reconcileStateWithRegistry(
     }
   }
 
-  // Facet 5: Skills, equipped skills, inventory, keyCollectibles, overflowStash, equippedGear, sect
+  // Facet 5: Skills, equipped skills, inventory, keyCollectibles, overflowStash, equippedGear, sect, teacher, customWeapon
   for (const skillId of Object.keys(next.player.skills)) {
     if (!reg.getSkill(skillId)) {
       delete next.player.skills[skillId];
@@ -707,11 +887,17 @@ export function reconcileStateWithRegistry(
     }
   }
 
+  // [ENG-V100-03] Resolve items via resolvePlayerItemDef so custom_weapon_player is NEVER pruned!
+  const hasValidCustomWeapon =
+    next.player.customWeapon != null && next.player.customWeapon.id === CUSTOM_WEAPON_ITEM_ID;
+  const isKnownPlayerItem = (itemId: string): boolean =>
+    (hasValidCustomWeapon && itemId === CUSTOM_WEAPON_ITEM_ID) || reg.getItem(itemId) !== undefined;
+
   next.inventory = next.inventory.filter(
-    (entry) => reg.getItem(entry.itemId) !== undefined && entry.quantity > 0,
+    (entry) => isKnownPlayerItem(entry.itemId) && entry.quantity > 0,
   );
   next.overflowStash = next.overflowStash.filter(
-    (entry) => reg.getItem(entry.itemId) !== undefined && entry.quantity > 0,
+    (entry) => isKnownPlayerItem(entry.itemId) && entry.quantity > 0,
   );
   next.keyCollectibles = next.keyCollectibles.filter((id) => reg.getItem(id) !== undefined);
 
@@ -719,7 +905,7 @@ export function reconcileStateWithRegistry(
   for (const slot of REQUIRED_GEAR_SLOTS as readonly GearSlotKey[]) {
     const itemId = next.player.equippedGear[slot];
     if (itemId !== null) {
-      const def = reg.getItem(itemId);
+      const def = resolvePlayerItemDef(next.player, reg, itemId);
       if (!def || def.equip_slot !== slot || !ownedItemIds.has(itemId)) {
         next.player.equippedGear[slot] = null;
       }
@@ -732,6 +918,9 @@ export function reconcileStateWithRegistry(
     !reg.getSectMeta(next.player.sectId)
   ) {
     next.player.sectId = null;
+  }
+  if (next.player.teacherId && !reg.getNpc(next.player.teacherId)) {
+    next.player.teacherId = null;
   }
 
   syncPlayerDerivedCaps(next, reg);

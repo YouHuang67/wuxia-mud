@@ -1,0 +1,85 @@
+region_id: zhenyuan_fort
+region_name: 北境镇远堡
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: zhenyuan_hall, col: 1, row: 0, label: "正堂" }
+    - { node_id: zhenyuan_yard, col: 1, row: 2, label: "演武" }
+    - { node_id: zhenyuan_gate, col: 8, row: 2, label: "堡门" }
+  edges:
+    - { from: zhenyuan_hall, to: zhenyuan_yard }
+    - { from: zhenyuan_yard, to: zhenyuan_gate }
+
+nodes:
+  - id: zhenyuan_gate
+    name: 镇远堡门
+    outdoor: true
+    safe_zone: false
+    fly_anchor:
+      anchor_id: anchor_zhenyuan_gate
+      label: 镇远堡门
+      min_dodge_efflv: 35
+      fp_cost: 200
+    desc: |
+      青石垒砌的高大堡门雄踞北坡，门额悬着铁铸厚重的【镇远铁匾】，墙角树荫下坐着一名断臂老仆，不远处荒草边偶见叛徒出没。东回北境古道，西入演武场。
+    brief_desc: 八卦门镇远堡大门，东回北境古道，西进镇远演武场。
+    inline_inspectables:
+      - keyword: 镇远铁匾
+        action_id: inspect_zhenyuan_plaque
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_p2_q4_chenbo, text: "镇远堡外断臂老仆陈伯珍藏的身法残卷被堡外叛徒抢走，若能夺回可换其压箱底拳谱。" }
+          - { type: narrative, text: "铁匾铸着「镇远八卦」四个刚劲大字。门外老仆陈伯似有烦心旧事，不妨上前搭话询问。" }
+    exits:
+      - { dir: east, target: central_north_pass, label: 北境古道 }
+      - { dir: west, target: zhenyuan_yard,      label: 镇远演武场 }
+    npcs:
+      - npc_p2_bagua_chenbo
+      - npc_p2_bagua_traitor
+
+  - id: zhenyuan_yard
+    name: 镇远演武场
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      夯土演武场四周插满猎猎旗幡，场边成排架着沉重的【八卦刀架】，喝彩与刀风此起彼伏。出东门回镇远堡门，往北即达八卦正堂。
+    brief_desc: 八卦门弟子操练刀掌的演武场，东出堡门，北进八卦正堂。
+    inline_inspectables:
+      - keyword: 八卦刀架
+        action_id: inspect_zhenyuan_rack
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "刀架摆满厚背斩风大刀，旁刻门规：八卦门专精刚猛刀掌，按旧规仅纳男徒，四方侠士登门切磋则一律以礼相待。" }
+    exits:
+      - { dir: east,  target: zhenyuan_gate, label: 镇远堡门 }
+      - { dir: north, target: zhenyuan_hall, label: 八卦正堂 }
+    npcs:
+      - npc_p2_bagua_tie_zhenyue
+      - npc_p2_bagua_han_qianren
+
+  - id: zhenyuan_hall
+    name: 八卦正堂
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      宽阔正堂以青砖砌成，壁间挂着一面寒光凛凛的【定岳战鼓】，案头摆着八卦门代代相传的刀谱手抄。南出正门可返镇远演武场。
+    brief_desc: 八卦门掌门严紫电坐镇的正堂，南回镇远演武场。
+    inline_inspectables:
+      - keyword: 定岳战鼓
+        action_id: inspect_zhenyuan_drum
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "战鼓牛皮紧绷如铁，一拳轻叩便嗡声回荡满堂，正显北境八卦门刚猛沉雄之气象。" }
+    exits:
+      - { dir: south, target: zhenyuan_yard, label: 镇远演武场 }
+    npcs:
+      - npc_p2_bagua_yan_zidian

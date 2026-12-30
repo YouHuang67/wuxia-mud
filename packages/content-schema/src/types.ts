@@ -19,6 +19,21 @@ export type GenderId = 'male' | 'female' | 'unknown';
 
 export type NpcAlignment = 'righteous' | 'neutral' | 'evil';
 export type NpcRoleTag = 'teacher' | 'merchant' | 'quest' | 'villager' | 'hostile';
+export type NpcAiProfile = 'basic' | 'master' | 'boss';
+export type NpcBountyBoardTrack = 'righteous' | 'evil';
+
+export type CombatStatusKind =
+  | 'atk'
+  | 'pdef'
+  | 'hit'
+  | 'eva'
+  | 'str'
+  | 'agi'
+  | 'phantom_dodge'
+  | 'disarm'
+  | 'poison';
+
+export type InternalInjuryMode = 'normal' | 'guaranteed' | 'enhanced' | 'none';
 
 export type InnateStatKey = 'str' | 'agi' | 'int' | 'bon';
 
@@ -142,6 +157,7 @@ export type ConditionExpr =
   | { type: 'flag'; key: string; value?: boolean }
   | { type: 'var'; key: string; op: ComparisonOp; value: number | string }
   | { type: 'sect'; op: '==' | '!='; value: string }
+  | { type: 'teacher'; op: '==' | '!='; value: string }
   | { type: 'gender'; op: '==' | '!='; value: GenderId }
   | { type: 'npc_killed'; npc_id: string; value?: boolean }
   | { type: 'has_rumor'; rumor_id: string; status?: 'active' | 'resolved' }
@@ -175,7 +191,14 @@ export type EffectExpr =
   | { type: 'advance_time'; duration_sec: number }
   | { type: 'start_combat'; npc_id: string; mode: 'spar' | 'duel' }
   | { type: 'teleport'; target_node_id: string }
-  | { type: 'rest_inn'; duration_sec: number };
+  | { type: 'rest_inn'; duration_sec: number }
+  | { type: 'join_sect'; sect_id: string; teacher_id?: string | null }
+  | {
+      type: 'clear_combat_status';
+      status?: CombatStatusKind | 'all_negative';
+      statuses?: CombatStatusKind[];
+    }
+  | { type: 'trigger_ending'; ending_id: string; title?: string; summary?: string };
 
 // ============================================================================
 // Clean-Room Naming Table & Sect Affinity Metadata (D-R2-04 / E-R2-03 / PM-R1-02)
@@ -357,6 +380,7 @@ export interface BalanceOverridesDef {
     starter_node_id?: string;
     respawn_node_id?: string;
     max_learned_skills?: number;
+    luck_cap?: number;
   };
   clock?: {
     real_age_year_sec?: number;
@@ -546,6 +570,10 @@ export interface NpcDef {
   killable: boolean;
   can_spar?: boolean;
   is_boss?: boolean;
+  ai_profile?: NpcAiProfile;
+  bounty_board?: NpcBountyBoardTrack;
+  forge_smith?: boolean;
+  forge_condition?: ConditionExpr | null;
   spawn_condition?: ConditionExpr | null;
   dialogue_root?: string | null;
   shop?: NpcShopDef;
@@ -577,6 +605,32 @@ export interface SkillPassiveStatBonusDef {
   divisor: number;
 }
 
+export interface SkillHpCapBonusDef {
+  min_level: number;
+  min_age: number;
+  divisor: number;
+}
+
+export interface SkillPassiveLifestealDef {
+  min_level?: number;
+  level_divisor: number;
+  max_ratio: number;
+  require_equipped?: boolean;
+}
+
+export interface ActiveStatusEffectDef {
+  target: 'self' | 'enemy';
+  kind: CombatStatusKind;
+  delta?: number;
+  duration_rounds: number;
+  chance?: number;
+}
+
+export interface BonusHitsWhenDef {
+  condition: ConditionExpr;
+  bonus_hits: number;
+}
+
 export interface SkillActiveMoveDef {
   id: string;
   name: string;
@@ -588,9 +642,16 @@ export interface SkillActiveMoveDef {
   mp_cost: number;
   cooldown_rounds: number;
   hits: number;
+  bonus_hits_when?: BonusHitsWhenDef | null;
   hit_bonus: number;
   damage_multiplier: number;
   flat_damage_bonus: number;
+  ignore_pdef_pct?: number;
+  internal_injury_mode?: InternalInjuryMode;
+  fp_drain?: number;
+  self_hp_cost_pct?: number;
+  lifesteal_pct?: number;
+  status_effects?: ActiveStatusEffectDef[];
   self_stun_rounds: number;
   target_stun_rounds?: number;
   m_hit?: number;
@@ -611,6 +672,8 @@ export interface SkillDef {
   required_basic: string | null;
   parry_requires_matching_attack: boolean;
   passive_stat_bonus?: SkillPassiveStatBonusDef | null;
+  hp_cap_bonus?: SkillHpCapBonusDef | null;
+  passive_lifesteal?: SkillPassiveLifestealDef | null;
   tuition_profile?: 'literacy' | null;
   idle_rate_bonus?: number;
   combat_modifiers: SkillCombatModifiersDef;
@@ -637,6 +700,13 @@ export interface ItemEquipStatsDef {
   face?: number;
 }
 
+export interface ItemManualSkillDef {
+  skill_id: string;
+  max_level: number;
+  min_literacy?: number;
+  condition?: ConditionExpr | null;
+}
+
 export interface ItemDef {
   id: string;
   name: string;
@@ -657,6 +727,48 @@ export interface ItemDef {
   damage_category?: DamageCategory;
   equip_stats?: ItemEquipStatsDef;
   use_effects?: EffectExpr[];
+  manual_skills?: ItemManualSkillDef[];
+}
+
+// ============================================================================
+// Cross-Pack Metadata & Append-Only Patches (pack.yaml / patches.yaml)
+// ============================================================================
+
+export interface PackManifestDef {
+  pack_id: string;
+  name: string;
+  version?: string;
+  depends_on?: string[];
+  description?: string;
+}
+
+export interface NodePatchDef {
+  node_id: string;
+  add_exits?: NodeExitDef[];
+  add_npcs?: string[];
+  add_inline_inspectables?: InlineInspectableDef[];
+}
+
+export interface DialoguePatchDef {
+  dialogue_id: string;
+  append_choices?: Record<string, DialogueChoiceDef[]>;
+  add_nodes?: Record<string, DialogueNodeDef>;
+}
+
+export interface NpcPatchDef {
+  npc_id: string;
+  set_bounty_board?: NpcBountyBoardTrack;
+  set_forge_smith?: boolean;
+  set_forge_condition?: ConditionExpr | null;
+  add_drops?: NpcDropDef[];
+  add_shop_stock?: NpcShopStockEntryDef[];
+  add_teachable_skills?: TeachableSkillDef[];
+}
+
+export interface PackPatchesDef {
+  node_patches?: NodePatchDef[];
+  dialogue_patches?: DialoguePatchDef[];
+  npc_patches?: NpcPatchDef[];
 }
 
 // ============================================================================
@@ -722,14 +834,22 @@ export type ContentValidationIssueCode =
   | 'L1_PROSE_TEMPLATE_INVALID'
   | 'L1_DUPLICATE_ID'
   | 'L1_ASCII_LAYOUT_INVALID'
+  | 'L1_GATE_M1_VIOLATION'
+  | 'L1_GATE_M2_VIOLATION'
+  | 'L1_GATE_M3_VIOLATION'
   | 'L2A_DANGLING_REF'
   | 'L2A_SLOT_MISMATCH'
+  | 'L2A_RUMOR_TEXT_CONFLICT'
+  | 'L2A_GRAPH_UNREACHABLE'
+  | 'L2A_GRAPH_TRAP_NODE'
+  | 'L2A_DIALOGUE_NO_EXIT'
+  | 'L2A_TEACHER_SOFTLOCK'
   | 'E_R2_03_KEYWORD_MISSING'
   | 'E_R2_03_KEYWORD_OVERLAP'
   | 'E_R2_03_KEYWORD_SPACING';
 
 export interface ContentValidationIssue {
-  level: 'error';
+  level: 'error' | 'warning';
   code: ContentValidationIssueCode;
   path: string;
   message: string;
@@ -738,6 +858,7 @@ export interface ContentValidationIssue {
 export interface ContentValidationResult {
   ok: boolean;
   issues: ContentValidationIssue[];
+  warnings?: ContentValidationIssue[];
   bundle?: ContentBundle;
 }
 
@@ -781,6 +902,7 @@ export interface ContentRegistry {
   readonly itemsById: ReadonlyMap<string, ItemDef>;
   readonly dialoguesById: ReadonlyMap<string, DialogueDef>;
   readonly flyAnchorsById: ReadonlyMap<string, FlyAnchorLookupEntry>;
+  readonly rumorTextById: ReadonlyMap<string, string>;
 
   getNode(id: string): NodeDef | undefined;
   getRegionForNode(nodeId: string): RegionMapDef | undefined;

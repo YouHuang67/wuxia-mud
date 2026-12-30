@@ -1,0 +1,1372 @@
+npcs:
+  # ============================================================================
+  # 1. 安平客栈（via patches.yaml） · 隐世宗师楚寒江（20万 exp 全基本功 250 导师）
+  # ============================================================================
+  - id: npc_p2_lone_hero_chu
+    name: 楚寒江
+    title: 沧海隐侠
+    gender: male
+    role_tag: teacher
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -20
+    look_desc: 一袭洗旧青灰布袍，须发微霜，独酌清茶时气度沉稳如渊，传闻曾凭八门基本功横行九州。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p2_lone_hero_chu
+    teachable_skills:
+      - { skill_id: basic_force,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_unarmed, max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_sword,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_blade,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_staff,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_whip,    max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_dodge,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_parry,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+    drops: []
+    combat_stats:
+      age: 56
+      str: 46
+      agi: 46
+      int: 44
+      bon: 48
+      hp: 2250
+      maxhp: 2250
+      full_hp: 2250
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 54
+      exp: 900000
+      atk: 52
+      pdef: 44
+      hit: 34
+      eva: 34
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 225
+        basic_dodge: 225
+        basic_parry: 225
+        basic_force: 225
+        skill_xiaoyao_pojun_fist: 200
+        skill_xiaoyao_liufeng_step: 200
+        skill_xuanzhen_liangyi_force: 200
+      equipped_skills:
+        unarmed: skill_xiaoyao_pojun_fist
+        weapon: null
+        dodge: skill_xiaoyao_liufeng_step
+        force: skill_xuanzhen_liangyi_force
+        parry: skill_xiaoyao_pojun_fist
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  # ============================================================================
+  # 2-3. 中原驿道 · 茶客沈少游（奇遇#5 + 中阶兵甲） & 鬼手郎中阎九针（邪道暗榜 + 伤药）
+  # ============================================================================
+  - id: npc_p2_shen_shaoyou
+    name: 沈少游
+    title: 驿道茶客
+    gender: male
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: -8
+    look_desc: 身着月白丝绸衫的潇洒游商，摇着竹骨折扇品茗赏景，行囊里备着各路中阶兵甲，最贪甜糯糕点。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_shen_shaoyou
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_weapon_qingshuang_blade }
+        - { item_id: item_weapon_hanmei_sword }
+        - { item_id: item_weapon_zhenyuan_blade }
+        - { item_id: item_armor_chain_shirt }
+        - { item_id: item_vest_cotton_armor }
+        - { item_id: item_shoes_deerskin_boots }
+        - { item_id: item_belt_studded_girdle }
+        - { item_id: item_cloak_wolf_mantle }
+        - { item_id: item_acc_jade_pendant }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 33
+      str: 22
+      agi: 28
+      int: 26
+      bon: 22
+      hp: 420
+      maxhp: 420
+      full_hp: 420
+      fp: 260
+      maxfp: 260
+      fp_plus: 12
+      exp: 12000
+      atk: 16
+      pdef: 14
+      hit: 14
+      eva: 16
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 45
+        basic_dodge: 50
+        basic_parry: 45
+        basic_force: 40
+        skill_wuguan_yanhui_step: 40
+        skill_guiyuan_force: 40
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: skill_wuguan_yanhui_step
+        force: skill_guiyuan_force
+        parry: basic_parry
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_yan_jiuzhen
+    name: 阎九针
+    title: 鬼手郎中
+    gender: male
+    role_tag: merchant
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 4
+    look_desc: 身披黑麻长袍的瘦削医者，十指修长沾着淡淡药香，既售高阶伤药解毒丹，亦在暗亭掌管邪道暗榜。
+    killable: false
+    can_spar: false
+    is_boss: false
+    bounty_board: evil
+    spawn_condition: null
+    dialogue_root: dlg_p2_yan_jiuzhen
+    shop:
+      mode: buy
+      stock:
+        - { item_id: item_med_jiedu_pill }
+        - { item_id: item_med_shengji_paste }
+        - { item_id: item_med_huichun_san }
+        - { item_id: item_jinchuang_yao }
+        - { item_id: item_acc_brass_glasses }
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 49
+      str: 26
+      agi: 32
+      int: 34
+      bon: 30
+      hp: 950
+      maxhp: 950
+      full_hp: 950
+      fp: 800
+      maxfp: 800
+      fp_plus: 25
+      exp: 45000
+      atk: 26
+      pdef: 20
+      hit: 22
+      eva: 20
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 70
+        basic_dodge: 75
+        basic_parry: 70
+        basic_force: 70
+        skill_xiaoyao_liufeng_step: 60
+        skill_guiyuan_force: 60
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: skill_xiaoyao_liufeng_step
+        force: skill_guiyuan_force
+        parry: basic_parry
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  # ============================================================================
+  # 4-8. 云台山 · 玄真观（5 位 NPC）
+  # ============================================================================
+  - id: npc_p2_yuntai_daotong
+    name: 知客小道
+    title: 玄真观迎客道童
+    gender: male
+    role_tag: villager
+    sect_id: sect_xuanzhen
+    alignment: righteous
+    kill_morals_delta: -8
+    look_desc: 头束双髻、身穿青布道袍的机灵小道士，手持拂尘在石坊前迎候香客，口齿利落。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_yuntai_daotong
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 17
+      str: 16
+      agi: 20
+      int: 20
+      bon: 18
+      hp: 240
+      maxhp: 240
+      full_hp: 240
+      fp: 120
+      maxfp: 120
+      fp_plus: 6
+      exp: 2500
+      atk: 10
+      pdef: 8
+      hit: 8
+      eva: 10
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 25
+        basic_dodge: 25
+        basic_parry: 25
+        basic_force: 25
+        skill_xuanzhen_liangyi_fist: 20
+        skill_xuanzhen_tayun_step: 20
+        skill_xuanzhen_liangyi_force: 20
+      equipped_skills:
+        unarmed: skill_xuanzhen_liangyi_fist
+        weapon: null
+        dodge: skill_xuanzhen_tayun_step
+        force: skill_xuanzhen_liangyi_force
+        parry: skill_xuanzhen_liangyi_fist
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_yuntai_traitor
+    name: 叛门剑匪
+    title: 云台山道恶徒
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 6
+    look_desc: 曾被逐出云台山门的奸猾剑手，仍穿着破旧灰道袍在松林暗处拦路劫掠香客银两。
+    killable: true
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_yuntai_traitor
+    teachable_skills: []
+    drops:
+      - { item_id: item_jinchuang_yao, chance: 0.75, min: 1, max: 1 }
+      - { item_id: item_med_huichun_san, chance: 0.35, min: 1, max: 1 }
+    combat_stats:
+      age: 31
+      str: 22
+      agi: 24
+      int: 20
+      bon: 22
+      hp: 360
+      maxhp: 360
+      full_hp: 360
+      fp: 240
+      maxfp: 240
+      fp_plus: 10
+      exp: 16000
+      atk: 17
+      pdef: 13
+      hit: 12
+      eva: 11
+      equipped_weapon_id: item_long_sword
+      skill_levels:
+        basic_sword: 52
+        basic_unarmed: 45
+        basic_dodge: 48
+        basic_parry: 48
+        basic_force: 45
+        skill_qingfeng_sword: 44
+        skill_xuanzhen_tayun_step: 40
+        skill_guiyuan_force: 40
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_qingfeng_sword
+        dodge: skill_xuanzhen_tayun_step
+        force: skill_guiyuan_force
+        parry: skill_qingfeng_sword
+        magic: null
+      gold_drop: 180
+      exp_reward: 240
+      pot_reward: 160
+
+  - id: npc_p2_yuntai_songfeng
+    name: 松风道人
+    title: 玄真观外门师叔
+    gender: male
+    role_tag: teacher
+    sect_id: sect_xuanzhen
+    alignment: righteous
+    kill_morals_delta: -15
+    look_desc: 面容清癯的中年道长，青冠木簪、长袖飘飘，专责接引玄真观新晋弟子筑牢道家柔劲根基。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_yuntai_songfeng
+    teachable_skills:
+      - { skill_id: basic_force,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: basic_unarmed,                 max_level: 100, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: basic_sword,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: basic_blade,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: basic_dodge,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: basic_parry,                   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: skill_xuanzhen_liangyi_force,  max_level: 100, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: skill_xuanzhen_liangyi_fist,   max_level: 100, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: skill_xuanzhen_qingshuang_blade, max_level: 120, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+      - { skill_id: skill_xuanzhen_tayun_step,     max_level: 120, condition: { type: sect, op: "==", value: sect_xuanzhen } }
+    drops: []
+    combat_stats:
+      age: 44
+      str: 30
+      agi: 32
+      int: 34
+      bon: 34
+      hp: 680
+      maxhp: 680
+      full_hp: 680
+      fp: 700
+      maxfp: 700
+      fp_plus: 18
+      exp: 50000
+      atk: 26
+      pdef: 24
+      hit: 20
+      eva: 20
+      equipped_weapon_id: item_weapon_qingshuang_blade
+      skill_levels:
+        basic_force: 100
+        basic_unarmed: 100
+        basic_blade: 100
+        basic_dodge: 100
+        basic_parry: 100
+        skill_xuanzhen_liangyi_force: 85
+        skill_xuanzhen_liangyi_fist: 85
+        skill_xuanzhen_qingshuang_blade: 85
+        skill_xuanzhen_tayun_step: 85
+      equipped_skills:
+        unarmed: skill_xuanzhen_liangyi_fist
+        weapon: skill_xuanzhen_qingshuang_blade
+        dodge: skill_xuanzhen_tayun_step
+        force: skill_xuanzhen_liangyi_force
+        parry: skill_xuanzhen_liangyi_fist
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_yuntai_heting
+    name: 鹤亭道人
+    title: 玄真观传功长老
+    gender: male
+    role_tag: teacher
+    sect_id: sect_xuanzhen
+    alignment: righteous
+    kill_morals_delta: -18
+    look_desc: 须发半白、负剑而立的清峻道人，目光如电，掌管云台山门戒律与进阶剑法传授。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p2_yuntai_heting
+    teachable_skills:
+      - skill_id: basic_force
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+      - skill_id: basic_unarmed
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+      - skill_id: basic_sword
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+      - skill_id: basic_dodge
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+      - skill_id: basic_parry
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+      - skill_id: skill_xuanzhen_liangyi_force
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+      - skill_id: skill_xuanzhen_liangyi_fist
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+      - skill_id: skill_xuanzhen_liangyi_sword
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+      - skill_id: skill_xuanzhen_tayun_step
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_xuanzhen }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }
+    drops: []
+    combat_stats:
+      age: 52
+      str: 36
+      agi: 38
+      int: 40
+      bon: 40
+      hp: 1120
+      maxhp: 1120
+      full_hp: 1120
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 26
+      exp: 140000
+      atk: 38
+      pdef: 34
+      hit: 28
+      eva: 26
+      equipped_weapon_id: item_weapon_hanmei_sword
+      skill_levels:
+        basic_force: 140
+        basic_unarmed: 130
+        basic_sword: 140
+        basic_dodge: 135
+        basic_parry: 135
+        skill_xuanzhen_liangyi_force: 120
+        skill_xuanzhen_liangyi_fist: 115
+        skill_xuanzhen_liangyi_sword: 120
+        skill_xuanzhen_tayun_step: 115
+      equipped_skills:
+        unarmed: skill_xuanzhen_liangyi_fist
+        weapon: skill_xuanzhen_liangyi_sword
+        dodge: skill_xuanzhen_tayun_step
+        force: skill_xuanzhen_liangyi_force
+        parry: skill_xuanzhen_liangyi_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_yuntai_xuanwei
+    name: 玄微真人
+    title: 玄真观掌门
+    gender: male
+    role_tag: teacher
+    sect_id: sect_xuanzhen
+    alignment: righteous
+    kill_morals_delta: -25
+    look_desc: 白须垂胸、神态安详的得道宗师，端坐两仪正殿蒲团之上，举手投足皆合道家圆融之理。
+    killable: false
+    can_spar: true
+    is_boss: true
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p2_yuntai_xuanwei
+    teachable_skills:
+      - { skill_id: basic_force,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: basic_unarmed,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: basic_sword,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: basic_blade,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: basic_dodge,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: basic_parry,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_liangyi_force,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_liangyi_fist,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_liangyi_sword,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_tayun_step,     max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_qingshuang_blade, max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+    drops: []
+    combat_stats:
+      age: 68
+      str: 46
+      agi: 48
+      int: 52
+      bon: 52
+      hp: 2350
+      maxhp: 2350
+      full_hp: 2350
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 56
+      exp: 920000
+      atk: 54
+      pdef: 46
+      hit: 38
+      eva: 38
+      equipped_weapon_id: item_weapon_liangyi_sword
+      skill_levels:
+        basic_force: 225
+        basic_unarmed: 225
+        basic_sword: 225
+        basic_dodge: 225
+        basic_parry: 225
+        skill_xuanzhen_liangyi_force: 200
+        skill_xuanzhen_liangyi_fist: 200
+        skill_xuanzhen_liangyi_sword: 200
+        skill_xuanzhen_tayun_step: 200
+      equipped_skills:
+        unarmed: skill_xuanzhen_liangyi_fist
+        weapon: skill_xuanzhen_liangyi_sword
+        dodge: skill_xuanzhen_tayun_step
+        force: skill_xuanzhen_liangyi_force
+        parry: skill_xuanzhen_liangyi_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  # ============================================================================
+  # 9-13. 北境堡寨 · 八卦门（5 位 NPC）
+  # ============================================================================
+  - id: npc_p2_bagua_chenbo
+    name: 老仆陈伯
+    title: 镇远堡断臂老仆
+    gender: male
+    role_tag: quest
+    sect_id: sect_none
+    alignment: righteous
+    kill_morals_delta: -12
+    look_desc: 左袖空荡荡的老汉，满面风霜却眼神坚毅，总守在镇远堡门石墩旁望向荒草坡叹息。
+    killable: false
+    can_spar: false
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_bagua_chenbo
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 63
+      str: 20
+      agi: 18
+      int: 22
+      bon: 22
+      hp: 300
+      maxhp: 300
+      full_hp: 300
+      fp: 120
+      maxfp: 120
+      fp_plus: 5
+      exp: 6000
+      atk: 12
+      pdef: 10
+      hit: 10
+      eva: 10
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 35
+        basic_dodge: 30
+        basic_parry: 35
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: null
+        dodge: basic_dodge
+        force: null
+        parry: basic_parry
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_bagua_traitor
+    name: 堡外叛徒
+    title: 八卦门逐出叛徒
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 6
+    look_desc: 满脸横肉的凶悍刀客，趁乱盗走老仆陈伯的身法残卷，藏匿堡外荒坡耀武扬威。
+    killable: true
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_bagua_traitor
+    teachable_skills: []
+    drops:
+      - { item_id: item_jinchuang_yao, chance: 0.75, min: 1, max: 1 }
+      - { item_id: item_med_jiedu_pill, chance: 0.3, min: 1, max: 1 }
+    combat_stats:
+      age: 34
+      str: 24
+      agi: 22
+      int: 18
+      bon: 24
+      hp: 380
+      maxhp: 380
+      full_hp: 380
+      fp: 260
+      maxfp: 260
+      fp_plus: 10
+      exp: 18000
+      atk: 18
+      pdef: 14
+      hit: 12
+      eva: 11
+      equipped_weapon_id: item_steel_blade
+      skill_levels:
+        basic_blade: 55
+        basic_unarmed: 50
+        basic_dodge: 50
+        basic_parry: 50
+        basic_force: 45
+        skill_bagua_kaishan_blade: 44
+        skill_bagua_tagang_step: 42
+        skill_bagua_zhenyue_force: 42
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_bagua_kaishan_blade
+        dodge: skill_bagua_tagang_step
+        force: skill_bagua_zhenyue_force
+        parry: skill_bagua_kaishan_blade
+        magic: null
+      gold_drop: 220
+      exp_reward: 300
+      pot_reward: 190
+
+  - id: npc_p2_bagua_tie_zhenyue
+    name: 铁震岳
+    title: 八卦门外堡教习
+    gender: male
+    role_tag: teacher
+    sect_id: sect_bagua
+    alignment: righteous
+    kill_morals_delta: -15
+    look_desc: 膀大腰圆、浓眉阔口的豪爽壮汉，袒露铁铸般的小臂，专责演武场操练新入门男弟子。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_bagua_tie_zhenyue
+    teachable_skills:
+      - { skill_id: basic_force,               max_level: 100, condition: { type: sect, op: "==", value: sect_bagua } }
+      - { skill_id: basic_unarmed,             max_level: 100, condition: { type: sect, op: "==", value: sect_bagua } }
+      - { skill_id: basic_blade,               max_level: 100, condition: { type: sect, op: "==", value: sect_bagua } }
+      - { skill_id: basic_dodge,               max_level: 100, condition: { type: sect, op: "==", value: sect_bagua } }
+      - { skill_id: basic_parry,               max_level: 100, condition: { type: sect, op: "==", value: sect_bagua } }
+      - { skill_id: skill_bagua_zhuanbu_palm,  max_level: 120, condition: { type: sect, op: "==", value: sect_bagua } }
+      - { skill_id: skill_bagua_kaishan_blade, max_level: 80,  condition: { type: sect, op: "==", value: sect_bagua } }
+      - { skill_id: skill_bagua_tagang_step,   max_level: 100, condition: { type: sect, op: "==", value: sect_bagua } }
+      - { skill_id: skill_bagua_zhenyue_force, max_level: 80,  condition: { type: sect, op: "==", value: sect_bagua } }
+    drops: []
+    combat_stats:
+      age: 41
+      str: 38
+      agi: 28
+      int: 24
+      bon: 36
+      hp: 780
+      maxhp: 780
+      full_hp: 780
+      fp: 750
+      maxfp: 750
+      fp_plus: 22
+      exp: 55000
+      atk: 30
+      pdef: 26
+      hit: 18
+      eva: 16
+      equipped_weapon_id: item_weapon_zhenyuan_blade
+      skill_levels:
+        basic_force: 100
+        basic_unarmed: 100
+        basic_blade: 100
+        basic_dodge: 95
+        basic_parry: 100
+        skill_bagua_zhuanbu_palm: 90
+        skill_bagua_kaishan_blade: 80
+        skill_bagua_tagang_step: 85
+        skill_bagua_zhenyue_force: 80
+      equipped_skills:
+        unarmed: skill_bagua_zhuanbu_palm
+        weapon: skill_bagua_kaishan_blade
+        dodge: skill_bagua_tagang_step
+        force: skill_bagua_zhenyue_force
+        parry: skill_bagua_kaishan_blade
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_bagua_han_qianren
+    name: 韩千刃
+    title: 八卦门执刀副堡主
+    gender: male
+    role_tag: teacher
+    sect_id: sect_bagua
+    alignment: righteous
+    kill_morals_delta: -18
+    look_desc: 身披黑铁护肩的沉毅刀客，腰悬宽背重刀，眉宇威严，专授本门二阶重刀与定岳重掌。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p2_bagua_han_qianren
+    teachable_skills:
+      - skill_id: basic_force
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: basic_unarmed
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: basic_blade
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: basic_dodge
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: basic_parry
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: skill_bagua_zhuanbu_palm
+        max_level: 180
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: skill_bagua_dingyue_palm
+        max_level: 140
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: skill_bagua_kaishan_blade
+        max_level: 150
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: skill_bagua_tagang_step
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+      - skill_id: skill_bagua_zhenyue_force
+        max_level: 150
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_bagua }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }
+    drops: []
+    combat_stats:
+      age: 48
+      str: 44
+      agi: 34
+      int: 30
+      bon: 42
+      hp: 1250
+      maxhp: 1250
+      full_hp: 1250
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 30
+      exp: 150000
+      atk: 44
+      pdef: 38
+      hit: 26
+      eva: 22
+      equipped_weapon_id: item_weapon_zhenyuan_blade
+      skill_levels:
+        basic_force: 140
+        basic_unarmed: 140
+        basic_blade: 140
+        basic_dodge: 130
+        basic_parry: 140
+        skill_bagua_zhuanbu_palm: 120
+        skill_bagua_dingyue_palm: 120
+        skill_bagua_kaishan_blade: 125
+        skill_bagua_tagang_step: 120
+        skill_bagua_zhenyue_force: 120
+      equipped_skills:
+        unarmed: skill_bagua_dingyue_palm
+        weapon: skill_bagua_kaishan_blade
+        dodge: skill_bagua_tagang_step
+        force: skill_bagua_zhenyue_force
+        parry: skill_bagua_kaishan_blade
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_bagua_yan_zidian
+    name: 严紫电
+    title: 八卦门堡主
+    gender: male
+    role_tag: teacher
+    sect_id: sect_bagua
+    alignment: righteous
+    kill_morals_delta: -25
+    look_desc: 紫袍金带、双鬓如霜的威武宗师，双掌厚实似铁，端坐八卦正堂不怒自威，豪迈重义。
+    killable: false
+    can_spar: true
+    is_boss: true
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p2_bagua_yan_zidian
+    teachable_skills:
+      - { skill_id: basic_force,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: basic_unarmed,             max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: basic_blade,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: basic_dodge,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: basic_parry,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: skill_bagua_dingyue_palm,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: skill_bagua_kaishan_blade, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: skill_bagua_tagang_step,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: skill_bagua_zhenyue_force, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+    drops: []
+    combat_stats:
+      age: 60
+      str: 56
+      agi: 44
+      int: 40
+      bon: 52
+      hp: 2500
+      maxhp: 2500
+      full_hp: 2500
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 60
+      exp: 950000
+      atk: 58
+      pdef: 50
+      hit: 34
+      eva: 32
+      equipped_weapon_id: item_weapon_zhenyuan_blade
+      skill_levels:
+        basic_force: 225
+        basic_unarmed: 225
+        basic_blade: 225
+        basic_dodge: 225
+        basic_parry: 225
+        skill_bagua_dingyue_palm: 200
+        skill_bagua_kaishan_blade: 200
+        skill_bagua_tagang_step: 200
+        skill_bagua_zhenyue_force: 200
+      equipped_skills:
+        unarmed: skill_bagua_dingyue_palm
+        weapon: skill_bagua_kaishan_blade
+        dodge: skill_bagua_tagang_step
+        force: skill_bagua_zhenyue_force
+        parry: skill_bagua_kaishan_blade
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  # ============================================================================
+  # 14-19. 寒玉山寨 · 凌雪剑派（6 位 NPC）
+  # ============================================================================
+  - id: npc_p2_lingxue_guard
+    name: 看山弟子
+    title: 凌雪山门巡雪弟子
+    gender: male
+    role_tag: villager
+    sect_id: sect_lingxue
+    alignment: righteous
+    kill_morals_delta: -8
+    look_desc: 身披白狐领青裘的青年剑士，按剑守在寒玉山门前，面色被雪风吹得微红却站姿挺拔。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_lingxue_guard
+    teachable_skills: []
+    drops: []
+    combat_stats:
+      age: 21
+      str: 20
+      agi: 24
+      int: 20
+      bon: 20
+      hp: 280
+      maxhp: 280
+      full_hp: 280
+      fp: 150
+      maxfp: 150
+      fp_plus: 8
+      exp: 4000
+      atk: 14
+      pdef: 10
+      hit: 12
+      eva: 12
+      equipped_weapon_id: item_long_sword
+      skill_levels:
+        basic_sword: 30
+        basic_unarmed: 25
+        basic_dodge: 30
+        basic_parry: 30
+        basic_force: 25
+        skill_lingxue_chuxue_sword: 25
+        skill_lingxue_jinghong_step: 25
+        skill_lingxue_hanyu_force: 20
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_lingxue_chuxue_sword
+        dodge: skill_lingxue_jinghong_step
+        force: skill_lingxue_hanyu_force
+        parry: skill_lingxue_chuxue_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_lingxue_bandit
+    name: 寒岭匪首
+    title: 塞外雪岭马匪
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 8
+    look_desc: 披着厚重狼皮袄的粗豪恶匪，手持长剑带着塞外风雪寒气，频频窥伺寒玉山门商队。
+    killable: true
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_lingxue_bandit
+    teachable_skills: []
+    drops:
+      - { item_id: item_jinchuang_yao, chance: 0.8, min: 1, max: 1 }
+      - { item_id: item_med_shengji_paste, chance: 0.25, min: 1, max: 1 }
+    combat_stats:
+      age: 36
+      str: 24
+      agi: 26
+      int: 20
+      bon: 24
+      hp: 400
+      maxhp: 400
+      full_hp: 400
+      fp: 280
+      maxfp: 280
+      fp_plus: 10
+      exp: 19000
+      atk: 18
+      pdef: 14
+      hit: 14
+      eva: 12
+      equipped_weapon_id: item_qiushui_sword
+      skill_levels:
+        basic_sword: 55
+        basic_unarmed: 50
+        basic_dodge: 50
+        basic_parry: 50
+        basic_force: 45
+        skill_qingfeng_sword: 45
+        skill_lingxue_jinghong_step: 42
+        skill_guiyuan_force: 42
+      equipped_skills:
+        unarmed: basic_unarmed
+        weapon: skill_qingfeng_sword
+        dodge: skill_lingxue_jinghong_step
+        force: skill_guiyuan_force
+        parry: skill_qingfeng_sword
+        magic: null
+      gold_drop: 260
+      exp_reward: 360
+      pot_reward: 230
+
+  - id: npc_p2_lingxue_lingshuang
+    name: 凌霜教习
+    title: 凌雪外门女剑师
+    gender: female
+    role_tag: teacher
+    sect_id: sect_lingxue
+    alignment: righteous
+    kill_morals_delta: -15
+    look_desc: 霜白剑装束身、英气清冽的女剑师，眉如远山，在寒梅雪庭督导门下新徒磨练初雪剑路。
+    killable: false
+    can_spar: true
+    is_boss: false
+    spawn_condition: null
+    dialogue_root: dlg_p2_lingxue_lingshuang
+    teachable_skills:
+      - { skill_id: basic_force,                 max_level: 100, condition: { type: sect, op: "==", value: sect_lingxue } }
+      - { skill_id: basic_unarmed,               max_level: 100, condition: { type: sect, op: "==", value: sect_lingxue } }
+      - { skill_id: basic_sword,                 max_level: 100, condition: { type: sect, op: "==", value: sect_lingxue } }
+      - { skill_id: basic_dodge,                 max_level: 100, condition: { type: sect, op: "==", value: sect_lingxue } }
+      - { skill_id: basic_parry,                 max_level: 100, condition: { type: sect, op: "==", value: sect_lingxue } }
+      - { skill_id: skill_lingxue_chuxue_sword,  max_level: 120, condition: { type: sect, op: "==", value: sect_lingxue } }
+      - { skill_id: skill_lingxue_shuofeng_claw, max_level: 100, condition: { type: sect, op: "==", value: sect_lingxue } }
+      - { skill_id: skill_lingxue_jinghong_step, max_level: 80,  condition: { type: sect, op: "==", value: sect_lingxue } }
+      - { skill_id: skill_lingxue_hanyu_force,   max_level: 60,  condition: { type: sect, op: "==", value: sect_lingxue } }
+    drops: []
+    combat_stats:
+      age: 34
+      str: 28
+      agi: 38
+      int: 32
+      bon: 32
+      hp: 720
+      maxhp: 720
+      full_hp: 720
+      fp: 800
+      maxfp: 800
+      fp_plus: 20
+      exp: 55000
+      atk: 28
+      pdef: 22
+      hit: 24
+      eva: 24
+      equipped_weapon_id: item_weapon_hanmei_sword
+      skill_levels:
+        basic_force: 95
+        basic_unarmed: 95
+        basic_sword: 100
+        basic_dodge: 100
+        basic_parry: 95
+        skill_lingxue_chuxue_sword: 90
+        skill_lingxue_shuofeng_claw: 85
+        skill_lingxue_jinghong_step: 85
+        skill_lingxue_hanyu_force: 75
+      equipped_skills:
+        unarmed: skill_lingxue_shuofeng_claw
+        weapon: skill_lingxue_chuxue_sword
+        dodge: skill_lingxue_jinghong_step
+        force: skill_lingxue_hanyu_force
+        parry: skill_lingxue_chuxue_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_lingxue_qin_fengjian
+    name: 秦封剑
+    title: 凌雪剑派巡山长老
+    gender: male
+    role_tag: teacher
+    sect_id: sect_lingxue
+    alignment: righteous
+    kill_morals_delta: -18
+    look_desc: 佩长剑、披青灰雪氅的冷峻剑客，常年巡守雪崖要道，剑法疾锐如寒梅破冰。
+    killable: false
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p2_lingxue_qin_fengjian
+    teachable_skills:
+      - skill_id: basic_force
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: basic_unarmed
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: basic_sword
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: basic_dodge
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: basic_parry
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: skill_lingxue_chuxue_sword
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: skill_lingxue_shuofeng_claw
+        max_level: 160
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: skill_lingxue_hanmei_sword
+        max_level: 130
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: skill_lingxue_jinghong_step
+        max_level: 150
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+      - skill_id: skill_lingxue_hanyu_force
+        max_level: 140
+        condition:
+          all:
+            - { type: sect, op: "==", value: sect_lingxue }
+            - any:
+                - { type: teacher, op: "==", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }
+    drops: []
+    combat_stats:
+      age: 45
+      str: 34
+      agi: 44
+      int: 36
+      bon: 38
+      hp: 1150
+      maxhp: 1150
+      full_hp: 1150
+      fp: 1200
+      maxfp: 1200
+      fp_plus: 28
+      exp: 150000
+      atk: 42
+      pdef: 34
+      hit: 32
+      eva: 30
+      equipped_weapon_id: item_weapon_hanmei_sword
+      skill_levels:
+        basic_force: 140
+        basic_unarmed: 135
+        basic_sword: 145
+        basic_dodge: 145
+        basic_parry: 135
+        skill_lingxue_shuofeng_claw: 120
+        skill_lingxue_hanmei_sword: 120
+        skill_lingxue_jinghong_step: 125
+        skill_lingxue_hanyu_force: 120
+      equipped_skills:
+        unarmed: skill_lingxue_shuofeng_claw
+        weapon: skill_lingxue_hanmei_sword
+        dodge: skill_lingxue_jinghong_step
+        force: skill_lingxue_hanyu_force
+        parry: skill_lingxue_hanmei_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_lingxue_bai_chenshuang
+    name: 白沉霜
+    title: 凌雪剑派掌门
+    gender: female
+    role_tag: teacher
+    sect_id: sect_lingxue
+    alignment: righteous
+    kill_morals_delta: -25
+    look_desc: 白衣胜雪、眉目清冷的剑道宗师，手按寒玉细剑静立剑殿，举念间寒意贯通三尺青锋。
+    killable: false
+    can_spar: true
+    is_boss: true
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p2_lingxue_bai_chenshuang
+    teachable_skills:
+      - { skill_id: basic_force,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: basic_unarmed,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: basic_sword,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: basic_dodge,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: basic_parry,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: skill_lingxue_shuofeng_claw, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: skill_lingxue_hanmei_sword,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: skill_lingxue_jinghong_step, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: skill_lingxue_hanyu_force,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+    drops: []
+    combat_stats:
+      age: 54
+      str: 42
+      agi: 56
+      int: 48
+      bon: 50
+      hp: 2200
+      maxhp: 2200
+      full_hp: 2200
+      fp: 2800
+      maxfp: 2800
+      fp_plus: 56
+      exp: 930000
+      atk: 54
+      pdef: 44
+      hit: 42
+      eva: 40
+      equipped_weapon_id: item_weapon_hanmei_sword
+      skill_levels:
+        basic_force: 225
+        basic_unarmed: 225
+        basic_sword: 225
+        basic_dodge: 225
+        basic_parry: 225
+        skill_lingxue_shuofeng_claw: 200
+        skill_lingxue_hanmei_sword: 200
+        skill_lingxue_jinghong_step: 200
+        skill_lingxue_hanyu_force: 200
+      equipped_skills:
+        unarmed: skill_lingxue_shuofeng_claw
+        weapon: skill_lingxue_hanmei_sword
+        dodge: skill_lingxue_jinghong_step
+        force: skill_lingxue_hanyu_force
+        parry: skill_lingxue_hanmei_sword
+        magic: null
+      gold_drop: 0
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p2_lingxue_leopard
+    name: 守碑雪豹
+    title: 雪崖苍斑猛兽
+    gender: unknown
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: neutral
+    kill_morals_delta: 0
+    look_desc: 毛色雪白杂苍斑的健壮雪豹，常年盘踞寒梅雪崖剑碑旁，扑击迅猛如电，寻常剑客难近碑前三丈。
+    killable: true
+    can_spar: true
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: dlg_p2_lingxue_leopard
+    teachable_skills: []
+    drops:
+      - { item_id: item_med_shengji_paste, chance: 0.6, min: 1, max: 1 }
+    combat_stats:
+      age: 12
+      str: 38
+      agi: 42
+      int: 26
+      bon: 36
+      hp: 1100
+      maxhp: 1100
+      full_hp: 1100
+      fp: 750
+      maxfp: 750
+      fp_plus: 20
+      exp: 160000
+      atk: 32
+      pdef: 24
+      hit: 30
+      eva: 28
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 135
+        basic_dodge: 135
+        basic_parry: 130
+        basic_force: 110
+        skill_lingxue_shuofeng_claw: 115
+        skill_lingxue_jinghong_step: 115
+        skill_lingxue_hanyu_force: 100
+      equipped_skills:
+        unarmed: skill_lingxue_shuofeng_claw
+        weapon: null
+        dodge: skill_lingxue_jinghong_step
+        force: skill_lingxue_hanyu_force
+        parry: skill_lingxue_shuofeng_claw
+        magic: null
+      gold_drop: 0
+      exp_reward: 500
+      pot_reward: 320

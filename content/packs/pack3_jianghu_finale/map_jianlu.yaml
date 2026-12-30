@@ -1,0 +1,58 @@
+region_id: jianlu_valley
+region_name: 中原剑炉山谷
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: jianlu_gate,    col: 1, row: 0, label: "谷口" }
+    - { node_id: jianlu_furnace, col: 8, row: 0, label: "剑炉" }
+  edges:
+    - { from: jianlu_gate, to: jianlu_furnace }
+
+nodes:
+  - id: jianlu_gate
+    name: 剑炉谷口
+    outdoor: true
+    safe_zone: true
+    fly_anchor:
+      anchor_id: anchor_jianlu_gate
+      label: 剑炉谷口
+      min_dodge_efflv: 60
+      fp_cost: 280
+    desc: |
+      赤岩环抱的幽谷热浪阵阵，谷口插满历代侠客试锋留下的【百兵试剑碑】，铁锤击砧之声自谷深处隐隐传来。西回北境古道，东进百炼剑炉。
+    brief_desc: 热浪阵阵的剑炉谷口，沈青霜在此主持四兵试炼，西回古道，东入剑炉。
+    inline_inspectables:
+      - keyword: 百兵试剑碑
+        action_id: inspect_jianlu_stele
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "碑铭写着「欲铸本命神兵，须经谷口沈青霜四兵试炼印证，且实战经验满十五万、备足两万两工费」。" }
+    exits:
+      - { dir: west, target: central_north_pass, label: 北境古道 }
+      - { dir: east, target: jianlu_furnace,     label: 百炼剑炉 }
+    npcs:
+      - npc_p3_jianlu_shen_qingshuang
+
+  - id: jianlu_furnace
+    name: 百炼剑炉
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      高大石窟中央地火熊熊，一座青铜铸就的【千年铸剑炉】烈焰翻涌，炉畔冷水池白雾蒸腾，大匠风百炼正手执重锤审视精铁。西出可返剑炉谷口。
+    brief_desc: 地火炽烈的铸兵圣地，大匠风百炼在此锻造重铸本命神兵，西出谷口。
+    inline_inspectables:
+      - keyword: 千年铸剑炉
+        action_id: inspect_jianlu_furnace
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "炉火纯青，可锻剑、刀、杖、鞭四系本命神兵，自定二至四字纯汉字名号，重铸可对比新旧择优留存。" }
+    exits:
+      - { dir: west, target: jianlu_gate, label: 剑炉谷口 }
+    npcs:
+      - npc_p3_jianlu_feng_bailian

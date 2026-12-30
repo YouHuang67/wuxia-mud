@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v100_cr_gate_and_release",
+  "rev": 4,
+  "title": "v100_cr_gate_and_release",
+  "goal": "v1.0.0 Wave E pre-release freeze & final verification gate: bump 5 package.json to 1.0.0 + add content:balance-check script, wire pnpm content:balance-check into .github/workflows/deploy.yml, update CHANGELOG.md for v1.0.0, re-run full 11-gate WSL verification suite at v1.0.0 (content:lint/build, content:balance-check, 4-pkg typecheck, lint, 196/196 tests, engine coverage >=85%, cleanroom, zero-graphics, build:pwa + check:pwa-artifacts --pwa w/ 1.0.0 in JS, build:cap + --cap, play:cli dual-bundle smoke, test:viewport), publish docs/reviews/v1.0.0/v100-acceptance-report.md, and hand off to pm-checker & cr-engineering before final seal/merge/tag/deploy (#507)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v1.0.0",
+    "wave-e",
+    "release"
+  ],
+  "created_at": "2026-12-30T11:26:13+08:00",
+  "updated_at": "2026-12-30T11:44:26+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "docs/reviews/v1.0.0",
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "CHANGELOG.md",
+    ".github/workflows/deploy.yml"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v100_cr_gate_and_release",
+  "progress": {
+    "step": "Bumped 5 package.json to 1.0.0 + added content:balance-check, wired content:balance-check into .github/workflows/deploy.yml, updated CHANGELOG.md for v1.0.0, re-ran all 11 WSL verification gates at v1.0.0 (all green), and wrote docs/reviews/v1.0.0/v100-acceptance-report.md.",
+    "next_action": "pm-checker & cr-engineering perform concurrent independent Wave E pre-release CR and report to coordinator for final seal (33/33) + main merge/tag/deploy authorization.",
+    "evidence": [
+      "5x package.json version=1.0.0 (aligned w/ ENGINE_VERSION=1.0.0 & built JS APP_VERSION=1.0.0); pnpm-lock.yaml 0 diff; 0 BOM/0 CRLF",
+      "WSL 11-gate suite PASS: content:lint/build (anping-demo 9a356704a90a frozen; wuxia-world 906f2343c51b 44 nodes/59 NPCs/49 skills/82 items/59 dialogues), [BALANCE-GATE-OK] (514 bouts, 0 draws, 0 anomalies, DPS -11.8%..+13.9%), 4-pkg typecheck, eslint . + -r lint, 31/31 files 196/196 tests PASS, engine coverage Lines 88.52% / Funcs 99.58%",
+      "build:pwa + check:pwa-artifacts --pwa PASS: Node zlib(9) code=179,340 B (<184,320 B), GNU gzip-9 code=178,624 B (174.44 KiB, +5,696 B headroom), world=103,716 B GNU / 104,609 B Node (<=262,144 B), sw_sri=6/6 sha256 verified (0 mismatches), zod_leaks=0",
+      "build:cap + check:pwa-artifacts --cap PASS: sw_files=0; play:cli demo & world PASS; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, anchorCount=9, stelesText=6/6, consoleErrors=0); check:cleanroom=0/139, check:zero-graphics=0/94",
+      "docs/reviews/v1.0.0/v100-acceptance-report.md",
+      "docs/reviews/v1.0.0/v100-acceptance-report.md (Wave A-E consolidated acceptance report)",
+      "docs/reviews/v1.0.0/cr-engineering-waveE.md (Carbon High final pre-release SIGN-OFF: PASS, P0=0, P1=0, P2=0)",
+      "pm-checker (#510) independent PM/CI/hygiene final SIGN-OFF: PASS (P0=0, P1=0, P2=0)"
+    ],
+    "artifacts": [
+      "package.json",
+      "packages/content-schema/package.json",
+      "packages/engine/package.json",
+      "apps/cli-runner/package.json",
+      "apps/mobile-web/package.json",
+      "CHANGELOG.md",
+      ".github/workflows/deploy.yml",
+      "docs/reviews/v1.0.0/v100-acceptance-report.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "pm-planner",
+    "to": "pm-checker,cr-engineering",
+    "handed_off_at": "2026-12-30T11:34:47+08:00",
+    "summary": "Wave E v1.0.0 pre-release freeze complete: 5x package.json bumped to 1.0.0 (pnpm-lock.yaml 0 diff), content:balance-check wired into .github/workflows/deploy.yml, CHANGELOG.md updated, full 11-gate WSL verification suite green at v1.0.0 (196/196 tests, engine Lines 88.52%, BALANCE-GATE-OK 514 bouts 0 draws, GNU gzip-9 code=178,624 B < 184,320 B, world=103,716 B <= 262,144 B, 6/6 sha256 SRI, cap 0 sw.js, VIEWPORT_SMOKE_OK), and docs/reviews/v1.0.0/v100-acceptance-report.md published. Ready for independent pre-release CR (0 git commit/push performed).",
+    "next_action": "pm-checker & cr-engineering perform concurrent independent Wave E pre-release CR and report to coordinator for final seal (33/33) + main merge/tag/deploy authorization.",
+    "evidence": [
+      "docs/reviews/v1.0.0/v100-acceptance-report.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T11:44:26+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v1.0.0 Wave E pre-release freeze & final verification complete with dual-model SIGN-OFF: PASS (P0=0, P1=0, P2=0 from pm-checker #510 & cr-engineering #511). All 5 package.json bumped to 1.0.0 (aligned w/ ENGINE_VERSION=1.0.0 & built JS APP_VERSION=1.0.0; pnpm-lock.yaml 0 diff), content:balance-check wired into .github/workflows/deploy.yml, CHANGELOG.md updated, full 11-gate WSL verification suite green at v1.0.0 (31/31 files 196/196 tests PASS, engine Lines 88.52% / Funcs 99.58%, BALANCE-GATE-OK 514 bouts 0 draws, GNU gzip-9 code=178,624 B < 184,320 B, world=103,716 B <= 262,144 B, 6/6 sha256 SRI 0 mismatches, cap 0 sw.js, VIEWPORT_SMOKE_OK), and docs/reviews/v1.0.0/v100-acceptance-report.md + cr-engineering-waveE.md archived.",
+    "evidence": [
+      "5x package.json version=1.0.0 (aligned w/ ENGINE_VERSION=1.0.0 & built JS APP_VERSION=1.0.0); pnpm-lock.yaml 0 diff; 0 BOM/0 CRLF",
+      "WSL 11-gate suite PASS: content:lint/build (anping-demo 9a356704a90a frozen; wuxia-world 906f2343c51b 44 nodes/59 NPCs/49 skills/82 items/59 dialogues), [BALANCE-GATE-OK] (514 bouts, 0 draws, 0 anomalies, DPS -11.8%..+13.9%), 4-pkg typecheck, eslint . + -r lint, 31/31 files 196/196 tests PASS, engine coverage Lines 88.52% / Funcs 99.58%",
+      "build:pwa + check:pwa-artifacts --pwa PASS: Node zlib(9) code=179,340 B (<184,320 B), GNU gzip-9 code=178,624 B (174.44 KiB, +5,696 B headroom), world=103,716 B GNU / 104,609 B Node (<=262,144 B), sw_sri=6/6 sha256 verified (0 mismatches), zod_leaks=0",
+      "build:cap + check:pwa-artifacts --cap PASS: sw_files=0; play:cli demo & world PASS; test:viewport VIEWPORT_SMOKE_OK (worldBundleRequests=1, anchorCount=9, stelesText=6/6, consoleErrors=0); check:cleanroom=0/139, check:zero-graphics=0/94",
+      "docs/reviews/v1.0.0/v100-acceptance-report.md",
+      "docs/reviews/v1.0.0/v100-acceptance-report.md (Wave A-E consolidated acceptance report)",
+      "docs/reviews/v1.0.0/cr-engineering-waveE.md (Carbon High final pre-release SIGN-OFF: PASS, P0=0, P1=0, P2=0)",
+      "pm-checker (#510) independent PM/CI/hygiene final SIGN-OFF: PASS (P0=0, P1=0, P2=0)"
+    ],
+    "artifacts": [
+      "package.json",
+      "packages/content-schema/package.json",
+      "packages/engine/package.json",
+      "apps/cli-runner/package.json",
+      "apps/mobile-web/package.json",
+      "CHANGELOG.md",
+      ".github/workflows/deploy.yml",
+      "docs/reviews/v1.0.0/v100-acceptance-report.md"
+    ],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T11:26:13+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2026-12-30T11:34:47+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "pm-planner",
+      "note": "updated"
+    },
+    {
+      "ts": "2026-12-30T11:34:47+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "pm-planner",
+      "note": "handoff -> pm-checker,cr-engineering (open): Wave E v1.0.0 pre-release freeze complete: 5x package.json bumped to 1.0.0 (pnpm-lock.yaml 0 diff), content:balance-check wired into .github/workflows/deploy.yml, CHANGELOG.md updated, full 11-gate WSL verification suite green at v1.0.0 (196/196 tests, engine Lines 88.52%, BALANCE-GATE-OK 514 bouts 0 draws, GNU gzip-9 code=178,624 B < 184,320 B, world=103,716 B <= 262,144 B, 6/6 sha256 SRI, cap 0 sw.js, VIEWPORT_SMOKE_OK), and docs/reviews/v1.0.0/v100-acceptance-report.md published. Ready for independent pre-release CR (0 git commit/push performed)."
+    },
+    {
+      "ts": "2026-12-30T11:44:26+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v1.0.0 Wave E pre-release freeze & final verification complete with dual-model SIGN-OFF: PASS (P0=0, P1=0, P2=0 from pm-checker #510 & cr-engineering #511). All 5 package.json bumped to 1.0.0 (aligned w/ ENGINE_VERSION=1.0.0 & built JS APP_VERSION=1.0.0; pnpm-lock.yaml 0 diff), content:balance-check wired into .github/workflows/deploy.yml, CHANGELOG.md updated, full 11-gate WSL verification suite green at v1.0.0 (31/31 files 196/196 tests PASS, engine Lines 88.52% / Funcs 99.58%, BALANCE-GATE-OK 514 bouts 0 draws, GNU gzip-9 code=178,624 B < 184,320 B, world=103,716 B <= 262,144 B, 6/6 sha256 SRI 0 mismatches, cap 0 sw.js, VIEWPORT_SMOKE_OK), and docs/reviews/v1.0.0/v100-acceptance-report.md + cr-engineering-waveE.md archived."
+    }
+  ],
+  "extensions": {}
+}

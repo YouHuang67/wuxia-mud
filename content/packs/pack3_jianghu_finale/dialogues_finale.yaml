@@ -1,0 +1,382 @@
+dialogues:
+  # ============================================================================
+  # 16. 沈青霜（剑炉谷口 · 奇遇#7 四兵试炼考官）
+  # ============================================================================
+  - id: dlg_p3_jianlu_shen_qingshuang
+    speaker: npc_p3_jianlu_shen_qingshuang
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "沈青霜按剑立于百兵试剑碑前，清声道：「欲入百炼剑炉自铸本命神兵，须先过我这一关四兵试炼。」"
+            condition: { not: { type: flag, key: flag_p3_jianlu_trial_done, value: true } }
+          - text: "沈青霜含笑拱手：「阁下已通晓百兵要义、通过剑炉试炼，东进百炼剑炉即可请风百炼大匠开炉锻兵！」"
+            condition: { type: flag, key: flag_p3_jianlu_trial_done, value: true }
+        choices:
+          - id: ask_four_weapons_trial
+            label: 请教「剑、刀、杖、鞭」四兵试炼规矩
+            next_node: trial_rules
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p3_jianlu_valley, text: "安平铁老汉提及北境古道东侧藏有剑炉山谷，通过谷口沈青霜四兵试炼即可请风百炼自铸神兵。" }
+          - id: spar_shen_qingshuang
+            label: 接受四兵试炼切磋（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_jianlu_shen_qingshuang, mode: spar }
+          - id: verify_jianlu_trial
+            label: 胜出试炼，请夫人签发剑炉开炉印信
+            visibility_condition:
+              not: { type: flag, key: flag_p3_jianlu_trial_done, value: true }
+            enable_condition:
+              all:
+                - { type: stat, key: exp, op: ">=", value: 150000 }
+                - { type: npc_defeated, npc_id: npc_p3_jianlu_shen_qingshuang, min_count: 1 }
+            next_node: trial_passed
+            effects:
+              - { type: set_flag, key: flag_p3_jianlu_trial_done, value: true }
+              - { type: add_stat, key: exp, delta: 1000 }
+              - { type: add_stat, key: pot, delta: 700 }
+              - { type: add_rumor, rumor_id: rumor_p3_jianlu_valley, text: "安平铁老汉提及北境古道东侧藏有剑炉山谷，通过谷口沈青霜四兵试炼即可请风百炼自铸神兵。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_jianlu_valley }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      trial_rules:
+        lines:
+          - text: "沈青霜淡然道：「剑贵灵、刀贵猛、杖贵沉、鞭贵巧。只要实战经验满十五万并切磋胜过我，即算通晓百兵。」"
+          - text: "「通过试炼后我便传信炉内风百炼，备足两万两银子即可自铸剑、刀、杖、鞭本命神兵！」"
+        choices:
+          - id: back_trial_rules
+            label: 明白了，这就试锋
+            next_node: start
+      trial_passed:
+        lines:
+          - text: "沈青霜收剑赞许：「收放自如，剑刀杖鞭之理尽在胸中！风百炼此刻已备好地火，快去东边百炼剑炉吧！」"
+        choices:
+          - id: finish_jianlu_trial
+            label: 拜谢夫人成全
+            end: true
+
+  # ============================================================================
+  # 17. 风百炼（百炼剑炉 · 神兵锻造与重铸大匠）
+  # ============================================================================
+  - id: dlg_p3_jianlu_feng_bailian
+    speaker: npc_p3_jianlu_feng_bailian
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "风百炼挥锤震落火星，大笑道：「未过谷口内子沈青霜的四兵试炼，休想叫老夫白白开地火炉！」"
+            condition: { not: { type: flag, key: flag_p3_jianlu_trial_done, value: true } }
+          - text: "风百炼抹了把汗哈哈大笑：「试炼既过！备齐十五万经验与两万两工费，随时可开炉亲铸命名神兵！」"
+            condition: { type: flag, key: flag_p3_jianlu_trial_done, value: true }
+        choices:
+          - id: ask_forge_guide
+            label: 请教自铸神兵命名与重铸规则
+            next_node: forge_guide
+          - id: spar_feng
+            label: 请风大匠切磋指点（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_jianlu_feng_bailian, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      forge_guide:
+        lines:
+          - text: "风百炼朗声道：「本命神兵自定二至四字纯汉字名号，前缀锋芒随经验福缘跃升，更附追星、流风、归元或寒毒铭纹。」"
+          - text: "「日后银两充裕随时可来重铸，新旧两兵当面比对，择优留存绝不白毁心血！货架亦有四系珍品良兵可购。」"
+        choices:
+          - id: back_forge_guide
+            label: 大匠手艺绝伦，记下了
+            next_node: start
+
+  # ============================================================================
+  # 18-23. 六岭匪寨六位精英寨主
+  # ============================================================================
+  - id: dlg_p3_liuling_hanya_chief
+    speaker: npc_p3_liuling_hanya_chief
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "鸦羽寨主冷笑抽刀：「哪里来的愣头青，竟摸到寒鸦岭来了？想拿赤岩堡密图，先问问老子的快刀！」"
+        choices:
+          - id: duel_hanya
+            label: 拔刃讨伐鸦羽寨主（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_hanya_chief, mode: duel }
+          - id: spar_hanya
+            label: 先试探寨主刀路（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_hanya_chief, mode: spar }
+          - id: leave
+            label: 暂且退回整备
+            end: true
+
+  - id: dlg_p3_liuling_chiyan_chief
+    speaker: npc_p3_liuling_chiyan_chief
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "赤岩悍首大刀往青岩一顿，怒喝：「连寒鸦岭那废物都栽了？赤岩堡可没那么好闯！」"
+        choices:
+          - id: duel_chiyan
+            label: 拔刃力战赤岩悍首（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_chiyan_chief, mode: duel }
+          - id: spar_chiyan
+            label: 先切磋试探（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_chiyan_chief, mode: spar }
+          - id: leave
+            label: 暂且退开
+            end: true
+
+  - id: dlg_p3_liuling_duanhun_chief
+    speaker: npc_p3_liuling_duanhun_chief
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "断魂刀魁独眼泛起寒光：「断魂涧吊桥从不放活口过去，亮出兵刃受死吧！」"
+        choices:
+          - id: duel_duanhun
+            label: 拔刃决战断魂刀魁（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_duanhun_chief, mode: duel }
+          - id: spar_duanhun
+            label: 先切磋试锋（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_duanhun_chief, mode: spar }
+          - id: leave
+            label: 暂避锋芒
+            end: true
+
+  - id: dlg_p3_liuling_tieji_chief
+    speaker: npc_p3_liuling_tieji_chief
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "铁棘重锤把重杖震得山石作响：「能一路杀到铁棘坡倒有几分本事，吃我一记铁岳重杖！」"
+        choices:
+          - id: duel_tieji
+            label: 迎战铁棘重锤（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_tieji_chief, mode: duel }
+          - id: spar_tieji
+            label: 先切磋探路（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_tieji_chief, mode: spar }
+          - id: leave
+            label: 暂且退开
+            end: true
+
+  - id: dlg_p3_liuling_shuanglang_chief
+    speaker: npc_p3_liuling_shuanglang_chief
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "霜狼毒手阴恻恻舔了舔唇角：「再往前一步便是总舵，尝尝我霜狼坞的毒雾与血爪！」"
+        choices:
+          - id: duel_shuanglang
+            label: 拔刃讨伐霜狼毒手（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_shuanglang_chief, mode: duel }
+          - id: spar_shuanglang
+            label: 先切磋试招（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_shuanglang_chief, mode: spar }
+          - id: leave
+            label: 暂且退开
+            end: true
+
+  - id: dlg_p3_liuling_heifeng_chief
+    speaker: npc_p3_liuling_heifeng_chief
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "黑风总舵主霍然起身，刀意凌空：「连破我五座分寨，确是当世豪杰！今日便在聚义厅分个生死高下！」"
+        choices:
+          - id: duel_heifeng
+            label: 决战黑风总舵主（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_heifeng_chief, mode: duel }
+          - id: spar_heifeng
+            label: 与总舵主切磋印证（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_liuling_heifeng_chief, mode: spar }
+          - id: leave
+            label: 暂退整备
+            end: true
+
+  # ============================================================================
+  # 24. 黑衣剑尊（归墟古坛 · morals >= 160 正道终局 / 100..159 自在终局）
+  # ============================================================================
+  - id: dlg_p3_guixu_shadow
+    speaker: npc_p3_guixu_shadow
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "黑衣剑尊摘下竹笠，正是安平客栈那位黑衣客真身：「侠肝义胆集齐六碑，且看你这正道之剑能否破我十载孤执！」"
+            condition: { type: stat, key: morals, op: ">=", value: 160 }
+          - text: "剑客神色澄明如镜，宛若心影化身：「既不拘正道清规，亦不堕魔障泥潭，今日便以心影论剑印证自在之道！」"
+            condition:
+              all:
+                - { type: stat, key: morals, op: ">=", value: 100 }
+                - { type: stat, key: morals, op: "<", value: 160 }
+        choices:
+          - id: duel_guixu_shadow
+            label: 拔刃迎战归墟终局对手（终局对决）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_guixu_shadow, mode: duel }
+          - id: spar_guixu_shadow
+            label: 以武会友试探深浅（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_guixu_shadow, mode: spar }
+          - id: trigger_ending_righteous
+            label: 荡平归墟暗流，铭刻「正道沧桑」终局
+            visibility_condition:
+              type: stat
+              key: morals
+              op: ">="
+              value: 160
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_guixu_shadow
+              min_count: 1
+            next_node: ending_righteous_done
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_six_steles, text: "客栈黑衣神秘客提及，十年前江湖六大宗派曾围绕「六块玄岳古碑」立下秘约。" }
+              - { type: resolve_rumor, rumor_id: rumor_anping_six_steles }
+              - { type: resolve_rumor, rumor_id: rumor_p3_mingxin_guixu }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanzhen }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_bagua }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_lingxue }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_huajian }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_chilian }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanying }
+              - type: trigger_ending
+                ending_id: ending_righteous
+                title: 正道沧桑·侠名千秋
+                summary: 你集齐六块玄岳古碑，于归墟古坛击败黑衣剑尊化解十年旧怨，以浩然大义护佑九州，威名永载武林史册。
+          - id: trigger_ending_neutral
+            label: 破镜洞明本心，铭刻「心剑自在」终局
+            visibility_condition:
+              all:
+                - { type: stat, key: morals, op: ">=", value: 100 }
+                - { type: stat, key: morals, op: "<", value: 160 }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_guixu_shadow
+              min_count: 1
+            next_node: ending_neutral_done
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_six_steles, text: "客栈黑衣神秘客提及，十年前江湖六大宗派曾围绕「六块玄岳古碑」立下秘约。" }
+              - { type: resolve_rumor, rumor_id: rumor_anping_six_steles }
+              - { type: resolve_rumor, rumor_id: rumor_p3_mingxin_guixu }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanzhen }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_bagua }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_lingxue }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_huajian }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_chilian }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanying }
+              - type: trigger_ending
+                ending_id: ending_neutral
+                title: 心剑自在·逍遥人间
+                summary: 你凭六块玄岳古碑开启归墟古坛，击败心影剑客洞明本心，不为正邪虚名所缚，自此飘然游历九州山河。
+          - id: leave
+            label: 暂退调息
+            end: true
+      ending_righteous_done:
+        lines:
+          - text: "黑衣剑尊长叹收剑，十年执念烟消云散：「九州有你这等侠士，昔日旧劫终可画上句号。去继续游历江湖吧！」"
+        choices:
+          - id: continue_after_righteous
+            label: 收剑出坛，继续游历江湖
+            end: true
+      ending_neutral_done:
+        lines:
+          - text: "心影剑客含笑消散于石坛微光之中：「剑在手中、心在天地间。九州辽阔，此后种种奇遇皆任你自在行止！」"
+        choices:
+          - id: continue_after_neutral
+            label: 拂袖出坛，继续游历江湖
+            end: true
+
+  # ============================================================================
+  # 25. 明心禅师（归墟古坛 · morals < 100 入魔终局渡劫大宗师）
+  # ============================================================================
+  - id: dlg_p3_guixu_mingxin
+    speaker: npc_p3_guixu_mingxin
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "明心禅师合十挡在石坛中央，真气鼓荡僧袍：「阿弥陀佛！施主杀伐过重、已入魔途，老衲今日不得不以全力渡劫拦路！」"
+        choices:
+          - id: duel_guixu_mingxin
+            label: 破戒力战渡劫明心禅师（终局对决）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_guixu_mingxin, mode: duel }
+          - id: spar_guixu_mingxin
+            label: 先出手试探大宗师深浅（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_guixu_mingxin, mode: spar }
+          - id: trigger_ending_evil
+            label: 踏破禅师阻拦，铭刻「魔威滔天」终局
+            visibility_condition:
+              type: stat
+              key: morals
+              op: "<"
+              value: 100
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_guixu_mingxin
+              min_count: 1
+            next_node: ending_evil_done
+            effects:
+              - { type: add_rumor, rumor_id: rumor_anping_six_steles, text: "客栈黑衣神秘客提及，十年前江湖六大宗派曾围绕「六块玄岳古碑」立下秘约。" }
+              - { type: resolve_rumor, rumor_id: rumor_anping_six_steles }
+              - { type: add_rumor, rumor_id: rumor_p3_mingxin_guixu, text: "西街明心禅师叹言，若行止坠入魔途（道德低于一百）而启归墟古坛，老衲必亲临古坛渡劫拦路。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_mingxin_guixu }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanzhen }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_bagua }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_lingxue }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_huajian }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_chilian }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanying }
+              - type: trigger_ending
+                ending_id: ending_evil
+                title: 魔威滔天·独断乾坤
+                summary: 你持六块玄岳古碑闯入归墟古坛，力挫亲临渡劫的明心大宗师，以无匹霸道震慑天下群豪，独断九州风云。
+          - id: leave
+            label: 暂退整备
+            end: true
+      ending_evil_done:
+        lines:
+          - text: "明心禅师低眉长叹，退立一旁：「劫数如此，老衲已尽全力。施主前路既由己定，善恶因果且待江湖岁月印证。」"
+        choices:
+          - id: continue_after_evil
+            label: 长啸出坛，继续纵横江湖
+            end: true

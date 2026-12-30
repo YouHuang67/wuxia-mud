@@ -1,0 +1,956 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  assertValidContentBundle,
+  createContentRegistry,
+} from '../packages/content-schema/src/index.ts';
+import {
+  CUSTOM_WEAPON_ITEM_ID,
+  computeExpGateForSkillLevel,
+  createNewGame,
+  derivePlayerStats,
+  selectCombatTextDeck,
+  step,
+} from '../packages/engine/src/index.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+const WORLD_BUNDLE_PATH = path.join(ROOT_DIR, 'packages/content-schema/dist/wuxia-world.bundle.json');
+
+function loadWorldRegistry() {
+  const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8'));
+  const bundle = assertValidContentBundle(raw, { strictPureWuxiaGates: true });
+  return createContentRegistry(bundle);
+}
+
+/**
+ * Deterministic closed-form expected hit, max hit, and expected internal injury
+ * matching packages/engine/src/formulas.ts computePhysicalDamage (zero RNG).
+ */
+function computeClosedFormStrikeMetrics({
+  attackerAtk,
+  attackerStr,
+  attackerFp,
+  attackerFpPlus,
+  hasWeapon,
+  kfDamage,
+  kfForce,
+  targetPdef,
+  targetFpPlus,
+  weaponFpDivisor,
+  unarmedInternalInjuryProb,
+}) {
+  const atk = Math.max(0, Math.floor(attackerAtk));
+  const atkN = Math.max(1, atk);
+  let sumDmg1 = 0;
+  let maxDmg1 = 0;
+  for (let r1 = 0; r1 < atkN; r1 += 1) {
+    let d1 = Math.floor((r1 + atk) / 2);
+    d1 += Math.floor((d1 * kfDamage) / 100);
+    sumDmg1 += d1;
+    if (d1 > maxDmg1) maxDmg1 = d1;
+  }
+  const meanDmg1 = sumDmg1 / atkN;
+
+  const fpSpent = Math.min(Math.max(0, Math.floor(attackerFp)), Math.max(0, Math.floor(attackerFpPlus)));
+  const remainingFp = Math.max(0, Math.floor(attackerFp) - fpSpent);
+  const str = Math.max(1, Math.floor(attackerStr));
+
+  let damage2;
+  if (fpSpent === 0) {
+    damage2 = str + Math.floor((str * kfForce) / 100);
+  } else {
+    let fpAdd = hasWeapon ? Math.floor(fpSpent / Math.max(1, weaponFpDivisor)) : fpSpent;
+    fpAdd += Math.floor(Math.min(remainingFp, 3000) / 20) - Math.floor(Math.max(0, targetFpPlus) / 25);
+    damage2 = fpAdd <= 0 ? str : Math.floor(((str + fpAdd) * (100 + kfForce)) / 100);
+  }
+
+  const d2N = Math.max(1, damage2);
+  let sumDmg2 = 0;
+  let maxDmg2 = 0;
+  for (let r2 = 0; r2 < d2N; r2 += 1) {
+    const val = Math.floor((r2 + damage2) / 2);
+    sumDmg2 += val;
+    if (val > maxDmg2) maxDmg2 = val;
+  }
+  const meanDmg2 = sumDmg2 / d2N;
+
+  const meanHit = Math.max(1, meanDmg1 + meanDmg2);
+  const maxHit = Math.max(1, maxDmg1 + maxDmg2);
+
+  const pdef = Math.max(0, Math.floor(targetPdef));
+  const hitInt = Math.max(1, Math.round(meanHit));
+  const probTrigger = hitInt > pdef ? (hitInt - 1 - pdef) / hitInt : 0;
+  const baseInj = Math.max(0, hitInt - pdef);
+  const meanInternalInjury = probTrigger * baseInj * (hasWeapon ? 1 : unarmedInternalInjuryProb);
+
+  return { meanHit, maxHit, meanInternalInjury };
+}
+
+function equipHeavyEndgameArmor(state) {
+  const gear = {
+    clothes: 'item_armor_gold_scale',
+    vest: 'item_vest_bronze_mirror',
+    accessory: 'item_acc_hanyu_amulet',
+    shoes: 'item_shoes_zhenyue_boots',
+    belt: 'item_belt_rhino_girdle',
+    cloak: 'item_cloak_xuanyu_cloak',
+    rod: 'item_rod_frost_jade',
+  };
+  for (const [slot, itemId] of Object.entries(gear)) {
+    state.inventory.push({ itemId, quantity: 1 });
+    state.player.equippedGear[slot] = itemId;
+  }
+}
+
+function equipLightEndgameArmor(state) {
+  const gear = {
+    clothes: 'item_armor_liuyun_raiment',
+    vest: 'item_vest_frost_silk',
+    accessory: 'item_acc_hanyu_amulet',
+    shoes: 'item_shoes_tayun_boots',
+    belt: 'item_belt_rhino_girdle',
+    cloak: 'item_cloak_xuanyu_cloak',
+    rod: 'item_rod_frost_jade',
+  };
+  for (const [slot, itemId] of Object.entries(gear)) {
+    state.inventory.push({ itemId, quantity: 1 });
+    state.player.equippedGear[slot] = itemId;
+  }
+}
+
+function equipMidArmor(state) {
+  const gear = {
+    clothes: 'item_armor_chain_shirt',
+    vest: 'item_vest_cotton_armor',
+    accessory: 'item_acc_jade_pendant',
+    shoes: 'item_shoes_deerskin_boots',
+    belt: 'item_belt_studded_girdle',
+    cloak: 'item_cloak_wolf_mantle',
+  };
+  for (const [slot, itemId] of Object.entries(gear)) {
+    state.inventory.push({ itemId, quantity: 1 });
+    state.player.equippedGear[slot] = itemId;
+  }
+}
+
+function equipEarlyArmor(state) {
+  const gear = {
+    clothes: 'item_qingchou_robe',
+    vest: 'item_cotton_vest',
+    shoes: 'item_cloth_shoes',
+    belt: 'item_leather_belt',
+  };
+  for (const [slot, itemId] of Object.entries(gear)) {
+    state.inventory.push({ itemId, quantity: 1 });
+    state.player.equippedGear[slot] = itemId;
+  }
+}
+
+function attachCustomWeapon(state, weaponType, atk) {
+  state.player.customWeapon = {
+    id: CUSTOM_WEAPON_ITEM_ID,
+    weaponType,
+    baseName: '试锋兵',
+    prefixIndex: 47,
+    prefixName: '无极',
+    infixKind: 'zhuixing',
+    infixName: '追星',
+    infixValue: 12,
+    suffixStat: 'agi',
+    suffixValue: 4,
+    atk,
+    reforgeCount: 3,
+  };
+  state.inventory.push({ itemId: CUSTOM_WEAPON_ITEM_ID, quantity: 1 });
+  state.player.equippedGear.weapon = CUSTOM_WEAPON_ITEM_ID;
+}
+
+function buildPlayer(reg, cfg, seed) {
+  const state = createNewGame(
+    {
+      name: cfg.label,
+      gender: cfg.gender ?? 0,
+      innate: cfg.innate,
+      seed,
+    },
+    reg,
+  );
+  state.player.age = cfg.age ?? 28;
+  state.player.exp = cfg.exp ?? 1_600_000;
+  state.player.maxfp = cfg.maxfp ?? 5600;
+  state.player.fp = state.player.maxfp;
+  state.player.fpPlus = cfg.fpPlus ?? 120;
+  state.player.sectId = cfg.sectId;
+
+  const basicLv = cfg.basicLv ?? 250;
+  const specLv = cfg.specLv ?? 245;
+
+  state.player.skills['basic_force'] = { level: basicLv, progress: 0 };
+  state.player.skills['basic_unarmed'] = { level: basicLv, progress: 0 };
+  state.player.skills['basic_dodge'] = { level: basicLv, progress: 0 };
+  state.player.skills['basic_parry'] = { level: basicLv, progress: 0 };
+  if (cfg.basicWeapon) {
+    state.player.skills[cfg.basicWeapon] = { level: basicLv, progress: 0 };
+  }
+  if (cfg.unarmedSkill) {
+    state.player.skills[cfg.unarmedSkill] = { level: specLv, progress: 0 };
+  }
+  if (cfg.weaponSkill) {
+    state.player.skills[cfg.weaponSkill] = { level: specLv, progress: 0 };
+  }
+  state.player.skills[cfg.dodgeSkill] = { level: specLv, progress: 0 };
+  state.player.skills[cfg.forceSkill] = { level: specLv, progress: 0 };
+  for (const extraSkill of cfg.extraSkills ?? []) {
+    state.player.skills[extraSkill.id] = { level: extraSkill.level, progress: 0 };
+  }
+
+  // [V100-WC-D1-03] Strictly enforce engine legal skill-level EXP gate on every non-knowledge skill
+  for (const [skillId, learned] of Object.entries(state.player.skills)) {
+    const skDef = reg.getSkill(skillId);
+    if (!skDef || skDef.slot_category === 'knowledge' || learned.level <= 0) continue;
+    const reqExp = computeExpGateForSkillLevel(learned.level - 1);
+    if (state.player.exp < reqExp) {
+      throw new Error(
+        `Illegal buildPlayer("${cfg.label}"): skill ${skillId} lv=${learned.level} requires exp >= ${reqExp}, got exp=${state.player.exp}`,
+      );
+    }
+  }
+  for (const keyItem of cfg.keyItems ?? []) {
+    if (!state.keyCollectibles.includes(keyItem)) {
+      state.keyCollectibles.push(keyItem);
+    }
+  }
+
+  if (cfg.armorTier === 'early') {
+    equipEarlyArmor(state);
+  } else if (cfg.armorTier === 'mid') {
+    equipMidArmor(state);
+  } else if (cfg.armorTier === 'light') {
+    equipLightEndgameArmor(state);
+  } else {
+    equipHeavyEndgameArmor(state);
+  }
+
+  if (cfg.weaponType && cfg.customWeaponAtk) {
+    attachCustomWeapon(state, cfg.weaponType, cfg.customWeaponAtk);
+  } else if (cfg.staticWeaponId) {
+    state.inventory.push({ itemId: cfg.staticWeaponId, quantity: 1 });
+    state.player.equippedGear.weapon = cfg.staticWeaponId;
+  }
+
+  state.player.equippedSkills = {
+    unarmed: cfg.unarmedSkill ?? 'basic_unarmed',
+    weapon: cfg.weaponSkill ?? null,
+    dodge: cfg.dodgeSkill,
+    force: cfg.forceSkill,
+    parry: cfg.weaponSkill ?? cfg.unarmedSkill ?? 'basic_parry',
+    magic: null,
+  };
+
+  const d = derivePlayerStats(state.player, reg);
+  state.player.fullHp = d.fullHp;
+  state.player.maxhp = d.fullHp;
+  state.player.hp = d.fullHp;
+  return state;
+}
+
+function simulateBout(initialState, nodeId, npcId, mode, reg, options = {}) {
+  let state = step(initialState, { type: 'TELEPORT', targetNodeId: nodeId }, reg).nextState;
+  const startRes = step(state, { type: 'START_COMBAT', npcId, mode }, reg);
+  if (!startRes.accepted) {
+    throw new Error(`Failed to start ${mode} combat vs ${npcId}: ${startRes.rejectReason ?? 'unknown'}`);
+  }
+  state = startRes.nextState;
+
+  let rounds = 0;
+  let totalPlayerDamage = 0;
+  let playerTurns = 0;
+  let endedResult = null;
+  let anomaly = null;
+  // [W1C-E1-02] Allow 3x max_rounds_draw steps so consumes_turn:false buffs never starve round termination
+  const maxSteps = Math.max(600, reg.balance.combat.max_rounds_draw * 3);
+
+  for (let i = 0; i < maxSteps && state.activeCombat; i += 1) {
+    if (state.activeCombat.phase === 'post_combat_choice') {
+      const postRes = step(state, { type: 'COMBAT_POST_CHOICE', decision: 'spare' }, reg);
+      state = postRes.nextState;
+      endedResult = 'victory';
+      break;
+    }
+
+    const deck = selectCombatTextDeck(state, reg);
+    if (!deck) break;
+
+    if (
+      options.usePotions &&
+      mode === 'duel' &&
+      !state.activeCombat.usedItemThisRound &&
+      state.player.hp < state.player.fullHp * 0.45
+    ) {
+      const medEntry = state.inventory.find((it) => it.itemId === 'item_med_shengji_paste' && it.quantity > 0);
+      if (medEntry) {
+        const medRes = step(state, { type: 'COMBAT_USE_ITEM', itemId: medEntry.itemId }, reg);
+        state = medRes.nextState;
+      }
+    }
+
+    const readySpecial = deck.specials.find((sp) => sp.enabled);
+    const cmd = readySpecial
+      ? { type: 'COMBAT_SPECIAL', activeId: readySpecial.activeId }
+      : { type: 'COMBAT_ATTACK' };
+
+    const preEnemyHp = state.activeCombat.enemyHp;
+    const res = step(state, cmd, reg);
+    if (!res.accepted) {
+      const fallback = step(state, { type: 'COMBAT_ATTACK' }, reg);
+      state = fallback.nextState;
+    } else {
+      state = res.nextState;
+    }
+
+    if (cmd.type === 'COMBAT_ATTACK' || (readySpecial && readySpecial.consumesTurn !== false)) {
+      rounds += 1;
+      playerTurns += 1;
+    }
+
+    const postEnemyHp = state.activeCombat ? state.activeCombat.enemyHp : 0;
+    const dealt = Math.max(0, preEnemyHp - postEnemyHp);
+    totalPlayerDamage += dealt;
+
+    if (
+      Number.isNaN(state.player.hp) ||
+      Number.isNaN(state.player.maxhp) ||
+      state.player.hp < 0 ||
+      (state.activeCombat && (Number.isNaN(state.activeCombat.enemyHp) || state.activeCombat.enemyHp < 0))
+    ) {
+      anomaly = `NaN or negative HP detected at round ${rounds} vs ${npcId}`;
+      break;
+    }
+
+    for (const ev of res.events) {
+      if (ev.type === 'COMBAT_ENDED') {
+        endedResult = ev.result;
+      }
+    }
+  }
+
+  // [W1C-E1-02] Explicit non-termination anomaly detection for Gate-M6 zero-blindspot safety
+  if (!anomaly && (state.activeCombat !== null || endedResult === null)) {
+    anomaly = `Bout exceeded maxSteps (${maxSteps}) without terminating vs ${npcId} (rounds=${rounds}, endedResult=${String(endedResult)})`;
+  }
+
+  const isDraw = endedResult === 'fled' && rounds >= reg.balance.combat.max_rounds_draw - 2;
+  const won = endedResult === 'spar_win' || endedResult === 'victory';
+  return {
+    won,
+    isDraw,
+    rounds,
+    playerTurns: Math.max(1, playerTurns),
+    totalPlayerDamage,
+    dps: totalPlayerDamage / Math.max(1, playerTurns),
+    anomaly,
+  };
+}
+
+function main() {
+  const reg = loadWorldRegistry();
+  const failures = [];
+  let totalSimulatedBouts = 0;
+  let totalDraws = 0;
+  let totalAnomalies = 0;
+
+  console.log('=== Wuxia-MUD v1.0.0 Automated Balance Gate (Gate-M4 / Gate-M5 / Gate-M6) ===');
+  console.log(
+    `Loaded wuxia-world: nodes=${reg.nodes.length}, npcs=${reg.npcs.length}, skills=${reg.skills.length}, items=${reg.items.length}`,
+  );
+
+  // ============================================================================
+  // GATE-M4A: Closed-Form Defense Ratio & Anti-Stall / Anti-Oneshot Invariants
+  // ============================================================================
+  const refBoss = reg.getNpc('npc_p3_guixu_shadow');
+  const bossSkill = reg.getSkill('skill_xuanzhen_liangyi_sword');
+  const heavyState = buildPlayer(
+    reg,
+    {
+      label: '重甲标尺',
+      sectId: 'sect_bagua',
+      innate: { str: 24, agi: 18, int: 18, bon: 20 },
+      basicWeapon: 'basic_blade',
+      weaponSkill: 'skill_bagua_kaishan_blade',
+      dodgeSkill: 'skill_bagua_tagang_step',
+      forceSkill: 'skill_bagua_zhenyue_force',
+      weaponType: 'blade',
+      customWeaponAtk: 130,
+      armorTier: 'heavy',
+    },
+    4001,
+  );
+  const heavyDerived = derivePlayerStats(heavyState.player, reg);
+  const lightState = buildPlayer(
+    reg,
+    {
+      label: '轻灵标尺',
+      sectId: 'sect_huajian',
+      gender: 1,
+      innate: { str: 16, agi: 26, int: 20, bon: 18 },
+      basicWeapon: 'basic_whip',
+      weaponSkill: 'skill_huajian_liuxia_whip',
+      dodgeSkill: 'skill_huajian_jingdie_step',
+      forceSkill: 'skill_huajian_fanghua_force',
+      weaponType: 'whip',
+      customWeaponAtk: 130,
+      armorTier: 'light',
+    },
+    4002,
+  );
+  const lightDerived = derivePlayerStats(lightState.player, reg);
+
+  const strikeVsHeavy = computeClosedFormStrikeMetrics({
+    attackerAtk: refBoss.combat_stats.atk,
+    attackerStr: refBoss.combat_stats.str,
+    attackerFp: refBoss.combat_stats.fp,
+    attackerFpPlus: refBoss.combat_stats.fp_plus,
+    hasWeapon: true,
+    kfDamage: bossSkill.combat_modifiers.kf_damage,
+    kfForce: bossSkill.combat_modifiers.kf_force,
+    targetPdef: heavyDerived.pdef,
+    targetFpPlus: heavyState.player.fpPlus,
+    weaponFpDivisor: reg.balance.combat.weapon_fp_divisor,
+    unarmedInternalInjuryProb: reg.balance.combat.unarmed_internal_injury_prob,
+  });
+
+  const rhoHeavy = heavyDerived.pdef / strikeVsHeavy.meanHit;
+  const rhoLight = lightDerived.pdef / strikeVsHeavy.meanHit;
+  const buffedPdef = heavyDerived.pdef + 35;
+  const maxHitCap = 0.92 * strikeVsHeavy.maxHit;
+  const injPct = strikeVsHeavy.meanInternalInjury / heavyDerived.fullHp;
+
+  console.log(
+    `[Gate-M4 Closed-Form] heavyPdef=${heavyDerived.pdef}, lightPdef=${lightDerived.pdef}, bossMeanHit=${strikeVsHeavy.meanHit.toFixed(1)}, bossMaxHit=${strikeVsHeavy.maxHit.toFixed(1)}, rhoHeavy=${rhoHeavy.toFixed(3)}, rhoLight=${rhoLight.toFixed(3)}, buffedPdef=${buffedPdef} <= ${maxHitCap.toFixed(1)}, meanInj/fullHp=${(injPct * 100).toFixed(2)}%`,
+  );
+
+  if (rhoHeavy < 0.48 || rhoHeavy > 0.92) {
+    failures.push(`Gate-M4 rhoHeavy out of [0.48, 0.92]: got ${rhoHeavy.toFixed(3)}`);
+  }
+  if (rhoLight < 0.35 || rhoLight > 0.75) {
+    failures.push(`Gate-M4 rhoLight out of [0.35, 0.75]: got ${rhoLight.toFixed(3)}`);
+  }
+  if (buffedPdef > maxHitCap) {
+    failures.push(`Gate-M4 anti-stall failed: pdef+35 (${buffedPdef}) > 0.92*MaxHit (${maxHitCap.toFixed(1)})`);
+  }
+  if (injPct > 0.18) {
+    failures.push(`Gate-M4 anti-oneshot failed: meanInj/fullHp (${(injPct * 100).toFixed(2)}%) > 18%`);
+  }
+
+  // ============================================================================
+  // GATE-M4B: 6 Great Sects + Free Practitioner Same-Tier DPS Symmetry (<= ±18%)
+  // ============================================================================
+  const archetypes = [
+    {
+      label: '玄真观·两仪玄剑',
+      sectId: 'sect_xuanzhen',
+      innate: { str: 18, agi: 20, int: 22, bon: 20 },
+      basicWeapon: 'basic_sword',
+      weaponSkill: 'skill_xuanzhen_liangyi_sword',
+      unarmedSkill: 'skill_xuanzhen_liangyi_fist',
+      dodgeSkill: 'skill_xuanzhen_tayun_step',
+      forceSkill: 'skill_xuanzhen_liangyi_force',
+      weaponType: 'sword',
+      customWeaponAtk: 130,
+      armorTier: 'heavy',
+    },
+    {
+      label: '八卦门·开山劈风刀',
+      sectId: 'sect_bagua',
+      innate: { str: 24, agi: 18, int: 18, bon: 20 },
+      basicWeapon: 'basic_blade',
+      weaponSkill: 'skill_bagua_kaishan_blade',
+      unarmedSkill: 'skill_bagua_dingyue_palm',
+      dodgeSkill: 'skill_bagua_tagang_step',
+      forceSkill: 'skill_bagua_zhenyue_force',
+      weaponType: 'blade',
+      customWeaponAtk: 130,
+      armorTier: 'heavy',
+    },
+    {
+      label: '凌雪剑派·寒梅剑法',
+      sectId: 'sect_lingxue',
+      innate: { str: 18, agi: 24, int: 18, bon: 20 },
+      basicWeapon: 'basic_sword',
+      weaponSkill: 'skill_lingxue_hanmei_sword',
+      unarmedSkill: 'skill_lingxue_shuofeng_claw',
+      dodgeSkill: 'skill_lingxue_jinghong_step',
+      forceSkill: 'skill_lingxue_hanyu_force',
+      weaponType: 'sword',
+      customWeaponAtk: 130,
+      armorTier: 'light',
+      keyItems: ['key_p2_hanmei_jade_slip'],
+    },
+    {
+      label: '花间阁·流霞长鞭',
+      sectId: 'sect_huajian',
+      gender: 1,
+      innate: { str: 18, agi: 24, int: 20, bon: 18 },
+      basicWeapon: 'basic_whip',
+      weaponSkill: 'skill_huajian_liuxia_whip',
+      unarmedSkill: 'skill_huajian_zhemei_hand',
+      dodgeSkill: 'skill_huajian_jingdie_step',
+      forceSkill: 'skill_huajian_fanghua_force',
+      weaponType: 'whip',
+      customWeaponAtk: 130,
+      armorTier: 'light',
+    },
+    {
+      label: '赤莲教·疾风铁杖法',
+      sectId: 'sect_chilian',
+      innate: { str: 24, agi: 18, int: 18, bon: 20 },
+      basicWeapon: 'basic_staff',
+      weaponSkill: 'skill_chilian_jifeng_staff',
+      unarmedSkill: 'skill_chilian_pozhen_fist',
+      dodgeSkill: 'skill_chilian_yunhe_step',
+      forceSkill: 'skill_chilian_huyuan_force',
+      extraSkills: [{ id: 'skill_chilian_xiayi_lore', level: 200 }],
+      weaponType: 'staff',
+      customWeaponAtk: 130,
+      armorTier: 'heavy',
+    },
+    {
+      label: '玄影门·断潮快刀',
+      sectId: 'sect_xuanying',
+      innate: { str: 20, agi: 24, int: 18, bon: 18 },
+      basicWeapon: 'basic_blade',
+      weaponSkill: 'skill_xuanying_duanchao_blade',
+      unarmedSkill: 'skill_xuanying_wuding_fist',
+      dodgeSkill: 'skill_xuanying_mizong_step',
+      forceSkill: 'skill_xuanying_cangming_force',
+      weaponType: 'blade',
+      customWeaponAtk: 130,
+      armorTier: 'light',
+    },
+    {
+      label: '逍遥散人·惊澜断潮刀',
+      sectId: 'sect_xiaoyao',
+      innate: { str: 20, agi: 20, int: 22, bon: 18 },
+      basicWeapon: 'basic_blade',
+      weaponSkill: 'skill_xiaoyao_jinglan_blade',
+      unarmedSkill: 'skill_xiaoyao_pojun_fist',
+      dodgeSkill: 'skill_xiaoyao_liufeng_step',
+      forceSkill: 'skill_xiaoyao_yangyuan_force',
+      weaponType: 'blade',
+      customWeaponAtk: 130,
+      armorTier: 'heavy',
+    },
+  ];
+
+  const DPS_SEEDS = 32;
+  const archetypeResults = [];
+  for (let aIdx = 0; aIdx < archetypes.length; aIdx += 1) {
+    const arch = archetypes[aIdx];
+    let dpsSum = 0;
+    let winCount = 0;
+    let roundsSum = 0;
+    for (let s = 0; s < DPS_SEEDS; s += 1) {
+      const playerState = buildPlayer(reg, arch, 10_000 + aIdx * 100 + s);
+      const res = simulateBout(playerState, 'anping_inn', 'npc_p2_lone_hero_chu', 'spar', reg);
+      totalSimulatedBouts += 1;
+      if (res.isDraw) totalDraws += 1;
+      if (res.anomaly) {
+        totalAnomalies += 1;
+        failures.push(res.anomaly);
+      }
+      dpsSum += res.dps;
+      roundsSum += res.rounds;
+      if (res.won) winCount += 1;
+    }
+    archetypeResults.push({
+      label: arch.label,
+      avgDps: dpsSum / DPS_SEEDS,
+      avgRounds: roundsSum / DPS_SEEDS,
+      winRate: winCount / DPS_SEEDS,
+    });
+  }
+
+  const sortedDps = [...archetypeResults].map((r) => r.avgDps).sort((a, b) => a - b);
+  const medianDps = sortedDps[Math.floor(sortedDps.length / 2)];
+  console.log(`[Gate-M4 7-Archetype DPS vs 楚寒江] medianDPS=${medianDps.toFixed(1)}`);
+  for (const r of archetypeResults) {
+    const devPct = ((r.avgDps - medianDps) / medianDps) * 100;
+    console.log(
+      `  - ${r.label}: avgDPS=${r.avgDps.toFixed(1)} (${devPct >= 0 ? '+' : ''}${devPct.toFixed(1)}%), winRate=${(r.winRate * 100).toFixed(0)}%, avgRounds=${r.avgRounds.toFixed(1)}`,
+    );
+    if (Math.abs(devPct) > 18) {
+      failures.push(`Gate-M4 DPS spread violation on ${r.label}: ${devPct.toFixed(1)}% exceeds ±18%`);
+    }
+  }
+
+  // ============================================================================
+  // GATE-M5A: Pack 3 Act-2 Sect Trials & Sword Furnace Four-Weapon Trial
+  // ============================================================================
+  const pack3Trials = [
+    {
+      nodeId: 'huajian_path',
+      npcId: 'npc_p3_huajian_qingmo',
+      name: '侍墨清墨(花间试手)',
+      cfg: {
+        label: '花间试手弟子',
+        gender: 1,
+        sectId: 'sect_huajian',
+        innate: { str: 18, agi: 22, int: 20, bon: 20 },
+        age: 17,
+        exp: 25_000,
+        basicLv: 55,
+        specLv: 50,
+        maxfp: 600,
+        fpPlus: 20,
+        basicWeapon: 'basic_blade',
+        weaponSkill: 'skill_huajian_qingliu_blade',
+        unarmedSkill: 'skill_huajian_zhemei_hand',
+        dodgeSkill: 'skill_huajian_jingdie_step',
+        forceSkill: 'skill_huajian_fanghua_force',
+        staticWeaponId: 'item_steel_blade',
+        armorTier: 'early',
+      },
+    },
+    {
+      nodeId: 'chilian_post',
+      npcId: 'npc_p3_chilian_bully',
+      name: '伪冒恶霸(赤莲试炼)',
+      cfg: {
+        label: '赤莲试炼弟子',
+        sectId: 'sect_chilian',
+        innate: { str: 22, agi: 18, int: 18, bon: 22 },
+        age: 17,
+        exp: 25_000,
+        basicLv: 55,
+        specLv: 50,
+        maxfp: 600,
+        fpPlus: 20,
+        basicWeapon: 'basic_staff',
+        weaponSkill: 'skill_chilian_jifeng_staff',
+        unarmedSkill: 'skill_chilian_pozhen_fist',
+        dodgeSkill: 'skill_chilian_yunhe_step',
+        forceSkill: 'skill_chilian_huyuan_force',
+        staticWeaponId: 'item_oak_staff',
+        armorTier: 'early',
+      },
+    },
+    {
+      nodeId: 'xuanying_ferry',
+      npcId: 'npc_p3_xuanying_pirate',
+      name: '海寇暗哨(玄影试炼)',
+      cfg: {
+        label: '玄影试炼弟子',
+        sectId: 'sect_xuanying',
+        innate: { str: 20, agi: 24, int: 18, bon: 18 },
+        age: 17,
+        exp: 25_000,
+        basicLv: 55,
+        specLv: 50,
+        maxfp: 600,
+        fpPlus: 20,
+        unarmedSkill: 'skill_xuanying_wuding_fist',
+        dodgeSkill: 'skill_xuanying_mizong_step',
+        forceSkill: 'skill_xuanying_cangming_force',
+        armorTier: 'early',
+      },
+    },
+  ];
+
+  console.log('[Gate-M5 Pack 3 Act-2 Trials]');
+  for (let tIdx = 0; tIdx < pack3Trials.length; tIdx += 1) {
+    const tr = pack3Trials[tIdx];
+    let wins = 0;
+    let roundsSum = 0;
+    const BOUTS = 10;
+    for (let s = 0; s < BOUTS; s += 1) {
+      const ps = buildPlayer(reg, tr.cfg, 15_000 + tIdx * 100 + s);
+      const res = simulateBout(ps, tr.nodeId, tr.npcId, 'spar', reg);
+      totalSimulatedBouts += 1;
+      if (res.isDraw) totalDraws += 1;
+      if (res.anomaly) {
+        totalAnomalies += 1;
+        failures.push(res.anomaly);
+      }
+      if (res.won) wins += 1;
+      roundsSum += res.rounds;
+    }
+    const winRate = wins / BOUTS;
+    const avgRounds = roundsSum / BOUTS;
+    console.log(`  - ${tr.name}: winRate=${(winRate * 100).toFixed(0)}%, avgRounds=${avgRounds.toFixed(1)}`);
+    if (winRate < 0.5) {
+      failures.push(`Gate-M5 Trial ${tr.name} winRate ${(winRate * 100).toFixed(0)}% < 50%`);
+    }
+  }
+
+  // [V100-WC-D1-03] Jianlu Four-Weapon Trial (沈青霜) tested across ALL 7 archetypes at legal exp=150k (lv 114)
+  const midWeaponByType = {
+    sword: 'item_weapon_hanmei_sword',
+    blade: 'item_weapon_zhenyuan_blade',
+    whip: 'item_weapon_silver_whip',
+    staff: 'item_weapon_panlong_staff',
+  };
+  console.log('[Gate-M5 Jianlu Trial 沈青霜 Across All 7 Archetypes (Legal exp=150k / lv114)]');
+  for (let aIdx = 0; aIdx < archetypes.length; aIdx += 1) {
+    const arch = archetypes[aIdx];
+    let wins = 0;
+    let roundsSum = 0;
+    const BOUTS = 12;
+    for (let s = 0; s < BOUTS; s += 1) {
+      const ps = buildPlayer(
+        reg,
+        {
+          ...arch,
+          age: 20,
+          exp: 150_000,
+          basicLv: 114,
+          specLv: 110,
+          maxfp: 1450,
+          fpPlus: 34,
+          customWeaponAtk: null,
+          staticWeaponId: midWeaponByType[arch.weaponType],
+          armorTier: 'mid',
+          extraSkills: arch.extraSkills?.map((ex) => ({ id: ex.id, level: Math.min(ex.level, 100) })),
+        },
+        17_000 + aIdx * 100 + s,
+      );
+      const res = simulateBout(ps, 'jianlu_gate', 'npc_p3_jianlu_shen_qingshuang', 'spar', reg);
+      totalSimulatedBouts += 1;
+      if (res.isDraw) totalDraws += 1;
+      if (res.anomaly) {
+        totalAnomalies += 1;
+        failures.push(res.anomaly);
+      }
+      if (res.won) wins += 1;
+      roundsSum += res.rounds;
+    }
+    const winRate = wins / BOUTS;
+    const avgRounds = roundsSum / BOUTS;
+    console.log(`  - ${arch.label}: winRate=${(winRate * 100).toFixed(0)}%, avgRounds=${avgRounds.toFixed(1)}`);
+    if (winRate < 0.55) {
+      failures.push(`Gate-M5 Jianlu Trial 沈青霜 ${arch.label} winRate ${(winRate * 100).toFixed(0)}% < 55%`);
+    }
+  }
+
+  // ============================================================================
+  // GATE-M5B: All 6 Sect Grandmasters Winnability (No-Item Spar, 6-Stele Path)
+  // ============================================================================
+  const grandmasters = [
+    ['yuntai_hall', 'npc_p2_yuntai_xuanwei', '玄微真人'],
+    ['zhenyuan_hall', 'npc_p2_bagua_yan_zidian', '严紫电'],
+    ['hanmei_hall', 'npc_p2_lingxue_bai_chenshuang', '白沉霜'],
+    ['huajian_chamber', 'npc_p3_huajian_li_qingyi', '李清漪'],
+    ['chilian_hall', 'npc_p3_chilian_yu_canglan', '余沧澜'],
+    ['xuanying_hall', 'npc_p3_xuanying_xie_wuying', '谢无影'],
+  ];
+
+  console.log('[Gate-M5 6-Sect Grandmasters No-Item Spar]');
+  for (let gIdx = 0; gIdx < grandmasters.length; gIdx += 1) {
+    const [nodeId, npcId, name] = grandmasters[gIdx];
+    let wins = 0;
+    let roundsSum = 0;
+    const BOUTS = 10;
+    for (let s = 0; s < BOUTS; s += 1) {
+      const ps = buildPlayer(
+        reg,
+        {
+          ...archetypes[s % archetypes.length],
+          customWeaponAtk: 135,
+        },
+        20_000 + gIdx * 100 + s,
+      );
+      const res = simulateBout(ps, nodeId, npcId, 'spar', reg);
+      totalSimulatedBouts += 1;
+      if (res.isDraw) totalDraws += 1;
+      if (res.anomaly) {
+        totalAnomalies += 1;
+        failures.push(res.anomaly);
+      }
+      if (res.won) wins += 1;
+      roundsSum += res.rounds;
+    }
+    const avgRounds = roundsSum / BOUTS;
+    const winRate = wins / BOUTS;
+    console.log(`  - ${name} (${npcId}): winRate=${(winRate * 100).toFixed(0)}%, avgRounds=${avgRounds.toFixed(1)}`);
+    if (winRate < 0.5) {
+      failures.push(`Gate-M5 Grandmaster ${name} winRate ${(winRate * 100).toFixed(0)}% < 50%`);
+    }
+    if (avgRounds < 5 || avgRounds > 28) {
+      failures.push(`Gate-M5 Grandmaster ${name} avgRounds ${avgRounds.toFixed(1)} outside [5, 28]`);
+    }
+  }
+
+  // ============================================================================
+  // GATE-M5C: All 6 Six-Ridge Elite Chiefs Progression Check (Legal EXP + Real Duel)
+  // ============================================================================
+  const ridgeChecks = [
+    { nodeId: 'hanya_ridge', npcId: 'npc_p3_liuling_hanya_chief', name: '1·鸦羽寨主', exp: 220_000, basicLv: 130, specLv: 122, maxfp: 1700, fpPlus: 38, armorTier: 'mid', staticWeaponId: 'item_weapon_zhenyuan_blade', customWeaponAtk: null },
+    { nodeId: 'chiyan_fort', npcId: 'npc_p3_liuling_chiyan_chief', name: '2·赤岩悍首', exp: 360_000, basicLv: 152, specLv: 144, maxfp: 2200, fpPlus: 50, armorTier: 'mid', staticWeaponId: 'item_weapon_zhenyuan_blade', customWeaponAtk: null },
+    { nodeId: 'duanhun_ravine', npcId: 'npc_p3_liuling_duanhun_chief', name: '3·断魂刀魁', exp: 560_000, basicLv: 176, specLv: 168, maxfp: 2900, fpPlus: 65, armorTier: 'heavy', staticWeaponId: 'item_weapon_duanchao_blade', customWeaponAtk: null },
+    { nodeId: 'tieji_slope', npcId: 'npc_p3_liuling_tieji_chief', name: '4·铁棘重锤', exp: 800_000, basicLv: 198, specLv: 190, maxfp: 3600, fpPlus: 80, armorTier: 'heavy', staticWeaponId: 'item_weapon_duanchao_blade', customWeaponAtk: null },
+    { nodeId: 'shuanglang_cove', npcId: 'npc_p3_liuling_shuanglang_chief', name: '5·霜狼毒手', exp: 1_100_000, basicLv: 220, specLv: 212, maxfp: 4400, fpPlus: 96, armorTier: 'heavy', staticWeaponId: null, customWeaponAtk: 115 },
+    { nodeId: 'heifeng_stronghold', npcId: 'npc_p3_liuling_heifeng_chief', name: '6·黑风总舵主', exp: 1_500_000, basicLv: 244, specLv: 236, maxfp: 5400, fpPlus: 115, armorTier: 'heavy', staticWeaponId: null, customWeaponAtk: 135 },
+  ];
+
+  console.log('[Gate-M5 All 6 Six-Ridge Elite Chiefs Real-Duel Progression Check]');
+  for (let rIdx = 0; rIdx < ridgeChecks.length; rIdx += 1) {
+    const rc = ridgeChecks[rIdx];
+    let wins = 0;
+    let roundsSum = 0;
+    const BOUTS = 10;
+    for (let s = 0; s < BOUTS; s += 1) {
+      const ps = buildPlayer(
+        reg,
+        {
+          label: '六岭讨匪客',
+          sectId: 'sect_bagua',
+          innate: { str: 22, agi: 20, int: 18, bon: 20 },
+          exp: rc.exp,
+          basicLv: rc.basicLv,
+          specLv: rc.specLv,
+          maxfp: rc.maxfp,
+          fpPlus: rc.fpPlus,
+          basicWeapon: 'basic_blade',
+          weaponSkill: 'skill_bagua_kaishan_blade',
+          unarmedSkill: 'skill_bagua_dingyue_palm',
+          dodgeSkill: 'skill_bagua_tagang_step',
+          forceSkill: 'skill_bagua_zhenyue_force',
+          weaponType: rc.customWeaponAtk ? 'blade' : null,
+          customWeaponAtk: rc.customWeaponAtk,
+          staticWeaponId: rc.staticWeaponId,
+          armorTier: rc.armorTier,
+        },
+        30_000 + rIdx * 100 + s,
+      );
+      ps.inventory.push({ itemId: 'item_med_shengji_paste', quantity: 2 });
+      const res = simulateBout(ps, rc.nodeId, rc.npcId, 'duel', reg, { usePotions: true });
+      totalSimulatedBouts += 1;
+      if (res.isDraw) totalDraws += 1;
+      if (res.anomaly) {
+        totalAnomalies += 1;
+        failures.push(res.anomaly);
+      }
+      if (res.won) wins += 1;
+      roundsSum += res.rounds;
+    }
+    const avgRounds = roundsSum / BOUTS;
+    const winRate = wins / BOUTS;
+    console.log(`  - ${rc.name} (${rc.npcId}): winRate=${(winRate * 100).toFixed(0)}%, avgRounds=${avgRounds.toFixed(1)}`);
+    if (winRate < 0.5) {
+      failures.push(`Gate-M5 Ridge Chief ${rc.name} winRate ${(winRate * 100).toFixed(0)}% < 50%`);
+    }
+    if (avgRounds < 4 || avgRounds > 28) {
+      failures.push(`Gate-M5 Ridge Chief ${rc.name} avgRounds ${avgRounds.toFixed(1)} outside [4, 28]`);
+    }
+  }
+
+  // ============================================================================
+  // GATE-M5D: Finale Bosses (黑衣剑尊 & 明心禅师大宗师, >=28 bouts & per-archetype >=50%)
+  // ============================================================================
+  const finaleBosses = [
+    ['guixu_altar', 'npc_p3_guixu_shadow', '黑衣剑尊'],
+    ['guixu_altar', 'npc_p3_guixu_mingxin', '明心禅师·归墟大宗师'],
+  ];
+
+  console.log('[Gate-M5 Finale Bosses (Endgame Grandmaster + Forged Weapon, 28 bouts each)]');
+  for (let bIdx = 0; bIdx < finaleBosses.length; bIdx += 1) {
+    const [nodeId, npcId, name] = finaleBosses[bIdx];
+    let wins = 0;
+    let roundsSum = 0;
+    const BOUTS_PER_ARCH = 4;
+    const TOTAL_BOUTS = archetypes.length * BOUTS_PER_ARCH;
+    const perArchWins = new Array(archetypes.length).fill(0);
+
+    for (let aIdx = 0; aIdx < archetypes.length; aIdx += 1) {
+      for (let s = 0; s < BOUTS_PER_ARCH; s += 1) {
+        const ps = buildPlayer(
+          reg,
+          {
+            ...archetypes[aIdx],
+            customWeaponAtk: 120,
+          },
+          40_000 + bIdx * 1000 + aIdx * 50 + s,
+        );
+        ps.player.morals = npcId === 'npc_p3_guixu_mingxin' ? 60 : 180;
+        ps.inventory.push({ itemId: 'item_med_shengji_paste', quantity: 3 });
+        const res = simulateBout(ps, nodeId, npcId, 'duel', reg, { usePotions: true });
+        totalSimulatedBouts += 1;
+        if (res.isDraw) totalDraws += 1;
+        if (res.anomaly) {
+          totalAnomalies += 1;
+          failures.push(res.anomaly);
+        }
+        if (res.won) {
+          wins += 1;
+          perArchWins[aIdx] += 1;
+        }
+        roundsSum += res.rounds;
+      }
+    }
+
+    const avgRounds = roundsSum / TOTAL_BOUTS;
+    const winRate = wins / TOTAL_BOUTS;
+    const minArchRate = Math.min(...perArchWins.map((w) => w / BOUTS_PER_ARCH));
+    console.log(
+      `  - ${name} (${npcId}): winRate=${(winRate * 100).toFixed(0)}% (minSect=${(minArchRate * 100).toFixed(0)}%), avgRounds=${avgRounds.toFixed(1)}`,
+    );
+    if (winRate < 0.65) {
+      failures.push(`Gate-M5 Finale Boss ${name} winRate ${(winRate * 100).toFixed(0)}% < 65%`);
+    }
+    for (let aIdx = 0; aIdx < archetypes.length; aIdx += 1) {
+      const archRate = perArchWins[aIdx] / BOUTS_PER_ARCH;
+      if (archRate < 0.5) {
+        failures.push(
+          `Gate-M5 Finale Boss ${name} archetype ${archetypes[aIdx].label} winRate ${(archRate * 100).toFixed(0)}% < 50%`,
+        );
+      }
+    }
+    if (avgRounds < 12 || avgRounds > 40) {
+      failures.push(`Gate-M5 Finale Boss ${name} avgRounds ${avgRounds.toFixed(1)} outside [12, 40]`);
+    }
+  }
+
+  // ============================================================================
+  // GATE-M6: Aggregate Draw Rate (< 0.5%), Zero Anomalies & Economy Solvability
+  // ============================================================================
+  const drawRatePct = totalSimulatedBouts > 0 ? (totalDraws / totalSimulatedBouts) * 100 : 0;
+  console.log(
+    `[Gate-M6 Aggregate] bouts=${totalSimulatedBouts}, draws=${totalDraws} (${drawRatePct.toFixed(2)}%), anomalies=${totalAnomalies}`,
+  );
+  if (totalSimulatedBouts < 100) {
+    failures.push(`Gate-M6 requires >= 100 simulated bouts, got ${totalSimulatedBouts}`);
+  }
+  if (drawRatePct >= 0.5) {
+    failures.push(`Gate-M6 draw rate ${drawRatePct.toFixed(2)}% >= 0.5%`);
+  }
+  if (totalAnomalies > 0) {
+    failures.push(`Gate-M6 detected ${totalAnomalies} NaN/negative-HP anomalies`);
+  }
+
+  let totalLiteracyGold = 0;
+  const tiers = reg.balance.economy.literacy_tuition_tiers;
+  for (let lv = 0; lv < 180; lv += 1) {
+    const tier = tiers.find((t) => lv < t.max_level) ?? tiers[tiers.length - 1];
+    totalLiteracyGold += tier.gold_cost;
+  }
+  console.log(
+    `[Gate-M6 Economy] literacy 0->180 total gold=${totalLiteracyGold} (tuition_mode=${reg.balance.economy.tuition_mode})`,
+  );
+  if (totalLiteracyGold > 250_000) {
+    failures.push(`Gate-M6 literacy tuition 0->180 (${totalLiteracyGold}) exceeds 250,000 gold ceiling`);
+  }
+
+  if (failures.length > 0) {
+    console.error(`[BALANCE-GATE-FAIL] ${failures.length} failure(s):`);
+    for (const f of failures) {
+      console.error(`  - ${f}`);
+    }
+    process.exit(1);
+  }
+
+  console.log('[BALANCE-GATE-OK] Gate-M4 / Gate-M5 / Gate-M6 all passed!');
+}
+
+main();

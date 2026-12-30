@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v100_content_pack3_finale",
+  "rev": 6,
+  "title": "v100_content_pack3_finale",
+  "goal": "v1.0.0 Wave C: Pack 3 full jianghu finale content (Huajian/Chilian/Xuanying 3 sects + Sword Forge Valley + Six Strongholds + Guixu Altar 6 steles & 3 morals endings) + automated Gate-M4..M6 scripts/check-balance.mjs: update content/bundles.yaml (anping-demo/anping_town/pack2_sects FROZEN_DIFF=0; wuxia-world packs=[anping_town, pack2_sects, pack3_jianghu_finale]), additive-only pack3_jianghu_finale/patches.yaml, +19 nodes (total 44 nodes, 9 fly anchors, 14-col ascii_layout, 1<=exits<=4, 0-FP safe return), +25 NPCs (total 59, <=3/room, Huajian female lock on join_sect only, Monte-Carlo calibrated masters/strongholds/Guixu bosses), +17 pure-wuxia skills (total 49, 0 magic/0 hunger-thirst), 8-slot gear (Gate-M2), quests #7-#10, 14 key items (6 maps + 6 steles spar/duel dedup_key), compile 44-node wuxia-world.bundle.json (<=256 KiB gzip-9), add scripts/check-balance.mjs (Gate-M4..M6) & pack3-world44-bundle.test.ts + pack3-finale-integration.test.ts incl. full 44-node WXM1 <= 3000 & v0.1.2/v0.2.0 save reconcile (#451/#453/#454/#479/#480)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v1.0.0",
+    "wave-c",
+    "content"
+  ],
+  "created_at": "2026-12-30T09:11:44+08:00",
+  "updated_at": "2026-12-30T10:13:23+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "content/bundles.yaml",
+    "content/packs/pack3_jianghu_finale",
+    "packages/content-schema/dist",
+    "scripts/check-balance.mjs",
+    "packages/content-schema/tests/pack3-world44-bundle.test.ts",
+    "packages/engine/tests/pack3-finale-integration.test.ts"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v100_content_pack3_finale",
+  "progress": {
+    "step": "",
+    "next_action": "Wave C CR Round 2 verification by cr-domain and cr-engineering.",
+    "evidence": [
+      "content:build wuxia-world nodes=44 npcs=59 skills=49 items=82 dialogues=59 hash=1585676af03aa0bf3892140a3066be8dcf88908d2bfc2e20d7693e5fe200e4b8 gzip9=114740B (<=262144B); anping-demo frozen hash=9a356704a90a",
+      "check-balance.mjs PASS: 7-archetype DPS spread -11.6%..+8.3%, Finale Bosses 100%/12.4r & 93%/12.5r (12..40r), 300 bouts 0 draws 0 anomalies",
+      "Vitest PASS: content-schema 30/30, engine 99/99, cli-runner 7/7; pnpm -r typecheck PASS (4/4); pnpm lint PASS; cleanroom 0/139; zero-graphics 0/94; FROZEN_CONTENT_DIFF=0",
+      "content:build wuxia-world hash=906f2343c51be038e2ed65fe93184b7e9b0c27f07e5f8e42628cb00643396b05 gzip9=115365B (<=262144B); anping-demo frozen 9a356704a90a",
+      "check-balance.mjs PASS: 514 bouts 0 draws 0 anomalies; 7-sect DPS -11.8%..+13.9%; Shen Qingshuang 7-sect legal 150k/lv114 67%..100%; Six Ridges real-duel 90%..100%; Finale Bosses 28bouts 100%/12.9r & 100%/12.7r",
+      "Vitest 137/137 PASS (30+100+7); 4/4 typecheck PASS; eslint 0 err; cleanroom 0/139; zero-graphics 0/94; FROZEN_CONTENT_DIFF=0; 18/18 UTF-8 no BOM LF 0 Emoji",
+      "docs/reviews/v1.0.0/cr-domain-waveC.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, live probes failed=0)",
+      "docs/reviews/v1.0.0/cr-engineering-waveC.md (Carbon High Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, FROZEN_DIFF=0, 115,365 B gzip-9, BALANCE-GATE-OK)"
+    ],
+    "artifacts": [
+      "content/bundles.yaml",
+      "content/packs/pack3_jianghu_finale",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "scripts/check-balance.mjs",
+      "packages/content-schema/tests/pack3-world44-bundle.test.ts",
+      "packages/engine/tests/pack3-finale-integration.test.ts"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "content-p3-dev",
+    "to": "cr-domain,cr-engineering",
+    "handed_off_at": "2026-12-30T10:08:09+08:00",
+    "summary": "Wave C Round 1 CR fixes completed (all P1s + all P2s from cr-domain #486 and cr-engineering #487): unified 6-sect spar/duel stele claim via flag (0 ghost rumors, 0 lost exp/pot), closed Mingxin righteous/neutral & self-consumed Peiyuan pill rumors, calibrated Shen Qingshuang for legal 150k/lv114 across all 7 archetypes (67%..100%), enforced legal EXP gate + real duel Ridges + 28-bout Finale Bosses (12.9r/12.7r, 100%) + maxSteps=600 anomaly check in check-balance.mjs, closed Chilian Act-2 anti-skip and ending jargon scan.",
+    "next_action": "Wave C CR Round 2 verification by cr-domain and cr-engineering.",
+    "evidence": [
+      "content:build wuxia-world hash=906f2343c51be038e2ed65fe93184b7e9b0c27f07e5f8e42628cb00643396b05 gzip9=115365B (<=262144B); anping-demo frozen 9a356704a90a",
+      "check-balance.mjs PASS: 514 bouts 0 draws 0 anomalies; 7-sect DPS -11.8%..+13.9%; Shen Qingshuang 7-sect legal 150k/lv114 67%..100%; Six Ridges real-duel 90%..100%; Finale Bosses 28bouts 100%/12.9r & 100%/12.7r",
+      "Vitest 137/137 PASS (30+100+7); 4/4 typecheck PASS; eslint 0 err; cleanroom 0/139; zero-graphics 0/94; FROZEN_CONTENT_DIFF=0; 18/18 UTF-8 no BOM LF 0 Emoji"
+    ],
+    "artifacts": [
+      "content/bundles.yaml",
+      "content/packs/pack3_jianghu_finale",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "scripts/check-balance.mjs",
+      "packages/content-schema/tests/pack3-world44-bundle.test.ts",
+      "packages/engine/tests/pack3-finale-integration.test.ts"
+    ],
+    "open_questions": [],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T10:13:23+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v1.0.0 Wave C complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Full 44-node jianghu world (11 regions, 9 fly anchors, 59 NPCs, 49 pure-wuxia skills, 82 items incl. 14 dedup_key key items, 59 dialogues, Huajian/Chilian/Xuanying 3 sects, Sword Forge Valley, Six Strongholds, Guixu Altar 6 steles & 3 morals endings) delivered strictly via additive patches.yaml with FROZEN_DIFF=0 on content/core/*, anping_demo (9a356704a90a), anping_town, and pack2_sects. Compiled wuxia-world.bundle.json (906f2343c51b, GNU gzip-9 = 115,365 B / 112.66 KiB <= 262,144 B); scripts/check-balance.mjs Gate-M4..M6 PASS (514 fights, 0 draws, 0 anomalies, 7-sect DPS -11.8%..+13.9% <= +-18%); 137/137 tests PASS, 4-pkg typecheck PASS, eslint 0, cleanroom 0/139, zero-graphics 0/94.",
+    "evidence": [
+      "content:build wuxia-world nodes=44 npcs=59 skills=49 items=82 dialogues=59 hash=1585676af03aa0bf3892140a3066be8dcf88908d2bfc2e20d7693e5fe200e4b8 gzip9=114740B (<=262144B); anping-demo frozen hash=9a356704a90a",
+      "check-balance.mjs PASS: 7-archetype DPS spread -11.6%..+8.3%, Finale Bosses 100%/12.4r & 93%/12.5r (12..40r), 300 bouts 0 draws 0 anomalies",
+      "Vitest PASS: content-schema 30/30, engine 99/99, cli-runner 7/7; pnpm -r typecheck PASS (4/4); pnpm lint PASS; cleanroom 0/139; zero-graphics 0/94; FROZEN_CONTENT_DIFF=0",
+      "content:build wuxia-world hash=906f2343c51be038e2ed65fe93184b7e9b0c27f07e5f8e42628cb00643396b05 gzip9=115365B (<=262144B); anping-demo frozen 9a356704a90a",
+      "check-balance.mjs PASS: 514 bouts 0 draws 0 anomalies; 7-sect DPS -11.8%..+13.9%; Shen Qingshuang 7-sect legal 150k/lv114 67%..100%; Six Ridges real-duel 90%..100%; Finale Bosses 28bouts 100%/12.9r & 100%/12.7r",
+      "Vitest 137/137 PASS (30+100+7); 4/4 typecheck PASS; eslint 0 err; cleanroom 0/139; zero-graphics 0/94; FROZEN_CONTENT_DIFF=0; 18/18 UTF-8 no BOM LF 0 Emoji",
+      "docs/reviews/v1.0.0/cr-domain-waveC.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, live probes failed=0)",
+      "docs/reviews/v1.0.0/cr-engineering-waveC.md (Carbon High Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, FROZEN_DIFF=0, 115,365 B gzip-9, BALANCE-GATE-OK)"
+    ],
+    "artifacts": [
+      "content/bundles.yaml",
+      "content/packs/pack3_jianghu_finale",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "scripts/check-balance.mjs",
+      "packages/content-schema/tests/pack3-world44-bundle.test.ts",
+      "packages/engine/tests/pack3-finale-integration.test.ts"
+    ],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T09:11:44+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-30T09:13:05+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "content-p3-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T09:41:29+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "content-p3-dev",
+      "note": "handoff -> cr-domain,cr-engineering (pending_review): Wave C Pack 3 full 44-node world (Huajian/Chilian/Xuanying + Jianlu Forge + 6 Ridges + Guixu 3 endings) and scripts/check-balance.mjs completed; all schema/engine/cli/balance/cleanroom/zero-graphics/typecheck/lint gates passed."
+    },
+    {
+      "ts": "2026-12-30T09:51:03+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "content-p3-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T10:08:09+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "content-p3-dev",
+      "note": "handoff -> cr-domain,cr-engineering (pending_review): Wave C Round 1 CR fixes completed (all P1s + all P2s from cr-domain #486 and cr-engineering #487): unified 6-sect spar/duel stele claim via flag (0 ghost rumors, 0 lost exp/pot), closed Mingxin righteous/neutral & self-consumed Peiyuan pill rumors, calibrated Shen Qingshuang for legal 150k/lv114 across all 7 archetypes (67%..100%), enforced legal EXP gate + real duel Ridges + 28-bout Finale Bosses (12.9r/12.7r, 100%) + maxSteps=600 anomaly check in check-balance.mjs, closed Chilian Act-2 anti-skip and ending jargon scan."
+    },
+    {
+      "ts": "2026-12-30T10:13:23+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v1.0.0 Wave C complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Full 44-node jianghu world (11 regions, 9 fly anchors, 59 NPCs, 49 pure-wuxia skills, 82 items incl. 14 dedup_key key items, 59 dialogues, Huajian/Chilian/Xuanying 3 sects, Sword Forge Valley, Six Strongholds, Guixu Altar 6 steles & 3 morals endings) delivered strictly via additive patches.yaml with FROZEN_DIFF=0 on content/core/*, anping_demo (9a356704a90a), anping_town, and pack2_sects. Compiled wuxia-world.bundle.json (906f2343c51b, GNU gzip-9 = 115,365 B / 112.66 KiB <= 262,144 B); scripts/check-balance.mjs Gate-M4..M6 PASS (514 fights, 0 draws, 0 anomalies, 7-sect DPS -11.8%..+13.9% <= +-18%); 137/137 tests PASS, 4-pkg typecheck PASS, eslint 0, cleanroom 0/139, zero-graphics 0/94."
+    }
+  ],
+  "extensions": {}
+}

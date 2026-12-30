@@ -16,12 +16,47 @@ const appVersion = (
 const localRequire = createRequire(import.meta.url);
 const VIRTUAL_WORLD_URL_ID = 'virtual:wuxia-world-url';
 const RESOLVED_VIRTUAL_WORLD_URL_ID = '\0virtual:wuxia-world-url';
+const RESOLVED_VIRTUAL_RUMOR_EXTRACTOR_ID = '\0virtual:wuxia-rumor-extractor';
 const worldBundleFsPath = fileURLToPath(
   new URL('../../packages/content-schema/dist/wuxia-world.bundle.json', import.meta.url),
 );
 const registryFsPath = fileURLToPath(
   new URL('../../packages/content-schema/src/registry.ts', import.meta.url),
 );
+const normalizedRegistryFsPath = registryFsPath.split(path.sep).join('/');
+
+const ZERO_ZOD_RUMOR_EXTRACTOR_CODE = `
+function walkEffects(effects, visitor) {
+  if (!Array.isArray(effects)) return;
+  for (const eff of effects) {
+    if (!eff || typeof eff !== 'object') continue;
+    visitor(eff);
+    if (eff.type === 'random_branch' && Array.isArray(eff.branches)) {
+      for (const b of eff.branches) {
+        if (b && Array.isArray(b.effects)) walkEffects(b.effects, visitor);
+      }
+    }
+  }
+}
+export function extractRumorTextMap(bundle) {
+  const map = new Map();
+  const rec = (eff) => {
+    if (eff.type === 'add_rumor' && typeof eff.rumor_id === 'string' && !map.has(eff.rumor_id)) {
+      map.set(eff.rumor_id, String(eff.text ?? ''));
+    }
+  };
+  for (const n of bundle.nodes ?? []) {
+    for (const ins of n.inline_inspectables ?? []) walkEffects(ins.effects, rec);
+  }
+  for (const it of bundle.items ?? []) walkEffects(it.use_effects, rec);
+  for (const dlg of bundle.dialogues ?? []) {
+    for (const dn of Object.values(dlg.nodes ?? {})) {
+      for (const ch of dn.choices ?? []) walkEffects(ch.effects, rec);
+    }
+  }
+  return map;
+}
+`;
 
 function loadWorldBundleAsset(): { source: string; fileName: string; publicUrl: string } {
   const raw = fs.readFileSync(worldBundleFsPath, 'utf8');
@@ -44,7 +79,6 @@ function externalWorldBundlePlugin(): PluginOption {
     if (!assetCache) assetCache = loadWorldBundleAsset();
     return assetCache;
   };
-  const registryImportPath = registryFsPath.split(path.sep).join('/');
 
   return {
     name: 'wuxia-external-world-bundle',
@@ -52,17 +86,28 @@ function externalWorldBundlePlugin(): PluginOption {
     buildStart() {
       assetCache = loadWorldBundleAsset();
     },
-    resolveId(source) {
+    resolveId(source, importer) {
       if (source === VIRTUAL_WORLD_URL_ID) {
         return RESOLVED_VIRTUAL_WORLD_URL_ID;
+      }
+      // [ENG-V020-01] Isolate client bundle from Zod: registry.ts imports only `extractRumorTextMap` from ./schemas.js
+      if (
+        (source === './schemas.js' || source === './schemas.ts') &&
+        importer &&
+        importer.split(path.sep).join('/').endsWith('/packages/content-schema/src/registry.ts')
+      ) {
+        return RESOLVED_VIRTUAL_RUMOR_EXTRACTOR_ID;
       }
       return null;
     },
     load(id) {
+      if (id === RESOLVED_VIRTUAL_RUMOR_EXTRACTOR_ID) {
+        return ZERO_ZOD_RUMOR_EXTRACTOR_CODE;
+      }
       if (id === RESOLVED_VIRTUAL_WORLD_URL_ID) {
         const { publicUrl } = getAsset();
         return [
-          `export { createContentRegistry } from ${JSON.stringify(registryImportPath)};`,
+          `export { createContentRegistry } from ${JSON.stringify(normalizedRegistryFsPath)};`,
           `export const WORLD_BUNDLE_URL = ${JSON.stringify(publicUrl)};`,
         ].join('\n');
       }

@@ -1,0 +1,1048 @@
+dialogues:
+  # ============================================================================
+  # 1. 梅婆婆（栖霞山径 · 花间阁一代入门师父，[V1-REC-01] 仅女只挂 join_sect）
+  # ============================================================================
+  - id: dlg_p3_huajian_meipopo
+    speaker: npc_p3_huajian_meipopo
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "梅婆婆笑吟吟捧起青瓷茶盏：「姑娘气质清雅，可愿拜入我栖霞峰花间阁，研习轻灵掌刀与长鞭？」"
+            condition:
+              all:
+                - { type: sect, op: "==", value: sect_none }
+                - { type: gender, op: "==", value: female }
+          - text: "梅婆婆含笑欠身：「少侠远道登栖霞峰皆是贵客！本阁按旧规仅纳女徒，山中花亭雅阁尽可自由切磋！」"
+            condition:
+              all:
+                - { type: sect, op: "==", value: sect_none }
+                - { type: gender, op: "!=", value: female }
+          - text: "梅婆婆慈爱点头：「既入花间阁门墙，纵使日后升拜师叔或李阁主，老婆子这儿入门武功照旧随问随教。」"
+            condition: { type: sect, op: "==", value: sect_huajian }
+          - text: "梅婆婆赞许微笑：「少侠既已研读奇书自立逍遥散人一脉，洒脱不群，不妨上山与诸位女侠以武会友。」"
+            condition: { type: sect, op: "==", value: sect_xiaoyao }
+          - text: "梅婆婆温和致礼：「各派侠客莅临栖霞峰皆以客礼相迎，无论男女皆可登雅阁向阁主请教切磋。」"
+            condition:
+              all:
+                - { type: sect, op: "!=", value: sect_none }
+                - { type: sect, op: "!=", value: sect_xiaoyao }
+                - { type: sect, op: "!=", value: sect_huajian }
+        choices:
+          - id: join_huajian
+            label: 敛衽拜入花间阁门下（限女弟子）
+            visibility_condition: { type: sect, op: "==", value: sect_none }
+            enable_condition: { type: gender, op: "==", value: female }
+            requires_confirm: true
+            confirm_warning: "拜入【栖霞峰·花间阁】后将专修轻灵掌刀、流霞长鞭与驻颜心法，不可再转投其他五大门派。是否确认拜梅婆婆为师？"
+            confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_huajian, teacher_id: npc_p3_huajian_meipopo }
+              - { type: add_rumor, rumor_id: rumor_p3_huajian_trial, text: "花间阁侍墨清墨常在栖霞山径考校入门弟子轻灵招法，切磋压服后可拜苏晚词或桑飞虹深造。" }
+          - id: ask_huajian_rules
+            label: 打听花间阁三阶师承与门规
+            next_node: huajian_rules
+          - id: spar_meipopo
+            label: 请梅婆婆切磋指点（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_huajian_meipopo, mode: spar }
+          - id: leave
+            label: 拱手告辞
+            end: true
+      joined:
+        lines:
+          - text: "梅婆婆欢喜扶起你：「好姑娘！先随老婆子学好折梅纤手、青柳短刀、惊蝶步与芳华养气诀。」"
+          - text: "「待折梅纤手满五十级，切磋胜过山径侍墨清墨，便可去流霞花亭升拜苏晚词或桑飞虹！」"
+        choices:
+          - id: finish_huajian_join
+            label: 弟子谨记教诲
+            end: true
+      huajian_rules:
+        lines:
+          - text: "梅婆婆温言道：「本阁仅纳女徒，然绝不阻拦男侠登阁论武、切磋取碑，还请四海同道莫存顾虑。」"
+          - text: "「本门弟子通过清墨考校可拜二师学长鞭与驻颜录；芳华养气诀满百级且悟性二十六即可拜李阁主。」"
+        choices:
+          - id: back_huajian_rules
+            label: 明白了，多谢婆婆
+            next_node: start
+          - id: leave_huajian_rules
+            label: 告辞
+            end: true
+
+  # ============================================================================
+  # 2. 侍墨清墨（栖霞山径 · 奇遇#8 紫毫毛笔换《养元吐纳录》 + 花间二幕考校）
+  # ============================================================================
+  - id: dlg_p3_huajian_qingmo
+    speaker: npc_p3_huajian_qingmo
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "侍墨清墨轻拂袖口墨迹，浅笑施礼：「少侠若有闲情，可与清墨切磋几招试探轻灵招法火候。」"
+          - text: "「近来临摹先师旧卷缺一支称手名笔，听闻安平书院顾先生藏有一支紫毫毛笔，若能觅来必有厚报。」"
+            condition: { not: { type: flag, key: flag_p3_q8_done, value: true } }
+          - text: "「多亏少侠赠来紫毫毛笔，新抄的梅谱清雅极了！《养元吐纳录》还望好好参悟。」"
+            condition: { type: flag, key: flag_p3_q8_done, value: true }
+        choices:
+          - id: ask_brush_quest
+            label: 打听「紫毫毛笔」与《养元吐纳录》
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q8_done, value: true }
+            next_node: brush_hint
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p3_q8_zihao, text: "安平书院顾先生赠予紫毫毛笔，听闻栖霞峰花间阁侍墨清墨愿以《养元吐纳录》相换。" }
+          - id: deliver_zihao_brush
+            label: 奉上【紫毫毛笔】换《养元吐纳录》
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q8_done, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_misc_zihao_brush
+              count: 1
+            next_node: brush_reward
+            effects:
+              - { type: remove_item, item_id: item_misc_zihao_brush, count: 1 }
+              - { type: give_item, item_id: item_manual_yangyuan_tome, count: 1 }
+              - { type: set_flag, key: flag_p3_q8_done, value: true }
+              - { type: add_stat, key: exp, delta: 650 }
+              - { type: add_stat, key: pot, delta: 450 }
+              - { type: add_rumor, rumor_id: rumor_p3_q8_zihao, text: "安平书院顾先生赠予紫毫毛笔，听闻栖霞峰花间阁侍墨清墨愿以《养元吐纳录》相换。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_q8_zihao }
+          - id: spar_qingmo
+            label: 请清墨姑娘考校身手（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_huajian_qingmo, mode: spar }
+          - id: leave
+            label: 拱手告辞
+            end: true
+      brush_hint:
+        lines:
+          - text: "清墨微笑道：「去安平书院答对顾先生的诗谜即可得紫毫毛笔，带给我便赠你奇书《养元吐纳录》。」"
+          - text: "「顺带提醒：未拜师者研读秘籍即自立逍遥散人，若欲拜入六派请先拜师再研读！」"
+        choices:
+          - id: back_brush_hint
+            label: 记下了
+            next_node: start
+          - id: leave_brush_hint
+            label: 告辞
+            end: true
+      brush_reward:
+        lines:
+          - text: "清墨欣喜接过紫毫毛笔细看笔锋，随即自案头锦匣捧出一册古朴线装的《养元吐纳录》交予你。"
+          - text: "「此书载有太和养元功，读书识字满八十即可研读。未入派者先读会自立逍遥散人，已入派则可兼修！」"
+        choices:
+          - id: finish_brush_reward
+            label: 多谢清墨姑娘厚赠
+            end: true
+
+  # ============================================================================
+  # 3. 苏晚词（流霞花亭 · 花间阁进阶二师：掌法/步法/心法/驻颜清心录）
+  # ============================================================================
+  - id: dlg_p3_huajian_su_wanci
+    speaker: npc_p3_huajian_su_wanci
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "苏晚词轻抚琴弦，温婉浅笑：「本门弟子通过山径清墨试手后，便可随我精研折梅纤手与驻颜清心录。」"
+            condition: { type: sect, op: "==", value: sect_huajian }
+          - text: "苏晚词含笑致意：「栖霞花亭常迎四方雅客，少侠若愿切磋指掌身法，晚词随时奉陪。」"
+            condition: { type: sect, op: "!=", value: sect_huajian }
+        choices:
+          - id: report_huajian_trial
+            label: 禀报已通过「侍墨清墨」试手考校
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_huajian }
+                - { not: { type: flag, key: flag_p3_huajian_trial_done, value: true } }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_huajian_qingmo
+              min_count: 1
+            next_node: huajian_trial_done
+            effects:
+              - { type: set_flag, key: flag_p3_huajian_trial_done, value: true }
+              - { type: add_var, key: var_p3_merit_huajian, delta: 1 }
+              - { type: add_stat, key: exp, delta: 360 }
+              - { type: add_stat, key: pot, delta: 260 }
+              - { type: add_rumor, rumor_id: rumor_p3_huajian_trial, text: "花间阁侍墨清墨常在栖霞山径考校入门弟子轻灵招法，切磋压服后可拜苏晚词或桑飞虹深造。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_huajian_trial }
+          - id: promote_su
+            label: 恳请升拜苏晚词师叔习驻颜与内功
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_huajian }
+                - { type: teacher, op: "!=", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "!=", value: npc_p3_huajian_li_qingyi }
+            enable_condition:
+              all:
+                - { type: gender, op: "==", value: female }
+                - { type: flag, key: flag_p3_huajian_trial_done, value: true }
+                - { type: skill, skill_id: skill_huajian_zhemei_hand, op: ">=", value: 50 }
+            next_node: promoted_su
+            effects:
+              - { type: join_sect, sect_id: sect_huajian, teacher_id: npc_p3_huajian_su_wanci }
+          - id: spar_su
+            label: 请苏师叔切磋身法指掌（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_huajian_su_wanci, mode: spar }
+          - id: leave
+            label: 拱手告辞
+            end: true
+      huajian_trial_done:
+        lines:
+          - text: "苏晚词展颜赞道：「步履灵动、收放自如，已过清墨试手！折梅纤手满五十级便可拜入我或桑师姐门下。」"
+        choices:
+          - id: back_su_trial
+            label: 多谢苏师叔嘉许
+            next_node: start
+          - id: leave_su_trial
+            label: 告辞
+            end: true
+      promoted_su:
+        lines:
+          - text: "苏晚词轻点头：「善！驻颜清心录每十级可添一点容貌，你亦可随时向桑师姐请教长鞭短刀。」"
+        choices:
+          - id: finish_su
+            label: 拜谢苏师尊
+            end: true
+
+  # ============================================================================
+  # 4. 桑飞虹（流霞花亭 · 花间阁执鞭二师 + 奇遇#10B 紫竹玉笛换流霞长鞭）
+  # ============================================================================
+  - id: dlg_p3_huajian_sang_feihong
+    speaker: npc_p3_huajian_sang_feihong
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "桑飞虹拂过腰间软鞭，朗声笑道：「青柳短刀与银丝鞭货架自取；本门弟子过试手后可随我习流霞长鞭！」"
+          - text: "「只可惜山中少支音色清越的紫竹玉笛。听说五指山南疆义士手头有一支，若谁捎来，我愿以流霞长鞭相酬！」"
+            condition: { not: { type: flag, key: flag_p3_q10_whip_done, value: true } }
+          - text: "「那支紫竹玉笛音韵绝佳！流霞长鞭在你手中定能大放异彩。」"
+            condition: { type: flag, key: flag_p3_q10_whip_done, value: true }
+        choices:
+          - id: promote_sang
+            label: 恳请升拜桑飞虹长老习流霞长鞭
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_huajian }
+                - { type: teacher, op: "!=", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "!=", value: npc_p3_huajian_li_qingyi }
+            enable_condition:
+              all:
+                - { type: gender, op: "==", value: female }
+                - { type: flag, key: flag_p3_huajian_trial_done, value: true }
+                - { type: skill, skill_id: skill_huajian_zhemei_hand, op: ">=", value: 50 }
+            next_node: promoted_sang
+            effects:
+              - { type: join_sect, sect_id: sect_huajian, teacher_id: npc_p3_huajian_sang_feihong }
+          - id: trade_flute_whip
+            label: 奉上【紫竹玉笛】换取流霞长鞭
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q10_whip_done, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_misc_purple_flute
+              count: 1
+            next_node: whip_reward
+            effects:
+              - { type: remove_item, item_id: item_misc_purple_flute, count: 1 }
+              - { type: give_item, item_id: item_weapon_liuxia_whip, count: 1 }
+              - { type: set_flag, key: flag_p3_q10_whip_done, value: true }
+              - { type: add_stat, key: exp, delta: 800 }
+              - { type: add_stat, key: pot, delta: 550 }
+              - { type: add_rumor, rumor_id: rumor_p3_q10_liuxia_whip, text: "五指山卡南疆义士赠予紫竹玉笛，携往栖霞峰流霞花亭赠予桑飞虹可换得镇阁流霞长鞭。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_q10_liuxia_whip }
+          - id: spar_sang
+            label: 请桑长老切磋鞭法（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_huajian_sang_feihong, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      promoted_sang:
+        lines:
+          - text: "桑飞虹飒然一笑：「好！自今日起由我传你流霞长鞭与青柳短刀，苏师妹那儿的内功与驻颜录也照学不误！」"
+        choices:
+          - id: finish_sang
+            label: 拜谢桑师尊
+            end: true
+      whip_reward:
+        lines:
+          - text: "桑飞虹接过紫竹玉笛试吹一音，清越悦耳，喜得解下锦囊中的镇阁【流霞长鞭】相赠。"
+          - text: "「好笛配好侠！这柄流霞长鞭精准轻灵，施展长袖拂兵最能克制重兵高手！」"
+        choices:
+          - id: finish_whip_reward
+            label: 多谢桑长老厚赠
+            end: true
+
+  # ============================================================================
+  # 5. 李清漪（芳华雅阁 · 花间阁阁主，零性别切磋/取碑锁！）
+  # ============================================================================
+  - id: dlg_p3_huajian_li_qingyi
+    speaker: npc_p3_huajian_li_qingyi
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "李清漪立于云海窗前，清眸含笑：「花间武学以柔御刚，本门女弟子修至精深可入阁承我衣钵。」"
+            condition: { type: sect, op: "==", value: sect_huajian }
+          - text: "李清漪素手请茶，气度清绝：「不论男女门派，既登栖霞芳华雅阁便以武会友，阁下请出招。」"
+            condition: { type: sect, op: "!=", value: sect_huajian }
+        choices:
+          - id: promote_li
+            label: 恳请拜入李阁主门下承继衣钵
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_huajian }
+                - { type: teacher, op: "!=", value: npc_p3_huajian_li_qingyi }
+            enable_condition:
+              all:
+                - { type: gender, op: "==", value: female }
+                - { type: skill, skill_id: skill_huajian_fanghua_force, op: ">=", value: 100 }
+                - { type: stat, key: maxfp, op: ">=", value: 900 }
+                - { type: stat, key: int, op: ">=", value: 26 }
+            next_node: promoted_li
+            effects:
+              - { type: join_sect, sect_id: sect_huajian, teacher_id: npc_p3_huajian_li_qingyi }
+          - id: ask_stele_huajian
+            label: 请教十年前【栖霞玄岳碑】旧事
+            visibility_condition:
+              all:
+                - not: { type: flag, key: flag_p3_stele_huajian_claimed, value: true }
+                - not: { type: has_key_item, item_id: key_p3_stele_huajian }
+            next_node: huajian_stele_lore
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p3_stele_huajian, text: "花间阁阁主李清漪言，不论男女门派，凡在雅阁切磋胜出者皆可获托【栖霞玄岳碑】。" }
+          - id: claim_stele_huajian
+            label: 承蒙雅阁赐教，恳请托付【栖霞玄岳碑】
+            visibility_condition:
+              not: { type: flag, key: flag_p3_stele_huajian_claimed, value: true }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_huajian_li_qingyi
+              min_count: 1
+            next_node: huajian_stele_granted
+            effects:
+              - { type: set_flag, key: flag_p3_stele_huajian_claimed, value: true }
+              - { type: give_item, item_id: key_p3_stele_huajian, count: 1 }
+              - { type: add_stat, key: exp, delta: 1200 }
+              - { type: add_stat, key: pot, delta: 800 }
+              - { type: add_rumor, rumor_id: rumor_p3_stele_huajian, text: "花间阁阁主李清漪言，不论男女门派，凡在雅阁切磋胜出者皆可获托【栖霞玄岳碑】。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_huajian }
+          - id: spar_li
+            label: 请李阁主切磋印证（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_huajian_li_qingyi, mode: spar }
+          - id: duel_li
+            label: 以实战全力印证夺碑（不伤性命）
+            visibility_condition:
+              all:
+                - not: { type: flag, key: flag_p3_stele_huajian_claimed, value: true }
+                - not: { type: has_key_item, item_id: key_p3_stele_huajian }
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_huajian_li_qingyi, mode: duel }
+          - id: leave
+            label: 拱手告退
+            end: true
+      promoted_li:
+        lines:
+          - text: "李清漪嫣然颔首：「灵秀通透，本阁流霞长鞭、惊蝶步、芳华养气诀与驻颜清心录皆传你至二百四十五级！」"
+        choices:
+          - id: finish_li
+            label: 弟子拜谢阁主师尊
+            end: true
+      huajian_stele_lore:
+        lines:
+          - text: "李清漪轻叹：「十年前归墟封阵，唯有本阁以长鞭缴械牵制魔锋，方护住诸派阵脚。」"
+          - text: "「不论男女或出身何派，凡能在雅阁切磋或对决胜过我，【栖霞玄岳碑】即归你携行！」"
+        choices:
+          - id: back_huajian_lore
+            label: 晚辈这就领教阁主鞭法
+            next_node: start
+          - id: leave_huajian_lore
+            label: 告退
+            end: true
+      huajian_stele_granted:
+        lines:
+          - text: "李清漪微笑自花梨匣捧出古碑相授：「好身手！【栖霞玄岳碑】交你执掌，愿你平定归墟余波。」"
+        choices:
+          - id: finish_huajian_stele
+            label: 郑重收妥栖霞玄岳碑
+            end: true
+
+  # ============================================================================
+  # 6. 南疆义士（五指山卡 · 奇遇#10A 培元丹换金纹细鳞甲 & #10B 赠紫竹玉笛）
+  # ============================================================================
+  - id: dlg_p3_chilian_yishi
+    speaker: npc_p3_chilian_yishi
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "南疆义士抱拳笑道：「山卡备有盘铁浑元杖与疗伤膏药。若有人教训山道那个伪冒恶霸，我必有谢礼！」"
+          - text: "「另有一桩心愿：听说东海孤岛藏着九转培元丹，若谁带一粒来，我愿用珍藏【金纹细鳞甲】交换！」"
+            condition: { not: { type: flag, key: flag_p3_q10_armor_done, value: true } }
+          - text: "「多谢侠士换来九转培元丹救治老友内伤！那副金纹细鳞甲穿在你身上正合身！」"
+            condition: { type: flag, key: flag_p3_q10_armor_traded, value: true }
+          - text: "「九转培元丹助你精进内功亦是大造化！日后路过五指山卡随时来饮茶。」"
+            condition:
+              all:
+                - { type: flag, key: flag_p3_q10_armor_done, value: true }
+                - not: { type: flag, key: flag_p3_q10_armor_traded, value: true }
+        choices:
+          - id: claim_purple_flute
+            label: 禀报已压服「伪冒恶霸」，领受紫竹玉笛
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q10_got_flute, value: true }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_chilian_bully
+              min_count: 1
+            next_node: flute_granted
+            effects:
+              - { type: set_flag, key: flag_p3_q10_got_flute, value: true }
+              - { type: give_item, item_id: item_misc_purple_flute, count: 1 }
+              - { type: add_stat, key: exp, delta: 360 }
+              - { type: add_stat, key: pot, delta: 240 }
+              - { type: add_stat, key: morals, delta: 3 }
+              - { type: add_rumor, rumor_id: rumor_p3_q10_liuxia_whip, text: "五指山卡南疆义士赠予紫竹玉笛，携往栖霞峰流霞花亭赠予桑飞虹可换得镇阁流霞长鞭。" }
+          - id: trade_peiyuan_armor
+            label: 以【九转培元丹】换取金纹细鳞甲
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q10_armor_done, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_med_peiyuan_pill
+              count: 1
+            next_node: armor_reward
+            effects:
+              - { type: remove_item, item_id: item_med_peiyuan_pill, count: 1 }
+              - { type: give_item, item_id: item_armor_gold_scale, count: 1 }
+              - { type: set_flag, key: flag_p3_q10_armor_done, value: true }
+              - { type: set_flag, key: flag_p3_q10_armor_traded, value: true }
+              - { type: add_stat, key: exp, delta: 900 }
+              - { type: add_stat, key: pot, delta: 600 }
+              - { type: add_stat, key: morals, delta: 4 }
+              - { type: add_rumor, rumor_id: rumor_p3_q10_gold_scale, text: "五指山卡南疆义士四处寻觅东海九转培元丹，愿以顶级重甲金纹细鳞甲交换。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_q10_gold_scale }
+          - id: close_peiyuan_self_used
+            label: 坦言九转培元丹已自服炼化气海
+            visibility_condition:
+              all:
+                - { type: flag, key: flag_p3_xuanying_chest_opened, value: true }
+                - not: { type: flag, key: flag_p3_q10_armor_done, value: true }
+                - not: { type: has_item, item_id: item_med_peiyuan_pill, count: 1 }
+            next_node: peiyuan_self_used_done
+            effects:
+              - { type: set_flag, key: flag_p3_q10_armor_done, value: true }
+              - { type: resolve_rumor, rumor_id: rumor_p3_q10_gold_scale }
+          - id: ask_peiyuan_rumor
+            label: 打听东海九转培元丹与金纹细鳞甲
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q10_armor_done, value: true }
+            next_node: peiyuan_hint
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p3_q10_gold_scale, text: "五指山卡南疆义士四处寻觅东海九转培元丹，愿以顶级重甲金纹细鳞甲交换。" }
+          - id: spar_yishi
+            label: 与南疆义士切磋杖法（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_chilian_yishi, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      flute_granted:
+        lines:
+          - text: "南疆义士喜上眉梢，取出怀中【紫竹玉笛】相赠：「好身手！听闻栖霞峰桑飞虹最喜此笛，你不妨送去试试！」"
+        choices:
+          - id: finish_flute
+            label: 多谢义士厚赠
+            end: true
+      peiyuan_hint:
+        lines:
+          - text: "南疆义士道：「东海海雾渡口有海寇藏了暗礁木箱，打服海寇开启木箱便可得九转培元丹！」"
+          - text: "「你是留着自服增八十内力上限，还是拿来换我这件顶阶重甲金纹细鳞甲，全凭少侠裁决。」"
+        choices:
+          - id: back_peiyuan
+            label: 明白了，多谢告知
+            next_node: start
+      armor_reward:
+        lines:
+          - text: "南疆义士大喜接过九转培元丹，郑重捧出沉甸甸的【金纹细鳞甲】交予你：「好人一生平安，此甲归你防身！」"
+        choices:
+          - id: finish_armor
+            label: 拜谢义士赠甲
+            end: true
+      peiyuan_self_used_done:
+        lines:
+          - text: "南疆义士哈哈一笑，拍拍你肩头：「自服丹药精进内功亦是绝佳造化！此事就此了结，不必挂怀。」"
+        choices:
+          - id: finish_peiyuan_self_used
+            label: 多谢义士体谅
+            end: true
+
+  # ============================================================================
+  # 7. 伪冒恶霸（五指山卡 · 赤莲二幕试炼敌）
+  # ============================================================================
+  - id: dlg_p3_chilian_bully
+    speaker: npc_p3_chilian_bully
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "伪冒恶霸把熟铁棍往地上一杵，横眉喝道：「五指山道归老子管，留下过路银子再走！」"
+        choices:
+          - id: duel_bully
+            label: 拔刃痛惩假冒恶霸（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_chilian_bully, mode: duel }
+          - id: spar_bully
+            label: 出手切磋压服此人（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_chilian_bully, mode: spar }
+          - id: leave
+            label: 暂且退开
+            end: true
+
+  # ============================================================================
+  # 8. 方执事（赤莲广场 · 赤莲教一代入门师父，严守防断学！）
+  # ============================================================================
+  - id: dlg_p3_chilian_fang_zhishi
+    speaker: npc_p3_chilian_fang_zhishi
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "方执事拍掌朗笑：「欢迎来到五指山赤莲教！本教不拘男女，重拳重杖、厚血护元，可愿拜入本教？」"
+            condition: { type: sect, op: "==", value: sect_none }
+          - text: "方执事大笑颔首：「既入赤莲门墙，日后哪怕拜了堂主或余教主，我这儿基础拳杖与侠义录照教不误。」"
+            condition: { type: sect, op: "==", value: sect_chilian }
+          - text: "方执事豪迈抱拳：「少侠既已研读奇书自立逍遥散人，自在豪爽正合我教脾气，随时来广场痛快切磋！」"
+            condition: { type: sect, op: "==", value: sect_xiaoyao }
+          - text: "方执事抱拳致礼：「远来都是江湖豪杰，尽管在赤莲广场切磋论武，畅快淋漓一番！」"
+            condition:
+              all:
+                - { type: sect, op: "!=", value: sect_none }
+                - { type: sect, op: "!=", value: sect_xiaoyao }
+                - { type: sect, op: "!=", value: sect_chilian }
+        choices:
+          - id: join_chilian
+            label: 抱拳拜入赤莲教门下
+            visibility_condition: { type: sect, op: "==", value: sect_none }
+            requires_confirm: true
+            confirm_warning: "拜入【五指山·赤莲教】后将专修重拳铁杖与厚血侠义录，不可再转投其他五大门派。是否确认拜方执事为师？"
+            confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_chilian, teacher_id: npc_p3_chilian_fang_zhishi }
+              - { type: add_rumor, rumor_id: rumor_p3_chilian_trial, text: "五指山卡有伪冒教众横行的恶霸欺压商旅，赤莲堂主正待本教弟子出手清理以立门功。" }
+          - id: ask_chilian_path
+            label: 请教赤莲教三阶进阶规矩
+            next_node: chilian_path
+          - id: spar_fang
+            label: 请方执事切磋指点（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_chilian_fang_zhishi, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      joined:
+        lines:
+          - text: "方执事大笑拍肩：「好！先跟我打好破阵长拳、疾风铁杖法、赤莲护元功与赤莲侠义录底子！」"
+          - text: "「待铁杖法满五十级，去五指山卡清理那个伪冒恶霸，便可找赤莲堂主升拜学重杖绝招！」"
+        choices:
+          - id: finish_chilian_join
+            label: 弟子谨记教诲
+            end: true
+      chilian_path:
+        lines:
+          - text: "方执事朗声道：「压服山卡伪冒恶霸且铁杖法满五十级可拜护法堂主。」"
+          - text: "「待铁杖法满百级、内力上限九百且臂力二十六，即可登赤莲大殿拜余教主承继镇教绝艺！」"
+        choices:
+          - id: back_chilian_path
+            label: 明白了，多谢执事
+            next_node: start
+
+  # ============================================================================
+  # 9. 赤莲堂主（赤莲广场 · 赤莲教进阶二师）
+  # ============================================================================
+  - id: dlg_p3_chilian_tangzhu
+    speaker: npc_p3_chilian_tangzhu
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "赤莲堂主怒目冷哼：「山卡那伪冒恶霸损我赤莲清誉！本教弟子若将其打服，速来报功升阶！」"
+            condition: { type: sect, op: "==", value: sect_chilian }
+          - text: "赤莲堂主抱拳道：「江湖同道莅临五指山，若愿领教铁杖沉雄劲道，尽管亮招！」"
+            condition: { type: sect, op: "!=", value: sect_chilian }
+        choices:
+          - id: report_chilian_trial
+            label: 禀报已清理山卡「伪冒恶霸」
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_chilian }
+                - { not: { type: flag, key: flag_p3_chilian_trial_done, value: true } }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_chilian_bully
+              min_count: 1
+            next_node: chilian_trial_done
+            effects:
+              - { type: set_flag, key: flag_p3_chilian_trial_done, value: true }
+              - { type: add_var, key: var_p3_merit_chilian, delta: 1 }
+              - { type: add_stat, key: exp, delta: 360 }
+              - { type: add_stat, key: pot, delta: 260 }
+              - { type: add_stat, key: morals, delta: 4 }
+              - { type: add_rumor, rumor_id: rumor_p3_chilian_trial, text: "五指山卡有伪冒教众横行的恶霸欺压商旅，赤莲堂主正待本教弟子出手清理以立门功。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_chilian_trial }
+          - id: promote_tangzhu
+            label: 恳请升拜赤莲堂主门下深修重杖
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_chilian }
+                - { type: teacher, op: "!=", value: npc_p3_chilian_tangzhu }
+                - { type: teacher, op: "!=", value: npc_p3_chilian_yu_canglan }
+            enable_condition:
+              all:
+                - { type: flag, key: flag_p3_chilian_trial_done, value: true }
+                - { type: skill, skill_id: skill_chilian_jifeng_staff, op: ">=", value: 50 }
+            next_node: promoted_tangzhu
+            effects:
+              - { type: join_sect, sect_id: sect_chilian, teacher_id: npc_p3_chilian_tangzhu }
+          - id: spar_tangzhu
+            label: 请赤莲堂主切磋重杖（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_chilian_tangzhu, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      chilian_trial_done:
+        lines:
+          - text: "赤莲堂主大笑赞许：「痛快！山卡恶霸既除，只要铁杖法满五十级便可拜入本堂主门下深造！」"
+        choices:
+          - id: back_tangzhu_trial
+            label: 多谢堂主
+            next_node: start
+      promoted_tangzhu:
+        lines:
+          - text: "赤莲堂主震杖落地：「好！自今日起由我传你高阶疾风铁杖法与赤莲侠义录，方执事处基础功照旧可学。」"
+        choices:
+          - id: finish_tangzhu
+            label: 拜谢堂主师尊
+            end: true
+
+  # ============================================================================
+  # 10. 余沧澜（赤莲大殿 · 赤莲教教主 + 赤莲玄岳碑）
+  # ============================================================================
+  - id: dlg_p3_chilian_yu_canglan
+    speaker: npc_p3_chilian_yu_canglan
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "余沧澜抚髯宏声笑道：「赤莲弟子顶天立地！铁杖与护元功有成者，可登殿承我全套真传。」"
+            condition: { type: sect, op: "==", value: sect_chilian }
+          - text: "余沧澜起身抱拳，气势如山：「四海豪杰来访五指山，余某以手中降魔重杖相候！」"
+            condition: { type: sect, op: "!=", value: sect_chilian }
+        choices:
+          - id: promote_yu
+            label: 恳请拜入余教主门下承继衣钵
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_chilian }
+                - { type: teacher, op: "!=", value: npc_p3_chilian_yu_canglan }
+            enable_condition:
+              all:
+                - { type: flag, key: flag_p3_chilian_trial_done, value: true }
+                - { type: skill, skill_id: skill_chilian_jifeng_staff, op: ">=", value: 100 }
+                - { type: stat, key: maxfp, op: ">=", value: 900 }
+                - { type: stat, key: str, op: ">=", value: 26 }
+            next_node: promoted_yu
+            effects:
+              - { type: join_sect, sect_id: sect_chilian, teacher_id: npc_p3_chilian_yu_canglan }
+          - id: ask_stele_chilian
+            label: 请教十年前【赤莲玄岳碑】旧事
+            visibility_condition:
+              all:
+                - not: { type: flag, key: flag_p3_stele_chilian_claimed, value: true }
+                - not: { type: has_key_item, item_id: key_p3_stele_chilian }
+            next_node: chilian_stele_lore
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p3_stele_chilian, text: "赤莲教教主余沧澜言，凡在大殿接下重杖切磋胜出者，赤莲教自当托付【赤莲玄岳碑】。" }
+          - id: claim_stele_chilian
+            label: 承蒙大殿赐教，恳请托付【赤莲玄岳碑】
+            visibility_condition:
+              not: { type: flag, key: flag_p3_stele_chilian_claimed, value: true }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_chilian_yu_canglan
+              min_count: 1
+            next_node: chilian_stele_granted
+            effects:
+              - { type: set_flag, key: flag_p3_stele_chilian_claimed, value: true }
+              - { type: give_item, item_id: key_p3_stele_chilian, count: 1 }
+              - { type: add_stat, key: exp, delta: 1200 }
+              - { type: add_stat, key: pot, delta: 800 }
+              - { type: add_rumor, rumor_id: rumor_p3_stele_chilian, text: "赤莲教教主余沧澜言，凡在大殿接下重杖切磋胜出者，赤莲教自当托付【赤莲玄岳碑】。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_chilian }
+          - id: spar_yu
+            label: 请余教主切磋印证（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_chilian_yu_canglan, mode: spar }
+          - id: duel_yu
+            label: 以实战全力印证夺碑（不伤性命）
+            visibility_condition:
+              all:
+                - not: { type: flag, key: flag_p3_stele_chilian_claimed, value: true }
+                - not: { type: has_key_item, item_id: key_p3_stele_chilian }
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_chilian_yu_canglan, mode: duel }
+          - id: leave
+            label: 抱拳告退
+            end: true
+      promoted_yu:
+        lines:
+          - text: "余沧澜拍掌大赞：「好筋骨！疾风铁杖法、破阵长拳与赤莲护元功，本教主悉数亲传至二百四十五级！」"
+        choices:
+          - id: finish_yu
+            label: 弟子拜谢教主师尊
+            end: true
+      chilian_stele_lore:
+        lines:
+          - text: "余沧澜沉声追忆：「十年前我持重杖断阵护众，方从黑衣狂徒锋芒下守住这方【赤莲玄岳碑】。」"
+          - text: "「今日阁下若能在大殿切磋或实战胜过余某，此碑当托付英雄之手！」"
+        choices:
+          - id: back_chilian_lore
+            label: 晚辈愿接教主重杖
+            next_node: start
+      chilian_stele_granted:
+        lines:
+          - text: "余沧澜大笑捧出红铜匣递来：「好胆魄！【赤莲玄岳碑】归你携行，愿你平定归墟大劫！」"
+        choices:
+          - id: finish_chilian_stele
+            label: 郑重收妥赤莲玄岳碑
+            end: true
+
+  # ============================================================================
+  # 11. 陆小胖（海雾渡口 · 奇遇#9 十只热肉包换《断潮刀诀》）
+  # ============================================================================
+  - id: dlg_p3_xuanying_lu_xiaopang
+    speaker: npc_p3_xuanying_lu_xiaopang
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "陆小胖摸着圆滚滚的肚皮直叹气：「孤岛上天天啃海鱼，馋死安平镇悦来客栈白面热肉包啦！」"
+            condition: { not: { type: flag, key: flag_p3_q9_done, value: true } }
+          - text: "陆小胖心满意足地打了个饱嗝：「那十只热肉包真香！《断潮刀诀》可得好好练，别埋没它！」"
+            condition: { type: flag, key: flag_p3_q9_done, value: true }
+        choices:
+          - id: ask_bun_quest
+            label: 打听「热肉包」与奇书《断潮刀诀》
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q9_done, value: true }
+            next_node: bun_hint
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p3_q9_duanchao, text: "东海孤岛渡口陆小胖嘴馋安平客栈的热肉包，凑足十只相赠便可换得散人秘籍《断潮刀诀》。" }
+          - id: deliver_steamed_buns
+            label: 奉上十只【热肉包】换《断潮刀诀》
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q9_done, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_steamed_bun
+              count: 10
+            next_node: bun_reward
+            effects:
+              - { type: remove_item, item_id: item_steamed_bun, count: 10 }
+              - { type: give_item, item_id: item_manual_duanchao_manual, count: 1 }
+              - { type: set_flag, key: flag_p3_q9_done, value: true }
+              - { type: add_stat, key: exp, delta: 650 }
+              - { type: add_stat, key: pot, delta: 450 }
+              - { type: add_rumor, rumor_id: rumor_p3_q9_duanchao, text: "东海孤岛渡口陆小胖嘴馋安平客栈的热肉包，凑足十只相赠便可换得散人秘籍《断潮刀诀》。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_q9_duanchao }
+          - id: leave
+            label: 笑着挥手告别
+            end: true
+      bun_hint:
+        lines:
+          - text: "陆小胖吞了吞口水：「去安平镇悦来客栈买十只热肉包捎来，我把祖传的《断潮刀诀》送给你！」"
+          - text: "「顺口提醒一句：未拜师先读秘籍会自立逍遥散人，想进六派可得先拜师再看书！」"
+        choices:
+          - id: back_bun_hint
+            label: 记下了，回头带包子来
+            next_node: start
+      bun_reward:
+        lines:
+          - text: "陆小胖抱住热腾腾的大油纸包乐开了花，当即自怀里掏出一卷油布裹好的《断潮刀诀》塞给你！"
+          - text: "「这书载着惊澜断潮刀与基本刀法，识字满八十就能研读，快刀连斩痛快得很！」"
+        choices:
+          - id: finish_bun_reward
+            label: 谢过小胖兄弟
+            end: true
+
+  # ============================================================================
+  # 12. 海寇暗哨（海雾渡口 · 玄影二幕试炼敌）
+  # ============================================================================
+  - id: dlg_p3_xuanying_pirate
+    speaker: npc_p3_xuanying_pirate
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "海寇暗哨手按短刀阴笑：「东海暗礁里的箱子归爷看守，多管闲事的趁早滚下船！」"
+        choices:
+          - id: duel_pirate
+            label: 拔刃剿灭海寇暗哨（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_xuanying_pirate, mode: duel }
+          - id: spar_pirate
+            label: 出手压服试探（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_xuanying_pirate, mode: spar }
+          - id: leave
+            label: 暂且退开
+            end: true
+
+  # ============================================================================
+  # 13. 沉渊（听潮石崖 · 玄影门一代入门师父，严守防断学！）
+  # ============================================================================
+  - id: dlg_p3_xuanying_chenyuan
+    speaker: npc_p3_xuanying_chenyuan
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "沉渊迎着海风淡声道：「玄影门不问出身男女，只重快刀与幻影身法。若有意入岛修行，可拜我门下。」"
+            condition: { type: sect, op: "==", value: sect_none }
+          - text: "沉渊微微颔首：「既入玄影门下，纵使他日升拜沈长老或谢岛主，我处基础拳步与潜息功仍可随时请教。」"
+            condition: { type: sect, op: "==", value: sect_xuanying }
+          - text: "沉渊目光微亮：「阁下既已借奇书自立逍遥散人，孤行沧溟倒与本门有几分神似，随时可于石崖切磋。」"
+            condition: { type: sect, op: "==", value: sect_xiaoyao }
+          - text: "沉渊略一拱手：「外派侠客渡海而来皆是客，若想领教幻影迷踪步，石崖之上请便。」"
+            condition:
+              all:
+                - { type: sect, op: "!=", value: sect_none }
+                - { type: sect, op: "!=", value: sect_xiaoyao }
+                - { type: sect, op: "!=", value: sect_xuanying }
+        choices:
+          - id: join_xuanying
+            label: 拱手拜入玄影门下
+            visibility_condition: { type: sect, op: "==", value: sect_none }
+            requires_confirm: true
+            confirm_warning: "拜入【东海孤岛·玄影门】后将专修断潮快刀、幻影残影步与烟障毒雾，不可再转投其他五大门派。是否确认拜沉渊为师？"
+            confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_xuanying, teacher_id: npc_p3_xuanying_chenyuan }
+              - { type: add_rumor, rumor_id: rumor_p3_xuanying_trial, text: "海雾渡口常有海寇暗哨窥探孤岛虚实，玄影门沈墨衣正待门下弟子压服来敌以证身手。" }
+          - id: ask_xuanying_path
+            label: 打听玄影门三阶师承门槛
+            next_node: xuanying_path
+          - id: spar_chenyuan
+            label: 请沉渊教习切磋身法（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_xuanying_chenyuan, mode: spar }
+          - id: leave
+            label: 拱手告辞
+            end: true
+      joined:
+        lines:
+          - text: "沉渊微一颔首：「好。先随我修习无定奇拳、幻影迷踪步与沧溟潜息功。」"
+          - text: "「待无定奇拳满五十级，去渡口压服海寇暗哨，便可向沈墨衣长老求授断潮快刀！」"
+        choices:
+          - id: finish_xuanying_join
+            label: 弟子领命
+            end: true
+      xuanying_path:
+        lines:
+          - text: "沉渊简短道：「压服渡口海寇暗哨且无定奇拳满五十级可拜沈长老习断潮快刀。」"
+          - text: "「待断潮快刀满百级、内力上限九百且敏捷二十六，便可入密殿拜谢无影岛主！」"
+        choices:
+          - id: back_xuanying_path
+            label: 明白了
+            next_node: start
+
+  # ============================================================================
+  # 14. 沈墨衣（听潮石崖 · 玄影门进阶二师）
+  # ============================================================================
+  - id: dlg_p3_xuanying_shen_moyi
+    speaker: npc_p3_xuanying_shen_moyi
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "沈墨衣冷目望向渡口：「海寇暗哨屡窥孤岛，本门弟子压服来敌后方可随我研习断潮快刀。」"
+            condition: { type: sect, op: "==", value: sect_xuanying }
+          - text: "沈墨衣手按快刀淡笑：「渡海远客若需解毒丹或膏药可自取，想试快刀也随时奉陪。」"
+            condition: { type: sect, op: "!=", value: sect_xuanying }
+        choices:
+          - id: report_xuanying_trial
+            label: 禀报已压服渡口「海寇暗哨」
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_xuanying }
+                - { not: { type: flag, key: flag_p3_xuanying_trial_done, value: true } }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_xuanying_pirate
+              min_count: 1
+            next_node: xuanying_trial_done
+            effects:
+              - { type: set_flag, key: flag_p3_xuanying_trial_done, value: true }
+              - { type: add_var, key: var_p3_merit_xuanying, delta: 1 }
+              - { type: add_stat, key: exp, delta: 360 }
+              - { type: add_stat, key: pot, delta: 260 }
+              - { type: add_rumor, rumor_id: rumor_p3_xuanying_trial, text: "海雾渡口常有海寇暗哨窥探孤岛虚实，玄影门沈墨衣正待门下弟子压服来敌以证身手。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_xuanying_trial }
+          - id: promote_shen_moyi
+            label: 恳请升拜沈墨衣长老习断潮快刀
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_xuanying }
+                - { type: teacher, op: "!=", value: npc_p3_xuanying_shen_moyi }
+                - { type: teacher, op: "!=", value: npc_p3_xuanying_xie_wuying }
+            enable_condition:
+              all:
+                - { type: flag, key: flag_p3_xuanying_trial_done, value: true }
+                - { type: skill, skill_id: skill_xuanying_wuding_fist, op: ">=", value: 50 }
+            next_node: promoted_moyi
+            effects:
+              - { type: join_sect, sect_id: sect_xuanying, teacher_id: npc_p3_xuanying_shen_moyi }
+          - id: spar_moyi
+            label: 请沈长老切磋快刀（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_xuanying_shen_moyi, mode: spar }
+          - id: leave
+            label: 拱手告辞
+            end: true
+      xuanying_trial_done:
+        lines:
+          - text: "沈墨衣微微颔首：「干脆利落！无定奇拳满五十级即可正式拜入我门下，习得断潮快刀！」"
+        choices:
+          - id: back_moyi_trial
+            label: 谢沈长老
+            next_node: start
+      promoted_moyi:
+        lines:
+          - text: "沈墨衣抽刀挽出冷芒：「善！自今日起随我研习断潮快刀与幻影迷踪步，沉渊处基础功照常可问。」"
+        choices:
+          - id: finish_moyi
+            label: 拜谢沈师尊
+            end: true
+
+  # ============================================================================
+  # 15. 谢无影（玄影密殿 · 玄影门岛主 + 沧溟玄岳碑）
+  # ============================================================================
+  - id: dlg_p3_xuanying_xie_wuying
+    speaker: npc_p3_xuanying_xie_wuying
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "谢无影于暗影中抬眼，声冷如潮：「玄影门唯尊疾速与奇变，火候既足便可入殿承我衣钵。」"
+            condition: { type: sect, op: "==", value: sect_xuanying }
+          - text: "谢无影缓步出影，淡然一笑：「孤岛偏远，敢登密殿者皆是胆识之辈，不妨亮刃一试！」"
+            condition: { type: sect, op: "!=", value: sect_xuanying }
+        choices:
+          - id: promote_xie
+            label: 恳请拜入谢岛主门下承继衣钵
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_xuanying }
+                - { type: teacher, op: "!=", value: npc_p3_xuanying_xie_wuying }
+            enable_condition:
+              all:
+                - { type: skill, skill_id: skill_xuanying_duanchao_blade, op: ">=", value: 100 }
+                - { type: stat, key: maxfp, op: ">=", value: 900 }
+                - { type: stat, key: agi, op: ">=", value: 26 }
+            next_node: promoted_xie
+            effects:
+              - { type: join_sect, sect_id: sect_xuanying, teacher_id: npc_p3_xuanying_xie_wuying }
+          - id: ask_stele_xuanying
+            label: 请教十年前【沧溟玄岳碑】旧事
+            visibility_condition:
+              all:
+                - not: { type: flag, key: flag_p3_stele_xuanying_claimed, value: true }
+                - not: { type: has_key_item, item_id: key_p3_stele_xuanying }
+            next_node: xuanying_stele_lore
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p3_stele_xuanying, text: "玄影门岛主谢无影言，唯凭真本事在密殿胜过其断潮快刀者，方可领走【沧溟玄岳碑】。" }
+          - id: claim_stele_xuanying
+            label: 承蒙密殿赐教，恳请托付【沧溟玄岳碑】
+            visibility_condition:
+              not: { type: flag, key: flag_p3_stele_xuanying_claimed, value: true }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p3_xuanying_xie_wuying
+              min_count: 1
+            next_node: xuanying_stele_granted
+            effects:
+              - { type: set_flag, key: flag_p3_stele_xuanying_claimed, value: true }
+              - { type: give_item, item_id: key_p3_stele_xuanying, count: 1 }
+              - { type: add_stat, key: exp, delta: 1200 }
+              - { type: add_stat, key: pot, delta: 800 }
+              - { type: add_rumor, rumor_id: rumor_p3_stele_xuanying, text: "玄影门岛主谢无影言，唯凭真本事在密殿胜过其断潮快刀者，方可领走【沧溟玄岳碑】。" }
+              - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanying }
+          - id: spar_xie
+            label: 请谢岛主切磋印证（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_xuanying_xie_wuying, mode: spar }
+          - id: duel_xie
+            label: 以实战全力印证夺碑（不伤性命）
+            visibility_condition:
+              all:
+                - not: { type: flag, key: flag_p3_stele_xuanying_claimed, value: true }
+                - not: { type: has_key_item, item_id: key_p3_stele_xuanying }
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p3_xuanying_xie_wuying, mode: duel }
+          - id: leave
+            label: 拱手告退
+            end: true
+      promoted_xie:
+        lines:
+          - text: "谢无影冷峻眉宇罕见舒展：「身法如鬼魅！断潮快刀、幻影迷踪步与沧溟潜息功我亲传至二百四十五级！」"
+        choices:
+          - id: finish_xie
+            label: 弟子拜谢岛主师尊
+            end: true
+      xuanying_stele_lore:
+        lines:
+          - text: "谢无影淡声道：「十年前封坛之役，玄影门负责断后封海，携回这块【沧溟玄岳碑】。」"
+          - text: "「本门不讲虚礼，若能在密殿切磋或实战胜过我手中快刀，古碑任你拿走！」"
+        choices:
+          - id: back_xuanying_lore
+            label: 晚辈这就讨教快刀
+            next_node: start
+      xuanying_stele_granted:
+        lines:
+          - text: "谢无影抛来一方乌木古匣，淡笑：「好快的手脚！【沧溟玄岳碑】归你，去看看归墟究竟藏着什么吧。」"
+        choices:
+          - id: finish_xuanying_stele
+            label: 郑重收下沧溟玄岳碑
+            end: true

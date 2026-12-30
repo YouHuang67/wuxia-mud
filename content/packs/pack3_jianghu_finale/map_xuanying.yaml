@@ -1,0 +1,101 @@
+region_id: xuanying_island
+region_name: 东海孤岛玄影门
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: xuanying_ferry, col: 0,  row: 0, label: "渡口" }
+    - { node_id: xuanying_cliff, col: 5,  row: 0, label: "石崖" }
+    - { node_id: xuanying_hall,  col: 10, row: 0, label: "密殿" }
+  edges:
+    - { from: xuanying_ferry, to: xuanying_cliff }
+    - { from: xuanying_cliff, to: xuanying_hall }
+
+nodes:
+  - id: xuanying_ferry
+    name: 海雾渡口
+    outdoor: true
+    safe_zone: false
+    fly_anchor:
+      anchor_id: anchor_xuanying_ferry
+      label: 海雾渡口
+      min_dodge_efflv: 50
+      fp_cost: 250
+    desc: |
+      海潮拍打黑色礁石，轻雾间泊着系缆摇晃的【孤岛渡舟】，礁畔还遗落着海寇藏匿的【暗礁木箱】。西北乘舟返中原驿道，东上听潮石崖。
+    brief_desc: 海雾弥漫的东海孤岛渡口，西北回中原驿道，东登听潮石崖。
+    inline_inspectables:
+      - keyword: 孤岛渡舟
+        action_id: inspect_xuanying_boat
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "渡舟缆绳结实，随时可顺风返回中原驿道。渡口礁边常有馋嘴弟子陆小胖望海咽口水。" }
+      - keyword: 暗礁木箱
+        action_id: inspect_xuanying_chest
+        once: true
+        visibility_condition: null
+        enable_condition:
+          type: npc_defeated
+          npc_id: npc_p3_xuanying_pirate
+          min_count: 1
+        already_inspected_text: "暗礁木箱里的九转培元丹与寒玉钓叟竿已被你悉数收走，只剩几片海藻。"
+        effects:
+          - { type: set_flag, key: flag_p3_xuanying_chest_opened, value: true }
+          - { type: give_item, item_id: item_med_peiyuan_pill, count: 1 }
+          - { type: give_item, item_id: item_rod_frost_jade, count: 1 }
+          - { type: add_stat, key: exp, delta: 450 }
+          - { type: add_stat, key: pot, delta: 300 }
+          - { type: add_rumor, rumor_id: rumor_p3_q10_gold_scale, text: "五指山卡南疆义士四处寻觅东海九转培元丹，愿以顶级重甲金纹细鳞甲交换。" }
+          - { type: narrative, text: "压服海寇暗哨后你撬开暗礁木箱，竟得一粒【九转培元丹】与一柄【寒玉钓叟竿】！" }
+    exits:
+      - { dir: northwest, target: central_crossroads, label: 中原驿道 }
+      - { dir: east,      target: xuanying_cliff,     label: 听潮石崖 }
+    npcs:
+      - npc_p3_xuanying_lu_xiaopang
+      - npc_p3_xuanying_pirate
+
+  - id: xuanying_cliff
+    name: 听潮石崖
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      浪涛轰鸣的青黑石崖平如刀削，崖壁留着密密麻麻的【断潮刀痕】，海风卷起衣袂猎猎作响。沉渊与沈墨衣在此传功，西下渡口，东入玄影密殿。
+    brief_desc: 浪涛拍岸的玄影门演武石崖，西回渡口，东进玄影密殿。
+    inline_inspectables:
+      - keyword: 断潮刀痕
+        action_id: inspect_xuanying_marks
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "三道深浅一贯的狭长刀痕并列岩面，快若惊雷，正显玄影门「沧溟三叠刀」极速连斩之妙。" }
+    exits:
+      - { dir: west, target: xuanying_ferry, label: 海雾渡口 }
+      - { dir: east, target: xuanying_hall,  label: 玄影密殿 }
+    npcs:
+      - npc_p3_xuanying_chenyuan
+      - npc_p3_xuanying_shen_moyi
+
+  - id: xuanying_hall
+    name: 玄影密殿
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      依天然海蚀石窟修筑的幽深大殿灯火摇曳，殿中悬着一幅苍劲古朴的【沧溟海图】，海涛暗响如鼓。岛主谢无影端坐暗影处，西出可返听潮石崖。
+    brief_desc: 玄影门岛主谢无影坐镇的石窟密殿，西回听潮石崖。
+    inline_inspectables:
+      - keyword: 沧溟海图
+        action_id: inspect_xuanying_map
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "海图细标九州海道与孤岛暗流，旁注玄影门不问门户俗礼，唯重身法奇变与实战实力。" }
+    exits:
+      - { dir: west, target: xuanying_cliff, label: 听潮石崖 }
+    npcs:
+      - npc_p3_xuanying_xie_wuying

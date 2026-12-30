@@ -178,6 +178,10 @@ export function evaluateCondition(
       const currentSect = state.player.sectId ?? reg.naming.unaffiliated_sect_id;
       return compareValues(currentSect, cond.op, cond.value);
     }
+    case 'teacher': {
+      const currentTeacher = state.player.teacherId ?? 'none';
+      return compareValues(currentTeacher, cond.op, cond.value);
+    }
     case 'gender': {
       const currentGender = genderCodeToId(state.player.gender);
       return compareValues(currentGender, cond.op, cond.value);
@@ -308,6 +312,13 @@ export function explainConditions(
           ? reg.naming.unaffiliated_title
           : (reg.getSectMeta(cond.value)?.name ?? cond.value);
       return [{ met, label: `门派需${OP_LABELS[cond.op]}【${sectName}】` }];
+    }
+    case 'teacher': {
+      const teacherName =
+        cond.value === 'none'
+          ? '无师承'
+          : (reg.getNpc(cond.value)?.name ?? cond.value);
+      return [{ met, label: `师承需${OP_LABELS[cond.op]}【${teacherName}】` }];
     }
     case 'gender': {
       const gLabel = cond.value === 'male' ? '男' : cond.value === 'female' ? '女' : '无性';

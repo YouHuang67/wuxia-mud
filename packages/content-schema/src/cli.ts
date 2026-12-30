@@ -4,7 +4,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
-import { scanForbiddenGraphicFields, validateContentBundle } from './schemas.js';
+import {
+  PackManifestDefSchema,
+  PackPatchesDefSchema,
+  scanForbiddenGraphicFields,
+  validateContentBundle,
+} from './schemas.js';
 import {
   CONTENT_SCHEMA_VERSION,
   type BalanceOverridesDef,
@@ -15,6 +20,7 @@ import {
   type ItemDef,
   type NodeDef,
   type NpcDef,
+  type PackPatchesDef,
   type RegionMapDef,
   type SkillDef,
 } from './types.js';
@@ -49,6 +55,7 @@ export const BalanceOverridesSchema = z
         starter_node_id: SafeNodeIdSchema.optional(),
         respawn_node_id: SafeNodeIdSchema.optional(),
         max_learned_skills: z.number().int().min(1).optional(),
+        luck_cap: z.number().int().min(1).max(255).optional(),
       })
       .strict()
       .optional(),
@@ -383,6 +390,8 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
   const skills: unknown[] = [...((basicSkillsRaw?.skills as unknown[] | undefined) ?? [])];
   const items: unknown[] = [...((commonItemsRaw?.items as unknown[] | undefined) ?? [])];
   const dialogues: unknown[] = [];
+  const pendingPatches: Array<{ packId: string; relPath: string; patches: PackPatchesDef }> = [];
+  const loadedPackSet = new Set<string>();
 
   for (const packId of packIds) {
     if (!/^[a-z0-9_]+$/.test(packId)) {
@@ -407,6 +416,7 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
 
     const yamlFiles = listYamlFilesInDir(packDir);
     for (const yamlPath of yamlFiles) {
+      const fileBase = path.basename(yamlPath);
       const relYamlPath = path.relative(contentDir, yamlPath).split(path.sep).join('/');
       const doc = readYamlFile(yamlPath);
       scanForbiddenGraphicFields(doc, relYamlPath, preIssues);
@@ -422,6 +432,65 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
       }
 
       const record = doc as Record<string, unknown>;
+
+      // Pack manifest metadata file (pack.yaml / pack.yml)
+      if (fileBase === 'pack.yaml' || fileBase === 'pack.yml' || 'pack_id' in record) {
+        const parsedManifest = PackManifestDefSchema.safeParse(record);
+        if (!parsedManifest.success) {
+          for (const zIssue of parsedManifest.error.issues) {
+            preIssues.push({
+              level: 'error',
+              code: 'L1_SCHEMA_INVALID',
+              path: `${relYamlPath}.${zIssue.path.join('.')}`,
+              message: zIssue.message,
+            });
+          }
+          continue;
+        }
+        if (parsedManifest.data.pack_id !== packId) {
+          preIssues.push({
+            level: 'error',
+            code: 'L1_SCHEMA_INVALID',
+            path: `${relYamlPath}.pack_id`,
+            message: `pack.yaml pack_id "${parsedManifest.data.pack_id}" does not match directory "${packId}"`,
+          });
+        }
+        for (const dep of parsedManifest.data.depends_on ?? []) {
+          if (!loadedPackSet.has(dep)) {
+            preIssues.push({
+              level: 'error',
+              code: 'L2A_DANGLING_REF',
+              path: `${relYamlPath}.depends_on`,
+              message: `Pack "${packId}" depends_on "${dep}", which was not loaded earlier in pack_ids`,
+            });
+          }
+        }
+        continue;
+      }
+
+      // Cross-pack append-only patches file (patches.yaml / patches.yml)
+      if (
+        fileBase === 'patches.yaml' ||
+        fileBase === 'patches.yml' ||
+        'node_patches' in record ||
+        'dialogue_patches' in record ||
+        'npc_patches' in record
+      ) {
+        const parsedPatches = PackPatchesDefSchema.safeParse(record);
+        if (!parsedPatches.success) {
+          for (const zIssue of parsedPatches.error.issues) {
+            preIssues.push({
+              level: 'error',
+              code: 'L1_SCHEMA_INVALID',
+              path: `${relYamlPath}.${zIssue.path.join('.')}`,
+              message: zIssue.message,
+            });
+          }
+          continue;
+        }
+        pendingPatches.push({ packId, relPath: relYamlPath, patches: parsedPatches.data });
+        continue;
+      }
 
       // Region + map nodes file (contains region_id + nodes)
       if ('region_id' in record) {
@@ -467,11 +536,25 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
         preIssues.push({
           level: 'error',
           code: 'L1_SCHEMA_INVALID',
-          path: path.relative(contentDir, yamlPath).split(path.sep).join('/'),
+          path: relYamlPath,
           message: `Unrecognized top-level keys in pack YAML: [${unknownKeys.join(', ')}]`,
         });
       }
     }
+
+    loadedPackSet.add(packId);
+  }
+
+  // Apply append-only cross-pack patches in pack declaration order, keeping bundle.nodes and regions[].nodes 100% synced ([ENG-V100-02])
+  if (preIssues.length === 0 && pendingPatches.length > 0) {
+    applyPendingPatchesInPlace(
+      pendingPatches,
+      regions as Array<Record<string, unknown>>,
+      nodes as Array<Record<string, unknown>>,
+      npcs as Array<Record<string, unknown>>,
+      dialogues as Array<Record<string, unknown>>,
+      preIssues,
+    );
   }
 
   if (preIssues.length > 0) {
@@ -511,11 +594,341 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
   return {
     ok: true,
     issues: [],
+    ...(validated.warnings && validated.warnings.length > 0 ? { warnings: validated.warnings } : {}),
     bundle: {
       ...normalizedWithoutHash,
       content_hash: finalHash,
     },
   };
+}
+
+function applyPendingPatchesInPlace(
+  pendingPatches: Array<{ packId: string; relPath: string; patches: PackPatchesDef }>,
+  regions: Array<Record<string, unknown>>,
+  nodes: Array<Record<string, unknown>>,
+  npcs: Array<Record<string, unknown>>,
+  dialogues: Array<Record<string, unknown>>,
+  issues: ContentValidationIssue[],
+): void {
+  const nodeById = new Map<string, Record<string, unknown>>();
+  const regionNodeById = new Map<string, Record<string, unknown>>();
+  for (const n of nodes) {
+    if (typeof n.id === 'string') nodeById.set(n.id, n);
+  }
+  for (const r of regions) {
+    const rNodes = Array.isArray(r.nodes) ? (r.nodes as Array<Record<string, unknown>>) : [];
+    for (const rn of rNodes) {
+      if (typeof rn.id === 'string') regionNodeById.set(rn.id, rn);
+    }
+  }
+
+  const npcById = new Map<string, Record<string, unknown>>();
+  for (const npc of npcs) {
+    if (typeof npc.id === 'string') npcById.set(npc.id, npc);
+  }
+
+  const dialogueById = new Map<string, Record<string, unknown>>();
+  for (const dlg of dialogues) {
+    if (typeof dlg.id === 'string') dialogueById.set(dlg.id, dlg);
+  }
+
+  for (const { relPath, patches } of pendingPatches) {
+    // 1. node_patches (sync both bundle.nodes AND regions[].nodes)
+    patches.node_patches?.forEach((np, pIdx) => {
+      const basePath = `${relPath}.node_patches[${pIdx}]`;
+      const targetNode = nodeById.get(np.node_id);
+      if (!targetNode) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${basePath}.node_id`,
+          message: `node_patch targets unknown node_id "${np.node_id}"`,
+        });
+        return;
+      }
+      const targetRegionNode = regionNodeById.get(np.node_id);
+
+      if (np.add_exits) {
+        const curExits = Array.isArray(targetNode.exits)
+          ? ([...targetNode.exits] as Array<Record<string, unknown>>)
+          : [];
+        np.add_exits.forEach((ex, eIdx) => {
+          const dupDir = curExits.some((old) => old.dir === ex.dir);
+          const dupTarget = curExits.some((old) => old.target === ex.target);
+          if (dupDir || dupTarget) {
+            issues.push({
+              level: 'error',
+              code: 'L1_DUPLICATE_ID',
+              path: `${basePath}.add_exits[${eIdx}]`,
+              message: `node_patch for "${np.node_id}" duplicates existing exit dir "${ex.dir}" or target "${ex.target}"`,
+            });
+            return;
+          }
+          curExits.push(structuredClone(ex) as unknown as Record<string, unknown>);
+        });
+        targetNode.exits = curExits;
+        if (targetRegionNode && targetRegionNode !== targetNode) {
+          targetRegionNode.exits = structuredClone(curExits);
+        }
+      }
+
+      if (np.add_npcs) {
+        const curNpcs = Array.isArray(targetNode.npcs) ? ([...targetNode.npcs] as string[]) : [];
+        np.add_npcs.forEach((npcId, nIdx) => {
+          if (curNpcs.includes(npcId)) {
+            issues.push({
+              level: 'error',
+              code: 'L1_DUPLICATE_ID',
+              path: `${basePath}.add_npcs[${nIdx}]`,
+              message: `node_patch for "${np.node_id}" duplicates existing npc "${npcId}"`,
+            });
+            return;
+          }
+          curNpcs.push(npcId);
+        });
+        targetNode.npcs = curNpcs;
+        if (targetRegionNode && targetRegionNode !== targetNode) {
+          targetRegionNode.npcs = [...curNpcs];
+        }
+      }
+
+      if (np.add_inline_inspectables) {
+        const curIns = Array.isArray(targetNode.inline_inspectables)
+          ? ([...targetNode.inline_inspectables] as Array<Record<string, unknown>>)
+          : [];
+        np.add_inline_inspectables.forEach((ins, iIdx) => {
+          const dupAction = curIns.some((old) => old.action_id === ins.action_id);
+          const dupKw = curIns.some((old) => old.keyword === ins.keyword);
+          if (dupAction || dupKw) {
+            issues.push({
+              level: 'error',
+              code: 'L1_DUPLICATE_ID',
+              path: `${basePath}.add_inline_inspectables[${iIdx}]`,
+              message: `node_patch for "${np.node_id}" duplicates inspectable action_id "${ins.action_id}" or keyword "${ins.keyword}"`,
+            });
+            return;
+          }
+          curIns.push(structuredClone(ins) as unknown as Record<string, unknown>);
+        });
+        targetNode.inline_inspectables = curIns;
+        if (targetRegionNode && targetRegionNode !== targetNode) {
+          targetRegionNode.inline_inspectables = structuredClone(curIns);
+        }
+      }
+    });
+
+    // 2. dialogue_patches (add_nodes first, then append_choices)
+    patches.dialogue_patches?.forEach((dp, pIdx) => {
+      const basePath = `${relPath}.dialogue_patches[${pIdx}]`;
+      const targetDlg = dialogueById.get(dp.dialogue_id);
+      if (!targetDlg) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${basePath}.dialogue_id`,
+          message: `dialogue_patch targets unknown dialogue_id "${dp.dialogue_id}"`,
+        });
+        return;
+      }
+      const dlgNodes =
+        targetDlg.nodes !== null && typeof targetDlg.nodes === 'object' && !Array.isArray(targetDlg.nodes)
+          ? ({ ...(targetDlg.nodes as Record<string, unknown>) })
+          : {};
+
+      if (dp.add_nodes) {
+        for (const [nodeKey, newNode] of Object.entries(dp.add_nodes)) {
+          if (Object.prototype.hasOwnProperty.call(dlgNodes, nodeKey)) {
+            issues.push({
+              level: 'error',
+              code: 'L1_DUPLICATE_ID',
+              path: `${basePath}.add_nodes.${nodeKey}`,
+              message: `dialogue_patch for "${dp.dialogue_id}" cannot overwrite existing dialogue node "${nodeKey}"`,
+            });
+            continue;
+          }
+          dlgNodes[nodeKey] = structuredClone(newNode);
+        }
+      }
+
+      if (dp.append_choices) {
+        for (const [nodeKey, newChoices] of Object.entries(dp.append_choices)) {
+          const existingNode = dlgNodes[nodeKey];
+          if (!existingNode || typeof existingNode !== 'object' || Array.isArray(existingNode)) {
+            issues.push({
+              level: 'error',
+              code: 'L2A_DANGLING_REF',
+              path: `${basePath}.append_choices.${nodeKey}`,
+              message: `dialogue_patch for "${dp.dialogue_id}" targets unknown dialogue node "${nodeKey}"`,
+            });
+            continue;
+          }
+          const nodeRec = structuredClone(existingNode) as Record<string, unknown>;
+          const curChoices = Array.isArray(nodeRec.choices)
+            ? ([...nodeRec.choices] as Array<Record<string, unknown>>)
+            : [];
+          newChoices.forEach((ch, cIdx) => {
+            if (curChoices.some((old) => old.id === ch.id)) {
+              issues.push({
+                level: 'error',
+                code: 'L1_DUPLICATE_ID',
+                path: `${basePath}.append_choices.${nodeKey}[${cIdx}].id`,
+                message: `dialogue_patch for "${dp.dialogue_id}.${nodeKey}" duplicates choice id "${ch.id}"`,
+              });
+              return;
+            }
+            curChoices.push(structuredClone(ch) as unknown as Record<string, unknown>);
+          });
+          nodeRec.choices = curChoices;
+          dlgNodes[nodeKey] = nodeRec;
+        }
+      }
+
+      targetDlg.nodes = dlgNodes;
+    });
+
+    // 3. npc_patches (set_bounty_board, set_forge_smith, add_drops, add_shop_stock, add_teachable_skills with monotonic max_level expansion)
+    patches.npc_patches?.forEach((np, pIdx) => {
+      const basePath = `${relPath}.npc_patches[${pIdx}]`;
+      const targetNpc = npcById.get(np.npc_id);
+      if (!targetNpc) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${basePath}.npc_id`,
+          message: `npc_patch targets unknown npc_id "${np.npc_id}"`,
+        });
+        return;
+      }
+
+      if (np.set_bounty_board !== undefined) {
+        if (targetNpc.bounty_board !== undefined) {
+          issues.push({
+            level: 'error',
+            code: 'L1_DUPLICATE_ID',
+            path: `${basePath}.set_bounty_board`,
+            message: `npc_patch for "${np.npc_id}" cannot overwrite existing bounty_board "${String(targetNpc.bounty_board)}"`,
+          });
+        } else {
+          targetNpc.bounty_board = np.set_bounty_board;
+        }
+      }
+
+      if (np.set_forge_smith !== undefined) {
+        if (targetNpc.forge_smith !== undefined) {
+          issues.push({
+            level: 'error',
+            code: 'L1_DUPLICATE_ID',
+            path: `${basePath}.set_forge_smith`,
+            message: `npc_patch for "${np.npc_id}" cannot overwrite existing forge_smith`,
+          });
+        } else {
+          targetNpc.forge_smith = np.set_forge_smith;
+        }
+      }
+
+      if (np.set_forge_condition !== undefined) {
+        if (targetNpc.forge_condition !== undefined && targetNpc.forge_condition !== null) {
+          issues.push({
+            level: 'error',
+            code: 'L1_DUPLICATE_ID',
+            path: `${basePath}.set_forge_condition`,
+            message: `npc_patch for "${np.npc_id}" cannot overwrite existing forge_condition`,
+          });
+        } else {
+          targetNpc.forge_condition = structuredClone(np.set_forge_condition);
+        }
+      }
+
+      if (np.add_drops) {
+        const curDrops = Array.isArray(targetNpc.drops)
+          ? ([...targetNpc.drops] as Array<Record<string, unknown>>)
+          : [];
+        np.add_drops.forEach((drop, dIdx) => {
+          if (curDrops.some((old) => old.item_id === drop.item_id)) {
+            issues.push({
+              level: 'error',
+              code: 'L1_DUPLICATE_ID',
+              path: `${basePath}.add_drops[${dIdx}].item_id`,
+              message: `npc_patch for "${np.npc_id}" duplicates existing drop item_id "${drop.item_id}"`,
+            });
+            return;
+          }
+          curDrops.push(structuredClone(drop) as unknown as Record<string, unknown>);
+        });
+        targetNpc.drops = curDrops;
+      }
+
+      if (np.add_shop_stock) {
+        const curShop = targetNpc.shop;
+        if (
+          !curShop ||
+          typeof curShop !== 'object' ||
+          Array.isArray(curShop) ||
+          (curShop as Record<string, unknown>).mode === 'pawn'
+        ) {
+          issues.push({
+            level: 'error',
+            code: 'L1_SCHEMA_INVALID',
+            path: `${basePath}.add_shop_stock`,
+            message: `npc_patch add_shop_stock requires target NPC "${np.npc_id}" to have a buy/both shop`,
+          });
+        } else {
+          const shopRec = structuredClone(curShop) as Record<string, unknown>;
+          const curStock = Array.isArray(shopRec.stock)
+            ? ([...shopRec.stock] as Array<Record<string, unknown>>)
+            : [];
+          np.add_shop_stock.forEach((entry, sIdx) => {
+            if (curStock.some((old) => old.item_id === entry.item_id)) {
+              issues.push({
+                level: 'error',
+                code: 'L1_DUPLICATE_ID',
+                path: `${basePath}.add_shop_stock[${sIdx}].item_id`,
+                message: `npc_patch for "${np.npc_id}" duplicates existing shop stock item_id "${entry.item_id}"`,
+              });
+              return;
+            }
+            curStock.push(structuredClone(entry) as unknown as Record<string, unknown>);
+          });
+          shopRec.stock = curStock;
+          targetNpc.shop = shopRec;
+        }
+      }
+
+      if (np.add_teachable_skills) {
+        const curTeach = Array.isArray(targetNpc.teachable_skills)
+          ? (structuredClone(targetNpc.teachable_skills) as Array<Record<string, unknown>>)
+          : [];
+        np.add_teachable_skills.forEach((entry, tIdx) => {
+          const existing = curTeach.find((old) => old.skill_id === entry.skill_id);
+          if (existing) {
+            const oldMax = typeof existing.max_level === 'number' ? existing.max_level : 0;
+            if (entry.max_level <= oldMax) {
+              issues.push({
+                level: 'error',
+                code: 'L1_DUPLICATE_ID',
+                path: `${basePath}.add_teachable_skills[${tIdx}]`,
+                message: `npc_patch for "${np.npc_id}" skill "${entry.skill_id}" only allows strictly monotonic max_level expansion (${oldMax} -> ${entry.max_level} rejected)`,
+              });
+              return;
+            }
+            if (entry.condition !== undefined && JSON.stringify(entry.condition) !== JSON.stringify(existing.condition ?? null)) {
+              issues.push({
+                level: 'error',
+                code: 'L1_SCHEMA_INVALID',
+                path: `${basePath}.add_teachable_skills[${tIdx}].condition`,
+                message: `npc_patch monotonic skill expansion for "${np.npc_id}.${entry.skill_id}" cannot modify existing condition`,
+              });
+              return;
+            }
+            existing.max_level = entry.max_level;
+            return;
+          }
+          curTeach.push(structuredClone(entry) as unknown as Record<string, unknown>);
+        });
+        targetNpc.teachable_skills = curTeach;
+      }
+    });
+  }
 }
 
 export function writeBundleAtomic(outputPath: string, bundle: ContentBundle): void {
@@ -626,6 +1039,11 @@ export function runCli(argv: string[]): number {
     }
 
     const b = result.bundle;
+    if (result.warnings && result.warnings.length > 0) {
+      for (const warn of result.warnings) {
+        console.warn(`  [CONTENT-WARN] [${b.bundle_id}] [${warn.code}] ${warn.path || '<root>'}: ${warn.message}`);
+      }
+    }
     console.log(
       `[CONTENT-LINT-OK] [${b.bundle_id}] Validated packs=[${b.pack_ids.join(', ')}] (nodes=${b.nodes.length}, npcs=${b.npcs.length}, skills=${b.skills.length}, items=${b.items.length}, dialogues=${b.dialogues.length}, hash=${b.content_hash.slice(0, 12)}…)`,
     );

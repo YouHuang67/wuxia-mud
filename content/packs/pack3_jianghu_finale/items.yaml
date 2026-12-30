@@ -1,0 +1,651 @@
+items:
+  # ============================================================================
+  # 中高阶兵刃（Gate-M2: atk <= 95；所有长鞭严格 damage_category: generic）
+  # ============================================================================
+  - id: item_weapon_qingliu_blade
+    name: 青柳短刀
+    desc: 花间阁特制轻巧短刀，刃窄身轻、寒光清润，正合青柳短刀轻灵路数。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 2400
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: blade
+    damage_category: slash
+    equip_stats:
+      atk: 42
+      hit: 10
+      eva: 2
+      agi: 1
+
+  - id: item_weapon_panlong_staff
+    name: 盘铁浑元杖
+    desc: 五指山赤莲教百炼熟铁长杖，分量沉重，横扫招架皆稳如磐石。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 3200
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: staff
+    damage_category: blunt
+    equip_stats:
+      atk: 54
+      hit: -2
+      pdef: 5
+      str: 2
+
+  - id: item_weapon_silver_whip
+    name: 银丝软骨鞭
+    desc: 精钢银丝绞编的柔韧软鞭，甩动时细若游丝却劲道十足，极易锁敌空门。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 2600
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: whip
+    damage_category: generic
+    equip_stats:
+      atk: 36
+      hit: 14
+      eva: 3
+      agi: 1
+
+  - id: item_weapon_liuxia_whip
+    name: 流霞长鞭
+    desc: 花间阁奇珍长鞭，以冰蚕韧丝杂银环织就，挥舞如晚霞流光、命中极准。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 12000
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: whip
+    damage_category: generic
+    equip_stats:
+      atk: 66
+      hit: 20
+      eva: 5
+      agi: 3
+
+  - id: item_weapon_duanchao_blade
+    name: 沧溟斩浪刀
+    desc: 东海孤岛千锤百炼的狭长快刀，重心轻捷、刃锋寒锐，连斩疾如奔潮。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 12500
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: blade
+    damage_category: slash
+    equip_stats:
+      atk: 78
+      hit: 10
+      agi: 2
+      str: 2
+
+  - id: item_weapon_chilian_staff
+    name: 赤莲降魔杖
+    desc: 赤莲教镇教精钢重杖，杖身铭刻莲纹，沉雄厚重、力压千钧。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 13000
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: staff
+    damage_category: blunt
+    equip_stats:
+      atk: 84
+      hit: -2
+      pdef: 8
+      str: 4
+
+  # ============================================================================
+  # 终局 7 防具槽毕业装备（重甲总防 152 <= 165 / 轻灵总防 120 · 闪避 +39）
+  # ============================================================================
+  - id: item_armor_gold_scale
+    name: 金纹细鳞甲
+    desc: 精钢细鳞缀以赤金丝线的顶级重甲，护体极厚，纵遇宗师重招亦能稳卸内伤。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 15000
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: clothes
+    weapon_type: null
+    equip_stats:
+      pdef: 55
+      eva: -4
+      str: 2
+      bon: 3
+
+  - id: item_armor_liuyun_raiment
+    name: 流云霓裳衣
+    desc: 栖霞峰织就的流云羽衣，轻若无物却柔韧难破，穿戴后身法飘逸、容姿添彩。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 14500
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: clothes
+    weapon_type: null
+    equip_stats:
+      pdef: 36
+      eva: 14
+      agi: 3
+      face: 2
+
+  - id: item_vest_bronze_mirror
+    name: 赤铜护心镜
+    desc: 古法铸就的厚实赤铜护心宝镜，贴身护住心脉要害，兼增浑厚根骨。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 7500
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: vest
+    weapon_type: null
+    equip_stats:
+      pdef: 28
+      eva: -1
+      bon: 2
+
+  - id: item_vest_frost_silk
+    name: 寒蚕冰丝甲
+    desc: 塞外寒蚕丝织就的贴身软甲，轻薄柔韧、刀剑难穿，兼助身法轻灵与神思清明。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 8200
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: vest
+    weapon_type: null
+    equip_stats:
+      pdef: 22
+      eva: 4
+      int: 2
+
+  - id: item_acc_hanyu_amulet
+    name: 凝神寒玉佩
+    desc: 温润通透的古寒玉佩，佩于腰间可宁心静气，同时增进悟性、根骨与身法。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 9000
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: accessory
+    weapon_type: null
+    equip_stats:
+      pdef: 6
+      eva: 3
+      int: 4
+      bon: 3
+
+  - id: item_acc_pojun_tally
+    name: 破军虎纹佩
+    desc: 精铁雕铸的古虎纹腰佩，暗藏刚猛意韵，佩戴可直添攻力、命中与臂力。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 9000
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: accessory
+    weapon_type: null
+    equip_stats:
+      atk: 6
+      hit: 6
+      str: 4
+
+  - id: item_shoes_zhenyue_boots
+    name: 镇岳包铁靴
+    desc: 靴尖包覆熟铁护片的沉稳战靴，立桩如铁塔难撼，兼增臂力与厚重防护。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 6800
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: shoes
+    weapon_type: null
+    equip_stats:
+      pdef: 20
+      hit: 2
+      eva: -1
+      str: 2
+
+  - id: item_shoes_tayun_boots
+    name: 踏云锦靴
+    desc: 轻韧丝锦纳底的江湖名靴，腾挪如踏云逐风，大幅增进身法敏捷与闪避。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 6800
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: shoes
+    weapon_type: null
+    equip_stats:
+      pdef: 13
+      eva: 9
+      agi: 3
+
+  - id: item_belt_rhino_girdle
+    name: 盘纹犀皮带
+    desc: 坚韧老犀皮镶铜扣的宽厚束腰带，护腰稳气，大增防御、准头与根骨。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 6200
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: belt
+    weapon_type: null
+    equip_stats:
+      pdef: 18
+      hit: 4
+      bon: 2
+
+  - id: item_cloak_xuanyu_cloak
+    name: 玄羽避尘氅
+    desc: 墨羽细锦双层缝制的名贵大氅，衣摆翻飞间能卸劲遮影，攻防兼宜。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 7200
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: cloak
+    weapon_type: null
+    equip_stats:
+      pdef: 22
+      eva: 5
+      agi: 1
+
+  - id: item_rod_frost_jade
+    name: 寒玉钓叟竿
+    desc: 东海名匠以韧竹嵌寒玉制成的长竿，挂于钓具槽既便垂钓，又增身法护持。
+    type: misc
+    key_item: false
+    stackable: false
+    price: 4500
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: rod
+    weapon_type: null
+    equip_stats:
+      pdef: 3
+      hit: 3
+      eva: 4
+      bon: 2
+
+  # ============================================================================
+  # 终局奇珍丹药与奇遇信物道具（零 food/water）
+  # ============================================================================
+  - id: item_med_huiyang_pill
+    name: 回阳玉髓丹
+    desc: 珍稀无比的救命圣药，战时或平时服下立复全部内外伤并大补五百内力。
+    type: medicine
+    key_item: false
+    stackable: true
+    price: 1200
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: true
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: heal_pct, target: maxhp, pct_of_full_hp: 1.0 }
+      - { type: heal_pct, target: hp, pct_of_full_hp: 1.0 }
+      - { type: add_stat, key: fp, delta: 500 }
+      - { type: narrative, text: "你吞下回阳玉髓丹，醇厚温润的药力奔涌百脉，内外伤势尽复、内力澎湃！" }
+
+  - id: item_med_peiyuan_pill
+    name: 九转培元丹
+    desc: 东海奇珍丹药，脱战服用可永久提升八十点内力上限，亦可向五指山南疆义士换重甲。
+    type: medicine
+    key_item: false
+    stackable: true
+    price: 3000
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: maxfp, delta: 80 }
+      - { type: add_stat, key: fp, delta: 80 }
+      - { type: narrative, text: "你服下九转培元丹，温热真气汇入丹田气海，内力上限永久精进八十点！" }
+
+  - id: item_misc_zihao_brush
+    name: 紫毫毛笔
+    desc: 安平书院顾先生珍藏的名家紫毫笔，笔锋健润，栖霞峰侍墨女官清墨寻觅已久。
+    type: misc
+    key_item: false
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: item_misc_purple_flute
+    name: 紫竹玉笛
+    desc: 南疆名竹配白玉镶口的长笛，音色清越，听闻花间阁桑飞虹极爱此物。
+    type: misc
+    key_item: false
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  # ============================================================================
+  # 逍遥散人高阶 2 部秘籍（Gate-M3 + #475 防误锁明示）
+  # ============================================================================
+  - id: item_manual_yangyuan_tome
+    name: 养元吐纳录
+    desc: 记载基本内功与《太和养元功》；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    type: manual
+    key_item: false
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    manual_skills:
+      - { skill_id: basic_force, max_level: 250, min_literacy: 80 }
+      - { skill_id: skill_xiaoyao_yangyuan_force, max_level: 245, min_literacy: 80 }
+
+  - id: item_manual_duanchao_manual
+    name: 断潮刀诀
+    desc: 记载基本刀法与《惊澜断潮刀》；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    type: manual
+    key_item: false
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    manual_skills:
+      - { skill_id: basic_blade, max_level: 250, min_literacy: 80 }
+      - { skill_id: skill_xiaoyao_jinglan_blade, max_level: 245, min_literacy: 80 }
+
+  # ============================================================================
+  # 12 件 Pack 3 关键信物（6 张六岭密图 + 6 块玄岳古碑，全含 dedup_key，0 占行囊）
+  # ============================================================================
+  - id: key_p3_map_hanya
+    name: 寒鸦岭密图
+    desc: 安平县衙密绘的北郊暗径图，凭之可自北郊林道直入六岭首寨寒鸦岭。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_map_hanya
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_map_chiyan
+    name: 赤岩堡密图
+    desc: 自寒鸦岭缴获的暗道手绘，标明通往六岭第二寨赤岩堡的山梁路径。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_map_chiyan
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_map_duanhun
+    name: 断魂涧密图
+    desc: 自赤岩堡搜出的密径图卷，指引越过绝壁前往第三寨断魂涧的隐道。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_map_duanhun
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_map_tieji
+    name: 铁棘坡密图
+    desc: 自断魂涧得来的山隘地形图，标有绕开滚木赴第四寨铁棘坡的密径。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_map_tieji
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_map_shuanglang
+    name: 霜狼坞密图
+    desc: 自铁棘坡夺得的雪谷密图，记有深入第五寨霜狼坞的寒径暗标。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_map_shuanglang
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_map_heifeng
+    name: 黑风总舵密图
+    desc: 自霜狼坞起获的六岭总图，直指群匪老巢黑风总舵的暗门入口。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_map_heifeng
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_stele_xuanzhen
+    name: 两仪玄岳碑
+    desc: 云台山玄真观玄微真人所托镇山古碑，六块玄岳古碑之一，合齐可启归墟古坛。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_stele_xuanzhen
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_stele_bagua
+    name: 镇远玄岳碑
+    desc: 北境堡寨八卦门严紫电所托镇山古碑，六块玄岳古碑之一，合齐可启归墟古坛。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_stele_bagua
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_stele_lingxue
+    name: 寒梅玄岳碑
+    desc: 寒玉山寨凌雪剑派白沉霜所托镇山古碑，六块玄岳古碑之一，合齐可启归墟古坛。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_stele_lingxue
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_stele_huajian
+    name: 栖霞玄岳碑
+    desc: 栖霞峰花间阁李清漪所托镇山古碑，六块玄岳古碑之一，合齐可启归墟古坛。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_stele_huajian
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_stele_chilian
+    name: 赤莲玄岳碑
+    desc: 五指山赤莲教余沧澜所托镇山古碑，六块玄岳古碑之一，合齐可启归墟古坛。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_stele_chilian
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: key_p3_stele_xuanying
+    name: 沧溟玄岳碑
+    desc: 东海孤岛玄影门谢无影所托镇山古碑，六块玄岳古碑之一，合齐可启归墟古坛。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p3_stele_xuanying
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false

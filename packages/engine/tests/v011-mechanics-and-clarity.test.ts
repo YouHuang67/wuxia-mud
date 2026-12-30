@@ -41,7 +41,7 @@ function makeMultiHitRegistry() {
     target_stun_rounds: 1,
     cast_prose: '{attacker}手腕连振，剑气如风卷向{target}的{part}！',
   });
-  return createContentRegistry(assertValidContentBundle(bundle));
+  return createContentRegistry(assertValidContentBundle(bundle, { strictPureWuxiaGates: false }));
 }
 
 describe('v0.1.1 AUD-11 & AUD-12: Cultivated maxfp/maxmp Preservation & Friendly Spar Safety', () => {

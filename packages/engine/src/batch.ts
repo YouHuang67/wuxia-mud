@@ -9,7 +9,6 @@ import {
   type CultivationTickOutcome,
 } from './cultivation.js';
 import { step } from './engine.js';
-import { computeFullHp } from './formulas.js';
 import type {
   BatchPlan,
   BatchStepResult,
@@ -484,7 +483,7 @@ export function stepBatch(
           const oldFullHp = derived.fullHp;
           workState.player.maxfp = Math.min(derived.fullFp, oldMaxFp + 1);
           workState.player.fp = workState.player.maxfp;
-          const newFullHp = computeFullHp(workState.player.maxfp, workState.player.age, 0);
+          const newFullHp = derivePlayerStats(workState.player, reg).fullHp;
           const hpGrowth = Math.max(0, newFullHp - oldFullHp);
           if (hpGrowth > 0) {
             workState.player.fullHp = newFullHp;

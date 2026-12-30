@@ -1,7 +1,11 @@
+import type { WeaponType } from '@wuxia/content-schema';
 import type {
+  ActiveBountyState,
   BriefMode,
   CombatFreeActionMode,
+  CustomWeaponSpec,
   GameState,
+  GearSlotKey,
   GenderCode,
   InnateStats,
   NpcCombatEntryMode,
@@ -168,7 +172,15 @@ export type GameCommand =
   | { type: 'SHOW_MAP'; scope: 'region' | 'world' }
   | { type: 'SET_CONFIG'; patch: Partial<{ paceMode: PaceMode; combatFreeActionMode: CombatFreeActionMode; npcCombatEntryMode: NpcCombatEntryMode; briefMode: BriefMode }> }
   | { type: 'CLAIM_OVERFLOW' }
-  | { type: 'TELEPORT'; targetNodeId: string };
+  | { type: 'TELEPORT'; targetNodeId: string }
+  | { type: 'FLY_TO_ANCHOR'; anchorId: string }
+  | { type: 'STUDY_MANUAL'; itemId: string; skillId?: string; maxSteps?: number }
+  | { type: 'ACCEPT_BOUNTY'; npcId: string }
+  | { type: 'ABANDON_BOUNTY' }
+  | { type: 'CLAIM_BOUNTY'; npcId: string }
+  | { type: 'FORGE_CUSTOM_WEAPON'; npcId: string; weaponType: WeaponType; baseName: string }
+  | { type: 'REFORGE_CUSTOM_WEAPON'; npcId: string; weaponType?: WeaponType; baseName?: string }
+  | { type: 'RESOLVE_REFORGE'; decision: 'keep_old' | 'use_new' };
 
 export type GameEvent =
   | { type: 'SCENE_ENTERED'; nodeId: string; nodeName: string; brief: boolean }
@@ -191,6 +203,15 @@ export type GameEvent =
     }
   | { type: 'ITEM_CHANGED'; itemId: string; delta: number; toOverflow?: boolean }
   | { type: 'STAT_CHANGED'; summary: string }
+  | {
+      type: 'ENDING_TRIGGERED';
+      endingId: string;
+      title: string;
+      summary: string;
+      epitaphTitle: string;
+      epitaphDesc: string;
+      isFirstClear: boolean;
+    }
   | { type: 'SYSTEM_NOTICE'; text: string; severity: 'info' | 'warn' | 'danger' };
 
 export interface EngineStepResult {
@@ -258,6 +279,8 @@ export interface FlyAnchorTextItem {
   anchorId: string;
   nodeId: string;
   label: string;
+  regionName?: string;
+  isCurrent?: boolean;
   fpCost: number;
   minDodgeEffLv: number;
   enabled: boolean;
@@ -341,6 +364,20 @@ export interface NpcShopVM {
   pawnItems: NpcShopPawnItemVM[];
 }
 
+export interface NpcForgeVM {
+  hasCustomWeapon: boolean;
+  currentWeapon: CustomWeaponSpec | null;
+  pendingWeapon: CustomWeaponSpec | null;
+  canForge: boolean;
+  forgeMinExp: number;
+  forgeGoldCost: number;
+  forgeDisabledReason?: string;
+  canReforge: boolean;
+  reforgeMinExp: number;
+  reforgeGoldCost: number;
+  reforgeDisabledReason?: string;
+}
+
 export interface NpcTextVM {
   npcId: string;
   name: string;
@@ -367,6 +404,8 @@ export interface NpcTextVM {
     disabledReason?: string;
   }>;
   shop?: NpcShopVM;
+  forge?: NpcForgeVM;
+  bountyBoard?: 'righteous' | 'evil';
 }
 
 export interface ConditionExplanation {
@@ -439,6 +478,11 @@ export interface CharacterTextSheetVM {
   agelessTag: string | null;
   ageDisplayText: string;
   sectName: string;
+  sectId?: string | null;
+  teacherId?: string | null;
+  teacherName?: string | null;
+  sectPassives?: string[];
+  moralsHint?: string;
   morals: number;
   moralsLabel: string;
   realmIndex: number;
@@ -486,9 +530,28 @@ export interface SkillTextItem {
   studyPotBlockedReason?: string;
 }
 
+export interface ManualStudyActionVM {
+  itemId: string;
+  skillId: string;
+  skillName: string;
+  currentLevel: number;
+  maxLevel: number;
+  canStudy: boolean;
+  disabledReason?: string;
+  willJoinFreePractitioner: boolean;
+}
+
+export interface EquippedGearEntryVM {
+  slot: GearSlotKey;
+  label: string;
+  itemId: string;
+  name: string;
+}
+
 export interface InventoryTextVM {
   capacity: number;
   usedSlots: number;
+  equippedEntries?: EquippedGearEntryVM[];
   items: Array<{
     itemId: string;
     name: string;
@@ -501,15 +564,36 @@ export interface InventoryTextVM {
     usableOutOfCombat: boolean;
     equippable: boolean;
     equipDiff?: string[];
+    manualActions?: ManualStudyActionVM[];
   }>;
   keyCollectibles: Array<{ itemId: string; name: string; desc: string }>;
   overflowStash: Array<{ itemId: string; name: string; quantity: number }>;
+}
+
+export interface EndingSummaryVM {
+  endingId: string;
+  title: string;
+  summary: string;
+  epitaphTitle: string;
+  epitaphDesc: string;
+  morals: number;
+  moralsLabel: string;
+  realmName: string;
+  sectName: string;
+  teacherName: string | null;
+  ageDisplayText: string;
+  visitedCount: number;
+  completedEndings: string[];
+  customWeaponName: string | null;
+  bountiesCompleted: number;
 }
 
 export interface JournalTextVM {
   rumors: string[];
   recentLogs: string[];
   visitedCount: number;
+  activeBounty?: ActiveBountyState | null;
+  completedEndings?: string[];
 }
 
 export interface SectAffinityHint {

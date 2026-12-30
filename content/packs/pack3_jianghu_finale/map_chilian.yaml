@@ -1,0 +1,84 @@
+region_id: chilian_mountain
+region_name: 五指山赤莲教
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: chilian_post,   col: 4, row: 0, label: "山卡" }
+    - { node_id: chilian_square, col: 4, row: 2, label: "广场" }
+    - { node_id: chilian_hall,   col: 4, row: 4, label: "大殿" }
+  edges:
+    - { from: chilian_post,   to: chilian_square }
+    - { from: chilian_square, to: chilian_hall }
+
+nodes:
+  - id: chilian_post
+    name: 五指山卡
+    outdoor: true
+    safe_zone: false
+    fly_anchor:
+      anchor_id: anchor_chilian_post
+      label: 五指山卡
+      min_dodge_efflv: 40
+      fp_cost: 220
+    desc: |
+      赤红岩壁夹出险峻山卡，隘口旗杆挑着猎猎作响的【赤莲战旗】。山道旁有南疆义士驻足，林荫里却盘踞着伪冒教众欺压商旅的恶霸。北回南疆驿道，南入广场。
+    brief_desc: 五指山赤莲教山卡，北回南疆驿道，南进赤莲广场。
+    inline_inspectables:
+      - keyword: 赤莲战旗
+        action_id: inspect_chilian_banner
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "赤绸绣着莲纹与「侠义护民」四字，近来却有伪冒恶霸借教名在山卡作恶，令教中甚为恼火。" }
+    exits:
+      - { dir: north, target: central_south_road, label: 南疆驿道 }
+      - { dir: south, target: chilian_square,     label: 赤莲广场 }
+    npcs:
+      - npc_p3_chilian_yishi
+      - npc_p3_chilian_bully
+
+  - id: chilian_square
+    name: 赤莲广场
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      宽阔红岩广场四周燃着松明火盆，场边矗立着沉重厚实的【镇山铁杖】，教众操练重拳与铁杖的喝声震彻山谷。北出五指山卡，南登赤莲大殿。
+    brief_desc: 赤莲教操练拳杖的红岩广场，北回山卡，南入赤莲大殿。
+    inline_inspectables:
+      - keyword: 镇山铁杖
+        action_id: inspect_chilian_staff
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "铁杖重逾百斤，杖身刻着赤莲教要诀：年满二十且精修赤莲侠义录者，气血根基愈发雄厚。" }
+    exits:
+      - { dir: north, target: chilian_post, label: 五指山卡 }
+      - { dir: south, target: chilian_hall, label: 赤莲大殿 }
+    npcs:
+      - npc_p3_chilian_fang_zhishi
+      - npc_p3_chilian_tangzhu
+
+  - id: chilian_hall
+    name: 赤莲大殿
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      朱柱高耸的大殿气势雄浑，正壁高悬古铜铸就的【赤莲义匾】，火光映照着沉实厚重的石阶。教主余沧澜端坐堂前，北出可返赤莲广场。
+    brief_desc: 赤莲教主余沧澜坐镇的大殿，北出返回赤莲广场。
+    inline_inspectables:
+      - keyword: 赤莲义匾
+        action_id: inspect_chilian_plaque
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "匾额笔力雄健，记述当年教主余沧澜持重杖独挡黑衣狂徒、保住南疆群侠的往事。" }
+    exits:
+      - { dir: north, target: chilian_square, label: 赤莲广场 }
+    npcs:
+      - npc_p3_chilian_yu_canglan

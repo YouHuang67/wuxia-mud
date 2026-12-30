@@ -1,0 +1,84 @@
+region_id: huajian_peak
+region_name: 栖霞峰花间阁
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: huajian_chamber,  col: 4, row: 0, label: "雅阁" }
+    - { node_id: huajian_pavilion, col: 4, row: 2, label: "花亭" }
+    - { node_id: huajian_path,     col: 4, row: 4, label: "山径" }
+  edges:
+    - { from: huajian_chamber,  to: huajian_pavilion }
+    - { from: huajian_pavilion, to: huajian_path }
+
+nodes:
+  - id: huajian_path
+    name: 栖霞山径
+    outdoor: true
+    safe_zone: true
+    fly_anchor:
+      anchor_id: anchor_huajian_path
+      label: 栖霞山径
+      min_dodge_efflv: 40
+      fp_cost: 220
+    desc: |
+      漫山晚霞映红石阶，落梅与海棠随风拂面，径旁竹篱间立着清雅秀润的【栖霞石碑】。梅婆婆与侍墨清墨常在此迎客。西回南疆驿道，北登流霞花亭。
+    brief_desc: 花影缤纷的栖霞峰山道，西回南疆驿道，北入流霞花亭。
+    inline_inspectables:
+      - keyword: 栖霞石碑
+        action_id: inspect_huajian_stele
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "石碑秀字刻着「花间轻灵，只纳女徒；四海侠客登峰论武，男女皆以客礼相迎」。" }
+    exits:
+      - { dir: west,  target: central_south_road, label: 南疆驿道 }
+      - { dir: north, target: huajian_pavilion,   label: 流霞花亭 }
+    npcs:
+      - npc_p3_huajian_meipopo
+      - npc_p3_huajian_qingmo
+
+  - id: huajian_pavilion
+    name: 流霞花亭
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      临崖八角花亭绕满青藤红萼，亭中石桌摆着雅致琴谱与一把细长的【花间鞭架】，清风过处暗香浮动。南下栖霞山径，北进芳华雅阁。
+    brief_desc: 栖霞峰半山花亭，苏晚词与桑飞虹在此授艺，南回山径，北进雅阁。
+    inline_inspectables:
+      - keyword: 花间鞭架
+        action_id: inspect_huajian_rack
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "架上陈列银丝软骨鞭与青柳短刀，旁注花间阁鞭法善借巧劲卷夺兵刃，专破刚猛硬功。" }
+    exits:
+      - { dir: south, target: huajian_path,    label: 栖霞山径 }
+      - { dir: north, target: huajian_chamber, label: 芳华雅阁 }
+    npcs:
+      - npc_p3_huajian_su_wanci
+      - npc_p3_huajian_sang_feihong
+
+  - id: huajian_chamber
+    name: 芳华雅阁
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      素雅木阁临窗见云海晚霞，四壁悬挂前代女侠手绘的【流霞梅图】，案头青瓷瓶斜插寒梅一枝。不论男女门派皆可在此向李清漪请教切磋，南返流霞花亭。
+    brief_desc: 花间阁阁主李清漪静修之所，南出返回流霞花亭。
+    inline_inspectables:
+      - keyword: 流霞梅图
+        action_id: inspect_huajian_painting
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "画中梅枝蜿蜒如长鞭舒展，落笔轻盈却暗含锋芒，正合流霞长鞭「柔中藏锋」真意。" }
+    exits:
+      - { dir: south, target: huajian_pavilion, label: 流霞花亭 }
+    npcs:
+      - npc_p3_huajian_li_qingyi

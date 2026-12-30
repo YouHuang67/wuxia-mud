@@ -1,0 +1,120 @@
+region_id: yuntai_mountain
+region_name: 云台山玄真观
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: yuntai_hall,      col: 1, row: 0, label: "正殿" }
+    - { node_id: yuntai_courtyard, col: 1, row: 2, label: "前庭" }
+    - { node_id: yuntai_hollow,    col: 8, row: 2, label: "幽谷" }
+    - { node_id: yuntai_foot,      col: 1, row: 4, label: "山麓" }
+  edges:
+    - { from: yuntai_hall,      to: yuntai_courtyard }
+    - { from: yuntai_courtyard, to: yuntai_hollow }
+    - { from: yuntai_courtyard, to: yuntai_foot }
+
+nodes:
+  - id: yuntai_foot
+    name: 云台山麓
+    outdoor: true
+    safe_zone: false
+    fly_anchor:
+      anchor_id: anchor_yuntai_foot
+      label: 云台山麓
+      min_dodge_efflv: 35
+      fp_cost: 200
+    desc: |
+      青松掩映的石阶蜿蜒入云，山门前立着刻字古朴的【云台石坊】，道旁偶有玄真观道童迎客，林荫暗处却潜着形迹可疑的持剑恶徒。西回中原驿道，北登前庭。
+    brief_desc: 云台山玄真观山麓石阶，西回中原驿道，北上玄真前庭。
+    inline_inspectables:
+      - keyword: 云台石坊
+        action_id: inspect_yuntai_arch
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "石坊阴刻「以柔克刚，两仪归元」八字，道门清气扑面而来。沿石阶往北即可进入玄真观前庭。" }
+    exits:
+      - { dir: west,  target: central_crossroads, label: 中原驿道 }
+      - { dir: north, target: yuntai_courtyard,   label: 玄真前庭 }
+    npcs:
+      - npc_p2_yuntai_daotong
+      - npc_p2_yuntai_traitor
+
+  - id: yuntai_courtyard
+    name: 玄真前庭
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      白石铺就的道观前庭清幽宽敞，院心古柏下摆着铜绿斑驳的【两仪香炉】，青烟袅袅散入松风。北面为两仪正殿，东侧小径通向云台幽谷，南下山麓。
+    brief_desc: 玄真观清静前庭，北入两仪正殿，东通幽谷，南下云台山麓。
+    inline_inspectables:
+      - keyword: 两仪香炉
+        action_id: inspect_yuntai_censer
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_p2_yuntai_hollow, text: "云台山后山幽谷藏有一面微刻石壁，唯行事诡谲且备有老花镜者方能辨识壁中残经。" }
+          - { type: narrative, text: "炉侧石碑浅载玄真观门规，另有一行前人小注提及东面云台幽谷深处藏着邪派遗刻。" }
+    exits:
+      - { dir: south, target: yuntai_foot,   label: 云台山麓 }
+      - { dir: north, target: yuntai_hall,   label: 两仪正殿 }
+      - { dir: east,  target: yuntai_hollow, label: 云台幽谷 }
+    npcs:
+      - npc_p2_yuntai_songfeng
+      - npc_p2_yuntai_heting
+
+  - id: yuntai_hall
+    name: 两仪正殿
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      正殿内素幔低垂，梁上高悬道家手书的【两仪匾额】，蒲团整洁清净，一股绵长平和的气机弥漫殿中。出殿往南即返玄真前庭。
+    brief_desc: 玄微真人静修授道的正殿，南出返回玄真前庭。
+    inline_inspectables:
+      - keyword: 两仪匾额
+        action_id: inspect_yuntai_plaque
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "笔势圆融无滞，暗合玄真观两仪柔拳「借力打力、以静制动」的无上心法。" }
+    exits:
+      - { dir: south, target: yuntai_courtyard, label: 玄真前庭 }
+    npcs:
+      - npc_p2_yuntai_xuanwei
+
+  - id: yuntai_hollow
+    name: 云台幽谷
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      后山峭壁合围出一处幽僻冷谷，苔藓深处露出一面刻痕极细的【微刻石壁】，寻常肉眼难辨其中奥秘，须借镜片细察。沿西径可安然退回玄真前庭。
+    brief_desc: 云台后山荒僻幽谷，藏有微刻石壁，西归玄真前庭。
+    inline_inspectables:
+      - keyword: 微刻石壁
+        action_id: inspect_yuntai_hollow_wall
+        once: true
+        visibility_condition: null
+        enable_condition:
+          all:
+            - { type: stat, key: morals, op: "<", value: 128 }
+            - any:
+                - { type: has_item, item_id: item_old_glasses, count: 1 }
+                - { type: has_item, item_id: item_acc_brass_glasses, count: 1 }
+        already_inspected_text: "微刻石壁上的秘文已被你尽数拓入《赤煞残经》，唯余冷风拂过青苔。"
+        effects:
+          - { type: give_item, item_id: item_manual_chisha_remnant, count: 1 }
+          - { type: set_flag, key: flag_p2_got_chisha_remnant, value: true }
+          - { type: add_stat, key: exp, delta: 350 }
+          - { type: add_stat, key: pot, delta: 240 }
+          - { type: add_rumor, rumor_id: rumor_p2_yuntai_hollow, text: "云台山后山幽谷藏有一面微刻石壁，唯行事诡谲且备有老花镜者方能辨识壁中残经。" }
+          - { type: resolve_rumor, rumor_id: rumor_p2_yuntai_hollow }
+          - { type: narrative, text: "你借老花镜逐字细辨石壁蝇头微刻，循暗格机括摸出一册漆布封存的《赤煞残经》！" }
+    exits:
+      - { dir: west, target: yuntai_courtyard, label: 玄真前庭 }
+    npcs: []

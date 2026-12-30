@@ -1,0 +1,119 @@
+region_id: hanmei_peak
+region_name: 寒玉山凌雪剑派
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: hanmei_hall,   col: 1, row: 0, label: "剑殿" }
+    - { node_id: hanmei_garden, col: 1, row: 2, label: "雪庭" }
+    - { node_id: hanmei_cliff,  col: 8, row: 2, label: "雪崖" }
+    - { node_id: hanmei_pass,   col: 1, row: 4, label: "山门" }
+  edges:
+    - { from: hanmei_hall,   to: hanmei_garden }
+    - { from: hanmei_garden, to: hanmei_cliff }
+    - { from: hanmei_garden, to: hanmei_pass }
+
+nodes:
+  - id: hanmei_pass
+    name: 寒玉山门
+    outdoor: true
+    safe_zone: false
+    fly_anchor:
+      anchor_id: anchor_hanmei_pass
+      label: 寒玉山门
+      min_dodge_efflv: 40
+      fp_cost: 200
+    desc: |
+      凛冽朔风卷着碎雪掠过隘口，山门两侧冰棱垂挂，石壁上凿着苍劲的【寒玉山铭】。山道间有弟子轮值，林外却见寒岭悍匪窥伺。南下北境古道，北进寒梅雪庭。
+    brief_desc: 寒玉山寨凌雪剑派山门，南返北境古道，北入寒梅雪庭。
+    inline_inspectables:
+      - keyword: 寒玉山铭
+        action_id: inspect_hanmei_inscription
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "石壁铭文写着「冰心砺剑，寒梅吐芳」，字锋深寸余，皆是前代剑宗以长剑凌空削就。" }
+    exits:
+      - { dir: south, target: central_north_pass, label: 北境古道 }
+      - { dir: north, target: hanmei_garden,      label: 寒梅雪庭 }
+    npcs:
+      - npc_p2_lingxue_guard
+      - npc_p2_lingxue_bandit
+
+  - id: hanmei_garden
+    name: 寒梅雪庭
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      满园老梅傲雪凌霜，红白花影映着青石雪径，庭心横着一截剑痕纵横的【试剑冰石】。北面是凌雪剑殿，东往雪崖剑碑，南返寒玉山门。
+    brief_desc: 老梅映雪的凌雪剑派前庭，北进剑殿，东赴雪崖，南回山门。
+    inline_inspectables:
+      - keyword: 试剑冰石
+        action_id: inspect_hanmei_stone
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_p2_q6_hanmei_cliff, text: "寒玉山寨雪崖剑碑藏有凌雪第六剑诀，寒梅剑法精深并压服守碑雪豹后可参悟寒梅玉简。" }
+          - { type: narrative, text: "冰石上五道剑痕并排如星，唯第六痕似断未续，旁注指引东侧雪崖剑碑藏着失传补遗。" }
+    exits:
+      - { dir: south, target: hanmei_pass,  label: 寒玉山门 }
+      - { dir: north, target: hanmei_hall,  label: 凌雪剑殿 }
+      - { dir: east,  target: hanmei_cliff, label: 雪崖剑碑 }
+    npcs:
+      - npc_p2_lingxue_lingshuang
+      - npc_p2_lingxue_qin_fengjian
+
+  - id: hanmei_hall
+    name: 凌雪剑殿
+    outdoor: false
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      雪白石柱撑起清冷肃穆的剑殿，正壁供着一幅墨韵凌厉的【寒梅剑图】，殿内寒气逼人却令人神思清明。出殿往南返回寒梅雪庭。
+    brief_desc: 凌雪剑派掌门白沉霜坐镇的剑殿，南返寒梅雪庭。
+    inline_inspectables:
+      - keyword: 寒梅剑图
+        action_id: inspect_hanmei_scroll
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "剑图绘着寒梅绽雪六瓣凌空之姿，画意森然，与寒梅剑法一脉相承。" }
+    exits:
+      - { dir: south, target: hanmei_garden, label: 寒梅雪庭 }
+    npcs:
+      - npc_p2_lingxue_bai_chenshuang
+
+  - id: hanmei_cliff
+    name: 雪崖剑碑
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      绝壁高处风雪如刀，崖畔孤立着半埋积雪的【雪崖剑碑】，碑面纵横交错着六道深浅不一的古剑痕，一只矫健雪豹正盘踞碑侧。西行可安全退回寒梅雪庭。
+    brief_desc: 风雪呼啸的绝壁剑碑，守碑雪豹盘踞于此，西归寒梅雪庭。
+    inline_inspectables:
+      - keyword: 雪崖剑碑
+        action_id: inspect_hanmei_stele
+        once: true
+        visibility_condition: null
+        enable_condition:
+          all:
+            - { type: skill, skill_id: skill_lingxue_hanmei_sword, op: ">=", value: 150 }
+            - { type: npc_defeated, npc_id: npc_p2_lingxue_leopard, min_count: 1 }
+        already_inspected_text: "雪崖剑碑上的第六道寒梅剑意已深印你心，寒梅玉简亦妥善收入信物匣中。"
+        effects:
+          - { type: give_item, item_id: key_p2_hanmei_jade_slip, count: 1 }
+          - { type: set_flag, key: flag_p2_q6_jade_slip, value: true }
+          - { type: add_stat, key: exp, delta: 600 }
+          - { type: add_stat, key: pot, delta: 400 }
+          - { type: add_rumor, rumor_id: rumor_p2_q6_hanmei_cliff, text: "寒玉山寨雪崖剑碑藏有凌雪第六剑诀，寒梅剑法精深并压服守碑雪豹后可参悟寒梅玉简。" }
+          - { type: resolve_rumor, rumor_id: rumor_p2_q6_hanmei_cliff }
+          - { type: narrative, text: "你循碑面六道剑痕凌空比划，豁然悟透寒梅第六剑诀，并自碑座暗槽取得【寒梅玉简】！此后施展「寒梅点星」将化作六剑连刺！" }
+    exits:
+      - { dir: west, target: hanmei_garden, label: 寒梅雪庭 }
+    npcs:
+      - npc_p2_lingxue_leopard

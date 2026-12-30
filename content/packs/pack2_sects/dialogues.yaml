@@ -1,0 +1,1093 @@
+dialogues:
+  # ============================================================================
+  # 1. 楚寒江（安平客栈 · 20万 exp 全基本功 250 导师）
+  # ============================================================================
+  - id: dlg_p2_lone_hero_chu
+    speaker: npc_p2_lone_hero_chu
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "楚寒江放下粗瓷茶碗，目光沉静扫过你：「火候尚浅，先去镇外历练，待实战经验过二十万再来找我。」"
+            condition: { type: stat, key: exp, op: "<", value: 200000 }
+          - text: "楚寒江微一颔首，难得露出一丝赞许：「气脉沉凝，根基已成。八门基本功老夫皆可指点至二百五十级。」"
+            condition: { type: stat, key: exp, op: ">=", value: 200000 }
+          - text: "「无论出身六大宗派还是自在云游，万丈高楼皆凭基本功托底。」"
+        choices:
+          - id: ask_basic_philosophy
+            label: 请教八门基本功修至极境之理
+            next_node: philosophy
+          - id: spar_chu
+            label: 请楚前辈切磋印证（无损切磋）
+            enable_condition: { type: stat, key: exp, op: ">=", value: 200000 }
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lone_hero_chu, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      philosophy:
+        lines:
+          - text: "楚寒江淡然道：「每两级基本功便能多托起一级绝学火候，更每十级实打实添一点后天根器。」"
+          - text: "「待你实战经验满二十万，直接向我请教即可，不拘门派、不计男女。」"
+        choices:
+          - id: back_start
+            label: 晚辈受教了
+            next_node: start
+          - id: leave_phil
+            label: 抱拳退开
+            end: true
+
+  # ============================================================================
+  # 2. 沈少游（中原驿道 · 奇遇#5 桂花米糕×10 换青烟轻罗衫 + 中阶货架）
+  # ============================================================================
+  - id: dlg_p2_shen_shaoyou
+    speaker: npc_p2_shen_shaoyou
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "沈少游轻摇竹扇笑道：「中原驿道四通八达，货架上刀剑衣靴俱是中阶良货，少侠尽管挑看。」"
+          - text: "「只可惜赶路多日，偏偏馋安平客栈那口桂花米糕，若有十份解馋，在下愿赠压箱底轻罗宝衣！」"
+            condition: { not: { type: flag, key: flag_p2_q5_qingyan_done, value: true } }
+          - text: "「托少侠的福，那十份桂花米糕至今唇齿留香！青烟轻罗衫穿在少侠身上正相配。」"
+            condition: { type: flag, key: flag_p2_q5_qingyan_done, value: true }
+        choices:
+          - id: ask_cake_quest
+            label: 打听桂花米糕与青烟轻罗衫
+            visibility_condition:
+              not: { type: flag, key: flag_p2_q5_qingyan_done, value: true }
+            next_node: cake_hint
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p2_q5_qingyan, text: "中原驿道茶客沈少游惦记安平客栈的桂花米糕，凑齐十份相赠或可换得青烟轻罗衫。" }
+          - id: deliver_osmanthus_cakes
+            label: 奉上十份「桂花米糕」换青烟轻罗衫
+            visibility_condition:
+              not: { type: flag, key: flag_p2_q5_qingyan_done, value: true }
+            enable_condition:
+              type: has_item
+              item_id: item_osmanthus_cake
+              count: 10
+            next_node: cake_reward
+            effects:
+              - { type: remove_item, item_id: item_osmanthus_cake, count: 10 }
+              - { type: give_item, item_id: item_armor_qingyan_robe, count: 1 }
+              - { type: add_stat, key: exp, delta: 400 }
+              - { type: add_stat, key: pot, delta: 280 }
+              - { type: add_stat, key: morals, delta: 2 }
+              - { type: set_flag, key: flag_p2_q5_qingyan_done, value: true }
+              - { type: add_rumor, rumor_id: rumor_p2_q5_qingyan, text: "中原驿道茶客沈少游惦记安平客栈的桂花米糕，凑齐十份相赠或可换得青烟轻罗衫。" }
+              - { type: resolve_rumor, rumor_id: rumor_p2_q5_qingyan }
+          - id: spar_shen
+            label: 与沈少游切磋切磋身法（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_shen_shaoyou, mode: spar }
+          - id: leave
+            label: 拱手告辞
+            end: true
+      cake_hint:
+        lines:
+          - text: "沈少游合扇一笑：「安平镇悦来客栈柳三娘蒸的桂花米糕最地道，凑够十份捎来，这件青烟轻罗衫便归你！」"
+        choices:
+          - id: back_cake
+            label: 记下了
+            next_node: start
+          - id: leave_cake
+            label: 告辞
+            end: true
+      cake_reward:
+        lines:
+          - text: "沈少游接过油纸包嗅了嗅，眉开眼笑地解下包袱，捧出一件轻若流烟的青绸宝衫。"
+          - text: "「痛快！这件青烟轻罗衫防身轻巧又添身法闪避，闯荡雪岭与云台山都极称手！」"
+        choices:
+          - id: finish_cake
+            label: 多谢沈兄厚礼
+            end: true
+
+  # ============================================================================
+  # 3. 阎九针（中原驿道 · 邪道暗榜 + 高阶伤药与铜框老花镜）
+  # ============================================================================
+  - id: dlg_p2_yan_jiuzhen
+    speaker: npc_p2_yan_jiuzhen
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "阎九针慢条斯理擦拭银针，抬眼淡笑：「生肌玉露膏、清心解毒丹与铜框老花镜皆有现货，银货两讫。」"
+          - text: "「阁下浑身侠气凛然，咱这邪道暗榜怕是不入法眼，买完药便请自便。」"
+            condition: { type: stat, key: morals, op: ">=", value: 128 }
+          - text: "「嘿，阁下行迹诡谲不拘常理，正合暗榜胃口。要接邪道暗榜，直接开榜领牌便是。」"
+            condition: { type: stat, key: morals, op: "<", value: 128 }
+        choices:
+          - id: ask_evil_bounty
+            label: 打听邪道暗榜与毒伤解药
+            next_node: dark_info
+          - id: ask_hollow_hint
+            label: 打听云台山后山邪派遗刻风声
+            next_node: hollow_hint
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p2_yuntai_hollow, text: "云台山后山幽谷藏有一面微刻石壁，唯行事诡谲且备有老花镜者方能辨识壁中残经。" }
+          - id: leave
+            label: 转身离开
+            end: true
+      dark_info:
+        lines:
+          - text: "阎九针轻笑：「道德低于一二八即可向我承接邪道暗榜，与安平县衙正道榜分庭抗礼，赏银同样丰厚。」"
+          - text: "「若战中中了寒毒，纵然气血未损也能直接服下清心解毒丹立时化去毒素。」"
+        choices:
+          - id: back_dark
+            label: 明白了
+            next_node: start
+          - id: leave_dark
+            label: 告辞
+            end: true
+      hollow_hint:
+        lines:
+          - text: "阎九针压低嗓音：「云台山玄真前庭东侧有处幽谷，石壁上刻着极细的邪道残经。」"
+          - text: "「寻常肉眼看不清，须得道德低于一二八并备好老花镜，方能摸出暗格里的《赤煞残经》。」"
+        choices:
+          - id: back_hollow
+            label: 多谢提点
+            next_node: start
+          - id: leave_hollow
+            label: 告辞
+            end: true
+
+  # ============================================================================
+  # 4. 知客小道（云台山麓）
+  # ============================================================================
+  - id: dlg_p2_yuntai_daotong
+    speaker: npc_p2_yuntai_daotong
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "知客小道稽首施礼：「无量寿福！前边石阶上去便是玄真观前庭，松风师叔与鹤亭长老皆在庭中。」"
+          - text: "「近来山麓林间出了个叛门剑匪专欺香客，居士路过务须小心！」"
+        choices:
+          - id: ask_xuanzhen_intro
+            label: 打听玄真观门风与后山传闻
+            next_node: xuanzhen_intro
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p2_yuntai_hollow, text: "云台山后山幽谷藏有一面微刻石壁，唯行事诡谲且备有老花镜者方能辨识壁中残经。" }
+          - id: spar_daotong
+            label: 与小道童切磋几招（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_yuntai_daotong, mode: spar }
+          - id: leave
+            label: 稽首告辞
+            end: true
+      xuanzhen_intro:
+        lines:
+          - text: "小道童朗声道：「本观不分男女，唯重平和根器，以两仪柔拳、两仪玄剑与两仪归元功闻名江湖。」"
+          - text: "「只是东面云台幽谷阴冷荒僻，师长常嘱莫近那面古怪的微刻石壁。」"
+        choices:
+          - id: back_intro
+            label: 多谢小道长指路
+            next_node: start
+          - id: leave_intro
+            label: 告辞上山
+            end: true
+
+  # ============================================================================
+  # 5. 叛门剑匪（云台山麓 · 玄真观二幕试炼敌）
+  # ============================================================================
+  - id: dlg_p2_yuntai_traitor
+    speaker: npc_p2_yuntai_traitor
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "叛门剑匪斜倚松干，拔出长剑冷笑：「云台山道上的买路银，今天你交还是不交？」"
+        choices:
+          - id: duel_traitor
+            label: 拔刃惩治叛徒（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_yuntai_traitor, mode: duel }
+          - id: spar_traitor
+            label: 先出手试探其剑路（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_yuntai_traitor, mode: spar }
+          - id: leave
+            label: 暂且退开
+            end: true
+
+  # ============================================================================
+  # 6. 松风道人（玄真前庭 · 玄真观一代入门师父，严守防断学！）
+  # ============================================================================
+  - id: dlg_p2_yuntai_songfeng
+    speaker: npc_p2_yuntai_songfeng
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "松风道人轻拂道袖，温言道：「居士登临云台，可有意拜入我玄真观，修习以柔克刚的道家武学？」"
+            condition: { type: sect, op: "==", value: sect_none }
+          - text: "松风道人含笑颔首：「既入玄真门墙，纵使日后升拜鹤亭长老或掌门真人，贫道这里基础武功仍随时可问。」"
+            condition: { type: sect, op: "==", value: sect_xuanzhen }
+          - text: "松风道人抚须赞许：「少侠既已借奇书自立逍遥散人一脉，自成一家，不必再拘师徒名分，随时切磋便是。」"
+            condition: { type: sect, op: "==", value: sect_xiaoyao }
+          - text: "松风道人拱手致礼：「贵客既已另有师承，玄真观仍欢迎客卿随时切磋论道。」"
+            condition:
+              all:
+                - { type: sect, op: "!=", value: sect_none }
+                - { type: sect, op: "!=", value: sect_xiaoyao }
+                - { type: sect, op: "!=", value: sect_xuanzhen }
+        choices:
+          - id: join_xuanzhen
+            label: 叩首拜入玄真观门下
+            visibility_condition: { type: sect, op: "==", value: sect_none }
+            requires_confirm: true
+            confirm_warning: "拜入【云台山·玄真观】后将专修道家拳剑内功，不可再转投其他五大门派。是否确认拜松风道人为师？"
+            confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_xuanzhen, teacher_id: npc_p2_yuntai_songfeng }
+              - { type: add_rumor, rumor_id: rumor_p2_xuanzhen_trial, text: "云台山麓近来有叛门剑匪劫掠香客，玄真观鹤亭道人正待本门弟子出手清理。" }
+          - id: ask_xuanzhen_path
+            label: 请教玄真观三阶师承规矩
+            next_node: sect_path
+          - id: spar_songfeng
+            label: 请松风道长指点拳脚（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_yuntai_songfeng, mode: spar }
+          - id: leave
+            label: 稽首告辞
+            end: true
+      joined:
+        lines:
+          - text: "松风道人扶你起身，微笑道：「善哉！先随我打牢两仪归元功、两仪柔拳、清霜短刀与踏云借风步。」"
+          - text: "「待两仪归元功练到五十级，去山麓除掉那叛门剑匪，便可找鹤亭长老升拜进阶传授两仪玄剑。」"
+        choices:
+          - id: finish_join
+            label: 弟子谨记师命
+            end: true
+      sect_path:
+        lines:
+          - text: "松风道人徐徐道：「入门随我筑基；驱除山麓叛门剑匪且两仪归元功满五十级，可升拜鹤亭长老。」"
+          - text: "「待内功百级、内力上限满千且悟性达二十六，正殿玄微真人自会亲授镇派极境绝学。」"
+        choices:
+          - id: back_path
+            label: 多谢道长解惑
+            next_node: start
+          - id: leave_path
+            label: 告辞
+            end: true
+
+  # ============================================================================
+  # 7. 鹤亭道人（玄真前庭 · 玄真观进阶二师）
+  # ============================================================================
+  - id: dlg_p2_yuntai_heting
+    speaker: npc_p2_yuntai_heting
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "鹤亭道人抚剑肃立：「玄真门徒当护山安民。山麓叛门剑匪欺凌香客，尔等可愿出手压服？」"
+            condition: { type: sect, op: "==", value: sect_xuanzhen }
+          - text: "鹤亭道人微微颔首：「江湖同道来访云台，若愿以剑会友，贫道随时奉陪。」"
+            condition: { type: sect, op: "!=", value: sect_xuanzhen }
+        choices:
+          - id: report_xuanzhen_trial
+            label: 禀报已压服山麓「叛门剑匪」
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_xuanzhen }
+                - { not: { type: flag, key: flag_p2_xuanzhen_trial_done, value: true } }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p2_yuntai_traitor
+              min_count: 1
+            next_node: trial_cleared
+            effects:
+              - { type: set_flag, key: flag_p2_xuanzhen_trial_done, value: true }
+              - { type: add_var, key: var_p2_merit_xuanzhen, delta: 1 }
+              - { type: add_stat, key: exp, delta: 300 }
+              - { type: add_stat, key: pot, delta: 220 }
+              - { type: add_stat, key: morals, delta: 4 }
+              - { type: add_rumor, rumor_id: rumor_p2_xuanzhen_trial, text: "云台山麓近来有叛门剑匪劫掠香客，玄真观鹤亭道人正待本门弟子出手清理。" }
+              - { type: resolve_rumor, rumor_id: rumor_p2_xuanzhen_trial }
+          - id: promote_heting
+            label: 恳请升拜鹤亭长老门下习两仪玄剑
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_xuanzhen }
+                - { type: teacher, op: "!=", value: npc_p2_yuntai_heting }
+                - { type: teacher, op: "!=", value: npc_p2_yuntai_xuanwei }
+            enable_condition:
+              all:
+                - { type: flag, key: flag_p2_xuanzhen_trial_done, value: true }
+                - { type: skill, skill_id: skill_xuanzhen_liangyi_force, op: ">=", value: 50 }
+            next_node: promoted_heting
+            effects:
+              - { type: join_sect, sect_id: sect_xuanzhen, teacher_id: npc_p2_yuntai_heting }
+          - id: spar_heting
+            label: 请鹤亭长老切磋剑法（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_yuntai_heting, mode: spar }
+          - id: leave
+            label: 稽首告辞
+            end: true
+      trial_cleared:
+        lines:
+          - text: "鹤亭道人展颜道：「干得漂亮！此番清理山道立下功劳，门中已为你记上一功。」"
+          - text: "「只要两仪归元功满五十级，便可正式升拜贫道门下，习得上乘两仪玄剑！」"
+        choices:
+          - id: back_trial
+            label: 谢长老嘉勉
+            next_node: start
+          - id: leave_trial
+            label: 告辞
+            end: true
+      promoted_heting:
+        lines:
+          - text: "鹤亭道人颔首授剑诀：「既已立功明志，从今日起便随贫道深研两仪玄剑与诸般进阶武学。」"
+          - text: "「松风师弟处的基础功仍可随时请教，绝无断学之虞。」"
+        choices:
+          - id: finish_promote
+            label: 拜谢鹤亭师尊
+            end: true
+
+  # ============================================================================
+  # 8. 玄微真人（两仪正殿 · 玄真观掌门，第三幕秘辛 + 切磋印证）
+  # ============================================================================
+  - id: dlg_p2_yuntai_xuanwei
+    speaker: npc_p2_yuntai_xuanwei
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "玄微真人垂目抚须，声如清磬：「道法自然，拳剑圆融。本门弟子修至精深，可入殿承我衣钵。」"
+            condition: { type: sect, op: "==", value: sect_xuanzhen }
+          - text: "玄微真人微笑合掌：「远客登云台正殿，贫道不拘门第，若想论剑印证自当倾囊切磋。」"
+            condition: { type: sect, op: "!=", value: sect_xuanzhen }
+        choices:
+          - id: promote_xuanwei
+            label: 恳请拜入玄微真人门下承继衣钵
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_xuanzhen }
+                - { type: teacher, op: "!=", value: npc_p2_yuntai_xuanwei }
+            enable_condition:
+              all:
+                - { type: skill, skill_id: skill_xuanzhen_liangyi_force, op: ">=", value: 100 }
+                - { type: stat, key: maxfp, op: ">=", value: 1000 }
+                - { type: stat, key: int, op: ">=", value: 26 }
+            next_node: promoted_xuanwei
+            effects:
+              - { type: join_sect, sect_id: sect_xuanzhen, teacher_id: npc_p2_yuntai_xuanwei }
+          - id: ask_six_steles_xuanwei
+            label: 请教十年前「玄岳古碑」旧事
+            visibility_condition:
+              type: has_rumor
+              rumor_id: rumor_anping_six_steles
+            next_node: steles_lore
+          - id: spar_xuanwei
+            label: 请掌门真人切磋印证（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_yuntai_xuanwei, mode: spar }
+          - id: leave
+            label: 稽首告退
+            end: true
+      promoted_xuanwei:
+        lines:
+          - text: "玄微真人欣然抚须：「根骨澄明、悟性通达，本观两仪柔拳、玄剑、轻功与心法皆可传你至二百四十五级！」"
+        choices:
+          - id: finish_xuanwei
+            label: 弟子拜谢掌门师尊
+            end: true
+      steles_lore:
+        lines:
+          - text: "玄微真人轻叹一声：「十年前六派联手封坛，各守一块玄岳古碑，然当年诸派各有隐情与悔意。」"
+          - text: "「待你修成大成再来切磋印证，贫道自会将玄真观所守古碑的前因后果倾囊相告。」"
+        choices:
+          - id: back_steles
+            label: 晚辈记在心上了
+            next_node: start
+          - id: leave_steles
+            label: 告退
+            end: true
+
+  # ============================================================================
+  # 9. 老仆陈伯（镇远堡门 · 奇遇#4 泛黄身法残卷 <-> 破军拳谱，双护栏防误交！）
+  # ============================================================================
+  - id: dlg_p2_bagua_chenbo
+    speaker: npc_p2_bagua_chenbo
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "陈伯独手按着膝头叹道：「老朽珍藏的《泛黄身法残卷》被堡外叛徒抢去了，哪位好汉能帮老朽夺回？」"
+            condition: { not: { type: flag, key: flag_p2_q4_chenbo_done, value: true } }
+          - text: "陈伯满脸感激地拱手：「多亏少侠帮老朽寻回残卷！《破军拳谱》配得上真豪杰，愿它助你纵横江湖。」"
+            condition: { type: flag, key: flag_p2_q4_chenbo_done, value: true }
+        choices:
+          - id: ask_chenbo_scroll
+            label: 打听被夺的身法残卷与拳谱
+            visibility_condition:
+              not: { type: flag, key: flag_p2_q4_chenbo_done, value: true }
+            next_node: scroll_hint
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p2_q4_chenbo, text: "镇远堡外断臂老仆陈伯珍藏的身法残卷被堡外叛徒抢走，若能夺回可换其压箱底拳谱。" }
+          - id: recover_shenfa_scroll
+            label: 击败叛徒后清点寻回「泛黄身法残卷」
+            visibility_condition:
+              all:
+                - { not: { type: flag, key: flag_p2_q4_chenbo_done, value: true } }
+                - { not: { type: has_item, item_id: item_manual_shenfa_scroll, count: 1 } }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p2_bagua_traitor
+              min_count: 1
+            next_node: scroll_recovered
+            effects:
+              - { type: give_item, item_id: item_manual_shenfa_scroll, count: 1 }
+              - { type: set_flag, key: flag_p2_got_shenfa_scroll, value: true }
+              - { type: add_rumor, rumor_id: rumor_p2_q4_chenbo, text: "镇远堡外断臂老仆陈伯珍藏的身法残卷被堡外叛徒抢走，若能夺回可换其压箱底拳谱。" }
+          - id: trade_scroll_warn
+            label: 交出「泛黄身法残卷」换破军拳谱
+            visibility_condition:
+              all:
+                - { not: { type: flag, key: flag_p2_q4_chenbo_done, value: true } }
+                - { type: has_item, item_id: item_manual_shenfa_scroll, count: 1 }
+                - { type: skill, skill_id: skill_xiaoyao_liufeng_step, op: "<", value: 1 }
+            requires_confirm: true
+            confirm_warning: "陈伯善意提醒：你尚未在行囊研读《泛黄身法残卷》记下《流风回雪步》！建议先研读再交卷，以免错失步法。是否仍要立刻换取《破军拳谱》？"
+            confirm_label: 仍要立刻交换
+            cancel_label: 先去研读残卷
+            next_node: pojun_reward
+            effects:
+              - { type: remove_item, item_id: item_manual_shenfa_scroll, count: 1 }
+              - { type: give_item, item_id: item_manual_pojun_fist, count: 1 }
+              - { type: set_flag, key: flag_p2_q4_chenbo_done, value: true }
+              - { type: add_stat, key: exp, delta: 420 }
+              - { type: add_stat, key: pot, delta: 300 }
+              - { type: add_stat, key: morals, delta: 4 }
+              - { type: add_rumor, rumor_id: rumor_p2_q4_chenbo, text: "镇远堡外断臂老仆陈伯珍藏的身法残卷被堡外叛徒抢走，若能夺回可换其压箱底拳谱。" }
+              - { type: resolve_rumor, rumor_id: rumor_p2_q4_chenbo }
+          - id: trade_scroll_safe
+            label: 交出「泛黄身法残卷」换取破军拳谱
+            visibility_condition:
+              all:
+                - { not: { type: flag, key: flag_p2_q4_chenbo_done, value: true } }
+                - { type: has_item, item_id: item_manual_shenfa_scroll, count: 1 }
+                - { type: skill, skill_id: skill_xiaoyao_liufeng_step, op: ">=", value: 1 }
+            requires_confirm: true
+            confirm_warning: "你已记下《流风回雪步》要诀，确认交出《泛黄身法残卷》换取陈伯珍藏的《破军拳谱》？"
+            confirm_label: 确认交换
+            cancel_label: 暂留残卷
+            next_node: pojun_reward
+            effects:
+              - { type: remove_item, item_id: item_manual_shenfa_scroll, count: 1 }
+              - { type: give_item, item_id: item_manual_pojun_fist, count: 1 }
+              - { type: set_flag, key: flag_p2_q4_chenbo_done, value: true }
+              - { type: add_stat, key: exp, delta: 420 }
+              - { type: add_stat, key: pot, delta: 300 }
+              - { type: add_stat, key: morals, delta: 4 }
+              - { type: add_rumor, rumor_id: rumor_p2_q4_chenbo, text: "镇远堡外断臂老仆陈伯珍藏的身法残卷被堡外叛徒抢走，若能夺回可换其压箱底拳谱。" }
+              - { type: resolve_rumor, rumor_id: rumor_p2_q4_chenbo }
+          - id: borrow_liufeng_notes
+            label: 请陈伯口授残卷中的流风回雪步要诀
+            visibility_condition:
+              all:
+                - { type: flag, key: flag_p2_q4_chenbo_done, value: true }
+                - { type: skill, skill_id: skill_xiaoyao_liufeng_step, op: "<", value: 1 }
+            enable_condition:
+              type: skill
+              skill_id: skill_literacy
+              op: ">="
+              value: 30
+            next_node: liufeng_taught
+            effects:
+              - { type: learn_skill, skill_id: skill_xiaoyao_liufeng_step, level: 1 }
+          - id: leave
+            label: 拱手告辞
+            end: true
+      scroll_hint:
+        lines:
+          - text: "陈伯叮嘱道：「堡外叛徒就躲在门前荒坡，无论切磋打服还是决斗击退，夺回残卷便可回来找老朽。」"
+          - text: "「若仍想拜入八卦门或其余六派，务必先拜师再研读秘籍；未入派先读残卷将自立逍遥散人，请先掂量！」"
+        choices:
+          - id: back_scroll_hint
+            label: 晚辈记下了
+            next_node: start
+          - id: leave_scroll_hint
+            label: 告辞
+            end: true
+      scroll_recovered:
+        lines:
+          - text: "你自败逃的叛徒行囊里寻回了《泛黄身法残卷》！陈伯眼中含泪，却仍善意抬手劝住你。"
+          - text: "「少侠慢交！此卷载有《流风回雪步》，若欲入六派请先拜师再读；未入派先读即自立逍遥散人，切莫误锁！」"
+        choices:
+          - id: back_recovered
+            label: 多谢陈伯提醒
+            next_node: start
+          - id: leave_recovered
+            label: 先去行囊细看
+            end: true
+      pojun_reward:
+        lines:
+          - text: "陈伯郑重收好残卷，自怀中取出一部蓝布包封的厚重拳谱交到你手中。"
+          - text: "「这是老朽早年偶得的《破军拳谱》，读书识字满六十级即可研读，愿它伴少侠扬名江湖！」"
+        choices:
+          - id: finish_pojun
+            label: 拜谢陈伯赠谱
+            end: true
+      liufeng_taught:
+        lines:
+          - text: "陈伯笑着翻开残卷首页，将《流风回雪步》起手步法一五一十口授予你，你顿时豁然入门。"
+        choices:
+          - id: finish_liufeng
+            label: 多谢陈伯成全
+            end: true
+
+  # ============================================================================
+  # 10. 堡外叛徒（镇远堡门）
+  # ============================================================================
+  - id: dlg_p2_bagua_traitor
+    speaker: npc_p2_bagua_traitor
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "堡外叛徒扛着钢刀横眉冷笑：「老瘸子的破残卷落到爷手里就是爷的，想讨回去先吃我三刀！」"
+        choices:
+          - id: duel_bagua_traitor
+            label: 拔刃替陈伯夺卷（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_bagua_traitor, mode: duel }
+          - id: spar_bagua_traitor
+            label: 切磋压服此人（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_bagua_traitor, mode: spar }
+          - id: leave
+            label: 暂且退开
+            end: true
+
+  # ============================================================================
+  # 11. 铁震岳（镇远演武场 · 八卦门一代师父，[V1-REC-01] 仅男条件只挂拜师！）
+  # ============================================================================
+  - id: dlg_p2_bagua_tie_zhenyue
+    speaker: npc_p2_bagua_tie_zhenyue
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "铁震岳抱拳大笑：「哈哈，欢迎来北境镇远堡！八卦门专练刚猛刀掌，汉子想拜师尽管开口！」"
+            condition:
+              all:
+                - { type: sect, op: "==", value: sect_none }
+                - { type: gender, op: "==", value: male }
+          - text: "铁震岳拱手肃然道：「女侠大驾光临镇远堡，蓬荜生辉！本门按旧规仅纳男徒，切磋论武则随时奉陪！」"
+            condition:
+              all:
+                - { type: sect, op: "==", value: sect_none }
+                - { type: gender, op: "!=", value: male }
+          - text: "铁震岳拍着胸脯道：「本门弟兄尽管放开手脚练！升拜韩副堡主或严堡主后，我这儿基础刀掌照教不误。」"
+            condition: { type: sect, op: "==", value: sect_bagua }
+          - text: "铁震岳抱拳大笑：「少侠既已研读奇书自立逍遥散人，不投宗派亦是豪杰！想试刀掌随时上场痛快切磋！」"
+            condition: { type: sect, op: "==", value: sect_xiaoyao }
+          - text: "铁震岳爽朗大笑：「各派侠客登门皆是客，场里刀风正劲，不妨切磋几招痛快一番！」"
+            condition:
+              all:
+                - { type: sect, op: "!=", value: sect_none }
+                - { type: sect, op: "!=", value: sect_xiaoyao }
+                - { type: sect, op: "!=", value: sect_bagua }
+        choices:
+          - id: join_bagua
+            label: 抱拳拜入八卦门下（限男弟子）
+            visibility_condition: { type: sect, op: "==", value: sect_none }
+            enable_condition: { type: gender, op: "==", value: male }
+            requires_confirm: true
+            confirm_warning: "拜入【北境堡寨·八卦门】后将专修刚猛刀掌，不可再改投其他五大门派。是否确认拜铁震岳为师？"
+            confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_bagua, teacher_id: npc_p2_bagua_tie_zhenyue }
+              - { type: add_rumor, rumor_id: rumor_p2_q4_chenbo, text: "镇远堡外断臂老仆陈伯珍藏的身法残卷被堡外叛徒抢走，若能夺回可换其压箱底拳谱。" }
+          - id: ask_bagua_rules
+            label: 打听八卦门三阶师承与门规
+            next_node: bagua_rules
+          - id: spar_tie
+            label: 与铁教习切磋刀掌（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_bagua_tie_zhenyue, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      joined:
+        lines:
+          - text: "铁震岳哈哈大笑扶起你：「好小子！先跟我把转步连环掌、开山劈风刀和镇岳吐纳功打扎实。」"
+          - text: "「堡外那个逐出门墙的叛徒正碍眼，待刀法满五十级并打服他，就能拜韩副堡主学重刀绝招！」"
+        choices:
+          - id: finish_bagua_join
+            label: 弟子遵命
+            end: true
+      bagua_rules:
+        lines:
+          - text: "铁震岳正色道：「本门祖训仅纳男徒，然无论男女侠客皆可自由出入正堂、向严堡主切磋印证。」"
+          - text: "「本门弟子开山刀满五十级且清退堡外叛徒可拜韩副堡主；满百级且内力八百、臂力二十六可拜严堡主。」"
+        choices:
+          - id: back_rules
+            label: 明白了，多谢教习
+            next_node: start
+          - id: leave_rules
+            label: 告辞
+            end: true
+
+  # ============================================================================
+  # 12. 韩千刃（镇远演武场 · 八卦门进阶二师）
+  # ============================================================================
+  - id: dlg_p2_bagua_han_qianren
+    speaker: npc_p2_bagua_han_qianren
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "韩千刃按刀而立，目光冷峻：「堡外叛徒偷残卷败坏本门声名，你若压服此獠，我便准你晋入内堡。」"
+            condition: { type: sect, op: "==", value: sect_bagua }
+          - text: "韩千刃抱拳行礼：「远来皆是江湖同道，若愿与韩某切磋刀法，随时请亮兵刃。」"
+            condition: { type: sect, op: "!=", value: sect_bagua }
+        choices:
+          - id: report_bagua_trial
+            label: 禀报已击退「堡外叛徒」
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_bagua }
+                - { not: { type: flag, key: flag_p2_bagua_trial_done, value: true } }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p2_bagua_traitor
+              min_count: 1
+            next_node: bagua_trial_done
+            effects:
+              - { type: set_flag, key: flag_p2_bagua_trial_done, value: true }
+              - { type: add_var, key: var_p2_merit_bagua, delta: 1 }
+              - { type: add_stat, key: exp, delta: 320 }
+              - { type: add_stat, key: pot, delta: 240 }
+              - { type: add_stat, key: morals, delta: 4 }
+          - id: promote_han
+            label: 恳请升拜韩千刃门下习重刀重掌
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_bagua }
+                - { type: teacher, op: "!=", value: npc_p2_bagua_han_qianren }
+                - { type: teacher, op: "!=", value: npc_p2_bagua_yan_zidian }
+            enable_condition:
+              all:
+                - { type: gender, op: "==", value: male }
+                - { type: flag, key: flag_p2_bagua_trial_done, value: true }
+                - { type: skill, skill_id: skill_bagua_kaishan_blade, op: ">=", value: 50 }
+            next_node: promoted_han
+            effects:
+              - { type: join_sect, sect_id: sect_bagua, teacher_id: npc_p2_bagua_han_qianren }
+          - id: spar_han
+            label: 请韩副堡主切磋指点（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_bagua_han_qianren, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      bagua_trial_done:
+        lines:
+          - text: "韩千刃颔首赞许：「出手利落，已为本门立功！开山劈风刀满五十级后即可正式拜入我门下。」"
+        choices:
+          - id: back_bagua_trial
+            label: 谢副堡主
+            next_node: start
+          - id: leave_bagua_trial
+            label: 告辞
+            end: true
+      promoted_han:
+        lines:
+          - text: "韩千刃铿然拔刀演练半式：「好！自今日起随我研习定岳八方掌与开山劈风刀至高阶火候！」"
+        choices:
+          - id: finish_han
+            label: 拜谢韩师尊
+            end: true
+
+  # ============================================================================
+  # 13. 严紫电（八卦正堂 · 八卦门掌门，零性别切磋锁！）
+  # ============================================================================
+  - id: dlg_p2_bagua_yan_zidian
+    speaker: npc_p2_bagua_yan_zidian
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "严紫电虎目生威，朗声笑道：「八卦门好儿郎，练就刚猛刀势后自当入堂承我真传！」"
+            condition: { type: sect, op: "==", value: sect_bagua }
+          - text: "严紫电起身抱拳，气度豪迈：「不论男女门派，既踏入八卦正堂便以武会友，严某随时接招！」"
+            condition: { type: sect, op: "!=", value: sect_bagua }
+        choices:
+          - id: promote_yan
+            label: 恳请拜入严堡主门下承继绝学
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_bagua }
+                - { type: teacher, op: "!=", value: npc_p2_bagua_yan_zidian }
+            enable_condition:
+              all:
+                - { type: gender, op: "==", value: male }
+                - { type: skill, skill_id: skill_bagua_kaishan_blade, op: ">=", value: 100 }
+                - { type: stat, key: maxfp, op: ">=", value: 800 }
+                - { type: stat, key: str, op: ">=", value: 26 }
+            next_node: promoted_yan
+            effects:
+              - { type: join_sect, sect_id: sect_bagua, teacher_id: npc_p2_bagua_yan_zidian }
+          - id: ask_six_steles_yan
+            label: 请教十年前「玄岳古碑」旧约
+            visibility_condition:
+              type: has_rumor
+              rumor_id: rumor_anping_six_steles
+            next_node: yan_steles
+          - id: spar_yan
+            label: 请严堡主切磋印证（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_bagua_yan_zidian, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      promoted_yan:
+        lines:
+          - text: "严紫电抚掌大笑：「好臂力、好胆魄！定岳八方掌与开山劈风刀我亲传你至二百四十五级！」"
+        choices:
+          - id: finish_yan
+            label: 弟子拜谢堡主师尊
+            end: true
+      yan_steles:
+        lines:
+          - text: "严紫电沉声道：「十年前镇远堡受托看守一块玄岳古碑，绝不轻落匪徒之手。」"
+          - text: "「不论男女或何方出身，将来谁有真本事在正堂切磋胜我，严某必认其大义。」"
+        choices:
+          - id: back_yan_steles
+            label: 豪杰之言，晚辈铭记
+            next_node: start
+          - id: leave_yan_steles
+            label: 告辞
+            end: true
+
+  # ============================================================================
+  # 14. 看山弟子（寒玉山门）
+  # ============================================================================
+  - id: dlg_p2_lingxue_guard
+    speaker: npc_p2_lingxue_guard
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "看山弟子按剑拱手：「雪岭风大，少侠往上便是寒梅雪庭，凌霜教习与秦长老正在庭中值守。」"
+          - text: "「山门外林坡近来来了个寒岭匪首甚是嚣张，进出山门请多加提防！」"
+        choices:
+          - id: ask_lingxue_intro
+            label: 打听凌雪剑派与雪崖剑碑传闻
+            next_node: lingxue_intro
+            effects:
+              - { type: add_rumor, rumor_id: rumor_p2_q6_hanmei_cliff, text: "寒玉山寨雪崖剑碑藏有凌雪第六剑诀，寒梅剑法精深并压服守碑雪豹后可参悟寒梅玉简。" }
+          - id: spar_guard
+            label: 与看山弟子切磋试剑（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lingxue_guard, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      lingxue_intro:
+        lines:
+          - text: "看山弟子傲然道：「本派男女皆收，专精快剑轻功，寒梅点星一招原本五剑连刺。」"
+          - text: "「传闻雪庭东侧雪崖剑碑藏着补全第六剑的寒梅玉简，可惜碑旁有只凶猛雪豹盘踞。」"
+        choices:
+          - id: back_lingxue
+            label: 多谢告知
+            next_node: start
+          - id: leave_lingxue
+            label: 告辞上山
+            end: true
+
+  # ============================================================================
+  # 15. 寒岭匪首（寒玉山门 · 凌雪剑派二幕试炼敌）
+  # ============================================================================
+  - id: dlg_p2_lingxue_bandit
+    speaker: npc_p2_lingxue_bandit
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "寒岭匪首抖落肩头积雪，冷笑拔剑：「塞外寒岭岂容凌雪小辈独霸？留点银子好过冬吧！」"
+        choices:
+          - id: duel_lingxue_bandit
+            label: 拔剑驱除雪岭匪首（生死决斗）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lingxue_bandit, mode: duel }
+          - id: spar_lingxue_bandit
+            label: 先切磋试探其身手（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lingxue_bandit, mode: spar }
+          - id: leave
+            label: 暂且退开
+            end: true
+
+  # ============================================================================
+  # 16. 凌霜教习（寒梅雪庭 · 凌雪一代入门师父，严守防断学！）
+  # ============================================================================
+  - id: dlg_p2_lingxue_lingshuang
+    speaker: npc_p2_lingxue_lingshuang
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "凌霜教习收剑回鞘，清声道：「寒玉山寨以剑立心，不论男女，若愿耐寒苦修便可拜入凌雪剑派。」"
+            condition: { type: sect, op: "==", value: sect_none }
+          - text: "凌霜教习淡笑颔首：「既入凌雪门下，哪怕日后晋拜秦长老或白掌门，我处入门剑法与基本功照旧传授。」"
+            condition: { type: sect, op: "==", value: sect_lingxue }
+          - text: "凌霜教习淡然颔首：「少侠既已自悟奇书立身逍遥散人一脉，自在云游不受门规羁绊，随时可来雪庭试剑。」"
+            condition: { type: sect, op: "==", value: sect_xiaoyao }
+          - text: "凌霜教习微微欠身：「外派侠士远临雪庭，不妨试剑切磋，莫负这漫山梅雪。」"
+            condition:
+              all:
+                - { type: sect, op: "!=", value: sect_none }
+                - { type: sect, op: "!=", value: sect_xiaoyao }
+                - { type: sect, op: "!=", value: sect_lingxue }
+        choices:
+          - id: join_lingxue
+            label: 抱剑拜入凌雪剑派门下
+            visibility_condition: { type: sect, op: "==", value: sect_none }
+            requires_confirm: true
+            confirm_warning: "拜入【寒玉山寨·凌雪剑派】后将专修塞外快剑与轻功，不可再转投其他五大门派。是否确认拜凌霜教习为师？"
+            confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_lingxue, teacher_id: npc_p2_lingxue_lingshuang }
+              - { type: add_rumor, rumor_id: rumor_p2_lingxue_trial, text: "寒玉山门外有寒岭匪首窥伺骚扰，凌雪剑派秦封剑正寻门下弟子驱除此患。" }
+          - id: ask_lingxue_path
+            label: 请教凌雪剑派三阶进阶门槛
+            next_node: lingxue_path
+          - id: spar_lingshuang
+            label: 请凌霜教习喂招切磋（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lingxue_lingshuang, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      joined:
+        lines:
+          - text: "凌霜教习点点头：「善！先随我打好初雪十三式、朔风擒拿手、惊鸿掠雪步与寒玉心经底子。」"
+          - text: "「待初雪十三式满五十级，去山门驱退寒岭匪首，便可向秦封剑长老求授镇派寒梅剑法。」"
+        choices:
+          - id: finish_lingxue_join
+            label: 弟子谨记教诲
+            end: true
+      lingxue_path:
+        lines:
+          - text: "凌霜教习言简意赅：「初雪十三式满五十级且驱退寒岭匪首，可晋拜秦长老习寒梅剑法。」"
+          - text: "「待寒梅剑法满百级、内力上限九百且根骨二十六，即可入剑殿拜白掌门，并探雪崖悟第六剑！」"
+        choices:
+          - id: back_lingxue_path
+            label: 明白了，多谢教习
+            next_node: start
+          - id: leave_lingxue_path
+            label: 告辞
+            end: true
+
+  # ============================================================================
+  # 17. 秦封剑（寒梅雪庭 · 凌雪剑派进阶二师）
+  # ============================================================================
+  - id: dlg_p2_lingxue_qin_fengjian
+    speaker: npc_p2_lingxue_qin_fengjian
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "秦封剑凝望山门方向，眉峰微锁：「寒岭匪首屡屡窥探山寨，本派弟子若能将其驱退，我便亲授寒梅剑法。」"
+            condition: { type: sect, op: "==", value: sect_lingxue }
+          - text: "秦封剑抱剑施礼：「雪岭寒苦，少侠既是远客，若想切磋剑术，秦某乐意奉陪。」"
+            condition: { type: sect, op: "!=", value: sect_lingxue }
+        choices:
+          - id: report_lingxue_trial
+            label: 禀报已驱退「寒岭匪首」
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_lingxue }
+                - { not: { type: flag, key: flag_p2_lingxue_trial_done, value: true } }
+            enable_condition:
+              type: npc_defeated
+              npc_id: npc_p2_lingxue_bandit
+              min_count: 1
+            next_node: lingxue_trial_done
+            effects:
+              - { type: set_flag, key: flag_p2_lingxue_trial_done, value: true }
+              - { type: add_var, key: var_p2_merit_lingxue, delta: 1 }
+              - { type: add_stat, key: exp, delta: 340 }
+              - { type: add_stat, key: pot, delta: 250 }
+              - { type: add_stat, key: morals, delta: 4 }
+              - { type: add_rumor, rumor_id: rumor_p2_lingxue_trial, text: "寒玉山门外有寒岭匪首窥伺骚扰，凌雪剑派秦封剑正寻门下弟子驱除此患。" }
+              - { type: resolve_rumor, rumor_id: rumor_p2_lingxue_trial }
+          - id: promote_qin
+            label: 恳请升拜秦封剑长老习寒梅剑法
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_lingxue }
+                - { type: teacher, op: "!=", value: npc_p2_lingxue_qin_fengjian }
+                - { type: teacher, op: "!=", value: npc_p2_lingxue_bai_chenshuang }
+            enable_condition:
+              all:
+                - { type: flag, key: flag_p2_lingxue_trial_done, value: true }
+                - { type: skill, skill_id: skill_lingxue_chuxue_sword, op: ">=", value: 50 }
+            next_node: promoted_qin
+            effects:
+              - { type: join_sect, sect_id: sect_lingxue, teacher_id: npc_p2_lingxue_qin_fengjian }
+          - id: spar_qin
+            label: 请秦长老切磋剑法（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lingxue_qin_fengjian, mode: spar }
+          - id: leave
+            label: 抱拳告辞
+            end: true
+      lingxue_trial_done:
+        lines:
+          - text: "秦封剑微露笑意：「寒岭匪首已退，山门清静许多，此功我为你记在门册之上。」"
+          - text: "「只要初雪十三式满五十级，便可正式拜我为师，研习寒梅剑法与寒玉心经！」"
+        choices:
+          - id: back_qin_trial
+            label: 多谢秦长老
+            next_node: start
+          - id: leave_qin_trial
+            label: 告辞
+            end: true
+      promoted_qin:
+        lines:
+          - text: "秦封剑长剑微鸣：「善！自今日起由我传你寒梅剑法与惊鸿掠雪步，凌霜处的基础剑路亦不阻拦。」"
+        choices:
+          - id: finish_qin
+            label: 拜谢秦师尊
+            end: true
+
+  # ============================================================================
+  # 18. 白沉霜（凌雪剑殿 · 凌雪剑派掌门，奇遇#6 印证 + 六碑秘辛）
+  # ============================================================================
+  - id: dlg_p2_lingxue_bai_chenshuang
+    speaker: npc_p2_lingxue_bai_chenshuang
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "白沉霜静立雪殿，剑意清澈如冰：「寒梅剑法贵在心净手疾，火候足者可入殿承我衣钵。」"
+            condition: { type: sect, op: "==", value: sect_lingxue }
+          - text: "白沉霜微一颔首：「四海剑客登寒玉剑殿皆可以剑会友，少侠请赐教。」"
+            condition: { type: sect, op: "!=", value: sect_lingxue }
+        choices:
+          - id: promote_bai
+            label: 恳请拜入白掌门门下承继剑道
+            visibility_condition:
+              all:
+                - { type: sect, op: "==", value: sect_lingxue }
+                - { type: teacher, op: "!=", value: npc_p2_lingxue_bai_chenshuang }
+            enable_condition:
+              all:
+                - { type: skill, skill_id: skill_lingxue_hanmei_sword, op: ">=", value: 100 }
+                - { type: stat, key: maxfp, op: ">=", value: 900 }
+                - { type: stat, key: bon, op: ">=", value: 26 }
+            next_node: promoted_bai
+            effects:
+              - { type: join_sect, sect_id: sect_lingxue, teacher_id: npc_p2_lingxue_bai_chenshuang }
+              - { type: add_rumor, rumor_id: rumor_p2_q6_hanmei_cliff, text: "寒玉山寨雪崖剑碑藏有凌雪第六剑诀，寒梅剑法精深并压服守碑雪豹后可参悟寒梅玉简。" }
+          - id: verify_jade_slip
+            label: 出示「寒梅玉简」印证第六剑诀
+            visibility_condition:
+              all:
+                - { type: has_key_item, item_id: key_p2_hanmei_jade_slip }
+                - { not: { type: flag, key: flag_p2_q6_verified, value: true } }
+            next_node: slip_verified
+            effects:
+              - { type: set_flag, key: flag_p2_q6_verified, value: true }
+              - { type: add_stat, key: exp, delta: 800 }
+              - { type: add_stat, key: pot, delta: 550 }
+          - id: ask_six_steles_bai
+            label: 请教十年前「玄岳古碑」秘辛
+            visibility_condition:
+              type: has_rumor
+              rumor_id: rumor_anping_six_steles
+            next_node: bai_steles
+          - id: spar_bai
+            label: 请白掌门切磋剑术（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lingxue_bai_chenshuang, mode: spar }
+          - id: leave
+            label: 抱剑告退
+            end: true
+      promoted_bai:
+        lines:
+          - text: "白沉霜清眸含笑：「好根骨！寒梅剑法、惊鸿掠雪步与寒玉心经，为师悉数传你至二百四十五级。」"
+          - text: "「待寒梅剑法修至一百五十级，不妨赴东侧雪崖压服守碑雪豹，自剑碑参悟失传第六剑诀！」"
+        choices:
+          - id: finish_bai
+            label: 弟子拜谢掌门师尊
+            end: true
+      slip_verified:
+        lines:
+          - text: "白沉霜接过寒梅玉简细观片刻，罕见地绽开欣慰笑意，复将玉简递回你手中。"
+          - text: "「寒梅点星终见六瓣齐绽！有此玉简在身，你的寒梅点星自此化为六剑连刺，足可纵横天下！」"
+        choices:
+          - id: finish_slip
+            label: 多谢掌门印证
+            end: true
+      bai_steles:
+        lines:
+          - text: "白沉霜淡声道：「十年前六派封坛之夜风雪漫天，凌雪一脉受托镇守其中一块玄岳古碑。」"
+          - text: "「若你他日剑道大成，凭手中三尺青锋堂堂正正胜过我，凌雪自当相托。」"
+        choices:
+          - id: back_bai_steles
+            label: 晚辈记下了
+            next_node: start
+          - id: leave_bai_steles
+            label: 告退
+            end: true
+
+  # ============================================================================
+  # 19. 守碑雪豹（雪崖剑碑）
+  # ============================================================================
+  - id: dlg_p2_lingxue_leopard
+    speaker: npc_p2_lingxue_leopard
+    entry_node: start
+    nodes:
+      start:
+        lines:
+          - text: "苍斑雪豹伏低身躯，琥珀色双瞳紧盯着你，喉间滚出低沉警告嘶吼，死守雪崖剑碑不退半步。"
+        choices:
+          - id: spar_leopard
+            label: 出手驯服压制雪豹（无损切磋）
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lingxue_leopard, mode: spar }
+          - id: duel_leopard
+            label: 与雪豹全力搏杀（生死决斗）
+            requires_confirm: true
+            confirm_warning: "守碑雪豹迅猛悍勇，实力堪比门派二师，生死决斗落败性命堪忧，建议先无损切磋压服。是否仍要生死决斗？"
+            confirm_label: 仍要决斗
+            cancel_label: 暂且作罢
+            end: true
+            effects:
+              - { type: start_combat, npc_id: npc_p2_lingxue_leopard, mode: duel }
+          - id: leave
+            label: 缓步退开
+            end: true

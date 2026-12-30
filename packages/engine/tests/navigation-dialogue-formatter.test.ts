@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNewGame, step } from '../src/engine.js';
 import { giveItemInPlace } from '../src/effects.js';
 import { parseTextCommand } from '../src/parser.js';
+import { cloneState } from '../src/state-utils.js';
 import {
   formatCliStatusLine,
   previewEquipTextDiff,
@@ -359,10 +360,13 @@ describe('Pure-Text ASCII Map, EngineQuery Views & MUD Command Parser', () => {
     expect(lowStrHints.find((h) => h.sectId === 'sect_test_power')?.fit).toBe('mismatch');
     expect(lowStrHints.find((h) => h.sectId === 'sect_test_wisdom')?.fit).toBe('ideal');
 
-    // Character sheet, fly anchors, equip diff, journal, scene view, NPC sheet
+    // Character sheet, fly anchors (visited-only unlock!), equip diff, journal, scene view, NPC sheet
     const sheet = selectCharacterTextSheet(s, reg);
     expect(sheet.faceLabel).toBe('一脸稚气');
-    expect(selectFlyAnchorsTextList(s, reg).length).toBe(2);
+    expect(selectFlyAnchorsTextList(s, reg).length).toBe(1);
+    const sVisitedBoth = cloneState(s);
+    sVisitedBoth.visitedNodeIds.push('node_north');
+    expect(selectFlyAnchorsTextList(sVisitedBoth, reg).length).toBe(2);
     expect(previewEquipTextDiff(s, 'item_iron_sword', reg)).toContain('攻击 +20');
     expect(selectInventoryTextList(s, reg).items.length).toBeGreaterThan(0);
     expect(selectJournalTextList(s).visitedCount).toBe(1);

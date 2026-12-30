@@ -108,6 +108,17 @@ const FORBIDDEN_TERMS = [
   '雪山剑派',
   '红莲教',
   '花间派',
+  // M1-D1-01 expanded v1.0.0 clean-room blacklist (third-party IP martial skills / items / sects / names)
+  '软猬甲',
+  '神倒鬼跌',
+  '三环套月',
+  '梅雪六出',
+  '化掌为刀',
+  '兰花点穴手',
+  '燕孤城',
+  '玄铁堡',
+  '青龙寨',
+  '寒潭蛇胆',
 ];
 
 function collectFiles(dirPath, acc) {

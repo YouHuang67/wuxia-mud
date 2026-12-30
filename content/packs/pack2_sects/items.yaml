@@ -1,0 +1,387 @@
+items:
+  # ============================================================================
+  # 奇遇平替佩饰 & 中阶佩饰
+  # ============================================================================
+  - id: item_acc_brass_glasses
+    name: 铜框老花镜
+    desc: 精打黄铜镜框配清澈水晶镜片，佩戴微增悟性与命中，亦可细辨云台幽谷石壁蝇头微刻。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 150
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: accessory
+    weapon_type: null
+    equip_stats:
+      hit: 2
+      int: 1
+
+  - id: item_acc_jade_pendant
+    name: 青玉平安扣
+    desc: 云台山麓温润青玉雕就的平安扣，佩于腰间可凝神养气，兼增根骨与悟性。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 1500
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: accessory
+    weapon_type: null
+    equip_stats:
+      pdef: 4
+      bon: 2
+      int: 1
+
+  # ============================================================================
+  # 中阶门派兵刃（严格 Gate-M2 atk <= 95）
+  # ============================================================================
+  - id: item_weapon_qingshuang_blade
+    name: 清霜短刀
+    desc: 玄真观道门打造的轻便短刀，刃口冷冽如秋霜，出手利落，颇合入门刀法。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 1600
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: blade
+    damage_category: slash
+    equip_stats:
+      atk: 34
+      hit: 6
+      int: 1
+
+  - id: item_weapon_hanmei_sword
+    name: 寒玉细剑
+    desc: 塞外寒铁百炼而成的细长宝剑，轻盈迅捷、寒光流转，与凌雪剑派剑路相得益彰。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 2800
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: sword
+    damage_category: pierce
+    equip_stats:
+      atk: 46
+      hit: 12
+      agi: 2
+
+  - id: item_weapon_zhenyuan_blade
+    name: 镇远劈山刀
+    desc: 北境镇远堡军械房特铸的重背战刀，势沉刃利，一刀劈下虎虎生风。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 3000
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: blade
+    damage_category: slash
+    equip_stats:
+      atk: 52
+      hit: 4
+      str: 2
+
+  - id: item_weapon_liangyi_sword
+    name: 两仪清微剑
+    desc: 云台山玄真观秘传精钢长剑，剑脊铭刻两仪清纹，轻重适中、气机贯通。
+    type: weapon
+    key_item: false
+    stackable: false
+    price: 6800
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: weapon
+    weapon_type: sword
+    damage_category: pierce
+    equip_stats:
+      atk: 64
+      hit: 15
+      int: 2
+      bon: 2
+
+  # ============================================================================
+  # 中阶防具（轻装 / 重装双路线，全槽总防 87 <= 165）
+  # ============================================================================
+  - id: item_armor_qingyan_robe
+    name: 青烟轻罗衫
+    desc: 沈少游珍藏的江南轻罗宝衣，薄如青烟却韧逾熟皮，穿戴后身法灵动、闪避大增。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 2200
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: clothes
+    weapon_type: null
+    equip_stats:
+      pdef: 24
+      eva: 9
+      agi: 2
+
+  - id: item_armor_chain_shirt
+    name: 玄铁锁子衫
+    desc: 细密精铁环扣织就的护身内甲衫，分量沉实，最能稳固防御抵挡外敌内伤重创。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 2600
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: clothes
+    weapon_type: null
+    equip_stats:
+      pdef: 38
+      eva: -2
+      bon: 2
+
+  - id: item_vest_cotton_armor
+    name: 绵里嵌铁背心
+    desc: 厚绵夹层内暗嵌精钢护片的贴身背心，穿在长衫之内护住胸腹要害。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 1400
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: vest
+    weapon_type: null
+    equip_stats:
+      pdef: 16
+      bon: 1
+
+  - id: item_shoes_deerskin_boots
+    name: 鹿皮踏风靴
+    desc: 熟制塞外鹿皮缝就的轻便长靴，软底防滑，腾挪纵跃间平添几分轻灵身法。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 1300
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: shoes
+    weapon_type: null
+    equip_stats:
+      pdef: 8
+      eva: 5
+      agi: 1
+
+  - id: item_belt_studded_girdle
+    name: 嵌铜牛皮带
+    desc: 宽厚熟牛皮钉满黄铜铆钉的束腰带，稳固腰力，临敌出招愈见沉实精准。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 1200
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: belt
+    weapon_type: null
+    equip_stats:
+      pdef: 9
+      hit: 2
+      str: 1
+
+  - id: item_cloak_wolf_mantle
+    name: 苍狼毛领披风
+    desc: 塞外猎户缝制的厚实毛领披风，既能抵御北境朔风，亦可卸去不少流刃刮擦。
+    type: armor
+    key_item: false
+    stackable: false
+    price: 1450
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: cloak
+    weapon_type: null
+    equip_stats:
+      pdef: 11
+      eva: 2
+      bon: 1
+
+  # ============================================================================
+  # 中高阶伤药与解毒丹（严禁 food/water 字段）
+  # ============================================================================
+  - id: item_med_jiedu_pill
+    name: 清心解毒丹
+    desc: 甘凉清苦的解毒良药，战中服下可立解寒毒并略复气血（+35 气血）。
+    type: medicine
+    key_item: false
+    stackable: true
+    price: 90
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: true
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: clear_combat_status, status: poison }
+      - { type: add_stat, key: hp, delta: 35 }
+      - { type: narrative, text: "你吞下一粒清心解毒丹，清凉药气贯通经脉，体内余毒顿时消散大半。" }
+
+  - id: item_med_shengji_paste
+    name: 生肌玉露膏
+    desc: 鬼手郎中秘制的上等疗伤膏药，战时或平时敷服皆可大幅挽回内外重伤（+50% 内外伤）。
+    type: medicine
+    key_item: false
+    stackable: true
+    price: 240
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: true
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: heal_pct, target: maxhp, pct_of_full_hp: 0.5 }
+      - { type: heal_pct, target: hp, pct_of_full_hp: 0.5 }
+      - { type: narrative, text: "你敷服一盒生肌玉露膏，清润药劲迅速化开，内外重伤立时稳住。" }
+
+  - id: item_med_huichun_san
+    name: 回元凝露散
+    desc: 精炼补气药散，战时或平时吞服皆可迅速补充丹田真气（+240 内力）。
+    type: medicine
+    key_item: false
+    stackable: true
+    price: 160
+    droppable: true
+    sellable: true
+    burnable: true
+    usable_in_combat: true
+    usable_out_of_combat: true
+    consumable: true
+    use_effects:
+      - { type: add_stat, key: fp, delta: 240 }
+      - { type: narrative, text: "你服下一包回元凝露散，醇和药力直入气海，枯竭内力顿觉充盈。" }
+
+  # ============================================================================
+  # 逍遥散人初阶 3 部秘籍（Gate-M3: key_item=false, droppable/sellable/burnable=false）
+  # ============================================================================
+  - id: item_manual_shenfa_scroll
+    name: 泛黄身法残卷
+    desc: 记载基本轻功、招架与《流风回雪步》；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    type: manual
+    key_item: false
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    manual_skills:
+      - { skill_id: basic_dodge, max_level: 250, min_literacy: 30 }
+      - { skill_id: basic_parry, max_level: 250, min_literacy: 30 }
+      - { skill_id: skill_xiaoyao_liufeng_step, max_level: 220, min_literacy: 30 }
+
+  - id: item_manual_pojun_fist
+    name: 破军拳谱
+    desc: 记载基本拳脚与《破军刚拳》；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    type: manual
+    key_item: false
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    manual_skills:
+      - { skill_id: basic_unarmed, max_level: 250, min_literacy: 60 }
+      - { skill_id: skill_xiaoyao_pojun_fist, max_level: 245, min_literacy: 60 }
+
+  - id: item_manual_chisha_remnant
+    name: 赤煞残经
+    desc: 邪道残本（道德低于一二八可读）；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    type: manual
+    key_item: false
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    manual_skills:
+      - skill_id: skill_xiaoyao_shixue_jin
+        max_level: 150
+        min_literacy: 100
+        condition: { type: stat, key: morals, op: "<", value: 128 }
+      - skill_id: skill_xiaoyao_chisha_claw
+        max_level: 245
+        min_literacy: 100
+        condition: { type: stat, key: morals, op: "<", value: 128 }
+
+  # ============================================================================
+  # Pack 2 关键信物（key_item=true，0 占行囊）
+  # ============================================================================
+  - id: key_p2_hanmei_jade_slip
+    name: 寒梅玉简
+    desc: 寒玉山寨雪崖剑碑暗槽所得的古旧玉简，铭刻寒梅第六剑诀，携之施展「寒梅点星」可出六剑。
+    type: key_item
+    key_item: true
+    stackable: false
+    price: 0
+    droppable: false
+    sellable: false
+    burnable: false
+    dedup_key: p2_hanmei_jade_slip
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false

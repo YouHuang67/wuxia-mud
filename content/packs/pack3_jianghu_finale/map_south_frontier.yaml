@@ -1,0 +1,74 @@
+region_id: south_frontier
+region_name: 南疆归墟
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: central_south_road, col: 1, row: 0, label: "南疆" }
+    - { node_id: guixu_altar,        col: 8, row: 0, label: "古坛" }
+  edges:
+    - { from: central_south_road, to: guixu_altar }
+
+nodes:
+  - id: central_south_road
+    name: 南疆驿道
+    outdoor: true
+    safe_zone: true
+    fly_anchor: null
+    desc: |
+      青石商道向南蜿蜒，路旁立着风霜斑驳的【南疆石柱】，草丛深处半掩着凿有六处方孔的【六碑石槽】。北返中原驿道，东上栖霞峰，南赴五指山。
+    brief_desc: 连通南疆两派与归墟暗门的驿道，北回中原，东往栖霞，南赴五指。
+    inline_inspectables:
+      - keyword: 南疆石柱
+        action_id: inspect_south_road_pillar
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "石柱刻着「东入栖霞花间阁，南登五指赤莲教，北归中原驿道」，另有小字指向林间古坛石槽。" }
+      - keyword: 六碑石槽
+        action_id: inspect_south_road_steles
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: add_rumor, rumor_id: rumor_anping_six_steles, text: "客栈黑衣神秘客提及，十年前江湖六大宗派曾围绕「六块玄岳古碑」立下秘约。" }
+          - { type: narrative, text: "青石基座暗刻六道凹槽，唯有集齐玄真、八卦、凌雪、花间、赤莲、玄影六块玄岳古碑，归墟古坛入口方会显现。" }
+    exits:
+      - { dir: north, target: central_crossroads, label: 中原驿道 }
+      - { dir: east,  target: huajian_path,       label: 栖霞山径 }
+      - { dir: south, target: chilian_post,       label: 五指山卡 }
+      - dir: enter
+        target: guixu_altar
+        label: 归墟古坛
+        visibility_condition:
+          all:
+            - { type: has_key_item, item_id: key_p3_stele_xuanzhen }
+            - { type: has_key_item, item_id: key_p3_stele_bagua }
+            - { type: has_key_item, item_id: key_p3_stele_lingxue }
+            - { type: has_key_item, item_id: key_p3_stele_huajian }
+            - { type: has_key_item, item_id: key_p3_stele_chilian }
+            - { type: has_key_item, item_id: key_p3_stele_xuanying }
+    npcs: []
+
+  - id: guixu_altar
+    name: 归墟古坛
+    outdoor: false
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      六碑归位后沉重石门轰然洞开，苍凉石坛穹顶透下微光，坛心镌刻着十年前六派封阵留下的【玄岳古铭】。坛中静候着你的宿命对手，随时可向外退回南疆驿道。
+    brief_desc: 六块玄岳古碑齐聚方开的九州终局石坛，出坛即返南疆驿道。
+    inline_inspectables:
+      - keyword: 玄岳古铭
+        action_id: inspect_guixu_inscription
+        once: false
+        visibility_condition: null
+        enable_condition: null
+        effects:
+          - { type: narrative, text: "古铭记述十年前六大宗派于此封坛立约，正道、入魔与自在三途行者踏入古坛，皆将在此迎来各自归宿。" }
+    exits:
+      - { dir: out, target: central_south_road, label: 南疆驿道 }
+    npcs:
+      - npc_p3_guixu_shadow
+      - npc_p3_guixu_mingxin

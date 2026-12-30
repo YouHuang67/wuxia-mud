@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v100_schema_engine_cli",
+  "rev": 6,
+  "title": "v100_schema_engine_cli",
+  "goal": "v1.0.0 Wave A: additive cross-pack patches.yaml compiler (node/dialogue/npc_patches incl. set_bounty_board & monotonic teachable_skills), AST caps (Condition 14<=15 +teacher, Effect 21<=22 +join_sect/clear_combat_status/trigger_ending), Gate-M1..M3 + rumorTextById + non-fly reverse-BFS escape check, unlock anping-town-bundle.test.ts single-pack compilation [PM-V100-P0-01], expanded scripts/check-cleanroom.mjs, SaveEnvelope v1 compat + ENGINE_VERSION=1.0.0 + WXM1 static rumor stripping [ENG-V100-01], 8 full Hero-Altar engine systems (sect/teacher, FLY_TO_ANCHOR, STUDY_MANUAL, deep combat status/AI/auto.ts zero-consumable & zero-parry-side-effect, hp_cap/face/lifesteal passives, dual-track bounty.ts, forge.ts + 6-site resolvePlayerItemDef, trigger_ending + 11 epithets), and CLI commands (#450-#456)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [
+    "v1.0.0",
+    "wave-a",
+    "engine"
+  ],
+  "created_at": "2026-12-30T00:38:28+08:00",
+  "updated_at": "2026-12-30T08:26:11+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema/src",
+    "packages/content-schema/tests",
+    "packages/engine/src",
+    "packages/engine/tests",
+    "apps/cli-runner/src",
+    "apps/cli-runner/tests",
+    "scripts/check-cleanroom.mjs"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v100_schema_engine_cli",
+  "progress": {
+    "step": "",
+    "next_action": "Run Wave A Round 2 independent verification by cr-domain and cr-engineering.",
+    "evidence": [
+      "content:lint PASS (anping-demo 9a356704a90a, wuxia-world a212aada7d71)",
+      "pnpm -r typecheck (4/4 incl mobile-web) & pnpm lint PASS (0 errors/warnings)",
+      "vitest PASS 115/115 (content-schema 23/23, engine 85/85, cli-runner 7/7 incl golden replay)",
+      "engine coverage PASS: 86.83% Lines / 86.83% Stmts / 99.16% Funcs / 75.52% Branch (>=85%)",
+      "44-node+30-rumor simulated endgame WXM1: 2421 chars stripped (2776 unstripped) <= 3000",
+      "check:cleanroom 111 files 0 violations; check:zero-graphics 0 violations; play:cli smoke exit 0; 0 BOM/0 CRLF/0 out-of-scope edits",
+      "vitest 117/117 PASS (content-schema 24/24, engine 86/86, cli-runner 7/7)",
+      "engine coverage PASS: 87.51% Lines / 87.51% Stmts / 99.16% Funcs / 76.36% Branch (>=85%)",
+      "content:lint PASS (anping-demo 9a356704a90a, wuxia-world a212aada7d71) with W1A-E1-04 & tightened Gate-M2",
+      "typecheck 4/4, eslint 0, cleanroom 0, zero-graphics 0, play:cli smoke PASS, 0 BOM/0 CRLF",
+      "docs/reviews/v1.0.0/cr-domain-waveA.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 4/4 live probes PASS)",
+      "docs/reviews/v1.0.0/cr-engineering-waveA.md (Carbon High Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 117/117 tests, engine Lines 87.51%)"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "engine-v100-dev",
+    "to": "cr-domain,cr-engineering",
+    "handed_off_at": "2026-12-30T08:21:15+08:00",
+    "summary": "Round 2 CR fixes complete: closed 100% of P1+P2 findings from #462 (D1-01..D1-06) and #463 (E1-01..E1-05) with regression tests and all WSL gates green.",
+    "next_action": "Run Wave A Round 2 independent verification by cr-domain and cr-engineering.",
+    "evidence": [
+      "vitest 117/117 PASS (content-schema 24/24, engine 86/86, cli-runner 7/7)",
+      "engine coverage PASS: 87.51% Lines / 87.51% Stmts / 99.16% Funcs / 76.36% Branch (>=85%)",
+      "content:lint PASS (anping-demo 9a356704a90a, wuxia-world a212aada7d71) with W1A-E1-04 & tightened Gate-M2",
+      "typecheck 4/4, eslint 0, cleanroom 0, zero-graphics 0, play:cli smoke PASS, 0 BOM/0 CRLF"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-30T08:26:11+08:00",
+    "sealed_by": "pm-planner",
+    "resolution": "done",
+    "outcome": "v1.0.0 Wave A complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Additive cross-pack patches.yaml compiler (node/dialogue/npc_patches incl. set_bounty_board, set_forge_condition & monotonic teachable_skills), AST caps (Condition 14<=15, Effect 21<=22), strictPureWuxiaGates (Gate-M1..M3, 360x780 text limits, L2A_DIALOGUE_NO_EXIT, L2A_TEACHER_SOFTLOCK, non-fly reverse-BFS escape check), single-pack anping-town-bundle.test.ts [PM-V100-P0-01], expanded scripts/check-cleanroom.mjs, SaveEnvelope v1 compat + ENGINE_VERSION=1.0.0 + WXM1 static rumor stripping [ENG-V100-01], all 8 Hero-Altar engine systems (sect/teacher, FLY_TO_ANCHOR, STUDY_MANUAL, deep combat status w/ 3-mode timing/forceSkill AI/symmetric enemy disarm parry/zero-consumable auto.ts, hp_cap/face/lifesteal passives, reachable-BFS scaled dual-track bounty.ts, bounded-growth forge.ts + 6-site resolvePlayerItemDef, trigger_ending + 11 epithets) and CLI short commands all verified (117/117 tests PASS, engine Lines 87.51% / Funcs 99.16%, 4-pkg typecheck PASS).",
+    "evidence": [
+      "content:lint PASS (anping-demo 9a356704a90a, wuxia-world a212aada7d71)",
+      "pnpm -r typecheck (4/4 incl mobile-web) & pnpm lint PASS (0 errors/warnings)",
+      "vitest PASS 115/115 (content-schema 23/23, engine 85/85, cli-runner 7/7 incl golden replay)",
+      "engine coverage PASS: 86.83% Lines / 86.83% Stmts / 99.16% Funcs / 75.52% Branch (>=85%)",
+      "44-node+30-rumor simulated endgame WXM1: 2421 chars stripped (2776 unstripped) <= 3000",
+      "check:cleanroom 111 files 0 violations; check:zero-graphics 0 violations; play:cli smoke exit 0; 0 BOM/0 CRLF/0 out-of-scope edits",
+      "vitest 117/117 PASS (content-schema 24/24, engine 86/86, cli-runner 7/7)",
+      "engine coverage PASS: 87.51% Lines / 87.51% Stmts / 99.16% Funcs / 76.36% Branch (>=85%)",
+      "content:lint PASS (anping-demo 9a356704a90a, wuxia-world a212aada7d71) with W1A-E1-04 & tightened Gate-M2",
+      "typecheck 4/4, eslint 0, cleanroom 0, zero-graphics 0, play:cli smoke PASS, 0 BOM/0 CRLF",
+      "docs/reviews/v1.0.0/cr-domain-waveA.md (Gemini Neon Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 4/4 live probes PASS)",
+      "docs/reviews/v1.0.0/cr-engineering-waveA.md (Carbon High Round 2 SIGN-OFF: PASS, P0=0, P1=0, P2=0, 117/117 tests, engine Lines 87.51%)"
+    ],
+    "artifacts": [],
+    "git_head": "b957d21d6d51d8b166a6e33e968a0d9dfc1b7658",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T00:38:28+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "pm-planner",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-30T00:38:45+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "engine-v100-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T01:23:02+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "engine-v100-dev",
+      "note": "handoff -> cr-domain,cr-engineering (pending_review): Wave A v1.0.0 schema+patches compiler, Gate-M1..M3, SaveEnvelope v1 + WXM1 rumor strip/backfill, 8 Hero Altar core systems, CLI commands & expanded cleanroom complete with all gates green."
+    },
+    {
+      "ts": "2026-12-30T08:04:30+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "engine-v100-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-30T08:21:15+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "engine-v100-dev",
+      "note": "handoff -> cr-domain,cr-engineering (pending_review): Round 2 CR fixes complete: closed 100% of P1+P2 findings from #462 (D1-01..D1-06) and #463 (E1-01..E1-05) with regression tests and all WSL gates green."
+    },
+    {
+      "ts": "2026-12-30T08:26:11+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "pm-planner",
+      "note": "done: v1.0.0 Wave A complete & dual-model Round 2 SIGN-OFF: PASS (P0=0, P1=0, P2=0). Additive cross-pack patches.yaml compiler (node/dialogue/npc_patches incl. set_bounty_board, set_forge_condition & monotonic teachable_skills), AST caps (Condition 14<=15, Effect 21<=22), strictPureWuxiaGates (Gate-M1..M3, 360x780 text limits, L2A_DIALOGUE_NO_EXIT, L2A_TEACHER_SOFTLOCK, non-fly reverse-BFS escape check), single-pack anping-town-bundle.test.ts [PM-V100-P0-01], expanded scripts/check-cleanroom.mjs, SaveEnvelope v1 compat + ENGINE_VERSION=1.0.0 + WXM1 static rumor stripping [ENG-V100-01], all 8 Hero-Altar engine systems (sect/teacher, FLY_TO_ANCHOR, STUDY_MANUAL, deep combat status w/ 3-mode timing/forceSkill AI/symmetric enemy disarm parry/zero-consumable auto.ts, hp_cap/face/lifesteal passives, reachable-BFS scaled dual-track bounty.ts, bounded-growth forge.ts + 6-site resolvePlayerItemDef, trigger_ending + 11 epithets) and CLI short commands all verified (117/117 tests PASS, engine Lines 87.51% / Funcs 99.16%, 4-pkg typecheck PASS)."
+    }
+  ],
+  "extensions": {}
+}

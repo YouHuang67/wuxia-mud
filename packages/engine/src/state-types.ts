@@ -1,3 +1,4 @@
+import type { CombatStatusKind, WeaponType } from '@wuxia/content-schema';
 import type { RngState } from './prng.js';
 
 export type GenderCode = 0 | 1 | 2;
@@ -48,6 +49,15 @@ export interface ActiveDialogueState {
   lineIndex: number;
 }
 
+export interface CombatStatusEntry {
+  id: string;
+  side: 'player' | 'enemy';
+  kind: CombatStatusKind;
+  delta: number;
+  remainingRounds: number;
+  sourceName?: string;
+}
+
 export interface ActiveCombatState {
   enemyId: string;
   mode: 'spar' | 'duel';
@@ -63,6 +73,8 @@ export interface ActiveCombatState {
   playerStunRounds: number;
   enemyStunRounds: number;
   playerCooldowns: Record<string, number>;
+  enemyCooldowns?: Record<string, number>;
+  activeStatuses?: CombatStatusEntry[];
   escapeFailCount: number;
   usedItemThisRound: boolean;
   switchedSkillThisRound: boolean;
@@ -73,6 +85,49 @@ export interface ActiveCombatState {
     mp: number;
     fpPlus?: number;
   };
+}
+
+export type CustomWeaponInfixKind = 'zhuixing' | 'liufeng' | 'guiyuan' | 'handu';
+export type CustomWeaponSuffixStat = 'str' | 'agi' | 'int' | 'bon' | 'face';
+
+export interface CustomWeaponSpec {
+  id: string;
+  weaponType: WeaponType;
+  baseName: string;
+  prefixIndex: number;
+  prefixName: string;
+  infixKind: CustomWeaponInfixKind;
+  infixName: string;
+  infixValue: number;
+  suffixStat: CustomWeaponSuffixStat;
+  suffixValue: number;
+  atk: number;
+  reforgeCount: number;
+}
+
+export interface ActiveBountyState {
+  id: string;
+  track: 'righteous' | 'evil';
+  issuerNpcId: string;
+  targetNodeId: string;
+  targetNodeName: string;
+  targetName: string;
+  targetTitle: string;
+  enemyId: string;
+  scaledExp: number;
+  scaledHp: number;
+  scaledAtk: number;
+  scaledPdef: number;
+  scaledStr: number;
+  scaledAgi: number;
+  scaledInt: number;
+  scaledBon: number;
+  scaledEffLv: number;
+  rewardGold: number;
+  rewardExp: number;
+  rewardPot: number;
+  moralsDelta: number;
+  status: 'active' | 'completed';
 }
 
 export interface OfflineSessionState {
@@ -116,6 +171,9 @@ export interface PlayerState {
   gold: number;
   morals: number;
   sectId: string | null;
+  teacherId?: string | null;
+  customWeapon?: CustomWeaponSpec | null;
+  pendingCustomWeapon?: CustomWeaponSpec | null;
   skills: Record<string, LearnedSkillState>;
   equippedSkills: Record<SkillSlotKey, string | null>;
   equippedGear: Record<GearSlotKey, string | null>;
@@ -152,6 +210,8 @@ export interface GameState {
   recentLogs: string[];
   activeDialogue: ActiveDialogueState | null;
   activeCombat: ActiveCombatState | null;
+  activeBounty?: ActiveBountyState | null;
+  completedEndings?: string[];
   offlineSession: OfflineSessionState | null;
   config: EngineConfigState;
   eventSeq: number;

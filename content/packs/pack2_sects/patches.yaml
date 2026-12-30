@@ -1,0 +1,86 @@
+node_patches:
+  - node_id: anping_south_pond
+    add_exits:
+      - { dir: south, target: central_crossroads, label: 中原驿道 }
+
+  - node_id: anping_north_road
+    add_exits:
+      - { dir: north, target: central_north_pass, label: 北境古道 }
+
+  - node_id: anping_inn
+    add_npcs:
+      - npc_p2_lone_hero_chu
+
+npc_patches:
+  - npc_id: npc_anping_chen_butou
+    set_bounty_board: righteous
+
+  - npc_id: npc_anping_gu_xiansheng
+    add_teachable_skills:
+      - { skill_id: skill_literacy, max_level: 180 }
+
+  - npc_id: npc_anping_zhang_tailor
+    add_shop_stock:
+      - { item_id: item_acc_brass_glasses, price: 150 }
+
+  - npc_id: npc_anping_bai_yaoshi
+    add_shop_stock:
+      - { item_id: item_med_jiedu_pill, price: 90 }
+
+dialogue_patches:
+  - dialogue_id: dlg_anping_chen_butou
+    add_nodes:
+      p2_bounty_board_guide:
+        lines:
+          - { text: "陈捕头拍了拍案头新颁的九州通缉榜：「安平外头官道已通，四方悍匪流窜，县衙特开正道悬赏。」" }
+          - { text: "「只要少侠品行端正（道德不低于一二八），随时可向我接榜缉拿悍匪，完事回衙领赏，绝不设时限催迫。」" }
+        choices:
+          - id: p2_back_chen_start
+            label: 明白，随时听候差遣
+            next_node: start
+          - id: p2_leave_chen
+            label: 抱拳告辞
+            end: true
+    append_choices:
+      start:
+        - id: p2_ask_righteous_bounty
+          label: 打听九州正道悬赏榜
+          next_node: p2_bounty_board_guide
+
+  - dialogue_id: dlg_anping_liu_sanniang
+    add_nodes:
+      p2_roads_rumor_node:
+        lines:
+          - { text: "柳三娘擦着茶盏笑道：「镇外官道如今全畅通啦！出南郊清塘往南便是中原驿道，向东可登云台山玄真观。」" }
+          - { text: "「出北郊林道往北则是北境古道，向西通八卦门镇远堡，正北翻山便是凌雪剑派所在的寒玉山寨。」" }
+          - { text: "「另外堂里近来新坐了位隐侠楚寒江，听闻武艺深不可测，待你实战经验破二十万再向他请教准没错。」" }
+        choices:
+          - id: p2_back_liu_start
+            label: 多谢三娘指点去路
+            next_node: start
+          - id: p2_leave_liu
+            label: 告辞动身
+            end: true
+    append_choices:
+      start:
+        - id: p2_ask_world_roads
+          label: 打听镇外官道与三大门派
+          next_node: p2_roads_rumor_node
+          effects:
+            - { type: add_rumor, rumor_id: rumor_p2_q5_qingyan, text: "中原驿道茶客沈少游惦记安平客栈的桂花米糕，凑齐十份相赠或可换得青烟轻罗衫。" }
+
+  - dialogue_id: dlg_anping_gu_xiansheng
+    add_nodes:
+      p2_literacy_expansion:
+        lines:
+          - { text: "顾先生抚须微笑：「书院近来整理出前人藏卷，读书识字如今可一路讲授至一百八十级。」" }
+          - { text: "「若想拜入六大门派，务必先拜师再研读秘籍；未拜师者先行研读秘籍将自立逍遥散人，不再受六派门规收录。」" }
+        choices:
+          - id: p2_back_gu_start
+            label: 学生记下了
+            next_node: start
+    append_choices:
+      start:
+        - id: p2_ask_manual_literacy
+          label: 请教高阶经义与秘籍研读
+          next_node: p2_literacy_expansion

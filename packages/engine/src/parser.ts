@@ -1,5 +1,6 @@
-import type { ContentRegistry, Direction } from '@wuxia/content-schema';
+import type { ContentRegistry, Direction, WeaponType } from '@wuxia/content-schema';
 import { evaluateCondition } from './conditions.js';
+import { resolvePlayerItemDef } from './forge.js';
 import { getVisibleNodeExits, getVisibleNodeNpcs } from './formatter.js';
 import type { GameCommand } from './protocol-types.js';
 import type { GameState } from './state-types.js';
@@ -215,7 +216,7 @@ export function parseTextCommand(
       return { ok: false, error: '此处并无当铺可典当物品。' };
     }
     const invEntry = state.inventory.find((entry) => {
-      const def = reg.getItem(entry.itemId);
+      const def = resolvePlayerItemDef(state.player, reg, entry.itemId);
       return entry.itemId === itemToken || def?.name === itemToken;
     });
     if (!invEntry) {
@@ -272,15 +273,167 @@ export function parseTextCommand(
   if (verb === 'drop' || verb === '舍弃' || verb === '丢弃') {
     if (!arg) return { ok: false, error: '请指明要舍弃的物品名称。' };
     const matched = state.inventory.find((entry) => {
-      const def = reg.getItem(entry.itemId);
+      const def = resolvePlayerItemDef(state.player, reg, entry.itemId);
       return entry.itemId === arg || def?.name === arg;
     });
     if (!matched) return { ok: false, error: `行囊中未找到「${arg}」。` };
     return { ok: true, command: { type: 'DROP_ITEM', itemId: matched.itemId, count: 1 } };
   }
 
+  if (verb === 'fly' || verb === '飞渡' || verb === '轻功飞渡') {
+    if (!arg) return { ok: false, error: '用法：飞渡 <锚点名或ID>。' };
+    for (const entry of reg.flyAnchorsById.values()) {
+      const targetNode = reg.getNode(entry.nodeId);
+      if (
+        entry.anchor.anchor_id === arg ||
+        entry.anchor.label === arg ||
+        entry.nodeId === arg ||
+        targetNode?.name === arg
+      ) {
+        return { ok: true, command: { type: 'FLY_TO_ANCHOR', anchorId: entry.anchor.anchor_id } };
+      }
+    }
+    return { ok: false, error: `未找到轻功飞渡锚点「${arg}」。` };
+  }
+
+  if (verb === 'read' || verb === '研读' || verb === '读秘籍') {
+    const tokens = parts.slice(1);
+    if (tokens.length === 0) {
+      return { ok: false, error: '用法：研读 <秘籍名或ID> [武功名] [次数]。' };
+    }
+    const work = [...tokens];
+    let maxSteps: number | undefined;
+    const lastTok = work[work.length - 1];
+    if (work.length >= 2 && lastTok !== undefined && /^\d+$/.test(lastTok)) {
+      maxSteps = Math.max(1, Number(work.pop()));
+    }
+    const itemTok = work[0] ?? '';
+    const invEntry = state.inventory.find((entry) => {
+      const def = resolvePlayerItemDef(state.player, reg, entry.itemId);
+      return entry.itemId === itemTok || def?.name === itemTok;
+    });
+    if (!invEntry) {
+      return { ok: false, error: `行囊中未找到秘籍「${itemTok}」。` };
+    }
+    const skillTok = work.slice(1).join(' ').trim();
+    let skillId: string | undefined;
+    if (skillTok) {
+      const matchedSk = reg.skills.find((sk) => sk.id === skillTok || sk.name === skillTok);
+      if (!matchedSk) {
+        return { ok: false, error: `未找到武功「${skillTok}」。` };
+      }
+      skillId = matchedSk.id;
+    }
+    return {
+      ok: true,
+      command: {
+        type: 'STUDY_MANUAL',
+        itemId: invEntry.itemId,
+        ...(skillId ? { skillId } : {}),
+        ...(maxSteps !== undefined ? { maxSteps } : {}),
+      },
+    };
+  }
+
+  if (verb === 'bounty' || verb === '悬赏') {
+    const sub = (parts[1] ?? '').toLowerCase();
+    if (sub === 'abandon' || sub === '放弃') {
+      return { ok: true, command: { type: 'ABANDON_BOUNTY' } };
+    }
+    const node = reg.getNode(state.currentNodeId);
+    const issuers = node
+      ? getVisibleNodeNpcs(state, node, reg).filter(
+          (n) => !isNpcKilled(state, n.id) && n.bounty_board !== undefined,
+        )
+      : [];
+    const issuer = issuers[0];
+    if (sub === 'claim' || sub === '领赏' || sub === '领') {
+      if (!issuer) return { ok: false, error: '此处并无悬赏发榜人可领赏。' };
+      return { ok: true, command: { type: 'CLAIM_BOUNTY', npcId: issuer.id } };
+    }
+    if (!issuer) return { ok: false, error: '此处并无悬赏发榜人（可用：悬赏 放弃）。' };
+    if (
+      state.activeBounty &&
+      state.activeBounty.issuerNpcId === issuer.id &&
+      state.activeBounty.status === 'completed'
+    ) {
+      return { ok: true, command: { type: 'CLAIM_BOUNTY', npcId: issuer.id } };
+    }
+    return { ok: true, command: { type: 'ACCEPT_BOUNTY', npcId: issuer.id } };
+  }
+
+  if (verb === 'forge' || verb === '铸剑' || verb === '锻造') {
+    const typeAliases: Record<string, WeaponType> = {
+      sword: 'sword',
+      剑: 'sword',
+      blade: 'blade',
+      刀: 'blade',
+      staff: 'staff',
+      棍: 'staff',
+      杖: 'staff',
+      whip: 'whip',
+      鞭: 'whip',
+    };
+    const rawType = (parts[1] ?? '').toLowerCase();
+    const weaponType = typeAliases[rawType];
+    const baseName = parts.slice(2).join('').trim();
+    if (!weaponType || !baseName) {
+      return { ok: false, error: '用法：铸剑 <剑|刀|棍|鞭> <2~4字汉字名>。' };
+    }
+    const node = reg.getNode(state.currentNodeId);
+    const smith = node
+      ? getVisibleNodeNpcs(state, node, reg).find((n) => !isNpcKilled(state, n.id) && n.forge_smith)
+      : undefined;
+    if (!smith) {
+      return { ok: false, error: '此处并无铸剑名师可开炉锻兵。' };
+    }
+    return {
+      ok: true,
+      command: { type: 'FORGE_CUSTOM_WEAPON', npcId: smith.id, weaponType, baseName },
+    };
+  }
+
+  if (verb === 'reforge' || verb === '重铸') {
+    const sub = (parts[1] ?? '').toLowerCase();
+    if (sub === 'keep' || sub === '留旧' || sub === '保留旧兵') {
+      return { ok: true, command: { type: 'RESOLVE_REFORGE', decision: 'keep_old' } };
+    }
+    if (sub === 'new' || sub === '换新' || sub === '换用新兵') {
+      return { ok: true, command: { type: 'RESOLVE_REFORGE', decision: 'use_new' } };
+    }
+    const node = reg.getNode(state.currentNodeId);
+    const smith = node
+      ? getVisibleNodeNpcs(state, node, reg).find((n) => !isNpcKilled(state, n.id) && n.forge_smith)
+      : undefined;
+    if (!smith) {
+      return { ok: false, error: '此处并无铸剑名师可重铸神兵。' };
+    }
+    const typeAliases: Record<string, WeaponType> = {
+      sword: 'sword',
+      剑: 'sword',
+      blade: 'blade',
+      刀: 'blade',
+      staff: 'staff',
+      棍: 'staff',
+      杖: 'staff',
+      whip: 'whip',
+      鞭: 'whip',
+    };
+    const weaponType = sub ? typeAliases[sub] : undefined;
+    const baseName = weaponType ? parts.slice(2).join('').trim() : parts.slice(1).join('').trim();
+    return {
+      ok: true,
+      command: {
+        type: 'REFORGE_CUSTOM_WEAPON',
+        npcId: smith.id,
+        ...(weaponType ? { weaponType } : {}),
+        ...(baseName ? { baseName } : {}),
+      },
+    };
+  }
+
   return {
     ok: false,
-    error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、地图、恢复、吸气、打坐、疗伤、交谈、切磋、买、卖、配招、自动。`,
+    error: `无法识别指令「${trimmed}」。可尝试：北/南/东/西、环顾、地图、飞渡、研读、悬赏、铸剑、重铸、恢复、打坐、交谈、切磋、买、卖、配招、自动。`,
   };
 }

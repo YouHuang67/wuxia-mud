@@ -6,6 +6,7 @@ import type {
   SkillDef,
   WeaponType,
 } from '@wuxia/content-schema';
+import { resolvePlayerItemDef } from './forge.js';
 import {
   clampInt,
   computeCompositeRealmScore,
@@ -61,6 +62,10 @@ export interface PlayerDerivedStats {
   maxFood: number;
   maxWater: number;
   damageCategory: DamageCategory;
+  sectHpBonus: number;
+  facePassiveBonus: number;
+  passiveLifestealRatio: number;
+  passiveSummaries: string[];
 }
 
 export interface NpcCombatProfile {
@@ -73,6 +78,7 @@ export interface NpcCombatProfile {
   attackSkill: SkillDef | null;
   dodgeSkill: SkillDef | null;
   parrySkill: SkillDef | null;
+  forceSkill: SkillDef | null;
   damageCategory: DamageCategory;
   compositeRealmScore: number;
   realmIndex: number;
@@ -82,7 +88,7 @@ export interface NpcCombatProfile {
 export function getEquippedWeaponItem(player: PlayerState, reg: ContentRegistry): ItemDef | null {
   const weaponId = player.equippedGear.weapon;
   if (!weaponId) return null;
-  return reg.getItem(weaponId) ?? null;
+  return resolvePlayerItemDef(player, reg, weaponId) ?? null;
 }
 
 export function isSkillAllowedInSlot(skill: SkillDef, slot: SkillSlotKey): boolean {
@@ -297,22 +303,61 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
   const cap = reg.balance.character.acquired_stat_cap;
   const luckCap = reg.balance.character.luck_cap;
 
-  // 1) Sum passive stat bonuses from learned skills (data-driven via SkillDef.passive_stat_bonus)
+  // 1) Sum passive stat bonuses, HP cap bonus, and lifesteal passive from learned skills (data-driven)
   const passive = { str: 0, agi: 0, int: 0, bon: 0, face: 0 };
+  let sectHpBonus = 0;
+  let passiveLifestealRatio = 0;
+  const passiveSummaries: string[] = [];
+
+  const equippedSkillIdSet = new Set(
+    Object.values(player.equippedSkills).filter((id): id is string => id !== null),
+  );
+
   for (const [skillId, learned] of Object.entries(player.skills)) {
     const def = reg.getSkill(skillId);
-    if (!def?.passive_stat_bonus) continue;
-    const { stat, divisor } = def.passive_stat_bonus;
-    if (divisor > 0) {
-      passive[stat] += Math.floor(Math.max(0, learned.level) / divisor);
+    if (!def || learned.level <= 0) continue;
+
+    if (def.passive_stat_bonus) {
+      const { stat, divisor } = def.passive_stat_bonus;
+      if (divisor > 0) {
+        const bonus = Math.floor(Math.max(0, learned.level) / divisor);
+        passive[stat] += bonus;
+        if (stat === 'face' && bonus > 0) {
+          passiveSummaries.push(`容貌 +${bonus}（${def.name}）`);
+        }
+      }
+    }
+
+    if (def.hp_cap_bonus) {
+      const hpCfg = def.hp_cap_bonus;
+      if (learned.level >= hpCfg.min_level && player.age >= hpCfg.min_age && hpCfg.divisor > 0) {
+        const hpBonus = Math.floor((learned.level * player.baseBon) / hpCfg.divisor);
+        if (hpBonus > 0) {
+          sectHpBonus += hpBonus;
+          passiveSummaries.push(`气血上限 +${hpBonus}（${def.name}）`);
+        }
+      }
+    }
+
+    if (def.passive_lifesteal) {
+      const lsCfg = def.passive_lifesteal;
+      const minLv = lsCfg.min_level ?? 1;
+      const equipOk = !lsCfg.require_equipped || equippedSkillIdSet.has(skillId);
+      if (learned.level >= minLv && equipOk && lsCfg.level_divisor > 0) {
+        const ratio = Math.min(Math.min(0.3, lsCfg.max_ratio), learned.level / lsCfg.level_divisor);
+        if (ratio > 0) {
+          passiveLifestealRatio = Math.min(0.3, passiveLifestealRatio + ratio);
+          passiveSummaries.push(`普攻吸血 ${Math.round(ratio * 100)}%（${def.name}）`);
+        }
+      }
     }
   }
 
-  // 2) Sum equipped gear bonuses across all 8 equipment slots
+  // 2) Sum equipped gear bonuses across all 8 equipment slots (via resolvePlayerItemDef for custom weapon support)
   const equip = { atk: 0, pdef: 0, hit: 0, eva: 0, str: 0, agi: 0, int: 0, bon: 0, face: 0 };
   for (const itemId of Object.values(player.equippedGear)) {
     if (!itemId) continue;
-    const item = reg.getItem(itemId);
+    const item = resolvePlayerItemDef(player, reg, itemId);
     if (!item?.equip_stats) continue;
     const es = item.equip_stats;
     equip.atk += es.atk ?? 0;
@@ -358,7 +403,7 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
   const realmTitle = reg.getRealmTitle(realmIndex);
   const hitWeightIndex = computeHitWeightIndex(str, equip.atk, player.fpPlus);
 
-  const fullHp = computeFullHp(player.maxfp, player.age, 0);
+  const fullHp = computeFullHp(player.maxfp, player.age, sectHpBonus);
   const fullFp = computeFullFp(slots.force.effectiveLevel, player.exp, player.age, player.baseBon);
   const fullMp = computeFullMp(slots.magic.effectiveLevel, player.exp, player.age, player.baseBon);
   const maxFood = computeMaxFood(player.baseStr);
@@ -395,6 +440,10 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     maxFood,
     maxWater,
     damageCategory,
+    sectHpBonus,
+    facePassiveBonus: passive.face,
+    passiveLifestealRatio,
+    passiveSummaries,
   };
 }
 
@@ -547,6 +596,7 @@ export function deriveNpcCombatProfile(npc: NpcDef, reg: ContentRegistry): NpcCo
     attackSkill: attackRes.skill,
     dodgeSkill: dodgeRes.skill,
     parrySkill: parryRes.skill,
+    forceSkill: forceRes.skill,
     damageCategory,
     compositeRealmScore,
     realmIndex,

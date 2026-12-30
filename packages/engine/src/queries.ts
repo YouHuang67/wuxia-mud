@@ -1,14 +1,21 @@
 import type { ContentRegistry, Direction, ItemDef, NodeDef, NpcDef } from '@wuxia/content-schema';
+import { getBountyEligibility, resolveCombatNpc } from './bounty.js';
 import { computeIdleRates } from './clock.js';
-import { buildPostCombatChoiceBlock } from './combat.js';
+import { buildPostCombatChoiceBlock, collectPlayerCombatActives } from './combat.js';
 import {
   compareValues,
   evaluateCondition,
   explainConditions,
   formatUnmetReason,
 } from './conditions.js';
-import { computeLearnTuitionCost } from './cultivation.js';
+import { computeLearnTuitionCost, findLiteracySkillDef } from './cultivation.js';
 import { canFitInInventory, computePawnSellPrice, isItemPawnable } from './effects.js';
+import {
+  FORGE_BASE_GOLD_COST,
+  FORGE_MIN_EXP,
+  computeReforgeRequirements,
+  resolvePlayerItemDef,
+} from './forge.js';
 import {
   CROWD_FOLD_THRESHOLD,
   classifyNpcRoleGroup,
@@ -39,9 +46,12 @@ import type {
   CycleOptionItem,
   DialogueChoiceVM,
   DialogueTextVM,
+  EquippedGearEntryVM,
   FlyAnchorTextItem,
   InventoryTextVM,
   JournalTextVM,
+  ManualStudyActionVM,
+  NpcForgeVM,
   NpcShopBuyItemVM,
   NpcShopPawnItemVM,
   NpcShopVM,
@@ -56,7 +66,7 @@ import type {
   StatusHeaderVM,
   TextBlock,
 } from './protocol-types.js';
-import type { GameState, InnateStats, SkillSlotKey } from './state-types.js';
+import type { GameState, GearSlotKey, InnateStats, SkillSlotKey } from './state-types.js';
 import { genderCodeToLabel, isNpcKilled } from './state-utils.js';
 import { derivePlayerStats, resolvePerceivedNpcRealm } from './stats.js';
 
@@ -109,7 +119,7 @@ export function selectStatusHeader(state: GameState, reg: ContentRegistry): Stat
   }
 
   if (state.activeCombat) {
-    const enemy = reg.getNpc(state.activeCombat.enemyId);
+    const enemy = resolveCombatNpc(state, state.activeCombat.enemyId, reg);
     const enemyName = enemy?.name ?? state.activeCombat.enemyId;
     const selfParts = [hpText, fpText];
     if (mpText) selfParts.push(mpText);
@@ -239,47 +249,80 @@ export function selectAsciiMap(
   return formatAsciiMapBlock({ ...state, eventSeq: state.eventSeq }, reg, scope);
 }
 
+export interface FlyEligibilityResult {
+  allowed: boolean;
+  reason?: string;
+}
+
+/**
+ * Single source of truth for light-foot fly eligibility ([ENG-V100-04]):
+ * Used identically by `selectFlyAnchorsTextList` and `step({ type: 'FLY_TO_ANCHOR' })`.
+ * - Requires visited node unlock (`state.visitedNodeIds.includes(nodeId)`).
+ * - Permits takeoff from outdoor OR safe-zone indoor rooms (reduces town friction while keeping dangerous dungeons locked).
+ */
+export function evaluateFlyToAnchorEligibility(
+  state: GameState,
+  anchorId: string,
+  reg: ContentRegistry,
+): FlyEligibilityResult {
+  const entry = reg.flyAnchorsById.get(anchorId);
+  if (!entry) {
+    return { allowed: false, reason: '未知的轻功飞渡锚点' };
+  }
+  const { nodeId, anchor } = entry;
+  if (!state.visitedNodeIds.includes(nodeId)) {
+    return { allowed: false, reason: '尚未踏足该处，无法施展轻功飞渡' };
+  }
+  if (state.activeCombat) {
+    return { allowed: false, reason: '战斗中无法施展轻功飞渡' };
+  }
+  const curNode = reg.getNode(state.currentNodeId);
+  const canTakeOff = curNode?.outdoor === true || curNode?.safe_zone === true;
+  if (!canTakeOff) {
+    return { allowed: false, reason: '险境室内无处借力，须行至室外空旷处或安全区方可起飞' };
+  }
+  if (nodeId === state.currentNodeId) {
+    return { allowed: false, reason: '你已身在此处' };
+  }
+  const derived = derivePlayerStats(state.player, reg);
+  const dodgeEffLv = derived.slots.dodge.effectiveLevel;
+  if (dodgeEffLv < anchor.min_dodge_efflv) {
+    return {
+      allowed: false,
+      reason: `需有效轻功 ${anchor.min_dodge_efflv} 级（当前 ${dodgeEffLv} 级）`,
+    };
+  }
+  if (state.player.fp < anchor.fp_cost) {
+    return {
+      allowed: false,
+      reason: `内力不足（需 ${anchor.fp_cost}，当前 ${state.player.fp}）`,
+    };
+  }
+  return { allowed: true };
+}
+
 export function selectFlyAnchorsTextList(
   state: GameState,
   reg: ContentRegistry,
 ): FlyAnchorTextItem[] {
-  const node = reg.getNode(state.currentNodeId);
-  const isOutdoor = node?.outdoor === true;
-  const derived = derivePlayerStats(state.player, reg);
-  const dodgeEffLv = derived.slots.dodge.effectiveLevel;
-
   const list: FlyAnchorTextItem[] = [];
   for (const entry of reg.flyAnchorsById.values()) {
     const { nodeId, anchor } = entry;
-    let enabled = true;
-    let disabledReason: string | undefined;
-
-    if (state.activeCombat) {
-      enabled = false;
-      disabledReason = '战斗中无法施展轻功飞渡';
-    } else if (!isOutdoor) {
-      enabled = false;
-      disabledReason = '室内无法施展轻功，须行至室外空旷处';
-    } else if (nodeId === state.currentNodeId) {
-      enabled = false;
-      disabledReason = '你已身在此处';
-    } else if (dodgeEffLv < anchor.min_dodge_efflv) {
-      enabled = false;
-      disabledReason = `有效轻功需 ≥ ${anchor.min_dodge_efflv} 级（当前 ${dodgeEffLv} 级）`;
-    } else if (state.player.fp < anchor.fp_cost) {
-      enabled = false;
-      disabledReason = `当前内力不足（需 ${anchor.fp_cost}，现有 ${state.player.fp}）`;
-    }
+    if (!state.visitedNodeIds.includes(nodeId)) continue;
+    const check = evaluateFlyToAnchorEligibility(state, anchor.anchor_id, reg);
+    const regionName = reg.getRegionForNode(nodeId)?.region_name;
 
     const item: FlyAnchorTextItem = {
       anchorId: anchor.anchor_id,
       nodeId,
       label: anchor.label,
+      ...(regionName ? { regionName } : {}),
+      isCurrent: nodeId === state.currentNodeId,
       fpCost: anchor.fp_cost,
       minDodgeEffLv: anchor.min_dodge_efflv,
-      enabled,
+      enabled: check.allowed,
     };
-    if (disabledReason) item.disabledReason = disabledReason;
+    if (!check.allowed && check.reason) item.disabledReason = check.reason;
     list.push(item);
   }
   return list;
@@ -376,7 +419,7 @@ function buildNpcShopVM(
       qtyByItem.set(invEntry.itemId, (qtyByItem.get(invEntry.itemId) ?? 0) + invEntry.quantity);
     }
     for (const [itemId] of qtyByItem.entries()) {
-      const itemDef = reg.getItem(itemId);
+      const itemDef = resolvePlayerItemDef(state.player, reg, itemId);
       if (!itemDef) continue;
       const pawnCheck = isItemPawnable(state, itemDef);
       if (!pawnCheck.ok || pawnCheck.availableQty <= 0) continue;
@@ -397,12 +440,84 @@ function buildNpcShopVM(
   };
 }
 
+function buildNpcForgeVM(
+  state: GameState,
+  npc: NpcDef,
+  killed: boolean,
+  reg: ContentRegistry,
+): NpcForgeVM | undefined {
+  if (killed || !npc.forge_smith) return undefined;
+  const current = state.player.customWeapon ?? null;
+  const pending = state.player.pendingCustomWeapon ?? null;
+  const hasCustomWeapon = current !== null;
+  const forgeCondMet = !npc.forge_condition || evaluateCondition(state, npc.forge_condition, reg);
+  const forgeCondReason = forgeCondMet
+    ? undefined
+    : (formatUnmetReason(state, npc.forge_condition, reg) ?? '尚未达成剑炉锻兵试炼条件');
+
+  let canForge = !hasCustomWeapon && state.activeCombat === null && forgeCondMet;
+  let forgeDisabledReason: string | undefined;
+  if (hasCustomWeapon) {
+    canForge = false;
+    forgeDisabledReason = '已有本命神兵，请改用重铸';
+  } else if (state.activeCombat) {
+    canForge = false;
+    forgeDisabledReason = '战斗中无法铸兵';
+  } else if (!forgeCondMet) {
+    canForge = false;
+    forgeDisabledReason = forgeCondReason;
+  } else if (state.player.exp < FORGE_MIN_EXP) {
+    canForge = false;
+    forgeDisabledReason = `需经验 ≥ ${FORGE_MIN_EXP}（当前 ${state.player.exp}）`;
+  } else if (state.player.gold < FORGE_BASE_GOLD_COST) {
+    canForge = false;
+    forgeDisabledReason = `需银两 ${FORGE_BASE_GOLD_COST} 两（现有 ${state.player.gold} 两）`;
+  }
+
+  const reforgeReq = computeReforgeRequirements(current?.reforgeCount ?? 0);
+  let canReforge = hasCustomWeapon && pending === null && state.activeCombat === null && forgeCondMet;
+  let reforgeDisabledReason: string | undefined;
+  if (!hasCustomWeapon) {
+    canReforge = false;
+    reforgeDisabledReason = '请先初铸本命神兵';
+  } else if (pending !== null) {
+    canReforge = false;
+    reforgeDisabledReason = '请先定夺炉中待选新兵';
+  } else if (state.activeCombat) {
+    canReforge = false;
+    reforgeDisabledReason = '战斗中无法重铸';
+  } else if (!forgeCondMet) {
+    canReforge = false;
+    reforgeDisabledReason = forgeCondReason;
+  } else if (state.player.exp < reforgeReq.minExp) {
+    canReforge = false;
+    reforgeDisabledReason = `需经验 ≥ ${reforgeReq.minExp}（当前 ${state.player.exp}）`;
+  } else if (state.player.gold < reforgeReq.goldCost) {
+    canReforge = false;
+    reforgeDisabledReason = `需银两 ${reforgeReq.goldCost} 两（现有 ${state.player.gold} 两）`;
+  }
+
+  return {
+    hasCustomWeapon,
+    currentWeapon: current,
+    pendingWeapon: pending,
+    canForge,
+    forgeMinExp: FORGE_MIN_EXP,
+    forgeGoldCost: FORGE_BASE_GOLD_COST,
+    ...(forgeDisabledReason ? { forgeDisabledReason } : {}),
+    canReforge,
+    reforgeMinExp: reforgeReq.minExp,
+    reforgeGoldCost: reforgeReq.goldCost,
+    ...(reforgeDisabledReason ? { reforgeDisabledReason } : {}),
+  };
+}
+
 export function selectNpcTextSheet(
   state: GameState,
   npcId: string,
   reg: ContentRegistry,
 ): NpcTextVM | null {
-  const npc = reg.getNpc(npcId);
+  const npc = resolveCombatNpc(state, npcId, reg);
   if (!npc) return null;
   const killed = isNpcKilled(state, npcId);
   const perceived = resolvePerceivedNpcRealm(state.player, npc, reg);
@@ -436,6 +551,21 @@ export function selectNpcTextSheet(
         command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' },
         ...(duelConfirmSpec ? { confirmSpec: duelConfirmSpec } : {}),
       });
+    }
+    if (npc.bounty_board) {
+      const elig = getBountyEligibility(state, npc, reg);
+      if (elig.canClaim) {
+        actions.push({
+          label: '领赏',
+          command: { type: 'CLAIM_BOUNTY', npcId: npc.id },
+        });
+      } else {
+        actions.push({
+          label: npc.bounty_board === 'righteous' ? '接悬赏' : '接暗榜',
+          command: { type: 'ACCEPT_BOUNTY', npcId: npc.id },
+          ...(!elig.canAccept && elig.disabledReason ? { disabledReason: elig.disabledReason } : {}),
+        });
+      }
     }
   }
 
@@ -483,6 +613,7 @@ export function selectNpcTextSheet(
       });
 
   const shop = buildNpcShopVM(state, npc, killed, reg);
+  const forge = buildNpcForgeVM(state, npc, killed, reg);
   const vm: NpcTextVM = {
     npcId: npc.id,
     name: npc.name,
@@ -498,6 +629,8 @@ export function selectNpcTextSheet(
   if (npc.title) vm.title = npc.title;
   if (perceived.detailHint) vm.realmHint = perceived.detailHint;
   if (shop) vm.shop = shop;
+  if (forge) vm.forge = forge;
+  if (npc.bounty_board && !killed) vm.bountyBoard = npc.bounty_board;
   return vm;
 }
 
@@ -602,7 +735,7 @@ export function selectCombatTextDeck(
 ): CombatTextDeckVM | null {
   const c = state.activeCombat;
   if (!c) return null;
-  const npc = reg.getNpc(c.enemyId);
+  const npc = resolveCombatNpc(state, c.enemyId, reg);
   if (!npc) return null;
 
   const isBalanced = state.config.combatFreeActionMode === 'balanced';
@@ -611,41 +744,41 @@ export function selectCombatTextDeck(
   const switchCostTag: ActionCostTag = '·免';
 
   const d = derivePlayerStats(state.player, reg);
-  const attackSkill = d.attackSlot.activeSkill;
+  const availableActives = collectPlayerCombatActives(state, reg);
   const specials: CombatTextDeckVM['specials'] = [];
 
-  if (attackSkill && !attackSkill.is_basic) {
-    const learnedLv = state.player.skills[attackSkill.id]?.level ?? 0;
-    for (const move of attackSkill.actives) {
-      if (move.kind !== 'martial') continue;
-      let enabled = true;
-      let disabledReason: string | undefined;
-      const cd = c.playerCooldowns[move.id] ?? 0;
+  for (const { skill, move, blockedByDisarm } of availableActives) {
+    const learnedLv = state.player.skills[skill.id]?.level ?? 0;
+    let enabled = true;
+    let disabledReason: string | undefined;
+    const cd = c.playerCooldowns[move.id] ?? 0;
 
-      if (c.playerStunRounds > 0) {
-        enabled = false;
-        disabledReason = '定身中';
-      } else if (learnedLv < move.unlock_level) {
-        enabled = false;
-        disabledReason = `需${move.unlock_level}级`;
-      } else if (cd > 0) {
-        enabled = false;
-        disabledReason = `冷却${cd}合`;
-      } else if (state.player.fp < move.fp_cost) {
-        enabled = false;
-        disabledReason = `内力需${move.fp_cost}`;
-      }
-
-      const item: CombatTextDeckVM['specials'][number] = {
-        activeId: move.id,
-        name: move.name,
-        costTag: move.consumes_turn ? '耗合' : '·免',
-        enabled,
-        command: { type: 'COMBAT_SPECIAL', activeId: move.id },
-      };
-      if (disabledReason) item.disabledReason = disabledReason;
-      specials.push(item);
+    if (blockedByDisarm) {
+      enabled = false;
+      disabledReason = '已缴械（战后自动取回）';
+    } else if (c.playerStunRounds > 0) {
+      enabled = false;
+      disabledReason = '定身中';
+    } else if (learnedLv < move.unlock_level) {
+      enabled = false;
+      disabledReason = `需${move.unlock_level}级`;
+    } else if (cd > 0) {
+      enabled = false;
+      disabledReason = `冷却${cd}合`;
+    } else if (state.player.fp < move.fp_cost) {
+      enabled = false;
+      disabledReason = `内力需${move.fp_cost}`;
     }
+
+    const item: CombatTextDeckVM['specials'][number] = {
+      activeId: move.id,
+      name: move.name,
+      costTag: move.consumes_turn ? '耗合' : '·免',
+      enabled,
+      command: { type: 'COMBAT_SPECIAL', activeId: move.id },
+    };
+    if (disabledReason) item.disabledReason = disabledReason;
+    specials.push(item);
   }
 
   const inhaleBlockedByStun = isBalanced && c.playerStunRounds > 0;
@@ -721,6 +854,8 @@ export function selectCharacterTextSheet(
   const sectName = p.sectId
     ? (reg.getSectMeta(p.sectId)?.name ?? p.sectId)
     : reg.naming.unaffiliated_title;
+  const teacherId = p.teacherId ?? null;
+  const teacherName = teacherId ? (reg.getNpc(teacherId)?.name ?? teacherId) : null;
 
   const moralsLabel =
     p.morals >= 160
@@ -730,6 +865,14 @@ export function selectCharacterTextSheet(
         : p.morals >= 100
           ? '亦正亦邪'
           : '心狠手辣';
+  const moralsHint =
+    p.morals >= 160
+      ? '官府悬赏赏银 +15%'
+      : p.morals >= MORALS_MIDLINE
+        ? '可接正道悬赏'
+        : p.morals >= 100
+          ? '可接暗榜悬赏'
+          : '魔道恶名，可接暗榜悬赏';
 
   const nextRealmName =
     d.realmIndex + 1 < reg.realmTitles.length
@@ -738,10 +881,13 @@ export function selectCharacterTextSheet(
 
   const hitWeightLabel = reg.realms.force_levels[d.hitWeightIndex] ?? '极轻';
 
-  const apparentAge = computeApparentAge(p.age, d.realmIndex);
+  // Coordinate Huajian face-passive with youthfulness without altering baseline when facePassiveBonus === 0
+  const effectiveAgeRealm =
+    d.facePassiveBonus > 0 ? Math.min(43, d.realmIndex + d.facePassiveBonus) : d.realmIndex;
+  const apparentAge = computeApparentAge(p.age, effectiveAgeRealm);
   const apparentAgeLabel = formatApparentAgeTierLabel(apparentAge);
-  const agelessTag = formatAgelessAuraTag(p.age, apparentAge, d.realmIndex);
-  const ageDisplayText = formatAgeDisplayText(p.age, d.realmIndex);
+  const agelessTag = formatAgelessAuraTag(p.age, apparentAge, effectiveAgeRealm);
+  const ageDisplayText = formatAgeDisplayText(p.age, effectiveAgeRealm);
 
   const faceInfo = computeFaceLevel(d.face, p.age);
   const faceLabel = faceInfo.isChild
@@ -759,6 +905,11 @@ export function selectCharacterTextSheet(
     agelessTag,
     ageDisplayText,
     sectName,
+    sectId: p.sectId,
+    teacherId,
+    teacherName,
+    sectPassives: [...d.passiveSummaries],
+    moralsHint,
     morals: p.morals,
     moralsLabel,
     realmIndex: d.realmIndex,
@@ -908,13 +1059,13 @@ export function previewEquipTextDiff(
   itemId: string,
   reg: ContentRegistry,
 ): string[] {
-  const item = reg.getItem(itemId);
+  const item = resolvePlayerItemDef(state.player, reg, itemId);
   if (!item?.equip_slot) return [];
   const slot = item.equip_slot;
   const currentId = state.player.equippedGear[slot];
   if (currentId === itemId) return ['已装备（点击可卸下）'];
 
-  const curItem = currentId ? reg.getItem(currentId) : undefined;
+  const curItem = currentId ? resolvePlayerItemDef(state.player, reg, currentId) : undefined;
   const nextStats = item.equip_stats ?? {};
   const curStats = curItem?.equip_stats ?? {};
 
@@ -940,6 +1091,17 @@ export function previewEquipTextDiff(
   return diffs;
 }
 
+const GEAR_SLOT_LABELS_ZH: ReadonlyArray<readonly [GearSlotKey, string]> = [
+  ['weapon', '兵器'],
+  ['clothes', '衣袍'],
+  ['vest', '内甲'],
+  ['accessory', '饰物'],
+  ['shoes', '鞋履'],
+  ['belt', '腰带'],
+  ['cloak', '披风'],
+  ['rod', '杂持'],
+];
+
 export function selectInventoryTextList(
   state: GameState,
   reg: ContentRegistry,
@@ -947,11 +1109,72 @@ export function selectInventoryTextList(
   const equippedSet = new Set(
     Object.values(state.player.equippedGear).filter((v): v is string => v !== null),
   );
+  const litSkill = findLiteracySkillDef(reg);
+  const curLit = litSkill ? (state.player.skills[litSkill.id]?.level ?? 0) : 0;
+  const isUnaffiliated =
+    state.player.sectId === null || state.player.sectId === reg.naming.unaffiliated_sect_id;
+
+  // [ENG-V100-03] Unified equipped gear entries resolved through resolvePlayerItemDef (covers custom_weapon_player)
+  const equippedEntries: EquippedGearEntryVM[] = [];
+  for (const [slot, label] of GEAR_SLOT_LABELS_ZH) {
+    const itemId = state.player.equippedGear[slot];
+    if (!itemId) continue;
+    const def = resolvePlayerItemDef(state.player, reg, itemId);
+    if (!def) continue;
+    equippedEntries.push({ slot, label, itemId, name: def.name });
+  }
 
   const items = state.inventory.map((entry) => {
-    const def = reg.getItem(entry.itemId);
+    const def = resolvePlayerItemDef(state.player, reg, entry.itemId);
     const equipped = equippedSet.has(entry.itemId);
     const diff = def?.equip_slot ? previewEquipTextDiff(state, entry.itemId, reg) : undefined;
+
+    let manualActions: ManualStudyActionVM[] | undefined;
+    if (def?.manual_skills && def.manual_skills.length > 0) {
+      manualActions = def.manual_skills.map((ms) => {
+        const sk = reg.getSkill(ms.skill_id);
+        const currentLevel = state.player.skills[ms.skill_id]?.level ?? 0;
+        const minLit = Math.max(1, ms.min_literacy ?? 1);
+        let canStudy = state.activeCombat === null;
+        let disabledReason: string | undefined;
+
+        if (state.activeCombat) {
+          canStudy = false;
+          disabledReason = '战中不可研读';
+        } else if (curLit < minLit) {
+          canStudy = false;
+          disabledReason = `需${litSkill?.name ?? '读书识字'} ${minLit} 级（当前 ${curLit} 级）`;
+        } else if (ms.condition && !evaluateCondition(state, ms.condition, reg)) {
+          canStudy = false;
+          disabledReason = formatUnmetReason(state, ms.condition, reg) ?? '条件未达';
+        } else if (currentLevel >= ms.max_level) {
+          canStudy = false;
+          disabledReason = `已研至上限（${ms.max_level} 级）`;
+        } else if (state.player.potential < 1) {
+          canStudy = false;
+          disabledReason = '潜能不足';
+        } else if (sk && sk.slot_category !== 'knowledge') {
+          const expReq = computeExpGateForSkillLevel(currentLevel);
+          if (state.player.exp < expReq) {
+            canStudy = false;
+            disabledReason = `需经验 ≥ ${expReq}`;
+          }
+        }
+
+        const act: ManualStudyActionVM = {
+          itemId: entry.itemId,
+          skillId: ms.skill_id,
+          skillName: sk?.name ?? ms.skill_id,
+          currentLevel,
+          maxLevel: ms.max_level,
+          canStudy,
+          willJoinFreePractitioner: isUnaffiliated,
+        };
+        if (disabledReason) act.disabledReason = disabledReason;
+        return act;
+      });
+    }
+
     const row: InventoryTextVM['items'][number] = {
       itemId: entry.itemId,
       name: def?.name ?? entry.itemId,
@@ -965,6 +1188,7 @@ export function selectInventoryTextList(
       equippable: Boolean(def?.equip_slot),
     };
     if (diff && diff.length > 0) row.equipDiff = diff;
+    if (manualActions && manualActions.length > 0) row.manualActions = manualActions;
     return row;
   });
 
@@ -978,7 +1202,7 @@ export function selectInventoryTextList(
   });
 
   const overflowStash = state.overflowStash.map((entry) => {
-    const def = reg.getItem(entry.itemId);
+    const def = resolvePlayerItemDef(state.player, reg, entry.itemId);
     return {
       itemId: entry.itemId,
       name: def?.name ?? entry.itemId,
@@ -989,6 +1213,7 @@ export function selectInventoryTextList(
   return {
     capacity: reg.balance.character.max_inventory_slots,
     usedSlots: state.inventory.length,
+    equippedEntries,
     items,
     keyCollectibles,
     overflowStash,
@@ -1000,6 +1225,8 @@ export function selectJournalTextList(state: GameState): JournalTextVM {
     rumors: state.rumors.map((r) => (r.status === 'resolved' ? `【已结】${r.text}` : r.text)),
     recentLogs: [...state.recentLogs],
     visitedCount: state.visitedNodeIds.length,
+    activeBounty: state.activeBounty ?? null,
+    completedEndings: [...(state.completedEndings ?? [])],
   };
 }
 

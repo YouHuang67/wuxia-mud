@@ -1,5 +1,5 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
-import { clampInt, computeFullHp } from './formulas.js';
+import { clampInt } from './formulas.js';
 import type {
   GameEvent,
   IdleCarryTuple,
@@ -344,9 +344,9 @@ export function resolveWallIdleInPlace(
       state.player.ageProgressSec = totalAgeSec % yearSec;
 
       if (agedYears > 0) {
-        const oldFullHp = computeFullHp(state.player.maxfp, state.player.age, 0);
+        const oldFullHp = derivePlayerStats(state.player, reg).fullHp;
         state.player.age += agedYears;
-        const newFullHp = computeFullHp(state.player.maxfp, state.player.age, 0);
+        const newFullHp = derivePlayerStats(state.player, reg).fullHp;
         const hpDelta = Math.max(0, newFullHp - oldFullHp);
         state.player.fullHp = newFullHp;
         if (hpDelta > 0) {

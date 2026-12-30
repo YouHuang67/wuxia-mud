@@ -1,0 +1,305 @@
+node_patches:
+  - node_id: anping_north_road
+    add_exits:
+      - dir: enter
+        target: hanya_ridge
+        label: 寒鸦岭
+        visibility_condition:
+          type: has_key_item
+          item_id: key_p3_map_hanya
+
+  - node_id: central_north_pass
+    add_exits:
+      - { dir: east, target: jianlu_gate, label: 剑炉谷口 }
+
+  - node_id: central_crossroads
+    add_exits:
+      - { dir: south,     target: central_south_road, label: 南疆驿道 }
+      - { dir: southeast, target: xuanying_ferry,     label: 海雾渡口 }
+
+dialogue_patches:
+  # ----------------------------------------------------------------------------
+  # Pack 2 三大掌门：玄岳古碑切磋/对决双通托付（绝不逼杀正派掌门）
+  # ----------------------------------------------------------------------------
+  - dialogue_id: dlg_p2_yuntai_xuanwei
+    add_nodes:
+      p3_stele_test_xuanzhen:
+        lines:
+          - { text: "玄微真人微微颔首：「玄真观所守【两仪玄岳碑】系十年前封坛阵眼，非真武道宗师不可轻托。」" }
+          - { text: "「不论你是本门弟子还是外派散人，只要在正殿切磋或实战对决胜过老道，贫道即亲手奉碑。」" }
+        choices:
+          - id: p3_back_xuanwei_start
+            label: 晚辈这就请真人赐教
+            next_node: start
+          - id: p3_leave_xuanwei_test
+            label: 稽首告退
+            end: true
+      p3_stele_granted_xuanzhen:
+        lines:
+          - { text: "玄微真人抚须长笑，自锦匣取出温润青石古碑递来：「后生武艺通达，【两仪玄岳碑】交你护持，老道甚慰！」" }
+        choices:
+          - id: p3_finish_xuanzhen_stele
+            label: 郑重收妥两仪玄岳碑
+            end: true
+    append_choices:
+      start:
+        - id: p3_ask_stele_test_xuanzhen
+          label: 叩问【两仪玄岳碑】托付之约
+          visibility_condition:
+            all:
+              - not: { type: flag, key: flag_p3_stele_xuanzhen_claimed, value: true }
+              - not: { type: has_key_item, item_id: key_p3_stele_xuanzhen }
+          next_node: p3_stele_test_xuanzhen
+          effects:
+            - { type: add_rumor, rumor_id: rumor_p3_stele_xuanzhen, text: "玄真观掌门玄微真人愿以切磋印证托付【两仪玄岳碑】，胜出后回殿拜请即可收入信物匣。" }
+        - id: p3_claim_stele_xuanzhen
+          label: 承蒙切磋赐教，请托付【两仪玄岳碑】
+          visibility_condition:
+            not: { type: flag, key: flag_p3_stele_xuanzhen_claimed, value: true }
+          enable_condition:
+            type: npc_defeated
+            npc_id: npc_p2_yuntai_xuanwei
+            min_count: 1
+          next_node: p3_stele_granted_xuanzhen
+          effects:
+            - { type: set_flag, key: flag_p3_stele_xuanzhen_claimed, value: true }
+            - { type: give_item, item_id: key_p3_stele_xuanzhen, count: 1 }
+            - { type: add_stat, key: exp, delta: 1200 }
+            - { type: add_stat, key: pot, delta: 800 }
+            - { type: add_rumor, rumor_id: rumor_p3_stele_xuanzhen, text: "玄真观掌门玄微真人愿以切磋印证托付【两仪玄岳碑】，胜出后回殿拜请即可收入信物匣。" }
+            - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanzhen }
+        - id: p3_duel_xuanwei
+          label: 以实战全力印证夺碑（不伤性命）
+          visibility_condition:
+            all:
+              - not: { type: flag, key: flag_p3_stele_xuanzhen_claimed, value: true }
+              - not: { type: has_key_item, item_id: key_p3_stele_xuanzhen }
+          end: true
+          effects:
+            - { type: start_combat, npc_id: npc_p2_yuntai_xuanwei, mode: duel }
+
+  - dialogue_id: dlg_p2_bagua_yan_zidian
+    add_nodes:
+      p3_stele_test_bagua:
+        lines:
+          - { text: "严紫电朗声大笑：「镇远堡看守的【镇远玄岳碑】就在堂后！本堡只认真本事，绝不问男女门第。」" }
+          - { text: "「只要你能在本堂切磋或实战对决压服严某，这块古碑我当场双手奉上！」" }
+        choices:
+          - id: p3_back_yan_start
+            label: 豪杰爽快，这就领教
+            next_node: start
+          - id: p3_leave_yan_test
+            label: 抱拳告辞
+            end: true
+      p3_stele_granted_bagua:
+        lines:
+          - { text: "严紫电拍案大赞，捧出沉重青铁匣交予你：「好功夫！【镇远玄岳碑】归你执掌，莫负九州苍生！」" }
+        choices:
+          - id: p3_finish_bagua_stele
+            label: 拜谢严堡主托碑
+            end: true
+    append_choices:
+      start:
+        - id: p3_ask_stele_test_bagua
+          label: 叩问【镇远玄岳碑】托付之约
+          visibility_condition:
+            all:
+              - not: { type: flag, key: flag_p3_stele_bagua_claimed, value: true }
+              - not: { type: has_key_item, item_id: key_p3_stele_bagua }
+          next_node: p3_stele_test_bagua
+          effects:
+            - { type: add_rumor, rumor_id: rumor_p3_stele_bagua, text: "八卦门堡主严紫电言，不论男女出身，凡在正堂切磋胜出者皆可获托【镇远玄岳碑】。" }
+        - id: p3_claim_stele_bagua
+          label: 承蒙正堂赐教，请托付【镇远玄岳碑】
+          visibility_condition:
+            not: { type: flag, key: flag_p3_stele_bagua_claimed, value: true }
+          enable_condition:
+            type: npc_defeated
+            npc_id: npc_p2_bagua_yan_zidian
+            min_count: 1
+          next_node: p3_stele_granted_bagua
+          effects:
+            - { type: set_flag, key: flag_p3_stele_bagua_claimed, value: true }
+            - { type: give_item, item_id: key_p3_stele_bagua, count: 1 }
+            - { type: add_stat, key: exp, delta: 1200 }
+            - { type: add_stat, key: pot, delta: 800 }
+            - { type: add_rumor, rumor_id: rumor_p3_stele_bagua, text: "八卦门堡主严紫电言，不论男女出身，凡在正堂切磋胜出者皆可获托【镇远玄岳碑】。" }
+            - { type: resolve_rumor, rumor_id: rumor_p3_stele_bagua }
+        - id: p3_duel_yan
+          label: 以实战全力印证夺碑（不伤性命）
+          visibility_condition:
+            all:
+              - not: { type: flag, key: flag_p3_stele_bagua_claimed, value: true }
+              - not: { type: has_key_item, item_id: key_p3_stele_bagua }
+          end: true
+          effects:
+            - { type: start_combat, npc_id: npc_p2_bagua_yan_zidian, mode: duel }
+
+  - dialogue_id: dlg_p2_lingxue_bai_chenshuang
+    add_nodes:
+      p3_stele_test_lingxue:
+        lines:
+          - { text: "白沉霜目光清澈：「凌雪剑派受托守护【寒梅玄岳碑】十载，只待足以直面归墟暗流的侠士。」" }
+          - { text: "「无论切磋还是实战印证，若能胜过我手中寒玉细剑，此碑便交由你携赴南疆。」" }
+        choices:
+          - id: p3_back_bai_start
+            label: 晚辈愿以武印证
+            next_node: start
+          - id: p3_leave_bai_test
+            label: 抱剑告退
+            end: true
+      p3_stele_granted_lingxue:
+        lines:
+          - { text: "白沉霜微微颔首，自雪玉匣捧出古碑相授：「剑意纯青，【寒梅玄岳碑】托付予你，万望珍重。」" }
+        choices:
+          - id: p3_finish_lingxue_stele
+            label: 郑重收下寒梅玄岳碑
+            end: true
+    append_choices:
+      start:
+        - id: p3_ask_stele_test_lingxue
+          label: 叩问【寒梅玄岳碑】托付之约
+          visibility_condition:
+            all:
+              - not: { type: flag, key: flag_p3_stele_lingxue_claimed, value: true }
+              - not: { type: has_key_item, item_id: key_p3_stele_lingxue }
+          next_node: p3_stele_test_lingxue
+          effects:
+            - { type: add_rumor, rumor_id: rumor_p3_stele_lingxue, text: "凌雪剑派掌门白沉霜言，凡在剑殿以剑术印证胜出者，皆可获托本派所守【寒梅玄岳碑】。" }
+        - id: p3_claim_stele_lingxue
+          label: 承蒙剑殿赐教，请托付【寒梅玄岳碑】
+          visibility_condition:
+            not: { type: flag, key: flag_p3_stele_lingxue_claimed, value: true }
+          enable_condition:
+            type: npc_defeated
+            npc_id: npc_p2_lingxue_bai_chenshuang
+            min_count: 1
+          next_node: p3_stele_granted_lingxue
+          effects:
+            - { type: set_flag, key: flag_p3_stele_lingxue_claimed, value: true }
+            - { type: give_item, item_id: key_p3_stele_lingxue, count: 1 }
+            - { type: add_stat, key: exp, delta: 1200 }
+            - { type: add_stat, key: pot, delta: 800 }
+            - { type: add_rumor, rumor_id: rumor_p3_stele_lingxue, text: "凌雪剑派掌门白沉霜言，凡在剑殿以剑术印证胜出者，皆可获托本派所守【寒梅玄岳碑】。" }
+            - { type: resolve_rumor, rumor_id: rumor_p3_stele_lingxue }
+        - id: p3_duel_bai
+          label: 以实战全力印证夺碑（不伤性命）
+          visibility_condition:
+            all:
+              - not: { type: flag, key: flag_p3_stele_lingxue_claimed, value: true }
+              - not: { type: has_key_item, item_id: key_p3_stele_lingxue }
+          end: true
+          effects:
+            - { type: start_combat, npc_id: npc_p2_lingxue_bai_chenshuang, mode: duel }
+
+  # ----------------------------------------------------------------------------
+  # 安平镇四处剧情续接：铁老汉剑炉传闻 / 顾先生紫毫笔 / 明心入魔伏笔 / 陈捕头寒鸦岭密图
+  # ----------------------------------------------------------------------------
+  - dialogue_id: dlg_anping_tie_laohan
+    add_nodes:
+      p3_jianlu_rumor_node:
+        lines:
+          - { text: "铁老汉放下铁钳，眼中闪过敬仰：「老汉这点打铁手艺，比起北境古道东侧『剑炉山谷』的风百炼大匠可差远了！」" }
+          - { text: "「待你实战经验破十五万，去谷口通过沈青霜的四兵试炼，便能请风大匠亲铸并命名独属本命神兵！」" }
+        choices:
+          - id: p3_back_tie_start
+            label: 多谢老丈指路
+            next_node: start
+          - id: p3_leave_tie
+            label: 抱拳告辞
+            end: true
+    append_choices:
+      start:
+        - id: p3_ask_jianlu_valley
+          label: 打听「剑炉山谷」自铸神兵传闻
+          next_node: p3_jianlu_rumor_node
+          effects:
+            - { type: add_rumor, rumor_id: rumor_p3_jianlu_valley, text: "安平铁老汉提及北境古道东侧藏有剑炉山谷，通过谷口沈青霜四兵试炼即可请风百炼自铸神兵。" }
+
+  - dialogue_id: dlg_anping_gu_xiansheng
+    add_nodes:
+      p3_zihao_riddle_node:
+        lines:
+          - { text: "顾先生抚须考校道：「老夫有支珍藏紫毫毛笔，若答得出『风雪夜归，梅落青衫』暗合哪般心境，便赠予你。」" }
+          - { text: "「此笔须读书识字满四十级方解其趣，听闻栖霞峰花间阁的侍墨女官清墨寻觅此笔已久。」" }
+        choices:
+          - id: p3_answer_zihao_riddle
+            label: 对答「心静如梅，宠辱不惊」（领紫毫毛笔）
+            visibility_condition:
+              not: { type: flag, key: flag_p3_q8_got_brush, value: true }
+            enable_condition:
+              type: skill
+              skill_id: skill_literacy
+              op: ">="
+              value: 40
+            next_node: p3_zihao_granted
+            effects:
+              - { type: set_flag, key: flag_p3_q8_got_brush, value: true }
+              - { type: give_item, item_id: item_misc_zihao_brush, count: 1 }
+              - { type: add_stat, key: exp, delta: 300 }
+              - { type: add_stat, key: pot, delta: 220 }
+              - { type: add_rumor, rumor_id: rumor_p3_q8_zihao, text: "安平书院顾先生赠予紫毫毛笔，听闻栖霞峰花间阁侍墨清墨愿以《养元吐纳录》相换。" }
+          - id: p3_back_gu_riddle
+            label: 学生再斟酌片刻
+            next_node: start
+      p3_zihao_granted:
+        lines:
+          - { text: "顾先生抚掌称妙，取出锦盒中的【紫毫毛笔】相赠：「好一句心静如梅！不妨携往栖霞峰赠予清墨姑娘。」" }
+        choices:
+          - id: p3_finish_zihao
+            label: 拜谢顾先生赠笔
+            end: true
+    append_choices:
+      start:
+        - id: p3_ask_zihao_riddle
+          label: 请教书院珍藏「紫毫毛笔」诗谜
+          visibility_condition:
+            not: { type: flag, key: flag_p3_q8_got_brush, value: true }
+          next_node: p3_zihao_riddle_node
+
+  - dialogue_id: dlg_anping_mingxin
+    add_nodes:
+      p3_demon_warning_node:
+        lines:
+          - { text: "明心禅师垂眸捻珠，声如洪钟：「善恶之途皆系一念。若施主道德跌破一百，心魔已成。」" }
+          - { text: "「日后你若集齐六块玄岳古碑踏入南疆归墟古坛，老衲必现大宗师真身于坛前渡劫拦路！」" }
+        choices:
+          - id: p3_back_mingxin_start
+            label: 晚辈谨记禅师警言
+            next_node: start
+          - id: p3_leave_mingxin
+            label: 合十退开
+            end: true
+    append_choices:
+      start:
+        - id: p3_ask_demon_warning
+          label: 请教入魔之劫与归墟古坛因果
+          next_node: p3_demon_warning_node
+          effects:
+            - { type: add_rumor, rumor_id: rumor_p3_mingxin_guixu, text: "西街明心禅师叹言，若行止坠入魔途（道德低于一百）而启归墟古坛，老衲必亲临古坛渡劫拦路。" }
+
+  - dialogue_id: dlg_anping_chen_butou
+    add_nodes:
+      p3_hanya_map_node:
+        lines:
+          - { text: "陈捕头展开一卷密绘舆图，肃然道：「黑风六岭群匪盘踞北郊深山，自寒鸦岭至黑风总舵连环六寨。」" }
+          - { text: "「这张【寒鸦岭密图】交予少侠！凭图自北郊林道即可入首寨，每破一寨可搜得下一寨密图与巨额赏银。」" }
+        choices:
+          - id: p3_finish_hanya_map
+            label: 接下密图，定清六岭匪患
+            end: true
+    append_choices:
+      start:
+        - id: p3_claim_hanya_map
+          label: 领取「寒鸦岭密图」进剿六岭匪寨
+          visibility_condition:
+            not: { type: has_key_item, item_id: key_p3_map_hanya }
+          enable_condition:
+            type: stat
+            key: exp
+            op: ">="
+            value: 30000
+          next_node: p3_hanya_map_node
+          effects:
+            - { type: give_item, item_id: key_p3_map_hanya, count: 1 }
+            - { type: add_rumor, rumor_id: rumor_p3_liuling_campaign, text: "安平县衙陈捕头交付寒鸦岭密图，托侠士自北郊暗径连破六岭匪寨直至黑风总舵。" }

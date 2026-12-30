@@ -1,0 +1,224 @@
+region_id: liuling_ridges
+region_name: 六岭匪寨
+ascii_layout:
+  max_cols: 14
+  legend: "【当前所在】　［已探之地］"
+  cells:
+    - { node_id: heifeng_stronghold, col: 4, row: 0,  label: "黑风舵" }
+    - { node_id: shuanglang_cove,    col: 4, row: 2,  label: "霜狼坞" }
+    - { node_id: tieji_slope,        col: 4, row: 4,  label: "铁棘坡" }
+    - { node_id: duanhun_ravine,     col: 4, row: 6,  label: "断魂涧" }
+    - { node_id: chiyan_fort,        col: 4, row: 8,  label: "赤岩堡" }
+    - { node_id: hanya_ridge,        col: 4, row: 10, label: "寒鸦岭" }
+  edges:
+    - { from: heifeng_stronghold, to: shuanglang_cove }
+    - { from: shuanglang_cove,    to: tieji_slope }
+    - { from: tieji_slope,        to: duanhun_ravine }
+    - { from: duanhun_ravine,     to: chiyan_fort }
+    - { from: chiyan_fort,        to: hanya_ridge }
+
+nodes:
+  - id: hanya_ridge
+    name: 寒鸦岭
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      枯木盘错的山岭间寒鸦啼噪，鹿砦之后藏着一只锁着铁链的【寒鸦令匣】。鸦羽寨主据险而守，随时可沿来路退回北郊林道。
+    brief_desc: 六岭匪寨首寨寒鸦岭，鸦羽寨主坐镇于此，向外可安然退回北郊。
+    inline_inspectables:
+      - keyword: 寒鸦令匣
+        action_id: inspect_hanya_box
+        once: true
+        visibility_condition: null
+        enable_condition:
+          type: npc_defeated
+          npc_id: npc_p3_liuling_hanya_chief
+          min_count: 1
+        already_inspected_text: "寒鸦令匣中的赤岩堡密图与赃银已被你悉数起获。"
+        effects:
+          - { type: give_item, item_id: key_p3_map_chiyan, count: 1 }
+          - { type: give_item, item_id: item_shoes_tayun_boots, count: 1 }
+          - { type: add_stat, key: gold, delta: 20000 }
+          - { type: add_stat, key: exp, delta: 2200 }
+          - { type: add_stat, key: pot, delta: 1500 }
+          - { type: narrative, text: "你撬开寒鸦令匣，起获【赤岩堡密图】、【踏云锦靴】及两万两赃银！向北通往赤岩堡的暗径随之显现。" }
+    exits:
+      - { dir: out, target: anping_north_road, label: 北郊林道 }
+      - dir: north
+        target: chiyan_fort
+        label: 赤岩堡
+        visibility_condition: { type: has_key_item, item_id: key_p3_map_chiyan }
+    npcs:
+      - npc_p3_liuling_hanya_chief
+
+  - id: chiyan_fort
+    name: 赤岩堡
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      赤褐巨岩垒起的山堡易守难攻，箭楼下摆着一面钉满铁皮的【赤岩令匣】。赤岩悍首虎视眈眈，往南可随时退回寒鸦岭。
+    brief_desc: 六岭第二寨赤岩堡，赤岩悍首据守于此，南退可返寒鸦岭。
+    inline_inspectables:
+      - keyword: 赤岩令匣
+        action_id: inspect_chiyan_box
+        once: true
+        visibility_condition: null
+        enable_condition:
+          type: npc_defeated
+          npc_id: npc_p3_liuling_chiyan_chief
+          min_count: 1
+        already_inspected_text: "赤岩令匣中的断魂涧密图与赤铜护心镜已被你悉数收走。"
+        effects:
+          - { type: give_item, item_id: key_p3_map_duanhun, count: 1 }
+          - { type: give_item, item_id: item_vest_bronze_mirror, count: 1 }
+          - { type: add_stat, key: gold, delta: 30000 }
+          - { type: add_stat, key: exp, delta: 3200 }
+          - { type: add_stat, key: pot, delta: 2200 }
+          - { type: narrative, text: "你打开赤岩令匣，取出【断魂涧密图】、【赤铜护心镜】与三万两赏银，北上断魂涧之路已明！" }
+    exits:
+      - { dir: south, target: hanya_ridge, label: 寒鸦岭 }
+      - dir: north
+        target: duanhun_ravine
+        label: 断魂涧
+        visibility_condition: { type: has_key_item, item_id: key_p3_map_duanhun }
+    npcs:
+      - npc_p3_liuling_chiyan_chief
+
+  - id: duanhun_ravine
+    name: 断魂涧
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      峭壁对峙的幽深山涧阴风刺骨，木桥尽头搁着一只漆黑沉重的【断魂令匣】。断魂刀魁冷然横刀立于桥头，南行可安全退回赤岩堡。
+    brief_desc: 六岭第三寨断魂涧，断魂刀魁守桥而立，南退可回赤岩堡。
+    inline_inspectables:
+      - keyword: 断魂令匣
+        action_id: inspect_duanhun_box
+        once: true
+        visibility_condition: null
+        enable_condition:
+          type: npc_defeated
+          npc_id: npc_p3_liuling_duanhun_chief
+          min_count: 1
+        already_inspected_text: "断魂令匣里的铁棘坡密图与寒蚕冰丝甲已被你收入囊中。"
+        effects:
+          - { type: give_item, item_id: key_p3_map_tieji, count: 1 }
+          - { type: give_item, item_id: item_vest_frost_silk, count: 1 }
+          - { type: add_stat, key: gold, delta: 40000 }
+          - { type: add_stat, key: exp, delta: 4500 }
+          - { type: add_stat, key: pot, delta: 3000 }
+          - { type: narrative, text: "你搜查断魂令匣，寻得【铁棘坡密图】、【寒蚕冰丝甲】与四万两银票，北面铁棘坡暗道立现！" }
+    exits:
+      - { dir: south, target: chiyan_fort, label: 赤岩堡 }
+      - dir: north
+        target: tieji_slope
+        label: 铁棘坡
+        visibility_condition: { type: has_key_item, item_id: key_p3_map_tieji }
+    npcs:
+      - npc_p3_liuling_duanhun_chief
+
+  - id: tieji_slope
+    name: 铁棘坡
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      陡坡遍布铁蒺藜与滚木垒墙，寨门石墩旁锁着一只铜扣【铁棘令匣】。铁棘重锤手拄重杖严阵以待，往南可随时退回断魂涧。
+    brief_desc: 六岭第四寨铁棘坡，铁棘重锤守隘以待，南退可回断魂涧。
+    inline_inspectables:
+      - keyword: 铁棘令匣
+        action_id: inspect_tieji_box
+        once: true
+        visibility_condition: null
+        enable_condition:
+          type: npc_defeated
+          npc_id: npc_p3_liuling_tieji_chief
+          min_count: 1
+        already_inspected_text: "铁棘令匣中的霜狼坞密图与镇岳包铁靴已被你尽数取走。"
+        effects:
+          - { type: give_item, item_id: key_p3_map_shuanglang, count: 1 }
+          - { type: give_item, item_id: item_shoes_zhenyue_boots, count: 1 }
+          - { type: add_stat, key: gold, delta: 50000 }
+          - { type: add_stat, key: exp, delta: 6000 }
+          - { type: add_stat, key: pot, delta: 4000 }
+          - { type: narrative, text: "你劈开铁棘令匣，起获【霜狼坞密图】、【镇岳包铁靴】与五万两赏银，北赴霜狼坞之路敞开！" }
+    exits:
+      - { dir: south, target: duanhun_ravine, label: 断魂涧 }
+      - dir: north
+        target: shuanglang_cove
+        label: 霜狼坞
+        visibility_condition: { type: has_key_item, item_id: key_p3_map_shuanglang }
+    npcs:
+      - npc_p3_liuling_tieji_chief
+
+  - id: shuanglang_cove
+    name: 霜狼坞
+    outdoor: true
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      冷风卷着残雪掠过幽暗山坞，狼皮大帐前安放着雕纹厚重的【霜狼令匣】。霜狼毒手目露寒光拦在帐前，南行可退回铁棘坡。
+    brief_desc: 六岭第五寨霜狼坞，霜狼毒手据守大帐，南退可回铁棘坡。
+    inline_inspectables:
+      - keyword: 霜狼令匣
+        action_id: inspect_shuanglang_box
+        once: true
+        visibility_condition: null
+        enable_condition:
+          type: npc_defeated
+          npc_id: npc_p3_liuling_shuanglang_chief
+          min_count: 1
+        already_inspected_text: "霜狼令匣里的黑风总舵密图与珍宝已被你全部收妥。"
+        effects:
+          - { type: give_item, item_id: key_p3_map_heifeng, count: 1 }
+          - { type: give_item, item_id: item_armor_liuyun_raiment, count: 1 }
+          - { type: give_item, item_id: item_belt_rhino_girdle, count: 1 }
+          - { type: add_stat, key: gold, delta: 60000 }
+          - { type: add_stat, key: exp, delta: 7800 }
+          - { type: add_stat, key: pot, delta: 5000 }
+          - { type: narrative, text: "你开启霜狼令匣，缴获【黑风总舵密图】、【流云霓裳衣】、【盘纹犀皮带】与六万两银票！" }
+    exits:
+      - { dir: south, target: tieji_slope, label: 铁棘坡 }
+      - dir: north
+        target: heifeng_stronghold
+        label: 黑风总舵
+        visibility_condition: { type: has_key_item, item_id: key_p3_map_heifeng }
+    npcs:
+      - npc_p3_liuling_shuanglang_chief
+
+  - id: heifeng_stronghold
+    name: 黑风总舵
+    outdoor: false
+    safe_zone: false
+    fly_anchor: null
+    desc: |
+      巨木梁柱撑起森严聚义厅，虎皮大座后陈设着沉甸甸的【总舵宝匣】。黑风总舵主横刀坐镇厅中，随时可往南撤出退回霜狼坞。
+    brief_desc: 六岭群匪总巢黑风总舵，黑风总舵主坐镇大堂，南出可返霜狼坞。
+    inline_inspectables:
+      - keyword: 总舵宝匣
+        action_id: inspect_heifeng_box
+        once: true
+        visibility_condition: null
+        enable_condition:
+          type: npc_defeated
+          npc_id: npc_p3_liuling_heifeng_chief
+          min_count: 1
+        already_inspected_text: "总舵宝匣内的绝世兵甲与八万两赏银已被你一扫而空，六岭匪患彻底平息。"
+        effects:
+          - { type: give_item, item_id: item_acc_pojun_tally, count: 1 }
+          - { type: give_item, item_id: item_acc_hanyu_amulet, count: 1 }
+          - { type: give_item, item_id: item_cloak_xuanyu_cloak, count: 1 }
+          - { type: give_item, item_id: item_med_huiyang_pill, count: 2 }
+          - { type: add_stat, key: gold, delta: 80000 }
+          - { type: add_stat, key: exp, delta: 10000 }
+          - { type: add_stat, key: pot, delta: 6500 }
+          - { type: add_rumor, rumor_id: rumor_p3_liuling_campaign, text: "安平县衙陈捕头交付寒鸦岭密图，托侠士自北郊暗径连破六岭匪寨直至黑风总舵。" }
+          - { type: resolve_rumor, rumor_id: rumor_p3_liuling_campaign }
+          - { type: narrative, text: "你打开总舵宝匣，尽收【破军虎纹佩】、【凝神寒玉佩】、【玄羽避尘氅】、两粒回阳玉髓丹与八万两巨款！" }
+    exits:
+      - { dir: south, target: shuanglang_cove, label: 霜狼坞 }
+    npcs:
+      - npc_p3_liuling_heifeng_chief

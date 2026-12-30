@@ -5,6 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,6 +60,50 @@ function getFreePort() {
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function crc32Hex(buf) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) {
+    crc ^= buf[i];
+    for (let b = 0; b < 8; b += 1) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+  }
+  return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0');
+}
+
+function decodeWxm1Payload(code) {
+  const parts = code.trim().split('.');
+  const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+  const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+  const compressed = Buffer.from(b64 + pad, 'base64');
+  return JSON.parse(zlib.inflateRawSync(compressed).toString('utf8'));
+}
+
+function encodeWxm1Payload(payloadObj) {
+  const compressed = zlib.deflateRawSync(Buffer.from(JSON.stringify(payloadObj), 'utf8'), { level: 9 });
+  const encoded = compressed.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  return `WXM1.${encoded}.${crc32Hex(compressed)}`;
+}
+
+async function importWxm1ViaSettings(cdp, wxm1Code) {
+  await clickSelector(cdp, '[data-testid="tab-more"]');
+  await clickSelector(cdp, '[data-testid="more-open-settings"]');
+  const inputExists = await cdp.evalJson(`return Boolean(document.querySelector('[data-testid="wxm1-import-input"]'));`);
+  if (!inputExists) {
+    await clickSelector(cdp, '[data-testid="toggle-import-panel-btn"]');
+    await waitForSelector(cdp, '[data-testid="wxm1-import-input"]');
+  }
+  await cdp.evalJson(`
+    const el = document.querySelector('[data-testid="wxm1-import-input"]');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(el, ${JSON.stringify(wxm1Code)});
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  `);
+  await clickSelector(cdp, '[data-testid="wxm1-import-submit-btn"]');
+  await waitForSelector(cdp, '[data-testid="exploration-quick-row"]', 8000);
 }
 
 async function waitForHttpOk(url, timeoutMs = 10000) {
@@ -757,6 +802,183 @@ async function main() {
     await clickSelector(cdp, '[data-testid$="-accept-btn"]');
     await waitForSelector(cdp, '[data-testid="exploration-quick-row"]');
 
+    // 6. v1.0.0 Full 44-Node Features at 21px XL font:
+    //    Bounty + Journal (6/6 steles, collapsed resolved rumors) + 9-Anchor Fly + Manual 400ms Xiaoyao + Forge/Reforge + Guixu Ending!
+    await clickSelector(cdp, '[data-testid="tab-more"]');
+    await clickSelector(cdp, '[data-testid="more-open-settings"]');
+    await clickSelector(cdp, '[data-testid="export-wxm1-btn"]');
+    await waitForSelector(cdp, '[data-testid="wxm1-export-output"]');
+    const baseWxm1 = await cdp.evalJson(`return document.querySelector('[data-testid="wxm1-export-output"]').value;`);
+    await clickSelector(cdp, '[data-testid="close-overlay-btn"]');
+
+    const payload = decodeWxm1Payload(baseWxm1);
+    const s = payload.s;
+    const allAnchorNodes = [
+      'anping_west',
+      'central_crossroads',
+      'hanmei_pass',
+      'yuntai_foot',
+      'zhenyuan_gate',
+      'chilian_post',
+      'huajian_path',
+      'jianlu_gate',
+      'xuanying_ferry',
+    ];
+    s.currentNodeId = 'anping_yamen';
+    s.visitedNodeIds = Array.from(new Set([...s.visitedNodeIds, 'anping_yamen', 'jianlu_furnace', 'guixu_altar', ...allAnchorNodes]));
+    s.player.exp = 600000;
+    s.player.gold = 200000;
+    s.player.potential = 2000;
+    s.player.morals = 188;
+    s.player.age = 100;
+    s.player.maxfp = 1800;
+    s.player.fp = 1800;
+    s.player.skills['basic_dodge'] = { level: 140, progress: 0 };
+    s.player.skills['basic_parry'] = { level: 140, progress: 0 };
+    s.player.skills['skill_literacy'] = { level: 100, progress: 0 };
+    s.inventory = [
+      ...s.inventory.filter((i) => i.itemId !== 'item_manual_shenfa_scroll'),
+      { itemId: 'item_manual_shenfa_scroll', quantity: 1 },
+    ];
+    s.keyCollectibles = [
+      'key_p3_stele_xuanzhen',
+      'key_p3_stele_bagua',
+      'key_p3_stele_lingxue',
+      'key_p3_stele_huajian',
+      'key_p3_stele_chilian',
+      'key_p3_stele_xuanying',
+    ];
+    s.flags['flag_p3_jianlu_trial_done'] = true;
+    s.npcOverrides['npc_p3_guixu_shadow'] = { defeatedCount: 1 };
+    s.rumors = [
+      { id: 'rumor_anping_six_steles', text: '', status: 'active' },
+      { id: 'rumor_wuguan_badge', text: '', status: 'resolved' },
+    ];
+
+    await importWxm1ViaSettings(cdp, encodeWxm1Payload(payload));
+
+    // 6a. Accept righteous bounty from 陈捕头 & check Journal (active bounty + 6/6 steles + collapsed resolved rumors + 400ms abandon)
+    await clickSelector(cdp, '[data-testid="quick-npc-direct-npc_anping_chen_butou"]');
+    await clickSelector(cdp, '[data-testid="npc-action-ACCEPT_BOUNTY"]');
+    await clickSelector(cdp, '[data-testid="tab-more"]');
+    await clickSelector(cdp, '[data-testid="more-open-journal"]');
+    await waitForSelector(cdp, '[data-testid="journal-active-bounty-card"]');
+    const journalV100 = await cdp.evalJson(`
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        hasBounty: Boolean(document.querySelector('[data-testid="journal-active-bounty-card"]')),
+        stelesText: document.querySelector('[data-testid="journal-steles-progress"]')?.textContent ?? '',
+        resolvedHidden: !document.querySelector('[data-testid="journal-resolved-rumors"]'),
+      };
+    `);
+    assert(
+      journalV100.scrollWidth <= 360 && journalV100.hasBounty && journalV100.stelesText.includes('6 / 6') && journalV100.resolvedHidden,
+      `v1.0.0 Journal check error: ${JSON.stringify(journalV100)}`,
+    );
+    await clickSelector(cdp, '[data-testid="journal-abandon-bounty-btn"]');
+    await sleep(460);
+    await clickSelector(cdp, '[data-testid="abandon-bounty-accept-btn"]');
+
+    // 6b. Map -> 江湖总览 -> 9 fly anchors -> fly to 剑炉谷口
+    await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
+    await clickSelector(cdp, '[data-testid="more-open-map"]');
+    await clickSelector(cdp, '[data-testid="map-scope-world"]');
+    await waitForSelector(cdp, '[data-testid="fly-anchor-list"]');
+    const flyMetrics = await cdp.evalJson(`
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        anchorCount: document.querySelectorAll('[data-testid^="fly-anchor-anchor_"]').length,
+      };
+    `);
+    assert(flyMetrics.scrollWidth <= 360 && flyMetrics.anchorCount === 9, `9-anchor fly check error: ${JSON.stringify(flyMetrics)}`);
+    await clickSelector(cdp, '[data-testid="fly-anchor-anchor_jianlu_gate"]');
+    await waitForSelector(cdp, '[data-testid="exploration-quick-row"]');
+
+    // 6c. Inventory -> Manual live pot + granularity control + 400ms Xiaoyao confirmation -> accept -> 逍遥散人
+    await clickSelector(cdp, '[data-testid="tab-inventory"]');
+    await waitForSelector(cdp, '[data-testid="inventory-manual-pot-line"]');
+    const manualBagMetrics = await cdp.evalJson(`
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        potText: document.querySelector('[data-testid="inventory-manual-pot-line"]')?.textContent ?? '',
+        granText: document.querySelector('[data-testid="inventory-manual-granularity-cycle"]')?.textContent ?? '',
+      };
+    `);
+    assert(
+      manualBagMetrics.scrollWidth <= 360 &&
+        manualBagMetrics.potText.includes('潜能') &&
+        manualBagMetrics.granText.includes('学满'),
+      `v1.0.0 Manual bag header error: ${JSON.stringify(manualBagMetrics)}`,
+    );
+    await clickSelector(cdp, '[data-testid="study-manual-item_manual_shenfa_scroll-skill_xiaoyao_liufeng_step"]');
+    await waitForSelector(cdp, '[data-testid="study-manual-xiaoyao-confirm-box"]');
+    await sleep(460);
+    await clickSelector(cdp, '[data-testid="study-manual-xiaoyao-accept-btn"]');
+    await clickSelector(cdp, '[data-testid="close-overlay-btn"]');
+
+    // 6d. Move East to 百炼剑炉 -> Forge 青霜 + 400ms Reforge compare -> 换用新兵 -> check M1-PLAN-E-03 equipped display
+    await moveToRoom(cdp, 'jianlu_furnace', '百炼剑炉');
+    await clickSelector(cdp, '[data-testid="quick-npc-direct-npc_p3_jianlu_feng_bailian"]');
+    await waitForSelector(cdp, '[data-testid="npc-forge-section"]');
+    await cdp.evalJson(`
+      const el = document.querySelector('[data-testid="forge-name-input"]');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, '青霜');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    `);
+    await clickSelector(cdp, '[data-testid="forge-submit-btn"]');
+    await waitForSelector(cdp, '[data-testid="forge-reforge-btn"]');
+    await clickSelector(cdp, '[data-testid="forge-reforge-btn"]');
+    await waitForSelector(cdp, '[data-testid="forge-reforge-confirm-confirm-box"]');
+    await sleep(460);
+    await clickSelector(cdp, '[data-testid="forge-reforge-confirm-accept-btn"]');
+    await waitForSelector(cdp, '[data-testid="forge-compare-box"]');
+    const forgeMetrics = await cdp.evalJson(`return { scrollWidth: document.documentElement.scrollWidth };`);
+    assert(forgeMetrics.scrollWidth <= 360, `Forge compare overflow: ${forgeMetrics.scrollWidth}`);
+    await clickSelector(cdp, '[data-testid="forge-use-new-btn"]');
+
+    // 6e. Jump to 归墟古坛 via WXM1 -> Trigger 正道沧桑 Ending scroll & verify 11-tier epitaph + 继续游历江湖
+    const payloadEnding = decodeWxm1Payload(encodeWxm1Payload(payload));
+    payloadEnding.s.currentNodeId = 'guixu_altar';
+    await importWxm1ViaSettings(cdp, encodeWxm1Payload(payloadEnding));
+    await clickSelector(cdp, '[data-testid="quick-npc-direct-npc_p3_guixu_shadow"]');
+    await clickSelector(cdp, '[data-testid="npc-action-TALK_NPC"]');
+    for (let i = 0; i < 6; i += 1) {
+      const done = await cdp.evalJson(`
+        const end = [...document.querySelectorAll('.span-entity-link')].find((el) => el.textContent.includes('铭刻「正道沧桑」终局'));
+        if (end) { end.click(); return 'DONE'; }
+        const cont = [...document.querySelectorAll('.span-entity-link')].find((el) => el.textContent.includes('继续'));
+        if (cont) { cont.click(); return 'NEXT'; }
+        return 'NONE';
+      `);
+      await sleep(60);
+      if (done === 'DONE' || done === 'NONE') break;
+    }
+    await waitForSelector(cdp, '[data-testid="overlay-sheet-ending"]');
+    const endingMetrics21 = await cdp.evalJson(`
+      const card = document.querySelector('.ending-epitaph-card');
+      const cs = card ? getComputedStyle(card) : null;
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        title: document.querySelector('[data-testid="ending-title"]')?.textContent ?? '',
+        epitaph: document.querySelector('[data-testid="ending-epitaph-title"]')?.textContent ?? '',
+        hasLeaveDialogueBtn: Boolean(document.querySelector('[data-testid="header-leave-dialogue-btn"]')),
+        epitaphBorderLeftWidth: cs ? cs.borderLeftWidth : '',
+        graphicCount: document.querySelectorAll('svg, canvas, img').length,
+      };
+    `);
+    assert(
+      endingMetrics21.scrollWidth <= 360 &&
+        endingMetrics21.title.includes('正道沧桑') &&
+        endingMetrics21.epitaph.length >= 4 &&
+        !endingMetrics21.hasLeaveDialogueBtn &&
+        endingMetrics21.epitaphBorderLeftWidth === '3px' &&
+        endingMetrics21.graphicCount === 0,
+      `Ending scroll 21px error: ${JSON.stringify(endingMetrics21)}`,
+    );
+    await clickSelector(cdp, '[data-testid="ending-continue-btn"]');
+
     assert(cdp.worldBundleRequests === 1, `Expected exactly 1 world bundle fetch (preload cache hit), got ${cdp.worldBundleRequests}`);
     assert(cdp.pageExceptions.length === 0, `Uncaught page exceptions: ${cdp.pageExceptions.join(' | ')}`);
     assert(cdp.consoleErrors.length === 0, `Browser console errors: ${cdp.consoleErrors.join(' | ')}`);
@@ -778,6 +1000,10 @@ async function main() {
         combatDeck21,
         triggerLayout21,
         confirmLayout21,
+        journalV100,
+        flyMetrics,
+        forgeMetrics,
+        endingMetrics21,
         consoleErrors: 0,
         pageExceptions: 0,
       }),

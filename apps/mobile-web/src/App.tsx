@@ -172,6 +172,8 @@ export function App({ store }: AppProps): React.JSX.Element {
         externalConfirmRequest={s.externalConfirmRequest}
         onSetReviewing={(r) => s.setReviewing(r)}
         onDispatchCommand={(cmd) => s.dispatchCommand(cmd)}
+        onStudyManualBatch={(itemId, skillId) => s.studyManualBatch(itemId, skillId)}
+        onCancelExternalConfirm={() => s.clearExternalConfirm()}
         onFastForwardBeats={() => s.fastForwardBeats()}
         onOpenReplay={(battleId) => s.openReplay(battleId)}
       />
@@ -187,16 +189,19 @@ export function App({ store }: AppProps): React.JSX.Element {
           isCombatDisplayActive={isCombatDisplayActive}
           combatReplays={s.combatReplays}
           selectedReplayBattleId={s.selectedReplayBattleId}
+          activeEnding={s.activeEnding}
           noticeBanner={s.noticeBanner}
           overlayFeedback={s.overlayFeedback}
           lastIdlePotDelta={s.lastIdlePotDelta}
           getPendingIdlePot={() => s.getPendingIdlePot()}
           onSelectOverlayTab={(nextTab) => s.setActiveOverlay(nextTab)}
           onOpenReplay={(battleId) => s.openReplay(battleId)}
+          onOpenEnding={(endingId) => s.openEndingSummary(endingId)}
           onClose={() => s.setActiveOverlay(null)}
           onDispatchCommand={(cmd, opts) => s.dispatchCommand(cmd, opts)}
           onSetBatchGranularity={(g) => s.setBatchGranularity(g)}
           onRunInstantBatch={(plan) => s.runInstantBatch(plan)}
+          onStudyManualBatch={(itemId, skillId) => s.studyManualBatch(itemId, skillId)}
           onUpdatePrefs={(patch, opts) => s.updatePreferences(patch, opts)}
           onSaveManualSlot={(slotId) => s.saveToManualSlot(slotId)}
           onLoadSlot={(slotId) => s.loadFromSlot(slotId)}

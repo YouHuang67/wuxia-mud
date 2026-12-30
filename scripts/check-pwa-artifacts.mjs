@@ -11,9 +11,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_PWA_DIR = path.join(ROOT_DIR, 'apps', 'mobile-web', 'dist-pwa');
 const DIST_CAP_DIR = path.join(ROOT_DIR, 'apps', 'mobile-web', 'dist-cap');
 
-const MAX_CODE_GZIP_BYTES = 153_600; // 150 KiB hard ceiling for JS+CSS code bundle
-const MAX_WORLD_GZIP_BYTES = 61_440; // 60 KiB hard ceiling for externalized world JSON
-const MIN_WORLD_NODES = 12;
+const MAX_CODE_GZIP_BYTES = 184_320; // 180 KiB hard ceiling for JS+CSS code bundle (v1.0.0)
+const MAX_WORLD_GZIP_BYTES = 262_144; // 256 KiB hard ceiling for externalized 44-node world JSON
+const MIN_WORLD_NODES = 44;
 const EXPECTED_PRECACHE_COUNT = 6;
 const WORLD_FILE_PATTERN = /^wuxia-world\.[0-9a-f]{12}\.json$/;
 const SW_FORBIDDEN_PATTERN = /^(?:sw\.js|registerSW\.js|workbox-[A-Za-z0-9_-]+\.js)$/;
@@ -135,7 +135,7 @@ function verifyWorldBundleDir(distDir, label, errors) {
 
   if (gzipBytes > MAX_WORLD_GZIP_BYTES) {
     errors.push(
-      `[${label}] Externalized world bundle ${worldFile} gzip-9=${gzipBytes} B exceeds limit ${MAX_WORLD_GZIP_BYTES} B (60 KiB)`,
+      `[${label}] Externalized world bundle ${worldFile} gzip-9=${gzipBytes} B exceeds limit ${MAX_WORLD_GZIP_BYTES} B (256 KiB)`,
     );
   }
 
@@ -209,7 +209,7 @@ function checkPwaArtifacts() {
 
   if (codeGzipSum >= MAX_CODE_GZIP_BYTES) {
     errors.push(
-      `[pwa] Code bundle gzip-9 sum=${codeGzipSum} B must be < ${MAX_CODE_GZIP_BYTES} B (150 KiB) [${assetDetails.join(', ')}]`,
+      `[pwa] Code bundle gzip-9 sum=${codeGzipSum} B must be < ${MAX_CODE_GZIP_BYTES} B (180 KiB) [${assetDetails.join(', ')}]`,
     );
   }
 

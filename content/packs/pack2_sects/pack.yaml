@@ -1,0 +1,6 @@
+pack_id: pack2_sects
+name: 中原三派与官道枢纽
+version: "1.0.0"
+depends_on:
+  - anping_town
+description: 接通中原驿道与北境古道，开放云台山玄真观、北境堡寨八卦门、寒玉山寨凌雪剑派、逍遥散人初阶秘籍与正邪双轨悬赏。
