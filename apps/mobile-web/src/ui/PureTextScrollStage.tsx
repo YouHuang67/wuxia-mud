@@ -11,7 +11,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react
 import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
 import type { NpcDrawerFocusSection, PostCombatReplayMeta } from '../store/gameStore.js';
-import { TextBlockView } from './TextBlockView.js';
+import { renderTextBlock } from './TextBlockView.js';
 import {
   extractVisibleClientRects,
   findVoronoiNearestTarget,
@@ -76,7 +76,7 @@ export function PureTextScrollStage({
     if (el.scrollHeight > 0) {
       t.prog = true;
       el.scrollTop = el.scrollHeight;
-      if (t.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(t.raf);
+      if (t.raf) cancelAnimationFrame?.(t.raf);
       if (typeof requestAnimationFrame === 'function') {
         t.raf = requestAnimationFrame(() => {
           t.raf = 0;
@@ -215,63 +215,47 @@ export function PureTextScrollStage({
     if (latestPromptIdx >= 0 && latestRoomHeaderIdx >= 0) break;
   }
 
-  const dialogueShortcuts: Array<{
-    npcId: string;
-    focusSection: NpcDrawerFocusSection;
-    label: string;
-  }> = [];
+  let dlgNpcId = '';
+  const dialogueShortcuts: Array<readonly [NpcDrawerFocusSection, string]> = [];
   if (committedState?.activeDialogue && !isCombatDisplayActive && onOpenNpcFromDialogue) {
     const dlgFrame = selectDialogueTextFrame(committedState, registry);
-    if (dlgFrame && !dlgFrame.hasMoreLines) {
-      const npcSheet = selectNpcTextSheet(committedState, dlgFrame.npcId, registry);
-      if (npcSheet && !npcSheet.killed) {
-        if (npcSheet.teachableSkills.length > 0) {
-          const learnableCount = npcSheet.teachableSkills.filter((sk) => sk.canLearn).length;
-          const potText = formatCompactNumber(committedState.player.potential);
-          dialogueShortcuts.push({
-            npcId: npcSheet.npcId,
-            focusSection: 'learn',
-            label:
-              learnableCount > 0
-                ? `向【${npcSheet.name}】学武（可学 ${learnableCount} 门 · 潜能 ${potText}）`
-                : `查看【${npcSheet.name}】可授武功（${npcSheet.teachableSkills.length} 门 · 潜能 ${potText}）`,
-          });
-        }
-        if (npcSheet.forge) {
-          dialogueShortcuts.push({
-            npcId: npcSheet.npcId,
-            focusSection: 'forge',
-            label: npcSheet.forge.pendingWeapon
-              ? '比对出炉神兵'
-              : npcSheet.forge.hasCustomWeapon
-                ? '重铸本命神兵'
-                : '铸造本命神兵',
-          });
-        }
-        if (npcSheet.bountyBoard) {
-          const canClaim = npcSheet.actions.some((a) => a.command.type === 'CLAIM_BOUNTY');
-          dialogueShortcuts.push({
-            npcId: npcSheet.npcId,
-            focusSection: 'bounty',
-            label: canClaim
-              ? `向【${npcSheet.name}】领取悬赏奖励`
-              : `查看【${npcSheet.name}】${npcSheet.bountyBoard === 'evil' ? '暗榜' : '悬赏'}`,
-          });
-        }
-        if (npcSheet.shop && npcSheet.shop.buyItems.length > 0) {
-          dialogueShortcuts.push({
-            npcId: npcSheet.npcId,
-            focusSection: 'shop_buy',
-            label: `查看【${npcSheet.name}】货架（${npcSheet.shop.buyItems.length} 件）`,
-          });
-        }
-        if (npcSheet.shop?.canPawnSell) {
-          dialogueShortcuts.push({
-            npcId: npcSheet.npcId,
-            focusSection: 'shop_pawn',
-            label: `去【${npcSheet.name}】处典当换银`,
-          });
-        }
+    const npcSheet = dlgFrame && !dlgFrame.hasMoreLines ? selectNpcTextSheet(committedState, dlgFrame.npcId, registry) : null;
+    if (npcSheet && !npcSheet.killed) {
+      dlgNpcId = npcSheet.npcId;
+      const add = (sec: NpcDrawerFocusSection, label: string) => dialogueShortcuts.push([sec, label]);
+      if (npcSheet.teachableSkills.length > 0) {
+        const n = npcSheet.teachableSkills.filter((sk) => sk.canLearn).length;
+        const pot = formatCompactNumber(committedState.player.potential);
+        add(
+          'learn',
+          n > 0
+            ? `向【${npcSheet.name}】学武（可学 ${n} 门 · 潜能 ${pot}）`
+            : `查看【${npcSheet.name}】可授武功（${npcSheet.teachableSkills.length} 门 · 潜能 ${pot}）`,
+        );
+      }
+      if (npcSheet.forge) {
+        add(
+          'forge',
+          npcSheet.forge.pendingWeapon
+            ? '比对出炉神兵'
+            : npcSheet.forge.hasCustomWeapon
+              ? '重铸本命神兵'
+              : '铸造本命神兵',
+        );
+      }
+      if (npcSheet.bountyBoard) {
+        add(
+          'bounty',
+          npcSheet.actions.some((a) => a.command.type === 'CLAIM_BOUNTY')
+            ? `向【${npcSheet.name}】领取悬赏奖励`
+            : `查看【${npcSheet.name}】${npcSheet.bountyBoard === 'evil' ? '暗榜' : '悬赏'}`,
+        );
+      }
+      if (npcSheet.shop && npcSheet.shop.buyItems.length > 0) {
+        add('shop_buy', `查看【${npcSheet.name}】货架（${npcSheet.shop.buyItems.length} 件）`);
+      }
+      if (npcSheet.shop?.canPawnSell) {
+        add('shop_pawn', `去【${npcSheet.name}】处典当换银`);
       }
     }
   }
@@ -293,7 +277,6 @@ export function PureTextScrollStage({
       onClick={handleContainerClick}
     >
       {blocks.map((block, idx) => {
-        const visibleBeats = beatProgress[block.id];
         const showInlineReplay =
           !isCombatDisplayActive &&
           postCombatReplayMeta !== null &&
@@ -303,17 +286,16 @@ export function PureTextScrollStage({
 
         return (
           <Fragment key={block.id}>
-            <TextBlockView
-              block={block}
-              ageTier={0}
-              textFade={true}
-              {...(visibleBeats !== undefined ? { visibleBeatCount: visibleBeats } : {})}
-              isLatestPromptBlock={idx === latestPromptIdx}
-              isLatestRoomHeader={idx === latestRoomHeaderIdx}
-              isCombatDisplayActive={isCombatDisplayActive}
-              committedState={committedState}
-              onDispatchCommand={onDispatchCommand}
-            />
+            {renderTextBlock(
+              block,
+              true,
+              idx === latestPromptIdx,
+              idx === latestRoomHeaderIdx,
+              isCombatDisplayActive,
+              committedState,
+              onDispatchCommand,
+              beatProgress[block.id],
+            )}
             {showInlineReplay && postCombatReplayMeta && onOpenReplay ? (
               <div className="text-block is-system-notice">
                 <span
@@ -344,18 +326,18 @@ export function PureTextScrollStage({
 
       {visibleDialogueShortcuts.length > 0 && onOpenNpcFromDialogue ? (
         <div className="dialogue-service-bar" data-testid="dialogue-service-bar">
-          {visibleDialogueShortcuts.map((item, idx) => (
+          {visibleDialogueShortcuts.map(([sec, label], idx) => (
             <button
-              key={item.focusSection}
+              key={sec}
               type="button"
               className={`dialogue-service-btn${idx === 0 ? ' is-primary' : ''}`}
-              data-testid={`dialogue-shortcut-${item.focusSection}`}
+              data-testid={`dialogue-shortcut-${sec}`}
               onClick={(e) => {
                 e.stopPropagation();
-                onOpenNpcFromDialogue(item.npcId, item.focusSection);
+                onOpenNpcFromDialogue(dlgNpcId, sec);
               }}
             >
-              <span className="dialogue-service-label">{item.label}</span>
+              <span className="dialogue-service-label">{label}</span>
               <span aria-hidden="true" className="dialogue-service-arrow">
                 →
               </span>

@@ -325,15 +325,16 @@ describe('v0.2.0 Plain-Language UX, Auto-Loadout, Auto-Combat, Shop/Pawn, Realm 
     expect(screen.getByTestId('char-age-line').textContent).toContain('100岁');
     expect(screen.getByTestId('char-age-line').textContent).toContain('返璞归真');
 
-    // Advance 10 seconds while character sheet stays open -> 1s preview refreshes displayed pot (no duplicate (+N)!) with 0 IDB writes!
+    // Advance 10 seconds while character sheet stays open -> 1s preview refreshes top bar displayed pot (no duplicate (+N), no duplicate in Character sheet!) with 0 IDB writes!
     nowSpy.mockReturnValue(t0 + 10_000);
     act(() => {
       vi.advanceTimersByTime(1100);
     });
-    const charOverlayText = screen.getByTestId('overlay-sheet-character').textContent ?? '';
-    const potMatch = /潜能 (\d+)/.exec(charOverlayText);
+    const liveStripText = screen.getByTestId('header-live-resources').textContent ?? '';
+    const potMatch = /潜能 (\d+)/.exec(liveStripText);
     expect(Number(potMatch?.[1] ?? 0)).toBeGreaterThan(100);
-    expect(charOverlayText).not.toMatch(/潜能 \d+ \(\+\d+\)/);
+    expect(liveStripText).not.toMatch(/潜能 \d+ \(\+\d+\)/);
+    expect(screen.getByTestId('overlay-sheet-character').textContent).not.toContain('银两');
     expect(saveSpy).not.toHaveBeenCalled();
 
     // Advance 6,048 seconds (1 real year at 1 week = 100 years) -> settles age 100 -> 101!

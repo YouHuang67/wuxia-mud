@@ -79,6 +79,7 @@ import type {
   RoomQuickSummaryVM,
   SceneTextVM,
   SectAffinityHint,
+  SkillTeacherHint,
   SkillTextItem,
   StatusHeaderVM,
   TeachableSkillBlockKind,
@@ -353,22 +354,28 @@ export function selectFlyAnchorsTextList(
   return list;
 }
 
+const EQUIP_STAT_LABELS: ReadonlyArray<
+  readonly [keyof NonNullable<ItemDef['equip_stats']>, string]
+> = [
+  ['atk', '攻击'],
+  ['pdef', '防御'],
+  ['hit', '命中'],
+  ['eva', '闪避'],
+  ['str', '臂力'],
+  ['agi', '敏捷'],
+  ['int', '悟性'],
+  ['bon', '根骨'],
+  ['face', '容貌'],
+];
+
 function formatItemEquipStatsBrief(item: ItemDef): string {
-  if (!item.equip_stats) return '';
   const es = item.equip_stats;
+  if (!es) return '';
   const parts: string[] = [];
-  const push = (label: string, val: number | undefined): void => {
+  for (const [key, label] of EQUIP_STAT_LABELS) {
+    const val = es[key];
     if (val) parts.push(`${label}${val > 0 ? `+${val}` : String(val)}`);
-  };
-  push('攻击', es.atk);
-  push('防御', es.pdef);
-  push('命中', es.hit);
-  push('闪避', es.eva);
-  push('臂力', es.str);
-  push('敏捷', es.agi);
-  push('悟性', es.int);
-  push('根骨', es.bon);
-  push('容貌', es.face);
+  }
   return parts.join(' ');
 }
 
@@ -1134,10 +1141,89 @@ export function selectCharacterTextSheet(
   };
 }
 
-export function selectSkillsTextList(state: GameState, reg: ContentRegistry): SkillTextItem[] {
-  const p = state.player;
+export function selectSkillsTextList(
+  state: GameState,
+  reg: ContentRegistry,
+  liveOverrides?: LiveResourceOverrides,
+): SkillTextItem[] {
+  const { effectiveState, effExp, effPotential } = applyLiveResourceOverrides(state, liveOverrides);
+  const p = effectiveState.player;
   const d = derivePlayerStats(p, reg);
   const items: SkillTextItem[] = [];
+  const maxSkillLevel = reg.balance.character.max_skill_level;
+
+  // Pre-index living visible teachers per skill for O(1) teacherHint lookup
+  const teachersBySkill = new Map<
+    string,
+    Array<{ node: NodeDef; npc: NpcDef; teachEntry: TeachableSkillDef }>
+  >();
+  for (const node of reg.nodes) {
+    for (const npcId of node.npcs) {
+      if (isNpcKilled(effectiveState, npcId)) continue;
+      const npc = reg.getNpc(npcId);
+      if (!npc || !evaluateCondition(effectiveState, npc.spawn_condition, reg)) continue;
+      for (const teachEntry of npc.teachable_skills) {
+        let arr = teachersBySkill.get(teachEntry.skill_id);
+        if (!arr) {
+          arr = [];
+          teachersBySkill.set(teachEntry.skill_id, arr);
+        }
+        arr.push({ node, npc, teachEntry });
+      }
+    }
+  }
+
+  const visitedSet = new Set(effectiveState.visitedNodeIds);
+
+  const resolveBestTeacherHint = (skillId: string): SkillTeacherHint | undefined => {
+    const candidates = teachersBySkill.get(skillId);
+    if (!candidates || candidates.length === 0) return undefined;
+
+    let bestScore = -1;
+    let bestHint: SkillTeacherHint | undefined;
+
+    for (const { node, npc, teachEntry } of candidates) {
+      const ev = evaluateTeachableSkill(effectiveState, teachEntry, reg);
+      const inCurrentRoom = node.id === effectiveState.currentNodeId;
+      const openBlock = ev.blockedBy !== 'condition' && ev.blockedBy !== 'max_level';
+      const baseTier = ev.canLearn
+        ? inCurrentRoom
+          ? 500
+          : 300
+        : openBlock
+          ? inCurrentRoom
+            ? 400
+            : 200
+          : ev.blockedBy === 'max_level'
+            ? inCurrentRoom
+              ? 120
+              : 80
+            : inCurrentRoom
+              ? 60
+              : 20;
+      const score =
+        baseTier +
+        (p.teacherId === npc.id ? 25 : 0) +
+        (visitedSet.has(node.id) ? 10 : 0) +
+        Math.min(9, Math.floor(teachEntry.max_level / 30));
+
+      if (score > bestScore) {
+        bestScore = score;
+        const canLearnNow = inCurrentRoom && ev.canLearn;
+        const blockedReason = canLearnNow || (!inCurrentRoom && ev.canLearn) ? undefined : ev.blockedReason;
+        bestHint = {
+          npcId: npc.id,
+          npcName: npc.name,
+          nodeName: node.name,
+          inCurrentRoom,
+          canLearnNow,
+          ...(blockedReason ? { blockedReason } : {}),
+        };
+      }
+    }
+
+    return bestHint;
+  };
 
   for (const [skillId, learned] of Object.entries(p.skills)) {
     const def = reg.getSkill(skillId);
@@ -1151,7 +1237,9 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
       }
     }
 
+    const reqBasicDef = def.required_basic ? reg.getSkill(def.required_basic) : undefined;
     const reqBasicLv = def.required_basic ? (p.skills[def.required_basic]?.level ?? 0) : 0;
+    const requiredBasicName = def.required_basic ? (reqBasicDef?.name ?? def.required_basic) : undefined;
     const effectiveLevel = def.is_basic
       ? Math.floor(learned.level / 2)
       : Math.floor(reqBasicLv / 2) + learned.level;
@@ -1164,30 +1252,35 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
     const allowPractice = def.practice_constraints.allow_practice && !def.is_basic;
     const expRequired = computeExpGateForSkillLevel(learned.level);
 
+    // Hard-cap-first priority: max level -> capped by required basic skill -> combat exp gate
+    let hardBlockedReason: string | undefined;
+    if (learned.level >= maxSkillLevel) {
+      hardBlockedReason = '已满级';
+    } else if (allowPractice && def.required_basic && learned.level >= reqBasicLv) {
+      hardBlockedReason = `已追平【${requiredBasicName}】（${reqBasicLv}级），请先升${requiredBasicName}`;
+    } else if (def.slot_category !== 'knowledge' && effExp < expRequired) {
+      hardBlockedReason = `需实战经验 ≥ ${expRequired}（当前 ${effExp}）`;
+    }
+
     let canPractice = true;
     let practiceBlockedReason: string | undefined;
     if (!allowPractice) {
       canPractice = false;
       practiceBlockedReason = '需找师父学';
+    } else if (hardBlockedReason) {
+      canPractice = false;
+      practiceBlockedReason = hardBlockedReason;
     } else if (def.practice_constraints.require_no_internal_injury && p.maxhp < d.fullHp) {
       canPractice = false;
       practiceBlockedReason = '有内伤，请先疗伤';
     } else if (def.slot_category === 'weapon' && (!d.hasWeapon || d.weaponType !== def.weapon_type)) {
       const wLabel = def.weapon_type ? (WEAPON_TYPE_LABELS_ZH[def.weapon_type] ?? '对应') : '对应';
       canPractice = false;
-      practiceBlockedReason = `需先去「行囊」装备${wLabel}类兵器`;
-    } else if (def.required_basic && learned.level >= reqBasicLv) {
-      canPractice = false;
-      practiceBlockedReason = '不能超过基本功，请先学基本功';
-    } else if (learned.level >= reg.balance.character.max_skill_level) {
-      canPractice = false;
-      practiceBlockedReason = '已满级';
-    } else if (p.exp < expRequired) {
-      canPractice = false;
-      practiceBlockedReason = `实战经验需 ≥ ${expRequired}`;
+      practiceBlockedReason = `缺${wLabel}类兵器`;
     } else if (p.maxfp < effectiveLevel * def.practice_constraints.require_maxfp_ratio) {
+      const reqMaxFp = effectiveLevel * def.practice_constraints.require_maxfp_ratio;
       canPractice = false;
-      practiceBlockedReason = `内力上限需 ≥ ${effectiveLevel * def.practice_constraints.require_maxfp_ratio}（点休整→打坐修内提升，或找师父用潜能学）`;
+      practiceBlockedReason = `内力上限需 ≥ ${reqMaxFp}`;
     }
 
     let canStudyPot = true;
@@ -1198,24 +1291,21 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
     } else if (learned.level < 1) {
       canStudyPot = false;
       studyPotBlockedReason = '尚未入门';
-    } else if (def.required_basic && learned.level >= reqBasicLv) {
+    } else if (hardBlockedReason) {
       canStudyPot = false;
-      studyPotBlockedReason = '不能超过基本功，请先学基本功';
-    } else if (learned.level >= reg.balance.character.max_skill_level) {
-      canStudyPot = false;
-      studyPotBlockedReason = '已满级';
-    } else if (p.exp < expRequired) {
-      canStudyPot = false;
-      studyPotBlockedReason = `实战经验需 ≥ ${expRequired}`;
-    } else if (p.potential < 1) {
+      studyPotBlockedReason = hardBlockedReason;
+    } else if (effPotential < 1) {
       canStudyPot = false;
       studyPotBlockedReason = '潜能不足';
     }
+
+    const teacherHint = resolveBestTeacherHint(skillId);
 
     const item: SkillTextItem = {
       skillId,
       name: def.name,
       slotCategory: def.slot_category,
+      weaponType: def.weapon_type ?? null,
       level: learned.level,
       progress: learned.progress,
       nextThreshold: computeSkillUpgradeThreshold(learned.level),
@@ -1227,9 +1317,15 @@ export function selectSkillsTextList(state: GameState, reg: ContentRegistry): Sk
       canPractice,
       canStudyPot,
     };
+    if (requiredBasicName !== undefined) {
+      item.requiredBasicName = requiredBasicName;
+      item.requiredBasicLevel = reqBasicLv;
+    }
     if (mismatchWarning) item.mismatchWarning = mismatchWarning;
     if (practiceBlockedReason) item.practiceBlockedReason = practiceBlockedReason;
     if (studyPotBlockedReason) item.studyPotBlockedReason = studyPotBlockedReason;
+    if (hardBlockedReason) item.hardBlockedReason = hardBlockedReason;
+    if (teacherHint) item.teacherHint = teacherHint;
     items.push(item);
   }
 
@@ -1251,20 +1347,8 @@ export function previewEquipTextDiff(
   const nextStats = item.equip_stats ?? {};
   const curStats = curItem?.equip_stats ?? {};
 
-  const keys: Array<{ key: keyof typeof nextStats; label: string }> = [
-    { key: 'atk', label: '攻击' },
-    { key: 'pdef', label: '防御' },
-    { key: 'hit', label: '命中' },
-    { key: 'eva', label: '闪避' },
-    { key: 'str', label: '臂力' },
-    { key: 'agi', label: '敏捷' },
-    { key: 'int', label: '悟性' },
-    { key: 'bon', label: '根骨' },
-    { key: 'face', label: '容貌' },
-  ];
-
   const diffs: string[] = [];
-  for (const { key, label } of keys) {
+  for (const [key, label] of EQUIP_STAT_LABELS) {
     const delta = (nextStats[key] ?? 0) - (curStats[key] ?? 0);
     if (delta !== 0) {
       diffs.push(`${label} ${delta > 0 ? `+${delta}` : String(delta)}`);

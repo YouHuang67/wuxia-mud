@@ -13,40 +13,39 @@ export function realmIndexToTierGroup(realmIndex?: number): number {
   return 8;
 }
 
-export interface TextSpanButtonProps {
-  span: TextSpan;
-  voronoiId?: string;
-  interactive?: boolean;
-  onTriggerCommand?: (command: GameCommand, span: TextSpan) => void;
-}
+const SPAN_CLASS_MAP: Partial<Record<TextSpan['kind'], string>> = {
+  emphasis: 'span-emphasis',
+  accent: 'span-accent',
+  damage: 'span-damage',
+  heal: 'span-heal',
+  warning: 'span-warning',
+};
 
-export function TextSpanButton({
-  span,
-  voronoiId,
-  interactive = true,
-  onTriggerCommand,
-}: TextSpanButtonProps): React.JSX.Element {
-  const isActionable = Boolean(span.command) && interactive;
-  const isDisabled = Boolean(span.disabledReason);
+const LINK_CLASS_MAP: Partial<Record<TextSpan['kind'], string>> = {
+  inspect_link: 'span-inspect-link',
+  warning: 'span-entity-link span-warning',
+  exit_link: 'span-exit-link',
+};
 
-  if (!isActionable) {
-    let className = 'span-plain';
-    if (span.kind === 'emphasis') className = 'span-emphasis';
-    else if (span.kind === 'accent') className = 'span-accent';
-    else if (span.kind === 'damage') className = 'span-damage';
-    else if (span.kind === 'heal') className = 'span-heal';
-    else if (span.kind === 'warning') className = 'span-warning';
-    else if (span.kind === 'realm_rank') {
-      const tier = realmIndexToTierGroup(span.meta?.realmTier);
-      className = `realm-tier-${tier}`;
-    }
-
-    return <span className={className}>{span.text}</span>;
+export function renderTextSpan(
+  span: TextSpan,
+  key: number,
+  voronoiId: string,
+  interactive: boolean,
+  onTriggerCommand: (command: GameCommand) => void,
+): React.JSX.Element {
+  if (!span.command || !interactive) {
+    const cls =
+      span.kind === 'realm_rank'
+        ? `realm-tier-${realmIndexToTierGroup(span.meta?.realmTier)}`
+        : (SPAN_CLASS_MAP[span.kind] ?? 'span-plain');
+    return <span key={key} className={cls}>{span.text}</span>;
   }
 
-  if (isDisabled) {
+  if (span.disabledReason) {
     return (
       <span
+        key={key}
         role="button"
         tabIndex={0}
         aria-disabled="true"
@@ -54,50 +53,33 @@ export function TextSpanButton({
         data-voronoi-id={voronoiId}
         className="span-disabled-link"
         title={span.disabledReason}
-        onClick={(e) => {
-          e.stopPropagation();
-        }}
+        onClick={(e) => e.stopPropagation()}
       >
-        {span.text}
-        {span.disabledReason ? `（${span.disabledReason}）` : ''}
+        {span.text}（{span.disabledReason}）
       </span>
     );
   }
 
-  const linkClass =
-    span.kind === 'inspect_link'
-      ? 'span-inspect-link'
-      : span.kind === 'warning'
-        ? 'span-entity-link span-warning'
-        : span.kind === 'exit_link'
-          ? 'span-exit-link'
-          : 'span-entity-link';
-
-  const handleActivate = () => {
-    if (span.command && onTriggerCommand) {
-      onTriggerCommand(span.command, span);
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLSpanElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handleActivate();
-    }
-  };
+  const run = () => span.command && onTriggerCommand(span.command);
 
   return (
     <span
+      key={key}
       role="button"
       tabIndex={0}
       data-voronoi-target="true"
       data-voronoi-id={voronoiId}
-      className={linkClass}
+      className={LINK_CLASS_MAP[span.kind] ?? 'span-entity-link'}
       onClick={(e) => {
         e.stopPropagation();
-        handleActivate();
+        run();
       }}
-      onKeyDown={handleKeyDown}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          run();
+        }
+      }}
     >
       {span.text}
     </span>

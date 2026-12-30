@@ -29,6 +29,25 @@ export function mkConfirm(
   return { warningText, cancelLabel, confirmLabel, cooldownMs: 400 };
 }
 
+export function renderDirectConfirm(
+  testIdPrefix: string,
+  confirmSpec: ConfirmSpec,
+  onCancel: () => void,
+  onConfirm: () => void,
+  detailLines?: readonly string[],
+): React.JSX.Element {
+  return (
+    <TwoStepConfirmPrompt
+      mode="direct"
+      testIdPrefix={testIdPrefix}
+      confirmSpec={confirmSpec}
+      {...(detailLines ? { detailLines } : {})}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
 export function stripOuterBrackets(raw: string): string {
   const t = raw.trim();
   return (t.startsWith('[') && t.endsWith(']')) ||
@@ -57,14 +76,16 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
   }, [initialWaitMs]);
 
   useEffect(() => {
-    if (!activeConfirm) {
-      setIsMorphLocked(false);
-      return;
-    }
-    setIsMorphLocked(true);
+    setIsMorphLocked(Boolean(activeConfirm));
+    if (!activeConfirm) return;
     const t = setTimeout(() => setIsMorphLocked(false), activeConfirm.spec.cooldownMs);
     return () => clearTimeout(t);
   }, [activeConfirm]);
+
+  const stop = (e: React.MouseEvent, fn?: () => void) => {
+    e.stopPropagation();
+    fn?.();
+  };
 
   const renderConfirmBox = (
     spec: ConfirmSpec,
@@ -77,7 +98,7 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
       className="two-step-confirm-box"
       data-confirm-control="true"
       data-testid={`${prefix}-confirm-box`}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => stop(e)}
     >
       <p className="confirm-warning-text">{spec.warningText}</p>
       {details && details.length > 0 ? (
@@ -92,10 +113,7 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
           type="button"
           className="confirm-cancel-btn"
           data-testid={`${prefix}-cancel-btn`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onCancel();
-          }}
+          onClick={(e) => stop(e, onCancel)}
         >
           {stripOuterBrackets(spec.cancelLabel)}
         </button>
@@ -104,10 +122,7 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
           className="confirm-danger-btn"
           aria-disabled={locked ? 'true' : undefined}
           data-testid={`${prefix}-accept-btn`}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!locked) onAccept();
-          }}
+          onClick={(e) => stop(e, () => !locked && onAccept())}
         >
           {stripOuterBrackets(spec.confirmLabel)}
         </button>

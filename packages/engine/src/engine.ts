@@ -211,6 +211,15 @@ function rejectStep(state: GameState, reason: string): EngineStepResult {
   };
 }
 
+function wrapActionOutcome(
+  next: GameState,
+  res: { accepted: boolean; rejectReason?: string; events: GameEvent[]; textBlocks: TextBlock[] },
+  fallbackReason: string,
+): EngineStepResult {
+  if (!res.accepted) return rejectStep(next, res.rejectReason ?? fallbackReason);
+  return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+}
+
 function enterNodeAndEmit(
   state: GameState,
   targetNodeId: string,
@@ -526,67 +535,36 @@ export function step(
     case 'START_COMBAT': {
       const node = reg.getNode(next.currentNodeId);
       const visible = node ? getVisibleNodeNpcs(next, node, reg) : [];
-      if (!visible.some((n) => n.id === command.npcId)) {
-        return rejectStep(next, '此处并无此对手。');
-      }
-      const res = startCombatInPlace(next, command.npcId, command.mode, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法开战。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
+      if (!visible.some((n) => n.id === command.npcId)) return rejectStep(next, '此处并无此对手。');
+      return wrapActionOutcome(next, startCombatInPlace(next, command.npcId, command.mode, reg), '无法开战。');
     }
 
-    case 'COMBAT_ATTACK': {
-      const res = resolveCombatAttackInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法普攻。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'COMBAT_ATTACK':
+      return wrapActionOutcome(next, resolveCombatAttackInPlace(next, reg), '无法普攻。');
 
-    case 'COMBAT_SPECIAL': {
-      const res = resolveCombatSpecialInPlace(next, command.activeId, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法施展绝招。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'COMBAT_SPECIAL':
+      return wrapActionOutcome(next, resolveCombatSpecialInPlace(next, command.activeId, reg), '无法施展绝招。');
 
-    case 'COMBAT_INHALE': {
-      const res = resolveCombatInhaleInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法吸气。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'COMBAT_INHALE':
+      return wrapActionOutcome(next, resolveCombatInhaleInPlace(next, reg), '无法吸气。');
 
-    case 'COMBAT_USE_ITEM': {
-      const res = resolveCombatUseItemInPlace(next, command.itemId, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '战中无法使用该物。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'COMBAT_USE_ITEM':
+      return wrapActionOutcome(next, resolveCombatUseItemInPlace(next, command.itemId, reg), '战中无法使用该物。');
 
-    case 'COMBAT_SWITCH_SKILL': {
-      const res = resolveCombatSwitchSkillInPlace(next, command.slot, command.skillId, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '战中调招失败。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'COMBAT_SWITCH_SKILL':
+      return wrapActionOutcome(next, resolveCombatSwitchSkillInPlace(next, command.slot, command.skillId, reg), '战中调招失败。');
 
-    case 'COMBAT_FLEE': {
-      const res = resolveCombatFleeInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法逃跑。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'COMBAT_FLEE':
+      return wrapActionOutcome(next, resolveCombatFleeInPlace(next, reg), '无法逃跑。');
 
-    case 'COMBAT_POST_CHOICE': {
-      const res = resolveCombatPostChoiceInPlace(next, command.decision, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '战后决断失败。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'COMBAT_POST_CHOICE':
+      return wrapActionOutcome(next, resolveCombatPostChoiceInPlace(next, command.decision, reg), '战后决断失败。');
 
-    case 'COMBAT_AUTO_TURN': {
-      const res = resolveCombatAutoTurnInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '已暂停自动战斗。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'COMBAT_AUTO_TURN':
+      return wrapActionOutcome(next, resolveCombatAutoTurnInPlace(next, reg), '已暂停自动战斗。');
 
-    case 'AUTO_EQUIP_BEST': {
-      const res = applyAutoEquipBestInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法自动配招。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'AUTO_EQUIP_BEST':
+      return wrapActionOutcome(next, applyAutoEquipBestInPlace(next, reg), '无法自动配招。');
 
     case 'BUY_ITEM': {
       if (next.activeCombat) return rejectStep(next, '战斗中无法买卖物品。');
@@ -689,53 +667,29 @@ export function step(
       return { nextState: next, events, textBlocks, accepted: true };
     }
 
-    case 'LEARN_SKILL': {
-      const res = learnSkillInPlace(next, command.npcId, command.skillId, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法请教。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'LEARN_SKILL':
+      return wrapActionOutcome(next, learnSkillInPlace(next, command.npcId, command.skillId, reg), '无法请教。');
 
-    case 'PRACTICE_SKILL': {
-      const res = practiceSkillInPlace(next, command.skillId, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法练功。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'PRACTICE_SKILL':
+      return wrapActionOutcome(next, practiceSkillInPlace(next, command.skillId, reg), '无法练功。');
 
-    case 'STUDY_POT_SKILL': {
-      const res = studyPotSkillCommandInPlace(next, command.skillId, command.maxSteps, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法用潜能速练该武学。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'STUDY_POT_SKILL':
+      return wrapActionOutcome(next, studyPotSkillCommandInPlace(next, command.skillId, command.maxSteps, reg), '无法耗潜能练该武学。');
 
-    case 'MEDITATE_FP': {
-      const res = meditateFpInPlace(next, reg, command.mode ? { mode: command.mode } : undefined);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法打坐。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'MEDITATE_FP':
+      return wrapActionOutcome(next, meditateFpInPlace(next, reg, command.mode ? { mode: command.mode } : undefined), '无法打坐。');
 
-    case 'MEDITATE_MP': {
-      const res = meditateMpInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法冥思。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'MEDITATE_MP':
+      return wrapActionOutcome(next, meditateMpInPlace(next, reg), '无法冥思。');
 
-    case 'AUTO_RECOVER': {
-      const res = autoRecoverInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '当前无需调息。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'AUTO_RECOVER':
+      return wrapActionOutcome(next, autoRecoverInPlace(next, reg), '当前无需调息。');
 
-    case 'RECOVER_HP': {
-      const res = recoverHpOutOfCombatInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法吸气补血。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'RECOVER_HP':
+      return wrapActionOutcome(next, recoverHpOutOfCombatInPlace(next, reg), '无法吸气补血。');
 
-    case 'HEAL_INJURY': {
-      const res = healInjuryInPlace(next, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法疗伤。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'HEAL_INJURY':
+      return wrapActionOutcome(next, healInjuryInPlace(next, reg), '无法疗伤。');
 
     case 'EQUIP_SKILL': {
       if (next.activeCombat) {
@@ -934,65 +888,41 @@ export function step(
       return { nextState: next, events, textBlocks, accepted: true };
     }
 
-    case 'STUDY_MANUAL': {
-      const res = studyManualCommandInPlace(
+    case 'STUDY_MANUAL':
+      return wrapActionOutcome(
         next,
-        command.itemId,
-        command.skillId,
-        command.maxSteps,
-        reg,
+        studyManualCommandInPlace(next, command.itemId, command.skillId, command.maxSteps, reg),
+        '无法研读该秘籍。',
       );
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法研读该秘籍。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
 
-    case 'ACCEPT_BOUNTY': {
-      const res = acceptBountyInPlace(next, command.npcId, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法接取悬赏。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'ACCEPT_BOUNTY':
+      return wrapActionOutcome(next, acceptBountyInPlace(next, command.npcId, reg), '无法接取悬赏。');
 
-    case 'ABANDON_BOUNTY': {
-      const res = abandonBountyInPlace(next);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法放弃悬赏。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'ABANDON_BOUNTY':
+      return wrapActionOutcome(next, abandonBountyInPlace(next), '无法放弃悬赏。');
 
-    case 'CLAIM_BOUNTY': {
-      const res = claimBountyInPlace(next, command.npcId, reg);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '无法交付领赏。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'CLAIM_BOUNTY':
+      return wrapActionOutcome(next, claimBountyInPlace(next, command.npcId, reg), '无法交付领赏。');
 
-    case 'FORGE_CUSTOM_WEAPON': {
-      const res = forgeCustomWeaponInPlace(
+    case 'FORGE_CUSTOM_WEAPON':
+      return wrapActionOutcome(
         next,
-        command.npcId,
-        command.weaponType,
-        command.baseName,
-        reg,
-        syncPlayerDerivedCaps,
+        forgeCustomWeaponInPlace(next, command.npcId, command.weaponType, command.baseName, reg, syncPlayerDerivedCaps),
+        '铸剑失败。',
       );
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '铸剑失败。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
 
-    case 'REFORGE_CUSTOM_WEAPON': {
-      const res = reforgeCustomWeaponInPlace(
+    case 'REFORGE_CUSTOM_WEAPON':
+      return wrapActionOutcome(
         next,
-        command.npcId,
-        command.weaponType,
-        command.baseName,
-        reg,
+        reforgeCustomWeaponInPlace(next, command.npcId, command.weaponType, command.baseName, reg),
+        '重铸失败。',
       );
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '重铸失败。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
 
-    case 'RESOLVE_REFORGE': {
-      const res = resolveReforgeInPlace(next, command.decision, reg, syncPlayerDerivedCaps);
-      if (!res.accepted) return rejectStep(next, res.rejectReason ?? '重铸选择失败。');
-      return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-    }
+    case 'RESOLVE_REFORGE':
+      return wrapActionOutcome(
+        next,
+        resolveReforgeInPlace(next, command.decision, reg, syncPlayerDerivedCaps),
+        '重铸选择失败。',
+      );
   }
 }

@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "task_id": "20261230_v104_engine_combat_growth_and_skills",
+  "rev": 4,
+  "title": "v104_engine_combat_growth_and_skills",
+  "goal": "v1.0.4 Wave 1 engine wuxia-intuitive combat growth (spar/duel/loss/piercedHits/effort exp + used-skill proficiency & breakthrough w/ anti-spam spar_fam cooldown, #642+#643 W1-1), hard-cap-first skill blocker priority + inline basic teacherHint (#643 W1-2), and purge 潜能速练/静心速练/随后中断 logs, 0 touches to content/** or apps/mobile-web/**",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-30T23:26:30+08:00",
+  "updated_at": "2026-12-31T00:19:56+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/engine/src",
+    "packages/engine/tests",
+    "docs/reviews/v1.0.4"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261230_v104_engine_combat_growth_and_skills",
+  "progress": {
+    "step": "",
+    "next_action": "Wave 1 Dual-Model Independent CR by cr-domain-v2 and cr-engineering-v2",
+    "evidence": [
+      "docs/reviews/v1.0.4/cr-domain-wave1.md",
+      "docs/reviews/v1.0.4/cr-engineering-wave1.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "engine-v104-dev",
+    "to": "cr-domain-v2,cr-engineering-v2",
+    "handed_off_at": "2026-12-31T00:10:31+08:00",
+    "summary": "v1.0.4 Wave 1 wuxia combat growth settlement (with anti-spam patch A & physical piercedHits patch B), hard-cap-first skill blockers + teacherHint, and clean batch logs complete & verified",
+    "next_action": "Wave 1 Dual-Model Independent CR by cr-domain-v2 and cr-engineering-v2",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "6dd631a4689a2b5bc5ca77ee415b70691feb5e58",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-31T00:19:56+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.4 Wave 1 wuxia combat growth (spar/duel/loss/piercedHits/effort + used-skill proficiency & breakthrough w/ anti-spam spar_fam cooldown) & hard-cap-first skill blockers + teacherHint passed Dual-Model CR (cr-domain-v2 #652 + cr-engineering-v2 #653 PASS, P0=0 P1=0, 227/227 tests, BALANCE-GATE-OK)",
+    "evidence": [
+      "docs/reviews/v1.0.4/cr-domain-wave1.md",
+      "docs/reviews/v1.0.4/cr-engineering-wave1.md"
+    ],
+    "artifacts": [],
+    "git_head": "6dd631a4689a2b5bc5ca77ee415b70691feb5e58",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-30T23:26:30+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-30T23:29:40+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "engine-v104-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T00:10:31+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "engine-v104-dev",
+      "note": "handoff -> cr-domain-v2,cr-engineering-v2 (open): v1.0.4 Wave 1 wuxia combat growth settlement (with anti-spam patch A & physical piercedHits patch B), hard-cap-first skill blockers + teacherHint, and clean batch logs complete & verified"
+    },
+    {
+      "ts": "2026-12-31T00:19:56+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.4 Wave 1 wuxia combat growth (spar/duel/loss/piercedHits/effort + used-skill proficiency & breakthrough w/ anti-spam spar_fam cooldown) & hard-cap-first skill blockers + teacherHint passed Dual-Model CR (cr-domain-v2 #652 + cr-engineering-v2 #653 PASS, P0=0 P1=0, 227/227 tests, BALANCE-GATE-OK)"
+    }
+  ],
+  "extensions": {}
+}

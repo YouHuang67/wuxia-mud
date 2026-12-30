@@ -569,10 +569,20 @@ export interface CharacterTextSheetVM {
   derived: { str: number; agi: number; int: number; bon: number; atk: number; pdef: number; hit?: number; eva?: number };
 }
 
+export interface SkillTeacherHint {
+  npcId: string;
+  npcName: string;
+  nodeName: string;
+  inCurrentRoom: boolean;
+  canLearnNow: boolean;
+  blockedReason?: string;
+}
+
 export interface SkillTextItem {
   skillId: string;
   name: string;
   slotCategory: string;
+  weaponType?: WeaponType | null;
   level: number;
   progress: number;
   nextThreshold: number;
@@ -581,11 +591,15 @@ export interface SkillTextItem {
   equippedSlot: SkillSlotKey | null;
   mismatchWarning?: string;
   isBasic: boolean;
+  requiredBasicName?: string;
+  requiredBasicLevel?: number;
   allowPractice: boolean;
   canPractice: boolean;
   practiceBlockedReason?: string;
   canStudyPot: boolean;
   studyPotBlockedReason?: string;
+  hardBlockedReason?: string;
+  teacherHint?: SkillTeacherHint;
 }
 
 export interface ManualStudyActionVM {

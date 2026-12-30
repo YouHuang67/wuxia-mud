@@ -58,6 +58,16 @@ export interface CombatStatusEntry {
   sourceName?: string;
 }
 
+export interface CombatGrowthTracker {
+  playerActions: number;
+  roundsFought: number;
+  directHitsLanded: number;
+  piercedHits: number;
+  directDamageDealt: number;
+  internalInjuryDealt: number;
+  usedSkills: Record<string, number>;
+}
+
 export interface ActiveCombatState {
   enemyId: string;
   mode: 'spar' | 'duel';
@@ -85,6 +95,7 @@ export interface ActiveCombatState {
     mp: number;
     fpPlus?: number;
   };
+  growthTrack?: CombatGrowthTracker;
 }
 
 export type CustomWeaponInfixKind = 'zhuixing' | 'liufeng' | 'guiyuan' | 'handu';

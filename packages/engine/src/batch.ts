@@ -49,6 +49,25 @@ function checkStopPolicyBeforeTick(
   return null;
 }
 
+function stripTrailingPunctuation(text: string): string {
+  return text.trim().replace(/[。！!]+$/, '');
+}
+
+function mergeBatchSummaryWithStop(summary: string, stopNotice: string | null): string {
+  if (!stopNotice) return summary;
+  const cleanStop = stripTrailingPunctuation(stopNotice);
+  if (!cleanStop) return summary;
+  const trimmed = summary.trim();
+  if (trimmed.endsWith('）。') || trimmed.endsWith('）！')) {
+    return `${trimmed.slice(0, -2)}；${cleanStop}）。`;
+  }
+  if (trimmed.endsWith('）')) {
+    return `${trimmed.slice(0, -1)}；${cleanStop}）。`;
+  }
+  const cleanSummary = stripTrailingPunctuation(trimmed);
+  return `${cleanSummary}（${cleanStop}）。`;
+}
+
 function buildCultivationBatchSummary(
   plan: BatchPlan,
   state: GameState,
@@ -79,11 +98,11 @@ function buildCultivationBatchSummary(
 
   const skillName = plan.skillId ? (reg.getSkill(plan.skillId)?.name ?? plan.skillId) : '武功';
   const endLv = plan.skillId ? (state.player.skills[plan.skillId]?.level ?? 0) : 0;
-  const verb = plan.kind === 'learn' ? '学武' : plan.kind === 'study_pot' ? '潜能速练' : '免费自练';
+  const verb = plan.kind === 'learn' ? '学武' : plan.kind === 'study_pot' ? '耗潜能练' : '免费自练';
   if (endLv > startSkillLv) {
-    return `${verb}【${skillName}】${executedSteps} 次：升至第 ${endLv} 级（+${endLv - startSkillLv} 级）。`;
+    return `${verb}【${skillName}】升至 ${endLv} 级（+${endLv - startSkillLv} 级）。`;
   }
-  return `${verb}【${skillName}】${executedSteps} 次（当前第 ${endLv} 级）。`;
+  return `${verb}【${skillName}】${executedSteps} 次（当前 ${endLv} 级）。`;
 }
 
 function runSingleCultivationTickInPlace(
@@ -121,7 +140,7 @@ function runSingleCultivationTickInPlace(
     if (!plan.skillId) {
       return {
         accepted: false,
-        rejectReason: '缺少速练目标武学。',
+        rejectReason: '缺少耗潜能练目标武学。',
         breakthrough: false,
         summary: '',
         events: [],
@@ -218,7 +237,7 @@ export function createBatchStepper(
         finished = true;
         lastStopReason = preCheck.stop;
         const summary = commitBatchSummaryLog();
-        const combinedText = summary ? `${summary}（随后中断：${preCheck.notice}）` : preCheck.notice;
+        const combinedText = summary ? mergeBatchSummaryWithStop(summary, preCheck.notice) : preCheck.notice;
         return {
           nextState: cloneState(currentState),
           events: [{ type: 'SYSTEM_NOTICE', text: combinedText, severity: 'warn' }],
@@ -307,7 +326,7 @@ export function createBatchStepper(
         lastStopReason = executedSteps === 0 ? 'rejected' : 'bottleneck';
         const summary = commitBatchSummaryLog();
         const reason = outcome.rejectReason ?? '修炼达到瓶颈，已自动停止。';
-        const combinedText = summary ? `${summary}（随后中断：${reason}）` : reason;
+        const combinedText = summary ? mergeBatchSummaryWithStop(summary, reason) : reason;
         return {
           nextState: cloneState(currentState),
           events: [{ type: 'SYSTEM_NOTICE', text: combinedText, severity: 'warn' }],
@@ -359,8 +378,8 @@ export function createBatchStepper(
       const baseLiveText =
         done && executedSteps > 1 && finalBatchSummary
           ? finalBatchSummary
-          : `[第 ${executedSteps} 次] ${outcome.summary}`;
-      const liveText = postStopNotice ? `${baseLiveText}（随后中断：${postStopNotice}）` : baseLiveText;
+          : outcome.summary;
+      const liveText = mergeBatchSummaryWithStop(baseLiveText, postStopNotice);
       return {
         nextState: cloneState(currentState),
         events: outcome.events,
@@ -581,8 +600,8 @@ export function stepBatch(
   );
   pushRecentLog(workState, batchSummary);
 
-  const baseLiveText = executedSteps > 1 ? batchSummary : `[第 1 次] ${lastTickSummary}`;
-  finalText = stopNotice ? `${baseLiveText}（随后中断：${stopNotice}）` : baseLiveText;
+  const baseLiveText = executedSteps > 1 ? batchSummary : lastTickSummary;
+  finalText = mergeBatchSummaryWithStop(baseLiveText, stopNotice);
 
   events.push({
     type: 'CULTIVATION_PROGRESS',

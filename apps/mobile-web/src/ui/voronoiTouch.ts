@@ -22,25 +22,14 @@ export interface VoronoiHitResult<T = HTMLElement> {
 
 export const VORONOI_MAX_RADIUS_PX = 22;
 
-export function pointToRectEdgeDistance(x: number, y: number, rect: RectBox): number {
-  const dx = Math.max(rect.left - x, 0, x - rect.right);
-  const dy = Math.max(rect.top - y, 0, y - rect.bottom);
-  return Math.hypot(dx, dy);
+export function pointToRectEdgeDistance(x: number, y: number, r: RectBox): number {
+  return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
 }
 
-export function pointToRectCentroidDistance(x: number, y: number, rect: RectBox): number {
-  const cx = (rect.left + rect.right) / 2;
-  const cy = (rect.top + rect.bottom) / 2;
-  return Math.hypot(x - cx, y - cy);
+export function pointToRectCentroidDistance(x: number, y: number, r: RectBox): number {
+  return Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2);
 }
 
-/**
- * Container-level 22px Voronoi Nearest-Centroid Touch Delegation (PT-E1-01 & M0-W3B-E-02):
- * - Avoids negative `::after` inset pseudo-elements that overlap vertically adjacent lines.
- * - Includes disabled (`enable_condition` unmet) spans in the Voronoi partition so tapping on or near
- *   a locked option is shielded by its own Voronoi cell and NEVER hijacked by an adjacent enabled row.
- * - Picks the unique winner with smallest Euclidean distance to rect boundary, breaking ties by centroid distance.
- */
 export function findVoronoiNearestTarget<T = HTMLElement>(
   x: number,
   y: number,
@@ -49,52 +38,26 @@ export function findVoronoiNearestTarget<T = HTMLElement>(
 ): VoronoiHitResult<T> | null {
   let best: VoronoiHitResult<T> | null = null;
   const EPS = 1e-6;
-
-  for (const candidate of candidates) {
-    for (const rect of candidate.rects) {
-      if (rect.right <= rect.left || rect.bottom <= rect.top) continue;
-
-      const edgeDistance = pointToRectEdgeDistance(x, y, rect);
-      if (edgeDistance > maxRadiusPx + EPS) continue;
-
-      const centroidDistance = pointToRectCentroidDistance(x, y, rect);
-
-      if (
-        best === null ||
-        edgeDistance < best.edgeDistance - EPS ||
-        (Math.abs(edgeDistance - best.edgeDistance) <= EPS &&
-          centroidDistance < best.centroidDistance - EPS)
-      ) {
-        best = {
-          id: candidate.id,
-          payload: candidate.payload,
-          edgeDistance,
-          centroidDistance,
-          disabled: candidate.disabled === true,
-        };
+  for (const c of candidates) {
+    for (const r of c.rects) {
+      if (r.right <= r.left || r.bottom <= r.top) continue;
+      const e = pointToRectEdgeDistance(x, y, r);
+      if (e > maxRadiusPx + EPS) continue;
+      const d = pointToRectCentroidDistance(x, y, r);
+      if (!best || e < best.edgeDistance - EPS || (Math.abs(e - best.edgeDistance) <= EPS && d < best.centroidDistance - EPS)) {
+        best = { id: c.id, payload: c.payload, edgeDistance: e, centroidDistance: d, disabled: c.disabled === true };
       }
     }
   }
-
   return best;
 }
 
-export function extractVisibleClientRects(
-  el: HTMLElement,
-  viewportBox?: RectBox,
-): RectBox[] {
-  const clientRects = Array.from(el.getClientRects());
-  const rawList: RectBox[] =
-    clientRects.length > 0 ? clientRects : [el.getBoundingClientRect()];
-
-  return rawList.filter((r) => {
-    if (r.right <= r.left || r.bottom <= r.top) return false;
-    if (!viewportBox) return true;
-    return (
-      r.bottom >= viewportBox.top &&
-      r.top <= viewportBox.bottom &&
-      r.right >= viewportBox.left &&
-      r.left <= viewportBox.right
-    );
-  });
+export function extractVisibleClientRects(el: HTMLElement, vp?: RectBox): RectBox[] {
+  const cr = Array.from(el.getClientRects());
+  return (cr.length > 0 ? cr : [el.getBoundingClientRect()]).filter(
+    (r) =>
+      r.right > r.left &&
+      r.bottom > r.top &&
+      (!vp || (r.bottom >= vp.top && r.top <= vp.bottom && r.right >= vp.left && r.left <= vp.right)),
+  );
 }

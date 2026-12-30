@@ -14,7 +14,7 @@ import { cloneState, markNodeVisited } from './state-utils.js';
 import { syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.0.3';
+export const ENGINE_VERSION = '1.0.4';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -316,31 +316,46 @@ function isValidCustomWeaponSpec(v: unknown): boolean {
   );
 }
 
+const ACTIVE_BOUNTY_STRINGS = [
+  'id',
+  'issuerNpcId',
+  'targetNodeId',
+  'targetNodeName',
+  'targetName',
+  'targetTitle',
+  'enemyId',
+] as const;
+const ACTIVE_BOUNTY_NUMBERS = [
+  'scaledExp',
+  'scaledHp',
+  'scaledAtk',
+  'scaledPdef',
+  'scaledStr',
+  'scaledAgi',
+  'scaledInt',
+  'scaledBon',
+  'scaledEffLv',
+  'rewardGold',
+  'rewardExp',
+  'rewardPot',
+  'moralsDelta',
+] as const;
+const GROWTH_TRACK_NUMBERS = [
+  'playerActions',
+  'roundsFought',
+  'directHitsLanded',
+  'piercedHits',
+  'directDamageDealt',
+  'internalInjuryDealt',
+] as const;
+
 function isValidActiveBounty(v: unknown): boolean {
   if (!isPlainObject(v)) return false;
   return (
-    typeof v['id'] === 'string' &&
     (v['track'] === 'righteous' || v['track'] === 'evil') &&
-    typeof v['issuerNpcId'] === 'string' &&
-    typeof v['targetNodeId'] === 'string' &&
-    typeof v['targetNodeName'] === 'string' &&
-    typeof v['targetName'] === 'string' &&
-    typeof v['targetTitle'] === 'string' &&
-    typeof v['enemyId'] === 'string' &&
-    isFiniteNumber(v['scaledExp']) &&
-    isFiniteNumber(v['scaledHp']) &&
-    isFiniteNumber(v['scaledAtk']) &&
-    isFiniteNumber(v['scaledPdef']) &&
-    isFiniteNumber(v['scaledStr']) &&
-    isFiniteNumber(v['scaledAgi']) &&
-    isFiniteNumber(v['scaledInt']) &&
-    isFiniteNumber(v['scaledBon']) &&
-    isFiniteNumber(v['scaledEffLv']) &&
-    isFiniteNumber(v['rewardGold']) &&
-    isFiniteNumber(v['rewardExp']) &&
-    isFiniteNumber(v['rewardPot']) &&
-    isFiniteNumber(v['moralsDelta']) &&
-    (v['status'] === 'active' || v['status'] === 'completed')
+    (v['status'] === 'active' || v['status'] === 'completed') &&
+    ACTIVE_BOUNTY_STRINGS.every((k) => typeof v[k] === 'string') &&
+    ACTIVE_BOUNTY_NUMBERS.every((k) => isFiniteNumber(v[k]))
   );
 }
 
@@ -397,6 +412,17 @@ function isValidActiveCombat(v: unknown): boolean {
       snap['fp'] < 0 ||
       snap['mp'] < 0 ||
       (snap['fpPlus'] !== undefined && (!isFiniteNumber(snap['fpPlus']) || snap['fpPlus'] < 0))
+    ) {
+      return false;
+    }
+  }
+  if (v['growthTrack'] !== undefined) {
+    const gt = v['growthTrack'];
+    if (
+      !isPlainObject(gt) ||
+      !GROWTH_TRACK_NUMBERS.every((k) => isFiniteNumber(gt[k]) && gt[k] >= 0) ||
+      !isPlainObject(gt['usedSkills']) ||
+      !Object.values(gt['usedSkills']).every((n) => isFiniteNumber(n) && n >= 0)
     ) {
       return false;
     }
@@ -858,6 +884,13 @@ export function reconcileStateWithRegistry(
         for (const moveId of Object.keys(next.activeCombat.enemyCooldowns)) {
           if (!reg.getActiveMove(moveId)) {
             delete next.activeCombat.enemyCooldowns[moveId];
+          }
+        }
+      }
+      if (next.activeCombat.growthTrack) {
+        for (const skillId of Object.keys(next.activeCombat.growthTrack.usedSkills)) {
+          if (!reg.getSkill(skillId)) {
+            delete next.activeCombat.growthTrack.usedSkills[skillId];
           }
         }
       }

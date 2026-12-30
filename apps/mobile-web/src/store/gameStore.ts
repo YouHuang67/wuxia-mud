@@ -22,13 +22,13 @@ import {
   type BatchGranularity,
   type BatchPlan,
   type CombatFrameSnapshot,
-  type CombatStatusEntry,
   type CreateGameOptions,
   type EndingSummaryVM,
   type GameCommand,
   type GameState,
   type IdleRateSnapshot,
   type IdleRateTuple,
+  type LiveResourceOverrides,
   type PendingIdlePreview,
   type TextBlock,
 } from '@wuxia/engine';
@@ -50,30 +50,15 @@ export const AUTO_IDLE_META_STORAGE_KEY = 'wuxia_auto_meta_v1';
 const SEVERE_ROLLBACK_MS = 300_000;
 const DEFAULT_REAL_AGE_YEAR_SEC = 6048;
 
-const FORCE_FLUSH_COMMANDS = new Set<GameCommand['type']>([
-  'EQUIP_SKILL',
-  'LEARN_SKILL',
-  'PRACTICE_SKILL',
-  'STUDY_POT_SKILL',
-  'STUDY_MANUAL',
-  'AUTO_EQUIP_BEST',
-  'CLAIM_BOUNTY',
-  'FORGE_CUSTOM_WEAPON',
-  'REFORGE_CUSTOM_WEAPON',
-  'RESOLVE_REFORGE',
-  'START_COMBAT',
-  'TALK_NPC',
-]);
-
-const MANUAL_COMBAT_COMMANDS = new Set<GameCommand['type']>([
-  'COMBAT_ATTACK',
-  'COMBAT_SPECIAL',
-  'COMBAT_INHALE',
-  'COMBAT_FLEE',
-  'COMBAT_USE_ITEM',
-  'COMBAT_SWITCH_SKILL',
-  'COMBAT_POST_CHOICE',
-]);
+const FORCE_FLUSH_COMMANDS = new Set(
+  'EQUIP_SKILL,LEARN_SKILL,PRACTICE_SKILL,STUDY_POT_SKILL,STUDY_MANUAL,AUTO_EQUIP_BEST,CLAIM_BOUNTY,FORGE_CUSTOM_WEAPON,REFORGE_CUSTOM_WEAPON,RESOLVE_REFORGE,START_COMBAT,TALK_NPC'.split(','),
+);
+const MANUAL_COMBAT_COMMANDS = new Set(
+  'COMBAT_ATTACK,COMBAT_SPECIAL,COMBAT_INHALE,COMBAT_FLEE,COMBAT_USE_ITEM,COMBAT_SWITCH_SKILL,COMBAT_POST_CHOICE'.split(','),
+);
+const MOVE_CLOSE_COMMANDS = new Set('MOVE,GO_BACK,TELEPORT,FLY_TO_ANCHOR,TALK_NPC,START_COMBAT'.split(','));
+const COMBAT_CLOSE_DRAWER_COMMANDS = new Set('COMBAT_SPECIAL,COMBAT_USE_ITEM,COMBAT_SWITCH_SKILL,COMBAT_POST_CHOICE'.split(','));
+const DEBOUNCED_COMMANDS = new Set('SET_FP_PLUS,SET_MP_PLUS,SET_CONFIG'.split(','));
 
 export interface WallIdleMeta {
   eventSeq: number;
@@ -132,13 +117,13 @@ export interface PostCombatReplayMeta {
   readonly afterBlockId: string;
 }
 
-interface PlaybackStepItem {
-  kind: 'insert_full' | 'insert_beat' | 'advance_beat';
-  block?: TextBlock;
-  blockId: string;
-  beatCount?: number;
-  applyFrame?: CombatFrameSnapshot | null;
-}
+type PlaybackStepItem = readonly [
+  kind: 0 | 1 | 2, // 0=insert_full, 1=insert_beat, 2=advance_beat
+  blockId: string,
+  block?: TextBlock,
+  beatCount?: number,
+  applyFrame?: CombatFrameSnapshot | null,
+];
 
 export type InstantBatchInput = Omit<BatchPlan, 'granularity'> & {
   granularity?: BatchGranularity;
@@ -188,9 +173,7 @@ export interface GameStoreState {
   runInstantBatch(plan: InstantBatchInput): void;
   studyManualBatch(itemId: string, skillId?: string, granularity?: BatchGranularity): void;
   settleIdleNow(nowUnixMs?: number): void;
-  resolveOfflineNow(nowUnixMs?: number): void;
   getPendingIdlePreview(nowUnixMs?: number): PendingIdlePreview;
-  getPendingIdlePot(nowUnixMs?: number): number;
   getWallIdleMetaForTesting(): WallIdleMeta | null;
   updatePreferences(patch: Partial<UiPreferences>, options?: { debounceSave?: boolean }): void;
   saveToManualSlot(slotId: SaveSlotId): Promise<{ ok: boolean; message: string }>;
@@ -199,7 +182,6 @@ export interface GameStoreState {
   importFromJson(rawJson: string): Promise<{ ok: boolean; message: string }>;
   exportCurrentWxm1(): string | null;
   exportCurrentJson(slotId?: string): string | null;
-  clearNoticeBanner(): void;
   disposeTimers(): void;
 }
 
@@ -210,6 +192,74 @@ const CLEAR_PLAYBACK = {
   beatProgress: {} as Record<string, number>,
   isPlayingBeats: false,
 };
+const CLEAR_OVERLAY_CHROME = {
+  quickDrawer: null as QuickDrawerState,
+  overlayFeedback: null as string | null,
+};
+
+const EMPTY_IDLE_PREVIEW: PendingIdlePreview = {
+  deltaPot: 0,
+  deltaExp: 0,
+  deltaGold: 0,
+  potPerHour: 0,
+  expPerHour: 0,
+  goldPerHour: 0,
+  elapsedSeconds: 0,
+  nextCarry: [0, 0, 0],
+  reachedCap: false,
+  hasAnyGain: false,
+};
+
+export function buildLiveResources(
+  p: { exp: number; potential: number; gold: number },
+  live?: PendingIdlePreview | null,
+): { exp: number; pot: number; gold: number; overrides: LiveResourceOverrides | undefined } {
+  const dE = live?.deltaExp ?? 0;
+  const dP = live?.deltaPot ?? 0;
+  const dG = live?.deltaGold ?? 0;
+  const exp = p.exp + dE;
+  const pot = p.potential + dP;
+  const gold = p.gold + dG;
+  return {
+    exp,
+    pot,
+    gold,
+    overrides: dP > 0 || dE > 0 || dG > 0 ? { exp, potential: pot, gold } : undefined,
+  };
+}
+
+function mkNotice(
+  id: string,
+  seq: number,
+  text: string,
+  kind: TextBlock['spans'][number]['kind'] = 'plain',
+  replaceKey?: string,
+): TextBlock {
+  return {
+    id,
+    seq,
+    kind: 'system_notice',
+    ...(replaceKey ? { replaceKey } : {}),
+    spans: [{ kind, text }],
+  };
+}
+
+function blockPlainText(b?: TextBlock): string {
+  return b ? b.spans.map((s) => s.text).join('').trim() : '';
+}
+
+function upsertReplaceInPlace(list: TextBlock[], block: TextBlock): void {
+  if (block.replaceKey) {
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      if (list[i]?.replaceKey === block.replaceKey) {
+        const prev = list[i];
+        list[i] = prev ? { ...block, id: prev.id } : block;
+        return;
+      }
+    }
+  }
+  list.push(block);
+}
 
 export function formatIdleRateSummary(
   rates: IdleRateSnapshot,
@@ -227,9 +277,11 @@ export function formatIdleRateSummary(
 
 function parseTuple3(v: unknown, maxVal: number): [number, number, number] | null {
   if (!Array.isArray(v) || v.length !== 3) return null;
-  const nums = [Number(v[0]), Number(v[1]), Number(v[2])] as const;
-  return nums.every(Number.isFinite)
-    ? [clampInt(nums[0], 0, maxVal), clampInt(nums[1], 0, maxVal), clampInt(nums[2], 0, maxVal)]
+  const a = Number(v[0]);
+  const b = Number(v[1]);
+  const c = Number(v[2]);
+  return Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c)
+    ? [clampInt(a, 0, maxVal), clampInt(b, 0, maxVal), clampInt(c, 0, maxVal)]
     : null;
 }
 
@@ -242,24 +294,24 @@ function parseWallIdleMeta(raw: unknown): WallIdleMeta | null {
       return null;
     }
   }
-  if (typeof obj !== 'object' || obj === null || Array.isArray(obj)) return null;
-  const rec = obj as Record<string, unknown>;
-  const eventSeq = Number(rec['eventSeq']);
-  const lastTickWallMs = Number(rec['lastTickWallMs']);
-  const maxSeenWallMs = Number(rec['maxSeenWallMs']);
-  const carry = parseTuple3(rec['carry'], IDLE_DENOMINATOR - 1);
-  if (!carry || [eventSeq, lastTickWallMs, maxSeenWallMs].some((n) => !Number.isFinite(n) || n < 0)) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  const r = obj as Record<string, unknown>;
+  const seq = Number(r['eventSeq']);
+  const last = Number(r['lastTickWallMs']);
+  const max = Number(r['maxSeenWallMs']);
+  const carry = parseTuple3(r['carry'], IDLE_DENOMINATOR - 1);
+  if (!carry || !Number.isFinite(seq) || !Number.isFinite(last) || !Number.isFinite(max) || seq < 0 || last < 0 || max < 0) {
     return null;
   }
-  const combatEntryRates = parseTuple3(rec['combatEntryRates'], Number.MAX_SAFE_INTEGER);
-  const tabId = typeof rec['tabId'] === 'string' && rec['tabId'].length > 0 ? rec['tabId'] : 't0';
+  const cer = parseTuple3(r['combatEntryRates'], Number.MAX_SAFE_INTEGER);
+  const tid = typeof r['tabId'] === 'string' && r['tabId'] ? r['tabId'] : 't0';
   return {
-    eventSeq: Math.floor(eventSeq),
-    lastTickWallMs: Math.floor(lastTickWallMs),
-    maxSeenWallMs: Math.floor(maxSeenWallMs),
+    eventSeq: Math.floor(seq),
+    lastTickWallMs: Math.floor(last),
+    maxSeenWallMs: Math.floor(max),
     carry,
-    ...(combatEntryRates ? { combatEntryRates } : {}),
-    tabId,
+    ...(cer ? { combatEntryRates: cer } : {}),
+    tabId: tid,
   };
 }
 
@@ -285,23 +337,9 @@ export function applyExplorationStageBlocks(
   for (const block of incoming) {
     if (block.kind === 'room_header') {
       head = head ? { ...block, id: head.id } : block;
-      continue;
+    } else {
+      upsertReplaceInPlace(feedbacks, block);
     }
-    if (block.replaceKey) {
-      let matched = -1;
-      for (let i = feedbacks.length - 1; i >= 0; i -= 1) {
-        if (feedbacks[i]?.replaceKey === block.replaceKey) {
-          matched = i;
-          break;
-        }
-      }
-      if (matched >= 0) {
-        const prev = feedbacks[matched];
-        feedbacks[matched] = prev ? { ...block, id: prev.id } : block;
-        continue;
-      }
-    }
-    feedbacks.push(block);
   }
 
   if (feedbacks.length > MAX_ROOM_FEEDBACK_BLOCKS) {
@@ -312,34 +350,28 @@ export function applyExplorationStageBlocks(
 
 function upsertCombatBlock(existing: readonly TextBlock[], block: TextBlock): TextBlock[] {
   const next = [...existing];
-  if (block.replaceKey) {
-    for (let i = next.length - 1; i >= 0; i -= 1) {
-      if (next[i]?.replaceKey === block.replaceKey) {
-        const prev = next[i];
-        next[i] = prev ? { ...block, id: prev.id } : block;
-        return next;
-      }
-    }
-  }
-  next.push(block);
+  upsertReplaceInPlace(next, block);
   return next;
 }
 
 function upsertReplayRound(
   replays: readonly CombatReplayRecord[],
-  meta: { battleId: string; enemyId: string; enemyName: string; mode: 'spar' | 'duel' },
+  battleId: string,
+  enemyId: string,
+  enemyName: string,
+  mode: 'spar' | 'duel',
   roundNum: number,
   newBlocks: readonly TextBlock[],
   note?: string,
 ): CombatReplayRecord[] {
   const archive = newBlocks.filter((b) => b.kind !== 'prompt_choices');
-  const idx = replays.findIndex((r) => r.battleId === meta.battleId);
-  const base = idx >= 0 && replays[idx] ? replays[idx]! : { ...meta, rounds: [] };
+  const idx = replays.findIndex((r) => r.battleId === battleId);
+  const base = idx >= 0 ? replays[idx]! : { battleId, enemyId, enemyName, mode, rounds: [] };
 
   let rounds = [...base.rounds];
   if (archive.length > 0) {
     const rIdx = rounds.findIndex((r) => r.round === roundNum);
-    if (rIdx >= 0 && rounds[rIdx]) {
+    if (rIdx >= 0) {
       const prev = rounds[rIdx]!;
       rounds[rIdx] = {
         ...prev,
@@ -385,50 +417,43 @@ function makeCombatFrame(
   };
 }
 
-function formatCombatStatusLabelForPreFrame(st: CombatStatusEntry, enemyName: string): string {
-  return `${st.side === 'player' ? '自身' : enemyName}${mapStatusKindWord(st)}(${st.remainingRounds}合)`;
-}
-
 function buildPreCombatForNpc(
   prevState: GameState,
   enemyId: string,
   mode: 'spar' | 'duel',
   reg: ContentRegistry,
-): { frame: CombatFrameSnapshot | null; meta: PresentedCombatMeta } {
+): readonly [CombatFrameSnapshot | null, PresentedCombatMeta] {
   const cs = resolveCombatNpc(prevState, enemyId, reg)?.combat_stats;
-  return {
-    meta: { enemyId, mode, round: 1 },
-    frame: cs ? makeCombatFrame(prevState.player, cs.hp, cs.maxhp, cs.full_hp, reg, []) : null,
-  };
+  return [
+    cs ? makeCombatFrame(prevState.player, cs.hp, cs.maxhp, cs.full_hp, reg, []) : null,
+    { enemyId, mode, round: 1 },
+  ];
 }
 
 function capturePreCombatContext(
   prevState: GameState,
   command: GameCommand,
   reg: ContentRegistry,
-): { frame: CombatFrameSnapshot | null; meta: PresentedCombatMeta | null } {
+): readonly [CombatFrameSnapshot | null, PresentedCombatMeta | null] {
   const c = prevState.activeCombat;
   if (c) {
     const enemyName = resolveCombatNpc(prevState, c.enemyId, reg)?.name ?? c.enemyId;
     const labels: string[] = [];
     if (c.playerStunRounds > 0) labels.push(`自身定身(${c.playerStunRounds}合)`);
     if (c.enemyStunRounds > 0) labels.push(`${enemyName}定身(${c.enemyStunRounds}合)`);
-    if (c.activeStatuses) {
-      for (const st of c.activeStatuses) {
-        if (st.remainingRounds > 0) {
-          labels.push(formatCombatStatusLabelForPreFrame(st, enemyName));
-        }
+    for (const st of c.activeStatuses ?? []) {
+      if (st.remainingRounds > 0) {
+        labels.push(`${st.side === 'player' ? '自身' : enemyName}${mapStatusKindWord(st)}(${st.remainingRounds}合)`);
       }
     }
-    return {
-      meta: { enemyId: c.enemyId, mode: c.mode, round: c.round },
-      frame: makeCombatFrame(prevState.player, c.enemyHp, c.enemyMaxHp, c.enemyFullHp, reg, labels),
-    };
+    return [
+      makeCombatFrame(prevState.player, c.enemyHp, c.enemyMaxHp, c.enemyFullHp, reg, labels),
+      { enemyId: c.enemyId, mode: c.mode, round: c.round },
+    ];
   }
-  if (command.type === 'START_COMBAT') {
-    return buildPreCombatForNpc(prevState, command.npcId, command.mode, reg);
-  }
-  return { frame: null, meta: null };
+  return command.type === 'START_COMBAT'
+    ? buildPreCombatForNpc(prevState, command.npcId, command.mode, reg)
+    : [null, null];
 }
 
 let tabCounter = 0;
@@ -450,10 +475,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
   let battleSeq = 0;
   let activeStageRound: number | null = null;
   let playerFirstPendingNote = false;
-  let pendingPostCombatStage: {
-    blocks: TextBlock[];
-    replayMeta: PostCombatReplayMeta | null;
-  } | null = null;
+  let pendingPostCombatStage: readonly [TextBlock[], PostCombatReplayMeta | null] | null = null;
 
   const readLocalWallMeta = (): WallIdleMeta | null => {
     if (typeof localStorage === 'undefined') return null;
@@ -465,30 +487,36 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
     }
   };
 
-  const writeLocalWallMeta = (meta: WallIdleMeta): void => {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      localStorage.setItem(metaStorageKey, JSON.stringify(meta));
-    } catch {
-      // Safe fallback under restricted/private storage quotas
-    }
-  };
-
-  const setWallMeta = (next: WallIdleMeta): WallIdleMeta => {
+  const setWallMeta = (
+    eventSeq: number,
+    lastTickWallMs: number,
+    maxSeenWallMs: number,
+    carry: [number, number, number],
+    combatEntryRates?: [number, number, number],
+  ): WallIdleMeta => {
+    const next: WallIdleMeta = {
+      eventSeq,
+      lastTickWallMs,
+      maxSeenWallMs,
+      carry,
+      ...(combatEntryRates ? { combatEntryRates } : {}),
+      tabId,
+    };
     wallMeta = next;
-    writeLocalWallMeta(next);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(metaStorageKey, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+    }
     return next;
   };
 
-  const resetWallMeta = (state: GameState, nowMs: number): WallIdleMeta =>
-    setWallMeta({
-      eventSeq: state.eventSeq,
-      lastTickWallMs: Math.floor(nowMs),
-      maxSeenWallMs: Math.floor(nowMs),
-      carry: [0, 0, 0],
-      ...(state.activeCombat ? { combatEntryRates: getRatesTuple(state, registry) } : {}),
-      tabId,
-    });
+  const resetWallMeta = (state: GameState, nowMs: number): WallIdleMeta => {
+    const t = Math.floor(nowMs);
+    return setWallMeta(state.eventSeq, t, t, [0, 0, 0], state.activeCombat ? getRatesTuple(state, registry) : undefined);
+  };
 
   const ensureWallMeta = (state: GameState, nowMs: number): WallIdleMeta =>
     wallMeta ?? resetWallMeta(state, nowMs);
@@ -510,12 +538,13 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
     }
   };
 
-  const makeRoundHeader = (round: number, seq: number, note?: string): TextBlock => ({
-    id: `round_hdr_${round}_u${++uniqueBlockCounter}`,
-    seq,
-    kind: 'system_notice',
-    spans: [{ kind: 'emphasis', text: note ? `── 第 ${round} 合（${note}） ──` : `── 第 ${round} 合 ──` }],
-  });
+  const makeRoundHeader = (round: number, seq: number, note?: string): TextBlock =>
+    mkNotice(
+      `round_hdr_${round}_u${++uniqueBlockCounter}`,
+      seq,
+      note ? `── 第 ${round} 合（${note}） ──` : `── 第 ${round} 合 ──`,
+      'emphasis',
+    );
 
   const store = createStore<GameStoreState>((set, get) => {
     const stopAutoCombatInternal = (reason?: string, appendNoticeBlock = false) => {
@@ -526,16 +555,12 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (!cur.autoCombatActive && !reason) return;
       let nextBlocks = cur.blocks;
       if (appendNoticeBlock && reason && cur.committedState?.activeCombat) {
-        const noticeBlock = stampIds([
-          {
-            id: `auto_pause_${cur.committedState.eventSeq}`,
-            seq: cur.committedState.eventSeq,
-            kind: 'system_notice',
-            replaceKey: COMBAT_INLINE_NOTICE_KEY,
-            spans: [{ kind: 'warning', text: reason }],
-          },
-        ])[0]!;
-        nextBlocks = upsertCombatBlock(cur.blocks, noticeBlock);
+        nextBlocks = upsertCombatBlock(
+          cur.blocks,
+          stampIds([
+            mkNotice(`auto_pause_${cur.committedState.eventSeq}`, cur.committedState.eventSeq, reason, 'warning', COMBAT_INLINE_NOTICE_KEY),
+          ])[0]!,
+        );
       }
       set({
         autoCombatActive: false,
@@ -624,12 +649,13 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       }
       const nowMs = Date.now();
       const baseMeta = ensureWallMeta(stateToSave, nowMs);
-      const syncedMeta = setWallMeta({
-        ...baseMeta,
-        eventSeq: stateToSave.eventSeq,
-        maxSeenWallMs: Math.max(baseMeta.maxSeenWallMs, Math.floor(nowMs)),
-        tabId,
-      });
+      const syncedMeta = setWallMeta(
+        stateToSave.eventSeq,
+        baseMeta.lastTickWallMs,
+        Math.max(baseMeta.maxSeenWallMs, Math.floor(nowMs)),
+        baseMeta.carry,
+        baseMeta.combatEntryRates,
+      );
 
       const run = () => {
         void adapter
@@ -659,182 +685,120 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       return false;
     };
 
-    /**
-     * Pure-shell wall-clock continuous idle settlement implementing:
-     * - ZHOUTIAN-CR-01B (combatEntryRates cap & allowVitalRecovery=false on combat exit)
-     * - #399 Redline 2 (lossless ZHOUTIAN-CR-03: keep lastTickWallMs & carry unchanged on zero-gain micro-ticks;
-     *   flush atomically on hasAnyGain || birthdayCrossed || >=60s || forceFlush before rate/cooldown actions)
-     * - Legacy offlineSession one-shot migration
-     * - Tiered clock rollback guard ([-300s,0) silent, <-300s gentle notice)
-     */
     const settleWallIdleOnState = (
       state: GameState,
       nowMsRaw: number,
-      opts: {
-        maxRates?: IdleRateTuple;
-        allowVitalRecovery?: boolean;
-        quiet?: boolean;
-        clearCombatEntry?: boolean;
-        forceFlush?: boolean;
-      } = {},
-    ): {
-      state: GameState;
-      blocks: TextBlock[];
-      settled: boolean;
-      rollbackNotice: string | null;
-      deltaPot: number;
-    } => {
+      forceFlush = false,
+      allowVitalRecovery?: boolean,
+      clearCombatEntry = false,
+      maxRates?: IdleRateTuple,
+    ): readonly [GameState, TextBlock[], boolean, string | null] => {
+      if (state.activeCombat !== null) return [state, [], false, null];
       const nowMs = Math.floor(nowMsRaw);
       const meta = ensureWallMeta(state, nowMs);
 
-      if (state.activeCombat !== null) {
-        return { state, blocks: [], settled: false, rollbackNotice: null, deltaPot: 0 };
-      }
-
-      // One-shot legacy v0.1.0/v0.1.1 offlineSession migration
-      if (state.offlineSession !== null) {
-        const legacySec = resolveLegacyOfflineSessionSec(state, nowMs) ?? 0;
+      const runResolve = (
+        elapsedSec: number,
+        carry: [number, number, number],
+        nextLastTickMs: number,
+        rates?: IdleRateTuple,
+      ): readonly [GameState, TextBlock[], boolean, string | null] => {
         const res = step(
           state,
           {
             type: 'RESOLVE_IDLE',
-            elapsedSec: legacySec,
-            carry: [0, 0, 0],
-            quiet: opts.quiet ?? legacySec < 60,
-            allowVitalRecovery: opts.allowVitalRecovery ?? legacySec >= 60,
+            elapsedSec,
+            carry,
+            quiet: elapsedSec < 60,
+            allowVitalRecovery: allowVitalRecovery ?? elapsedSec >= 60,
+            ...(rates ? { maxRates: rates } : {}),
           },
           registry,
         );
         const ev = res.events.find((e) => e.type === 'IDLE_SETTLED');
-        setWallMeta({
-          eventSeq: res.nextState.eventSeq,
-          lastTickWallMs: nowMs,
-          maxSeenWallMs: Math.max(meta.maxSeenWallMs, nowMs),
-          carry: ev ? ([...ev.nextCarry] as [number, number, number]) : [0, 0, 0],
-          tabId,
-        });
-        return {
-          state: res.nextState,
-          blocks: stampIds(res.textBlocks),
-          settled: true,
-          rollbackNotice: null,
-          deltaPot: ev?.deltaPot ?? 0,
-        };
-      }
-
-      const dropCombatEntryIf = (m: WallIdleMeta, nextMax = m.maxSeenWallMs) => {
-        if (!opts.clearCombatEntry && nextMax === m.maxSeenWallMs) return;
-        const { combatEntryRates, ...rest } = m;
-        setWallMeta({
-          ...rest,
-          maxSeenWallMs: nextMax,
-          ...(!opts.clearCombatEntry && combatEntryRates ? { combatEntryRates } : {}),
-          tabId,
-        });
+        setWallMeta(
+          res.nextState.eventSeq,
+          nextLastTickMs,
+          Math.max(meta.maxSeenWallMs, nowMs),
+          ev ? ([...ev.nextCarry] as [number, number, number]) : carry,
+        );
+        return [res.nextState, stampIds(res.textBlocks), true, null];
       };
 
-      // Tiered clock rollback guard
+      if (state.offlineSession !== null) {
+        return runResolve(resolveLegacyOfflineSessionSec(state, nowMs) ?? 0, [0, 0, 0], nowMs);
+      }
+
+      const dropEntry = (nextMax = meta.maxSeenWallMs) => {
+        if (clearCombatEntry || nextMax !== meta.maxSeenWallMs) {
+          setWallMeta(
+            meta.eventSeq,
+            meta.lastTickWallMs,
+            nextMax,
+            meta.carry,
+            clearCombatEntry ? undefined : meta.combatEntryRates,
+          );
+        }
+      };
+
       if (nowMs < meta.maxSeenWallMs - SEVERE_ROLLBACK_MS) {
-        dropCombatEntryIf(meta);
-        return {
-          state,
-          blocks: [],
-          settled: false,
-          rollbackNotice: '检测到系统时间回调，本次挂机收益暂计 0。',
-          deltaPot: 0,
-        };
+        dropEntry();
+        return [state, [], false, '检测到系统时间回调，本次挂机收益暂计 0。'];
       }
-
       if (nowMs < meta.lastTickWallMs || nowMs < meta.maxSeenWallMs) {
-        dropCombatEntryIf(meta);
-        return { state, blocks: [], settled: false, rollbackNotice: null, deltaPot: 0 };
+        dropEntry();
+        return [state, [], false, null];
       }
-
       const rawSec = Math.floor((nowMs - meta.lastTickWallMs) / 1000);
       if (rawSec <= 0) {
-        dropCombatEntryIf(meta, Math.max(meta.maxSeenWallMs, nowMs));
-        return { state, blocks: [], settled: false, rollbackNotice: null, deltaPot: 0 };
+        dropEntry(Math.max(meta.maxSeenWallMs, nowMs));
+        return [state, [], false, null];
       }
 
-      const tick = computeIdleTick(state, registry, rawSec, meta.carry, opts.maxRates);
-      const ageYearSec = Math.max(
-        1,
-        registry.balance.clock.real_age_year_sec ?? DEFAULT_REAL_AGE_YEAR_SEC,
-      );
-      const prevAgeProg =
-        typeof state.player.ageProgressSec === 'number' && Number.isFinite(state.player.ageProgressSec)
-          ? Math.max(0, Math.floor(state.player.ageProgressSec))
-          : 0;
+      const tick = computeIdleTick(state, registry, rawSec, meta.carry, maxRates);
+      const ageYearSec = Math.max(1, registry.balance.clock.real_age_year_sec ?? DEFAULT_REAL_AGE_YEAR_SEC);
+      const ap = state.player.ageProgressSec;
+      const prevAgeProg = typeof ap === 'number' && Number.isFinite(ap) ? Math.max(0, Math.floor(ap)) : 0;
       const birthdayCrossed =
         registry.balance.clock.offline_advances_age && prevAgeProg + tick.cappedSec >= ageYearSec;
 
-      // #399 Redline 2: Zero-gain micro-tick keeps lastTickWallMs & carry intact (0 step, 0 IDB, 0 swallowed age/virtualTime!)
-      if (!opts.forceFlush && !tick.hasAnyGain && !birthdayCrossed && rawSec < 60) {
-        dropCombatEntryIf(meta, Math.max(meta.maxSeenWallMs, nowMs));
-        return { state, blocks: [], settled: false, rollbackNotice: null, deltaPot: 0 };
+      if (!forceFlush && !tick.hasAnyGain && !birthdayCrossed && rawSec < 60) {
+        dropEntry(Math.max(meta.maxSeenWallMs, nowMs));
+        return [state, [], false, null];
       }
 
-      const nextLastTickWallMs = tick.reachedCap ? nowMs : meta.lastTickWallMs + rawSec * 1000;
-      const nextMaxSeenWallMs = Math.max(meta.maxSeenWallMs, nowMs);
-
-      const res = step(
-        state,
-        {
-          type: 'RESOLVE_IDLE',
-          elapsedSec: rawSec,
-          carry: meta.carry,
-          quiet: opts.quiet ?? rawSec < 60,
-          allowVitalRecovery: opts.allowVitalRecovery ?? rawSec >= 60,
-          ...(opts.maxRates ? { maxRates: opts.maxRates } : {}),
-        },
-        registry,
-      );
-      const ev = res.events.find((e) => e.type === 'IDLE_SETTLED');
-      setWallMeta({
-        eventSeq: res.nextState.eventSeq,
-        lastTickWallMs: nextLastTickWallMs,
-        maxSeenWallMs: nextMaxSeenWallMs,
-        carry: ev ? ([...ev.nextCarry] as [number, number, number]) : tick.nextCarry,
-        tabId,
-      });
-      return {
-        state: res.nextState,
-        blocks: stampIds(res.textBlocks),
-        settled: true,
-        rollbackNotice: null,
-        deltaPot: ev?.deltaPot ?? tick.deltaPot,
-      };
+      return runResolve(rawSec, meta.carry, tick.reachedCap ? nowMs : meta.lastTickWallMs + rawSec * 1000, maxRates);
     };
 
-    const applyPlaybackItem = (item: PlaybackStepItem) => {
+    const applyPlaybackItem = ([kind, blockId, block, beatCount, applyFrame]: PlaybackStepItem) => {
       const cur = get();
-      if (item.kind === 'insert_full' && item.block) {
-        set({ blocks: upsertCombatBlock(cur.blocks, item.block) });
-      } else if (item.kind === 'insert_beat' && item.block) {
+      if (kind === 0 && block) {
+        set({ blocks: upsertCombatBlock(cur.blocks, block) });
+      } else if (kind === 1 && block) {
         set({
-          blocks: upsertCombatBlock(cur.blocks, item.block),
-          beatProgress: { ...cur.beatProgress, [item.blockId]: item.beatCount ?? 1 },
-          ...(item.applyFrame !== undefined ? { presentedFrame: item.applyFrame } : {}),
+          blocks: upsertCombatBlock(cur.blocks, block),
+          beatProgress: { ...cur.beatProgress, [blockId]: beatCount ?? 1 },
+          ...(applyFrame !== undefined ? { presentedFrame: applyFrame } : {}),
         });
-      } else if (item.kind === 'advance_beat') {
+      } else if (kind === 2) {
         set({
-          beatProgress: { ...cur.beatProgress, [item.blockId]: item.beatCount ?? 1 },
-          ...(item.applyFrame !== undefined ? { presentedFrame: item.applyFrame } : {}),
+          beatProgress: { ...cur.beatProgress, [blockId]: beatCount ?? 1 },
+          ...(applyFrame !== undefined ? { presentedFrame: applyFrame } : {}),
         });
       }
     };
 
     const finishBeatPlayback = () => {
       if (pendingPostCombatStage !== null) {
-        const post = pendingPostCombatStage;
+        const [blocks, replayMeta] = pendingPostCombatStage;
         pendingPostCombatStage = null;
         activeStageRound = null;
         playerFirstPendingNote = false;
         stopAutoCombatInternal();
         set({
           ...CLEAR_PLAYBACK,
-          blocks: post.blocks,
-          postCombatReplayMeta: post.replayMeta,
+          blocks,
+          postCombatReplayMeta: replayMeta,
           activeBattleId: null,
         });
         return;
@@ -871,76 +835,54 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       finishBeatPlayback();
     };
 
-    const commitOrAnimateCombatStep = (params: {
-      nextState: GameState;
-      baseStage: TextBlock[];
-      incoming: TextBlock[];
-      animate: boolean;
-      preFrame: CombatFrameSnapshot | null;
-      preMeta: PresentedCombatMeta | null;
-      replays: CombatReplayRecord[];
-      battleId: string | null;
-      selectedReplayId: string | null;
-      postReplayMeta: PostCombatReplayMeta | null;
-      drawer: QuickDrawerState;
-      overlay: OverlayTab | null;
-      feedback: string | null;
-      debounced: boolean;
-    }) => {
+    const commitCombat = (
+      nextState: GameState,
+      baseStage: TextBlock[],
+      incoming: TextBlock[],
+      animate: boolean,
+      preFrame: CombatFrameSnapshot | null,
+      preMeta: PresentedCombatMeta | null,
+      replays: CombatReplayRecord[],
+      battleId: string | null,
+      selectedReplayId: string | null,
+      postReplayMeta: PostCombatReplayMeta | null,
+      drawer: QuickDrawerState,
+      overlay: OverlayTab | null,
+      feedback: string | null,
+      debounced: boolean,
+    ) => {
       const common = {
-        committedState: params.nextState,
-        combatReplays: params.replays,
-        activeBattleId: params.battleId,
-        selectedReplayBattleId: params.selectedReplayId,
-        postCombatReplayMeta: params.postReplayMeta,
-        quickDrawer: params.drawer,
-        activeOverlay: params.overlay,
-        overlayFeedback: params.overlay !== null ? params.feedback : null,
+        committedState: nextState,
+        combatReplays: replays,
+        activeBattleId: battleId,
+        selectedReplayBattleId: selectedReplayId,
+        postCombatReplayMeta: postReplayMeta,
+        quickDrawer: drawer,
+        activeOverlay: overlay,
+        overlayFeedback: overlay !== null ? feedback : null,
       };
-
-      if (!params.animate) {
-        set({
-          ...common,
-          ...CLEAR_PLAYBACK,
-          blocks: [...params.baseStage, ...params.incoming],
-        });
-        persistAutoSave(params.nextState, params.debounced);
+      if (!animate) {
+        set({ ...common, ...CLEAR_PLAYBACK, blocks: [...baseStage, ...incoming] });
+        persistAutoSave(nextState, debounced);
         return;
       }
-
       const queue: PlaybackStepItem[] = [];
-      for (const block of params.incoming) {
+      for (const block of incoming) {
         if (block.beats && block.beats.length > 0) {
           block.beats.forEach((beat, idx) => {
-            const applyFrame = beat.applyFrameAtBeat ? (block.frameSnapshot ?? null) : undefined;
-            queue.push(
-              idx === 0
-                ? {
-                    kind: 'insert_beat',
-                    block,
-                    blockId: block.id,
-                    beatCount: 1,
-                    ...(applyFrame !== undefined ? { applyFrame } : {}),
-                  }
-                : {
-                    kind: 'advance_beat',
-                    blockId: block.id,
-                    beatCount: idx + 1,
-                    ...(applyFrame !== undefined ? { applyFrame } : {}),
-                  },
-            );
+            const f = beat.applyFrameAtBeat ? (block.frameSnapshot ?? null) : undefined;
+            queue.push(idx === 0 ? [1, block.id, block, 1, f] : [2, block.id, undefined, idx + 1, f]);
           });
         } else {
-          queue.push({ kind: 'insert_full', block, blockId: block.id });
+          queue.push([0, block.id, block]);
         }
       }
-
       playbackQueue = queue;
       set({
         ...common,
-        blocks: params.baseStage,
-        presentedFrame: params.preFrame,
-        presentedCombatMeta: params.preMeta,
+        blocks: baseStage,
+        presentedFrame: preFrame,
+        presentedCombatMeta: preMeta,
         beatProgress: {},
         isPlayingBeats: true,
         overlayFeedback: null,
@@ -949,8 +891,11 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (first) applyPlaybackItem(first);
       if (playbackQueue.length === 0) finishBeatPlayback();
       else scheduleNextBeat();
-      persistAutoSave(params.nextState, params.debounced);
+      persistAutoSave(nextState, debounced);
     };
+
+    const roomHdrOf = (st: GameState, forceFull?: boolean) =>
+      stampIds([selectSceneTextView(st, registry, forceFull ? { forceFull: true } : undefined).headerBlock])[0]!;
 
     const buildPostCombatStage = (
       nextState: GameState,
@@ -958,32 +903,24 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       replays: readonly CombatReplayRecord[],
       battleId: string | null,
       prefixBlocks: readonly TextBlock[] = [],
-    ) => {
-      const roomHdr = stampIds([selectSceneTextView(nextState, registry).headerBlock])[0]!;
+    ): readonly [TextBlock[], PostCombatReplayMeta | null] => {
       const nonTurns = stepBlocks.filter((b) => b.kind !== 'combat_turn');
       const settlement = nonTurns.length > 0 ? nonTurns : stepBlocks;
-      const roundCount = battleId
-        ? (replays.find((r) => r.battleId === battleId)?.rounds.length ?? 0)
-        : 0;
+      const roundCount = battleId ? (replays.find((r) => r.battleId === battleId)?.rounds.length ?? 0) : 0;
       const lastId = settlement[settlement.length - 1]?.id;
-      return {
-        blocks: [roomHdr, ...prefixBlocks, ...settlement],
-        replayMeta:
-          battleId && roundCount > 0 && lastId
-            ? { battleId, roundCount, afterBlockId: lastId }
-            : null,
-      };
+      return [
+        [roomHdrOf(nextState), ...prefixBlocks, ...settlement],
+        battleId && roundCount > 0 && lastId ? { battleId, roundCount, afterBlockId: lastId } : null,
+      ];
     };
 
     const enterPlayingWithState = (
       baseState: GameState,
-      extraBlocks: TextBlock[] = [],
-      options: {
-        source: 'new_game' | 'auto_slot' | 'manual_slot' | 'external_import';
-        nowUnixMs?: number;
-        envelopeWallIdle?: WallIdleMeta | null;
-        savedAtIso?: string;
-      } = { source: 'new_game' },
+      extraBlocks: TextBlock[],
+      source: 'new_game' | 'auto_slot' | 'manual_slot' | 'external_import',
+      nowUnixMs?: number,
+      envelopeWallIdle?: WallIdleMeta | null,
+      savedAtIso?: string,
     ) => {
       stopAutoCombatInternal();
       flushPlaybackQueueSynchronously();
@@ -991,87 +928,60 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       playerFirstPendingNote = false;
       pendingPostCombatStage = null;
 
-      const nowMs = Math.floor(options.nowUnixMs ?? Date.now());
-      // [ENG-V020-04] Always reconcile loaded/imported save against active ContentRegistry
-      let workingState =
-        options.source === 'new_game'
-          ? baseState
-          : reconcileStateWithRegistry(baseState, registry);
-      const initialBlocks: TextBlock[] = [];
-      const idleBlocks: TextBlock[] = [];
+      const nowMs = Math.floor(nowUnixMs ?? Date.now());
+      let workingState = source === 'new_game' ? baseState : reconcileStateWithRegistry(baseState, registry);
+      let idleBlocks: TextBlock[] = [];
       let rollbackNotice: string | null = null;
 
-      if (options.source === 'auto_slot') {
+      if (source === 'auto_slot') {
         const local = readLocalWallMeta();
-        const seedMeta =
-          local && local.eventSeq >= workingState.eventSeq
-            ? local
-            : (options.envelopeWallIdle ?? null);
-        const parsedSavedMs = options.savedAtIso ? Date.parse(options.savedAtIso) : Number.NaN;
-        const anchorMs =
-          Number.isFinite(parsedSavedMs) && parsedSavedMs > 0 ? Math.floor(parsedSavedMs) : nowMs;
-        setWallMeta({
-          ...(seedMeta ?? { lastTickWallMs: anchorMs, maxSeenWallMs: anchorMs, carry: [0, 0, 0] }),
-          eventSeq: workingState.eventSeq,
-          ...(workingState.activeCombat && !seedMeta?.combatEntryRates
-            ? { combatEntryRates: getRatesTuple(workingState, registry) }
-            : {}),
-          tabId,
-        });
-
-        if (workingState.activeCombat === null && workingState.activeDialogue === null) {
-          const res = settleWallIdleOnState(workingState, nowMs, {});
-          workingState = res.state;
-          idleBlocks.push(...res.blocks);
-          rollbackNotice = res.rollbackNotice;
-        }
+        const seed = local && local.eventSeq >= workingState.eventSeq ? local : (envelopeWallIdle ?? null);
+        const parsedSavedMs = savedAtIso ? Date.parse(savedAtIso) : Number.NaN;
+        const anchorMs = Number.isFinite(parsedSavedMs) && parsedSavedMs > 0 ? Math.floor(parsedSavedMs) : nowMs;
+        setWallMeta(
+          workingState.eventSeq,
+          seed?.lastTickWallMs ?? anchorMs,
+          seed?.maxSeenWallMs ?? anchorMs,
+          seed?.carry ?? [0, 0, 0],
+          seed?.combatEntryRates ?? (workingState.activeCombat ? getRatesTuple(workingState, registry) : undefined),
+        );
       } else {
-        // new_game / manual_slot / external_import: hard reset carry & anchor to nowMs!
         resetWallMeta(workingState, nowMs);
-        if (workingState.offlineSession !== null && workingState.activeCombat === null) {
-          const res = settleWallIdleOnState(workingState, nowMs, {});
-          workingState = res.state;
-          idleBlocks.push(...res.blocks);
-        }
       }
 
+      if (
+        workingState.activeCombat === null &&
+        ((source === 'auto_slot' && workingState.activeDialogue === null) ||
+          (source !== 'auto_slot' && workingState.offlineSession !== null))
+      ) {
+        [workingState, idleBlocks, , rollbackNotice] = settleWallIdleOnState(workingState, nowMs);
+      }
+
+      const initialBlocks: TextBlock[] = [];
       if (workingState.activeCombat !== null) {
         initialBlocks.push(...idleBlocks, ...extraBlocks);
-        const enemyName =
-          resolveCombatNpc(workingState, workingState.activeCombat.enemyId, registry)?.name ??
-          workingState.activeCombat.enemyId;
-        if (workingState.activeCombat.phase === 'post_combat_choice') {
-          initialBlocks.push({
-            id: `restore_combat_post_${workingState.eventSeq}`,
-            seq: workingState.eventSeq,
-            kind: 'system_notice',
-            spans: [{ kind: 'plain', text: `继续上次战斗：${enemyName}已倒地落败，请选择饶命或击杀。` }],
-          });
+        const c = workingState.activeCombat;
+        const enemyName = resolveCombatNpc(workingState, c.enemyId, registry)?.name ?? c.enemyId;
+        if (c.phase === 'post_combat_choice') {
+          initialBlocks.push(
+            mkNotice(`restore_combat_post_${workingState.eventSeq}`, workingState.eventSeq, `继续上次战斗：${enemyName}已倒地落败，请选择饶命或击杀。`),
+          );
           const postBlock = selectCombatTextDeck(workingState, registry)?.postCombatChoices;
           if (postBlock) initialBlocks.push(postBlock);
         } else {
-          initialBlocks.push({
-            id: `restore_combat_active_${workingState.eventSeq}`,
-            seq: workingState.eventSeq,
-            kind: 'system_notice',
-            spans: [
-              {
-                kind: 'emphasis',
-                text: `继续上次战斗：正与${enemyName}交锋（第 ${workingState.activeCombat.round} 合）。`,
-              },
-            ],
-          });
+          initialBlocks.push(
+            mkNotice(`restore_combat_active_${workingState.eventSeq}`, workingState.eventSeq, `继续上次战斗：正与${enemyName}交锋（第 ${c.round} 合）。`, 'emphasis'),
+          );
         }
       } else if (workingState.activeDialogue !== null) {
         initialBlocks.push(...idleBlocks, ...extraBlocks);
         const dlgVm = selectDialogueTextFrame(workingState, registry);
-        if (dlgVm) {
-          initialBlocks.push(formatDialogueBlock(workingState, dlgVm));
-          initialBlocks.push(formatDialogueChoicesBlock(workingState, dlgVm));
-        }
+        if (dlgVm) initialBlocks.push(formatDialogueBlock(workingState, dlgVm), formatDialogueChoicesBlock(workingState, dlgVm));
       } else {
-        initialBlocks.push(selectSceneTextView(workingState, registry, { forceFull: true }).headerBlock);
-        initialBlocks.push(...[...idleBlocks, ...extraBlocks].slice(-MAX_ROOM_FEEDBACK_BLOCKS));
+        initialBlocks.push(
+          selectSceneTextView(workingState, registry, { forceFull: true }).headerBlock,
+          ...[...idleBlocks, ...extraBlocks].slice(-MAX_ROOM_FEEDBACK_BLOCKS),
+        );
       }
 
       set({
@@ -1100,8 +1010,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       incoming: readonly TextBlock[],
       feedback: string | null,
     ) => {
-      const hdr = stampIds([selectSceneTextView(nextState, registry).headerBlock])[0]!;
-      const nextBlocks = applyExplorationStageBlocks(get().blocks, incoming, hdr);
+      const nextBlocks = applyExplorationStageBlocks(get().blocks, incoming, roomHdrOf(nextState));
       const prevMeta = get().postCombatReplayMeta;
       set({
         committedState: nextState,
@@ -1126,15 +1035,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (!res.ok) return reply(false, res.message);
       enterPlayingWithState(
         res.envelope.state,
-        [
-          {
-            id: `ext_restore_${Date.now()}`,
-            seq: res.envelope.state.eventSeq,
-            kind: 'system_notice',
-            spans: [{ kind: 'heal', text: noticeText }],
-          },
-        ],
-        { source: 'external_import' },
+        [mkNotice(`ext_restore_${Date.now()}`, res.envelope.state.eventSeq, noticeText, 'heal')],
+        'external_import',
       );
       await refreshSlotsQuietly();
       return reply(true, bannerMsg);
@@ -1189,31 +1091,20 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         enterPlayingWithState(
           createNewGame(options, registry),
           [
-            {
-              id: 'intro_notice_0',
-              seq: 0,
-              kind: 'system_notice',
-              spans: [
-                {
-                  kind: 'plain',
-                  text: '初到安平镇。点文中带下划线的景物可查看，点下方人物交谈或学武，按东西南北方向直接走动。',
-                },
-              ],
-            },
+            mkNotice(
+              'intro_notice_0',
+              0,
+              '初到安平镇。点文中带下划线的景物可查看，点下方人物交谈或学武，按东西南北方向直接走动。',
+            ),
           ],
-          { source: 'new_game' },
+          'new_game',
         );
       },
 
       returnToCreateScreen() {
         stopAutoCombatInternal();
         flushPlaybackQueueSynchronously();
-        set({
-          screen: 'create',
-          activeOverlay: null,
-          quickDrawer: null,
-          overlayFeedback: null,
-        });
+        set({ screen: 'create', activeOverlay: null, ...CLEAR_OVERLAY_CHROME });
       },
 
       dispatchCommand(command: GameCommand, options?: { debounceSave?: boolean }) {
@@ -1231,23 +1122,21 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         let autoIdleBlocks: TextBlock[] = [];
         let rollbackNotice: string | null = null;
 
-        // Pre-command idle settlement (#399 Redline 2 + #430 TALK_NPC cooldown flush)
         if (
           command.type !== 'RESOLVE_IDLE' &&
           prevState.activeCombat === null &&
           prevState.activeDialogue === null
         ) {
-          const preIdle = settleWallIdleOnState(prevState, nowMs, {
-            forceFlush: FORCE_FLUSH_COMMANDS.has(command.type),
-          });
-          prevState = preIdle.state;
-          autoIdleBlocks = preIdle.blocks;
-          rollbackNotice = preIdle.rollbackNotice;
+          [prevState, autoIdleBlocks, , rollbackNotice] = settleWallIdleOnState(
+            prevState,
+            nowMs,
+            FORCE_FLUSH_COMMANDS.has(command.type),
+          );
         }
 
         const wasInCombat = prevState.activeCombat !== null;
         const wasInDialogue = prevState.activeDialogue !== null;
-        const { frame: preFrame, meta: preMeta } = capturePreCombatContext(prevState, command, registry);
+        const [preFrame, preMeta] = capturePreCombatContext(prevState, command, registry);
 
         const res = step(prevState, command, registry);
         let nextState = res.nextState;
@@ -1263,24 +1152,12 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         if (command.type === 'INTERACT_NPC' && res.accepted) {
           drawer = { kind: 'npc', npcId: command.npcId };
           overlay = null;
-        } else if (
-          command.type === 'MOVE' ||
-          command.type === 'GO_BACK' ||
-          command.type === 'TELEPORT' ||
-          command.type === 'FLY_TO_ANCHOR' ||
-          command.type === 'TALK_NPC' ||
-          command.type === 'START_COMBAT'
-        ) {
+        } else if (MOVE_CLOSE_COMMANDS.has(command.type)) {
           drawer = null;
           if (command.type !== 'TELEPORT' && (command.type !== 'FLY_TO_ANCHOR' || res.accepted)) {
             overlay = null;
           }
-        } else if (
-          command.type === 'COMBAT_SPECIAL' ||
-          command.type === 'COMBAT_USE_ITEM' ||
-          command.type === 'COMBAT_SWITCH_SKILL' ||
-          command.type === 'COMBAT_POST_CHOICE'
-        ) {
+        } else if (COMBAT_CLOSE_DRAWER_COMMANDS.has(command.type)) {
           drawer = null;
         }
         if (nextState.activeDialogue !== null) {
@@ -1303,7 +1180,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           for (let i = res.textBlocks.length - 1; i >= 0; i -= 1) {
             const b = res.textBlocks[i];
             if (b?.kind === 'system_notice' || b?.kind === 'narration') {
-              const txt = b.spans.map((s) => s.text).join('').trim();
+              const txt = blockPlainText(b);
               if (txt) {
                 feedback = txt;
                 break;
@@ -1328,11 +1205,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         const animate =
           get().prefs.combatSpeed !== 'instant' &&
           stepBlocks.some((b) => Array.isArray(b.beats) && b.beats.length > 1);
-        const debounced =
-          options?.debounceSave === true ||
-          command.type === 'SET_FP_PLUS' ||
-          command.type === 'SET_MP_PLUS' ||
-          command.type === 'SET_CONFIG';
+        const debounced = options?.debounceSave === true || DEBOUNCED_COMMANDS.has(command.type);
 
         let replays = get().combatReplays;
         let battleId = get().activeBattleId;
@@ -1343,56 +1216,32 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         }
 
         const finishInstantPost = (
-          post: ReturnType<typeof buildPostCombatStage>,
+          post: readonly [TextBlock[], PostCombatReplayMeta | null],
           frame: CombatFrameSnapshot | null,
           meta: PresentedCombatMeta | null,
           selReplay: string | null,
         ) => {
           activeStageRound = null;
           playerFirstPendingNote = false;
-          commitOrAnimateCombatStep({
-            nextState,
-            baseStage: post.blocks,
-            incoming: [],
-            animate: false,
-            preFrame: frame,
-            preMeta: meta,
-            replays,
-            battleId: null,
-            selectedReplayId: selReplay,
-            postReplayMeta: post.replayMeta,
-            drawer,
-            overlay,
-            feedback,
-            debounced,
-          });
+          commitCombat(nextState, post[0], [], false, frame, meta, replays, null, selReplay, post[1], drawer, overlay, feedback, debounced);
         };
 
         // 1. Combat just started
         if (!wasInCombat && (isNowInCombat || Boolean(startedEv))) {
           stopAutoCombatInternal();
-          // ZHOUTIAN-CR-01B: Capture integer combatEntryRates at battle entry
           if (isNowInCombat) {
-            const baseM = ensureWallMeta(prevState, nowMs);
-            setWallMeta({
-              ...baseM,
-              eventSeq: nextState.eventSeq,
-              combatEntryRates: getRatesTuple(prevState, registry),
-              tabId,
-            });
+            const bm = ensureWallMeta(prevState, nowMs);
+            setWallMeta(nextState.eventSeq, bm.lastTickWallMs, bm.maxSeenWallMs, bm.carry, getRatesTuple(prevState, registry));
           }
 
           const newId = `battle_${++battleSeq}`;
           const enemyId = startedEv?.enemyId ?? nextState.activeCombat?.enemyId ?? 'unknown';
-          const enemyName =
-            startedEv?.enemyName ?? resolveCombatNpc(nextState, enemyId, registry)?.name ?? enemyId;
+          const enemyName = startedEv?.enemyName ?? resolveCombatNpc(nextState, enemyId, registry)?.name ?? enemyId;
           const mode = startedEv?.mode ?? nextState.activeCombat?.mode ?? 'spar';
-          const fallbackCtx = !preFrame ? buildPreCombatForNpc(prevState, enemyId, mode, registry) : null;
-          const resolvedPreFrame = preFrame ?? fallbackCtx?.frame ?? null;
-          const resolvedPreMeta = preMeta ?? fallbackCtx?.meta ?? null;
-          const enemyFirst = startedEv
-            ? !startedEv.playerFirst
-            : stepBlocks.some((b) => b.kind === 'combat_turn');
+          const fbCtx = !preFrame ? buildPreCombatForNpc(prevState, enemyId, mode, registry) : null;
+          const rFrame = preFrame ?? fbCtx?.[0] ?? null;
+          const rMeta = preMeta ?? fbCtx?.[1] ?? null;
+          const enemyFirst = startedEv ? !startedEv.playerFirst : stepBlocks.some((b) => b.kind === 'combat_turn');
 
           battleId = isNowInCombat ? newId : null;
           selectedReplayId = newId;
@@ -1400,7 +1249,10 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           playerFirstPendingNote = Boolean(startedEv?.playerFirst);
           replays = upsertReplayRound(
             replays,
-            { battleId: newId, enemyId, enemyName, mode },
+            newId,
+            enemyId,
+            enemyName,
+            mode,
             1,
             enemyFirst ? stepBlocks : [],
             enemyFirst ? '对方先发制人' : undefined,
@@ -1409,62 +1261,45 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           if (!isNowInCombat) {
             const post = buildPostCombatStage(nextState, stepBlocks, replays, newId, autoIdleBlocks);
             if (!animate) {
-              finishInstantPost(post, resolvedPreFrame, resolvedPreMeta, selectedReplayId);
+              finishInstantPost(post, rFrame, rMeta, selectedReplayId);
               return;
             }
             pendingPostCombatStage = post;
           }
 
-          commitOrAnimateCombatStep({
+          commitCombat(
             nextState,
-            baseStage: enemyFirst
-              ? [makeRoundHeader(1, nextState.eventSeq, '对方先发制人'), ...autoIdleBlocks]
-              : autoIdleBlocks,
-            incoming: stepBlocks,
+            enemyFirst ? [makeRoundHeader(1, nextState.eventSeq, '对方先发制人'), ...autoIdleBlocks] : autoIdleBlocks,
+            stepBlocks,
             animate,
-            preFrame: resolvedPreFrame,
-            preMeta: resolvedPreMeta,
+            rFrame,
+            rMeta,
             replays,
             battleId,
             selectedReplayId,
-            postReplayMeta: null,
+            null,
             drawer,
             overlay,
             feedback,
             debounced,
-          });
+          );
           return;
         }
 
         // 2. Ongoing or ending combat
         if (wasInCombat) {
           const prevC = prevState.activeCombat!;
-          if (
-            isNowInCombat &&
-            (!res.accepted ||
-              command.type === 'SET_FP_PLUS' ||
-              command.type === 'SET_MP_PLUS' ||
-              command.type === 'SET_CONFIG')
-          ) {
+          if (isNowInCombat && (!res.accepted || DEBOUNCED_COMMANDS.has(command.type))) {
             let nextBlocks = [...get().blocks];
             for (const b of stepBlocks) {
               nextBlocks = upsertCombatBlock(nextBlocks, { ...b, replaceKey: COMBAT_INLINE_NOTICE_KEY });
             }
-            set({
-              committedState: nextState,
-              blocks: nextBlocks,
-              quickDrawer: drawer,
-              activeOverlay: overlay,
-              overlayFeedback: overlay !== null ? feedback : null,
-            });
+            set({ committedState: nextState, blocks: nextBlocks, quickDrawer: drawer, activeOverlay: overlay, overlayFeedback: overlay !== null ? feedback : null });
             persistAutoSave(nextState, debounced);
             return;
           }
 
-          if (
-            !battleId &&
-            stepBlocks.some((b) => b.kind === 'combat_turn' || (isNowInCombat && b.kind === 'system_notice'))
-          ) {
+          if (!battleId && stepBlocks.some((b) => b.kind === 'combat_turn' || (isNowInCombat && b.kind === 'system_notice'))) {
             battleId = `battle_${++battleSeq}`;
             selectedReplayId = battleId;
           }
@@ -1474,18 +1309,14 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           if (note) playerFirstPendingNote = false;
 
           if (battleId) {
-            const toArchive = isNowInCombat
-              ? stepBlocks
-              : stepBlocks.filter((b) => b.kind === 'combat_turn');
+            const toArchive = isNowInCombat ? stepBlocks : stepBlocks.filter((b) => b.kind === 'combat_turn');
             if (toArchive.length > 0) {
               replays = upsertReplayRound(
                 replays,
-                {
-                  battleId,
-                  enemyId: prevC.enemyId,
-                  enemyName: resolveCombatNpc(prevState, prevC.enemyId, registry)?.name ?? prevC.enemyId,
-                  mode: prevC.mode,
-                },
+                battleId,
+                prevC.enemyId,
+                resolveCombatNpc(prevState, prevC.enemyId, registry)?.name ?? prevC.enemyId,
+                prevC.mode,
                 actionRound,
                 toArchive,
                 note,
@@ -1499,25 +1330,14 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             ? [makeRoundHeader(actionRound, nextState.eventSeq, note)]
             : get().blocks.filter((b) => b.replaceKey !== COMBAT_INLINE_NOTICE_KEY);
 
-          if (nextState.activeCombat?.phase === 'post_combat_choice') {
-            stopAutoCombatInternal();
-          }
+          if (nextState.activeCombat?.phase === 'post_combat_choice') stopAutoCombatInternal();
 
           if (!isNowInCombat) {
             stopAutoCombatInternal();
-            // ZHOUTIAN-CR-01B: Deferred capped post-combat settlement (allowVitalRecovery: false)
-            const entryRates = wallMeta?.combatEntryRates;
-            const postIdle = settleWallIdleOnState(nextState, nowMs, {
-              ...(entryRates ? { maxRates: entryRates } : {}),
-              allowVitalRecovery: false,
-              clearCombatEntry: true,
-            });
-            nextState = postIdle.state;
-            if (postIdle.rollbackNotice) {
-              set({ noticeBanner: postIdle.rollbackNotice });
-            }
-
-            const post = buildPostCombatStage(nextState, stepBlocks, replays, battleId, postIdle.blocks);
+            const [s2, pb, , rb] = settleWallIdleOnState(nextState, nowMs, false, false, true, wallMeta?.combatEntryRates);
+            nextState = s2;
+            if (rb) set({ noticeBanner: rb });
+            const post = buildPostCombatStage(nextState, stepBlocks, replays, battleId, pb);
             if (!animate) {
               finishInstantPost(post, preFrame, preMeta, battleId ?? selectedReplayId);
               return;
@@ -1525,22 +1345,22 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             pendingPostCombatStage = post;
           }
 
-          commitOrAnimateCombatStep({
+          commitCombat(
             nextState,
             baseStage,
-            incoming: stepBlocks,
+            stepBlocks,
             animate,
             preFrame,
             preMeta,
             replays,
             battleId,
-            selectedReplayId: battleId ?? selectedReplayId,
-            postReplayMeta: get().postCombatReplayMeta,
+            battleId ?? selectedReplayId,
+            get().postCombatReplayMeta,
             drawer,
             overlay,
             feedback,
             debounced,
-          });
+          );
           return;
         }
 
@@ -1552,24 +1372,18 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           nextBlocks = [...autoIdleBlocks, ...stepBlocks];
           nextPostReplay = null;
         } else if (wasInDialogue) {
-          const postDlgIdle = settleWallIdleOnState(nextState, nowMs, { allowVitalRecovery: true });
-          nextState = postDlgIdle.state;
-          if (postDlgIdle.rollbackNotice) set({ noticeBanner: postDlgIdle.rollbackNotice });
-          const roomHdr = stampIds([selectSceneTextView(nextState, registry).headerBlock])[0]!;
-          nextBlocks = applyExplorationStageBlocks(
-            [roomHdr],
-            [...autoIdleBlocks, ...postDlgIdle.blocks, ...stepBlocks],
-            roomHdr,
-          );
+          const [s2, pb, , rb] = settleWallIdleOnState(nextState, nowMs, false, true);
+          nextState = s2;
+          if (rb) set({ noticeBanner: rb });
+          const roomHdr = roomHdrOf(nextState);
+          nextBlocks = applyExplorationStageBlocks([roomHdr], [...autoIdleBlocks, ...pb, ...stepBlocks], roomHdr);
           nextPostReplay = null;
         } else if (
           nextState.currentNodeId !== prevState.currentNodeId ||
           res.events.some((e) => e.type === 'SCENE_ENTERED')
         ) {
           nextPostReplay = null;
-          const hdr =
-            stepBlocks.find((b) => b.kind === 'room_header') ??
-            stampIds([selectSceneTextView(nextState, registry).headerBlock])[0]!;
+          const hdr = stepBlocks.find((b) => b.kind === 'room_header') ?? roomHdrOf(nextState);
           nextBlocks = applyExplorationStageBlocks(
             [hdr],
             [...autoIdleBlocks, ...stepBlocks.filter((b) => b.kind !== 'room_header')],
@@ -1577,12 +1391,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           );
         } else {
           const onceChanged = nextState.inspectedOnceIds.length !== prevState.inspectedOnceIds.length;
-          const hdr = stampIds([
-            selectSceneTextView(nextState, registry, onceChanged ? { forceFull: true } : undefined).headerBlock,
-          ])[0]!;
-          const existing = onceChanged
-            ? [hdr, ...get().blocks.filter((b) => b.kind !== 'room_header')]
-            : get().blocks;
+          const hdr = roomHdrOf(nextState, onceChanged);
+          const existing = onceChanged ? [hdr, ...get().blocks.filter((b) => b.kind !== 'room_header')] : get().blocks;
           nextBlocks = applyExplorationStageBlocks(existing, [...autoIdleBlocks, ...stepBlocks], hdr);
           if (nextPostReplay && !nextBlocks.some((b) => b.id === nextPostReplay!.afterBlockId)) {
             nextPostReplay = null;
@@ -1649,14 +1459,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           return;
         }
         set({ noticeBanner: null });
-        if (tab !== null) {
-          get().settleIdleNow();
-        }
-        set({
-          activeOverlay: tab,
-          quickDrawer: null,
-          overlayFeedback: null,
-        });
+        if (tab !== null) get().settleIdleNow();
+        set({ activeOverlay: tab, ...CLEAR_OVERLAY_CHROME });
       },
 
       openReplay(battleId?: string) {
@@ -1667,8 +1471,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           activeOverlay: 'replay',
           selectedReplayBattleId:
             battleId ?? cur.activeBattleId ?? cur.selectedReplayBattleId ?? cur.combatReplays[0]?.battleId ?? null,
-          quickDrawer: null,
-          overlayFeedback: null,
+          ...CLEAR_OVERLAY_CHROME,
         });
       },
 
@@ -1676,12 +1479,10 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         stopAutoCombatInternal();
         const st = get().committedState;
         if (!st) return;
-        const summary = selectEndingSummary(st, endingId, registry);
         set({
           activeOverlay: 'ending',
-          activeEnding: summary,
-          quickDrawer: null,
-          overlayFeedback: null,
+          activeEnding: selectEndingSummary(st, endingId, registry),
+          ...CLEAR_OVERLAY_CHROME,
         });
       },
 
@@ -1730,206 +1531,116 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         let workingState = cur.committedState;
         const incoming: TextBlock[] = [];
         if (workingState.activeCombat === null && workingState.activeDialogue === null) {
-          const preIdle = settleWallIdleOnState(workingState, Date.now(), { forceFlush: true });
-          workingState = preIdle.state;
-          incoming.push(...preIdle.blocks);
-          if (preIdle.rollbackNotice) set({ noticeBanner: preIdle.rollbackNotice });
+          const [s2, pb, , rb] = settleWallIdleOnState(workingState, Date.now(), true);
+          workingState = s2;
+          incoming.push(...pb);
+          if (rb) set({ noticeBanner: rb });
         }
 
-        const effectiveGranularity = planInput.granularity ?? cur.batchGranularity;
+        const gran = planInput.granularity ?? cur.batchGranularity;
         const res = stepBatch(
           workingState,
-          { ...planInput, granularity: effectiveGranularity },
-          { stopOnEncounter: true, stopOnBreakthrough: effectiveGranularity === 'one_step' },
+          { ...planInput, granularity: gran },
+          { stopOnEncounter: true, stopOnBreakthrough: gran === 'one_step' },
           registry,
         );
         const last = res.textBlocks[res.textBlocks.length - 1];
         if (last) incoming.push(...stampIds([last]));
-        commitBatchResult(
-          res.nextState,
-          incoming,
-          last?.spans.map((s) => s.text).join('').trim() ?? null,
-        );
+        commitBatchResult(res.nextState, incoming, blockPlainText(last) || null);
       },
 
       studyManualBatch(itemId: string, skillId?: string, granularity?: BatchGranularity) {
         const cur = get();
-        if (!cur.committedState || cur.committedState.activeCombat || cur.committedState.activeDialogue) {
-          return;
-        }
+        if (!cur.committedState || cur.committedState.activeCombat || cur.committedState.activeDialogue) return;
         flushPlaybackQueueSynchronously();
         if (abortIfStaleTab(cur.committedState)) return;
 
-        const nowMs = Date.now();
-        let workingState = cur.committedState;
-        const incoming: TextBlock[] = [];
-        const preIdle = settleWallIdleOnState(workingState, nowMs, { forceFlush: true });
-        workingState = preIdle.state;
-        incoming.push(...preIdle.blocks);
-        if (preIdle.rollbackNotice) set({ noticeBanner: preIdle.rollbackNotice });
+        const [s0, pb, , rb] = settleWallIdleOnState(cur.committedState, Date.now(), true);
+        let st = s0;
+        const incoming: TextBlock[] = [...pb];
+        if (rb) set({ noticeBanner: rb });
 
-        const effectiveGranularity = granularity ?? cur.batchGranularity;
-        const MAX_MANUAL_STEPS = 20_000;
+        const gran = granularity ?? cur.batchGranularity;
         let feedback: string | null = null;
-
-        if (effectiveGranularity === 'until_stop') {
-          const res = step(
-            workingState,
-            {
-              type: 'STUDY_MANUAL',
-              itemId,
-              ...(skillId ? { skillId } : {}),
-              maxSteps: MAX_MANUAL_STEPS,
-            },
-            registry,
-          );
-          workingState = res.nextState;
-          const stepBlocks = stampIds(res.textBlocks);
-          incoming.push(...stepBlocks);
-          feedback =
-            res.rejectReason ??
-            stepBlocks[stepBlocks.length - 1]?.spans.map((s) => s.text).join('').trim() ??
-            null;
+        if (gran === 'until_stop') {
+          const res = step(st, { type: 'STUDY_MANUAL', itemId, ...(skillId ? { skillId } : {}), maxSteps: 20_000 }, registry);
+          st = res.nextState;
+          const blks = stampIds(res.textBlocks);
+          incoming.push(...blks);
+          feedback = res.rejectReason ?? (blockPlainText(blks[blks.length - 1]) || null);
         } else {
-          // [W1D-E1-02] Exact +1 level tight loop for 'one_step' (or single tick for 'single')
-          const itemDef = registry.getItem(itemId);
-          const targetSkillId =
-            skillId ?? (itemDef?.manual_skills?.length === 1 ? itemDef.manual_skills[0]?.skill_id : undefined);
-          const startLv = targetSkillId ? (workingState.player.skills[targetSkillId]?.level ?? 0) : 0;
-          const prevSectId = workingState.player.sectId;
-          const prevRecentLogs = [...workingState.recentLogs];
-          const stepLimit = effectiveGranularity === 'single' ? 1 : MAX_MANUAL_STEPS;
-
-          let executed = 0;
-          let lastReject: string | undefined;
-          let lastBlock: TextBlock | undefined;
-          for (let i = 0; i < stepLimit; i += 1) {
-            const res = step(
-              workingState,
-              {
-                type: 'STUDY_MANUAL',
-                itemId,
-                ...(targetSkillId ? { skillId: targetSkillId } : {}),
-                maxSteps: 1,
-              },
-              registry,
-            );
+          const def = registry.getItem(itemId);
+          const sid = skillId ?? (def?.manual_skills?.length === 1 ? def.manual_skills[0]?.skill_id : undefined);
+          const startLv = sid ? (st.player.skills[sid]?.level ?? 0) : 0;
+          const prevSect = st.player.sectId;
+          const prevLogs = [...st.recentLogs];
+          const lim = gran === 'single' ? 1 : 20_000;
+          let n = 0;
+          let rej: string | undefined;
+          let lastBlk: TextBlock | undefined;
+          for (let i = 0; i < lim; i += 1) {
+            const res = step(st, { type: 'STUDY_MANUAL', itemId, ...(sid ? { skillId: sid } : {}), maxSteps: 1 }, registry);
             if (!res.accepted) {
-              lastReject = res.rejectReason;
+              rej = res.rejectReason;
               break;
             }
-            workingState = res.nextState;
-            executed += 1;
-            lastBlock = res.textBlocks[res.textBlocks.length - 1];
-            const curLv = targetSkillId ? (workingState.player.skills[targetSkillId]?.level ?? startLv) : startLv;
-            if (curLv > startLv) break;
+            st = res.nextState;
+            n += 1;
+            lastBlk = res.textBlocks[res.textBlocks.length - 1];
+            if ((sid ? (st.player.skills[sid]?.level ?? startLv) : startLv) > startLv) break;
           }
-
-          if (executed === 0) {
-            const reason = lastReject ?? '无法研读该秘籍。';
-            feedback = reason;
-            incoming.push(
-              ...stampIds([
-                {
-                  id: `study_rej_${workingState.eventSeq}`,
-                  seq: workingState.eventSeq,
-                  kind: 'system_notice',
-                  spans: [{ kind: 'warning', text: reason }],
-                },
-              ]),
-            );
+          if (n === 0) {
+            feedback = rej ?? '无法研读该秘籍。';
+            incoming.push(...stampIds([mkNotice(`study_rej_${st.eventSeq}`, st.eventSeq, feedback, 'warning')]));
           } else {
-            const endLv = targetSkillId ? (workingState.player.skills[targetSkillId]?.level ?? startLv) : startLv;
-            const skillName = targetSkillId ? (registry.getSkill(targetSkillId)?.name ?? targetSkillId) : '武功';
-            const joinedFreeSectNote =
-              executed > 1 &&
-              prevSectId !== workingState.player.sectId &&
-              workingState.player.sectId === registry.naming.free_practitioner_sect_id
-                ? `你借秘籍自悟武道，正式自立【${registry.getSectMeta(workingState.player.sectId)?.name ?? workingState.player.sectId}】！`
+            const endLv = sid ? (st.player.skills[sid]?.level ?? startLv) : startLv;
+            const sName = sid ? (registry.getSkill(sid)?.name ?? sid) : '武功';
+            const freeNote =
+              n > 1 && prevSect !== st.player.sectId && st.player.sectId === registry.naming.free_practitioner_sect_id
+                ? `你借秘籍自悟武道，正式自立【${registry.getSectMeta(st.player.sectId)?.name ?? st.player.sectId}】！`
                 : '';
             const summary =
-              executed === 1 && lastBlock
-                ? lastBlock.spans.map((s) => s.text).join('').trim()
-                : endLv > startLv
-                  ? `${joinedFreeSectNote}研读【${itemDef?.name ?? itemId}】${executed} 次：【${skillName}】升至第 ${endLv} 级（+${endLv - startLv} 级）。`
-                  : `${joinedFreeSectNote}研读【${itemDef?.name ?? itemId}】${executed} 次：【${skillName}】当前第 ${endLv} 级${lastReject ? `（随后停止：${lastReject}）` : ''}。`;
-            if (executed > 1) {
-              workingState = {
-                ...workingState,
-                recentLogs: [...prevRecentLogs, summary].slice(-50),
-              };
-            }
+              n === 1 && lastBlk
+                ? blockPlainText(lastBlk)
+                : `${freeNote}研读【${def?.name ?? itemId}】${n} 次：【${sName}】${
+                    endLv > startLv
+                      ? `升至第 ${endLv} 级（+${endLv - startLv} 级）`
+                      : `当前第 ${endLv} 级${rej ? `（${rej}）` : ''}`
+                  }。`;
+            if (n > 1) st = { ...st, recentLogs: [...prevLogs, summary].slice(-50) };
             feedback = summary;
-            incoming.push(
-              ...stampIds([
-                {
-                  id: `study_batch_${workingState.eventSeq}`,
-                  seq: workingState.eventSeq,
-                  kind: 'system_notice',
-                  spans: [{ kind: endLv > startLv ? 'emphasis' : 'plain', text: summary }],
-                },
-              ]),
-            );
+            incoming.push(...stampIds([mkNotice(`study_batch_${st.eventSeq}`, st.eventSeq, summary, endLv > startLv ? 'emphasis' : 'plain')]));
           }
         }
-
-        commitBatchResult(workingState, incoming, feedback);
+        commitBatchResult(st, incoming, feedback);
       },
 
       settleIdleNow(nowUnixMs?: number) {
         const cur = get();
-        if (
-          !cur.committedState ||
-          cur.committedState.activeCombat !== null ||
-          cur.committedState.activeDialogue !== null
-        ) {
-          return;
-        }
+        if (!cur.committedState || cur.committedState.activeCombat !== null || cur.committedState.activeDialogue !== null) return;
         if (abortIfStaleTab(cur.committedState)) return;
 
-        const res = settleWallIdleOnState(cur.committedState, nowUnixMs ?? Date.now(), {});
-        if (res.rollbackNotice) {
-          set({ noticeBanner: res.rollbackNotice });
+        const [st, blks, settled, rb] = settleWallIdleOnState(cur.committedState, nowUnixMs ?? Date.now());
+        if (rb) {
+          set({ noticeBanner: rb });
           return;
         }
-        if (!res.settled) return;
+        if (!settled) return;
 
-        const nextBlocks =
-          res.blocks.length > 0
-            ? applyExplorationStageBlocks(cur.blocks, res.blocks)
-            : cur.blocks;
         set({
-          committedState: res.state,
-          blocks: nextBlocks,
+          committedState: st,
+          blocks: blks.length > 0 ? applyExplorationStageBlocks(cur.blocks, blks) : cur.blocks,
         });
-        persistAutoSave(res.state, false);
-      },
-
-      resolveOfflineNow(nowUnixMs?: number) {
-        get().settleIdleNow(nowUnixMs);
+        persistAutoSave(st, false);
       },
 
       getPendingIdlePreview(nowUnixMs?: number): PendingIdlePreview {
         const st = get().committedState;
-        if (!st) {
-          return {
-            deltaPot: 0,
-            deltaExp: 0,
-            deltaGold: 0,
-            potPerHour: 0,
-            expPerHour: 0,
-            goldPerHour: 0,
-            elapsedSeconds: 0,
-            nextCarry: [0, 0, 0],
-            reachedCap: false,
-            hasAnyGain: false,
-          };
-        }
-        const nowMs = st.activeDialogue !== null ? Number.NaN : Math.floor(nowUnixMs ?? Date.now());
+        if (!st) return EMPTY_IDLE_PREVIEW;
         return previewPendingIdle(
           st,
           registry,
-          nowMs,
+          st.activeDialogue !== null ? Number.NaN : Math.floor(nowUnixMs ?? Date.now()),
           wallMeta
             ? {
                 lastWallClockMs: wallMeta.lastTickWallMs,
@@ -1939,10 +1650,6 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
               }
             : undefined,
         );
-      },
-
-      getPendingIdlePot(nowUnixMs?: number) {
-        return get().getPendingIdlePreview(nowUnixMs).deltaPot;
       },
 
       getWallIdleMetaForTesting() {
@@ -1986,22 +1693,16 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         if (loaded.status === 'error') return reply(false, loaded.error.message);
         const extra: TextBlock[] =
           loaded.recoveredFromBackup && loaded.warningMessage
-            ? [
-                {
-                  id: `recover_bak_${Date.now()}`,
-                  seq: loaded.envelope.state.eventSeq,
-                  kind: 'system_notice',
-                  spans: [{ kind: 'warning', text: `· ${loaded.warningMessage}` }],
-                },
-              ]
+            ? [mkNotice(`recover_bak_${Date.now()}`, loaded.envelope.state.eventSeq, `· ${loaded.warningMessage}`, 'warning')]
             : [];
-        const envWall = parseWallIdleMeta(loaded.envelope.extensions?.['wallIdle']);
-        enterPlayingWithState(loaded.envelope.state, extra, {
-          source: slotId === 'auto' ? 'auto_slot' : 'manual_slot',
-          ...(nowUnixMs !== undefined ? { nowUnixMs } : {}),
-          envelopeWallIdle: envWall,
-          savedAtIso: loaded.envelope.saved_at,
-        });
+        enterPlayingWithState(
+          loaded.envelope.state,
+          extra,
+          slotId === 'auto' ? 'auto_slot' : 'manual_slot',
+          nowUnixMs,
+          parseWallIdleMeta(loaded.envelope.extensions?.['wallIdle']),
+          loaded.envelope.saved_at,
+        );
         await refreshSlotsQuietly();
         return reply(
           true,
@@ -2035,22 +1736,13 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         return st ? adapter.exportJsonString(st, slotId, registry.contentHash) : null;
       },
 
-      clearNoticeBanner() {
-        set({ noticeBanner: null });
-      },
-
       disposeTimers() {
         clearBeatTimer();
         clearAutoCombatTimer();
         autoCombatRunToken += 1;
-        if (saveDebounceTimer !== null) {
-          clearTimeout(saveDebounceTimer);
-          saveDebounceTimer = null;
-        }
-        if (prefsDebounceTimer !== null) {
-          clearTimeout(prefsDebounceTimer);
-          prefsDebounceTimer = null;
-        }
+        if (saveDebounceTimer !== null) clearTimeout(saveDebounceTimer);
+        if (prefsDebounceTimer !== null) clearTimeout(prefsDebounceTimer);
+        saveDebounceTimer = prefsDebounceTimer = null;
       },
     };
   });

@@ -358,13 +358,14 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     const tabBtns = Array.from(screen.getByTestId('bottom-tab-nav').querySelectorAll('button'));
     expect(tabBtns.map((b) => b.textContent)).toEqual(['江湖', '人物', '武学', '行囊', '更多']);
 
-    // 2) Character sheet: 0 food/water/mp, canonical 实战经验/潜能/银两 0 两 + dual-rate auto growth
+    // 2) Character sheet: 0 food/water/mp, resources live in fixed top bar without duplication + dual-rate auto growth
     fireEvent.click(screen.getByTestId('tab-character'));
     const charSheet = await screen.findByTestId('overlay-sheet-character');
     expect(charSheet.textContent).not.toContain('饱食');
     expect(charSheet.textContent).not.toContain('饮水');
     expect(charSheet.textContent).not.toContain('法力');
-    expect(charSheet.textContent).toContain('实战经验 5000 · 潜能 50 · 银两 0 两');
+    expect(charSheet.textContent).not.toContain('银两 0 两');
+    expect(screen.getByTestId('header-live-resources').textContent).toContain('实战经验 5000 · 潜能 50 · 银两 0两');
     expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('归元吐纳功');
     expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('离线不限时');
 
@@ -384,7 +385,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     expect(skillsSheet.textContent).not.toContain('静修与闭关');
     expect(screen.queryByTestId('skill-slot-row-magic')).not.toBeInTheDocument();
     expect(screen.queryByTestId('practice-skill-skill_guiyuan_force')).not.toBeInTheDocument();
-    expect(skillsSheet.textContent).toContain('需找师父学');
+    expect(skillsSheet.textContent).toContain('装后可在「休整」免费打坐涨内力');
 
     const practiceBtn = screen.getByTestId('practice-skill-skill_qingfeng_sword');
     expect(practiceBtn).toHaveTextContent('免费自练');
@@ -502,7 +503,9 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     expect(screen.queryByTestId('equipped-skill-slots')).not.toBeInTheDocument();
     expect(screen.getByTestId('skills-auto-equip-btn')).toHaveTextContent('自动配招');
     expect(screen.queryByTestId('skills-batch-toggle')).not.toBeInTheDocument();
-    expect(skillsSheet.textContent).toContain('已学武功（1）· 潜能 77');
+    expect(skillsSheet.textContent).toContain('已学武功（1）');
+    expect(skillsSheet.textContent).not.toContain('· 潜能 77');
+    expect(screen.getByTestId('header-live-resources').textContent).toContain('潜能 77');
 
     store.getState().disposeTimers();
     await adapter.close();

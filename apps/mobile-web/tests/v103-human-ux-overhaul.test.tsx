@@ -124,9 +124,11 @@ describe('v1.0.3 Wave 2 Full-Page Human-Clarity & Anti-Trap UI Overhaul', () => 
     expect(screen.queryByTestId('equipped-skill-slots')).not.toBeInTheDocument();
     expect(skillsBasic.textContent).not.toContain('有效');
     expect(skillsBasic.textContent).not.toContain('毫不足虑');
-    expect(skillsBasic.textContent).toContain('[内功]');
-    expect(skillsBasic.textContent).toContain('[剑法]');
-    expect(skillsBasic.textContent).toContain('进度 13/81');
+    const basicGroup = screen.getByTestId('skills-basic-group-card');
+    expect(basicGroup.textContent).toContain('基本内功 8级');
+    expect(basicGroup.textContent).toContain('基本剑法 8级');
+    expect(basicGroup.textContent).toContain('进度 13/81');
+    expect(basicGroup.textContent).toContain('缺潜能');
 
     // 0 learnable skills -> static blocked note, NOT clickbait button!
     expect(screen.queryByTestId('skills-goto-teacher-btn')).not.toBeInTheDocument();

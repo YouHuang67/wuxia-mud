@@ -102,6 +102,14 @@ export function cloneState(state: GameState): GameState {
           ...(state.activeCombat.preSpar
             ? { preSpar: { ...state.activeCombat.preSpar } }
             : {}),
+          ...(state.activeCombat.growthTrack !== undefined
+            ? {
+                growthTrack: {
+                  ...state.activeCombat.growthTrack,
+                  usedSkills: { ...state.activeCombat.growthTrack.usedSkills },
+                },
+              }
+            : {}),
         }
       : null,
     ...(state.activeBounty !== undefined

@@ -41,117 +41,54 @@ export function CyclingTextControl<T>({
   testId,
 }: CyclingTextControlProps<T>): React.JSX.Element {
   const cappedOptions = options.slice(0, MAX_CYCLING_STEPS);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingCommitRef = useRef<{ value: T; index: number } | null>(null);
+  const lpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dbTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<{ value: T; index: number } | null>(null);
   const onCommitRef = useRef(onCommitDebounced);
   onCommitRef.current = onCommitDebounced;
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const firedRef = useRef(false);
 
-  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
-  const longPressFiredRef = useRef(false);
-
-  const clearLongPressTimer = () => {
-    if (longPressTimerRef.current !== null) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
+  const stopLp = () => {
+    if (lpTimer.current !== null) {
+      clearTimeout(lpTimer.current);
+      lpTimer.current = null;
     }
   };
 
-  useEffect(() => {
-    return () => {
-      clearLongPressTimer();
-      if (debounceTimerRef.current !== null) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-      if (pendingCommitRef.current !== null) {
-        const pending = pendingCommitRef.current;
-        pendingCommitRef.current = null;
-        onCommitRef.current?.(pending.value, pending.index);
-      }
-    };
-  }, []);
-
-  const currentIdx = Math.max(
-    0,
-    cappedOptions.findIndex((o) => o.value === currentValue),
+  useEffect(
+    () => () => {
+      stopLp();
+      if (dbTimer.current !== null) clearTimeout(dbTimer.current);
+      dbTimer.current = null;
+      const p = pendingRef.current;
+      pendingRef.current = null;
+      if (p) onCommitRef.current?.(p.value, p.index);
+    },
+    [],
   );
+
+  const currentIdx = Math.max(0, cappedOptions.findIndex((o) => o.value === currentValue));
   const currentOption = cappedOptions[currentIdx] ?? cappedOptions[0];
 
-  const applySelection = (idx: number) => {
+  const apply = (idx: number) => {
     const target = cappedOptions[idx];
     if (!target) return;
     onSelectImmediate(target.value, idx);
-    if (onCommitRef.current) {
-      pendingCommitRef.current = { value: target.value, index: idx };
-      if (debounceTimerRef.current !== null) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      debounceTimerRef.current = setTimeout(() => {
-        const pending = pendingCommitRef.current;
-        pendingCommitRef.current = null;
-        debounceTimerRef.current = null;
-        if (pending) {
-          onCommitRef.current?.(pending.value, pending.index);
-        }
-      }, debounceMs);
-    }
+    if (!onCommitRef.current) return;
+    pendingRef.current = { value: target.value, index: idx };
+    if (dbTimer.current !== null) clearTimeout(dbTimer.current);
+    dbTimer.current = setTimeout(() => {
+      const p = pendingRef.current;
+      pendingRef.current = null;
+      dbTimer.current = null;
+      if (p) onCommitRef.current?.(p.value, p.index);
+    }, debounceMs);
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (disabled || cappedOptions.length <= 1) return;
-    pointerStartRef.current = { x: e.clientX, y: e.clientY };
-    longPressFiredRef.current = false;
-    clearLongPressTimer();
-    longPressTimerRef.current = setTimeout(() => {
-      longPressFiredRef.current = true;
-      longPressTimerRef.current = null;
-      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-        try {
-          navigator.vibrate(10);
-        } catch {
-          // Ignore unsupported vibration
-        }
-      }
-      applySelection(0);
-    }, longPressMs);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!pointerStartRef.current || longPressTimerRef.current === null) return;
-    const moved = Math.hypot(
-      e.clientX - pointerStartRef.current.x,
-      e.clientY - pointerStartRef.current.y,
-    );
-    if (moved > MOVE_CANCEL_THRESHOLD_PX) {
-      clearLongPressTimer();
-      pointerStartRef.current = null;
-    }
-  };
-
-  const handlePointerEnd = () => {
-    clearLongPressTimer();
-    pointerStartRef.current = null;
-  };
-
-  const handleContextMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (longPressTimerRef.current !== null || longPressFiredRef.current) {
-      e.preventDefault();
-    }
-  };
-
-  const handleClick = () => {
-    if (disabled || cappedOptions.length === 0) return;
-    if (longPressFiredRef.current) {
-      longPressFiredRef.current = false;
-      return;
-    }
-    if (cappedOptions.length === 1) {
-      applySelection(0);
-      return;
-    }
-    const nextIdx = (currentIdx + 1) % cappedOptions.length;
-    applySelection(nextIdx);
+  const endPtr = () => {
+    stopLp();
+    startRef.current = null;
   };
 
   const displayLabel = currentOption ? currentOption.label : '-';
@@ -163,36 +100,83 @@ export function CyclingTextControl<T>({
       disabled={disabled}
       className={className}
       data-testid={testId}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerEnd}
-      onPointerCancel={handlePointerEnd}
-      onPointerLeave={handlePointerEnd}
-      onContextMenu={handleContextMenu}
-      onClick={handleClick}
+      onPointerDown={(e) => {
+        if (disabled || cappedOptions.length <= 1) return;
+        startRef.current = { x: e.clientX, y: e.clientY };
+        firedRef.current = false;
+        stopLp();
+        lpTimer.current = setTimeout(() => {
+          firedRef.current = true;
+          lpTimer.current = null;
+          try {
+            navigator?.vibrate?.(10);
+          } catch {
+            /* ignore */
+          }
+          apply(0);
+        }, longPressMs);
+      }}
+      onPointerMove={(e) => {
+        if (startRef.current && lpTimer.current !== null && Math.hypot(e.clientX - startRef.current.x, e.clientY - startRef.current.y) > MOVE_CANCEL_THRESHOLD_PX) {
+          endPtr();
+        }
+      }}
+      onPointerUp={endPtr}
+      onPointerCancel={endPtr}
+      onPointerLeave={endPtr}
+      onContextMenu={(e) => {
+        if (lpTimer.current !== null || firedRef.current) e.preventDefault();
+      }}
+      onClick={() => {
+        if (disabled || cappedOptions.length === 0) return;
+        if (firedRef.current) {
+          firedRef.current = false;
+          return;
+        }
+        apply(cappedOptions.length === 1 ? 0 : (currentIdx + 1) % cappedOptions.length);
+      }}
     >
       {cleanPrefix ? `${cleanPrefix}${displayLabel}` : displayLabel}
     </button>
   );
 }
 
-export function SegmentedControl<T extends string | number>({
-  options,
-  currentValue,
-  onSelect,
-  groupTestId,
-  itemTestIdPrefix,
-  ariaLabel,
+export function pb(
+  children: React.ReactNode,
+  onClick: () => void,
+  testId?: string,
+  disabled?: boolean,
+  active?: boolean,
+  title?: string,
+  className?: string,
+  key?: React.Key,
+  style?: React.CSSProperties,
+): React.JSX.Element {
+  return (
+    <button
+      key={key}
+      type="button"
+      disabled={disabled}
+      title={title}
+      style={style}
+      className={`chrome-action-btn is-pill${active ? ' is-active' : ''}${className ? ` ${className}` : ''}`}
+      data-testid={testId}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function seg<T extends string | number>(
+  options: readonly CyclingOption<T>[],
+  currentValue: T,
+  onSelect: (value: T) => void,
+  itemTestIdPrefix: string,
+  ariaLabel: string,
   compact = false,
-}: {
-  options: readonly CyclingOption<T>[];
-  currentValue: T;
-  onSelect: (value: T) => void;
-  groupTestId?: string;
-  itemTestIdPrefix?: string;
-  ariaLabel?: string;
-  compact?: boolean;
-}): React.JSX.Element {
+  groupTestId = `${itemTestIdPrefix}-group`,
+): React.JSX.Element {
   return (
     <div
       role="group"
@@ -208,7 +192,7 @@ export function SegmentedControl<T extends string | number>({
             type="button"
             aria-pressed={active}
             className={`seg-btn${active ? ' is-active' : ''}`}
-            data-testid={itemTestIdPrefix ? `${itemTestIdPrefix}-${String(opt.value)}` : undefined}
+            data-testid={`${itemTestIdPrefix}-${String(opt.value)}`}
             onClick={() => {
               if (!active) onSelect(opt.value);
             }}

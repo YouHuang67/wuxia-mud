@@ -615,7 +615,8 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     const lastPotBlock = potStopRes.textBlocks[potStopRes.textBlocks.length - 1];
     const potText = lastPotBlock?.spans.map((sp) => sp.text).join('') ?? '';
     expect(potText).toContain('学武');
-    expect(potText).toContain('随后中断');
+    expect(potText).toContain('潜能不足');
+    expect(potText).not.toContain('随后中断');
 
     // 3) V11-W1-D-02b: maxfp > derived.fullFp (after AUD-11 switching to lower force) uses clear phrasing instead of "(240/100)"
     const sOverCap = structuredClone(sCap);

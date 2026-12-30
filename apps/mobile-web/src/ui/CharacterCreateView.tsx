@@ -26,11 +26,11 @@ const STAT_META: ReadonlyArray<readonly [keyof InnateStats, string, string]> = [
   ['bon', '根骨', '内力上限·后续气血'],
 ];
 
-const PRESETS: ReadonlyArray<readonly [string, InnateStats]> = [
-  ['均衡', { str: 20, agi: 20, int: 20, bon: 20 }],
-  ['刚猛', { str: 26, agi: 20, int: 14, bon: 20 }],
-  ['轻灵', { str: 16, agi: 22, int: 22, bon: 20 }],
-  ['高悟', { str: 16, agi: 18, int: 25, bon: 21 }],
+const PRESETS: ReadonlyArray<readonly [string, number, number, number, number]> = [
+  ['均衡', 20, 20, 20, 20],
+  ['刚猛', 26, 20, 14, 20],
+  ['轻灵', 16, 22, 22, 20],
+  ['高悟', 16, 18, 25, 21],
 ];
 
 export function isSectCompatibleWithGender(
@@ -74,14 +74,11 @@ export function CharacterCreateView({
   };
 
   const hints = selectSectAffinityHints(innate, registry);
-  const idealHints = hints.filter(
-    (h) => h.fit === 'ideal' && isSectCompatibleWithGender(registry.getSectMeta(h.sectId)?.gender_lock, gender),
-  );
+  const idealHints = hints.filter((h) => h.fit === 'ideal' && isSectCompatibleWithGender(registry.getSectMeta(h.sectId)?.gender_lock, gender));
   const gateWarnings = hints.filter((h) => {
-    const meta = registry.getSectMeta(h.sectId);
-    return h.fit === 'mismatch' && Boolean(meta?.hard_innate_gate) && isSectCompatibleWithGender(meta?.gender_lock, gender);
+    const m = registry.getSectMeta(h.sectId);
+    return h.fit === 'mismatch' && Boolean(m?.hard_innate_gate) && isSectCompatibleWithGender(m?.gender_lock, gender);
   });
-
   const validSaves = slotSummaries.filter((s) => s.status === 'ok');
 
   const handleStart = async (e: React.FormEvent) => {
@@ -169,8 +166,8 @@ export function CharacterCreateView({
             {remaining > 0 ? `（余 ${remaining}）` : '（已满，先减再加）'}
           </span>
           <div className="inline-row">
-            {PRESETS.map(([lb, stats]) => (
-              <button key={lb} type="button" className="chrome-action-btn" onClick={() => setInnate(stats)}>
+            {PRESETS.map(([lb, str, agi, int, bon]) => (
+              <button key={lb} type="button" className="chrome-action-btn" onClick={() => setInnate({ str, agi, int, bon })}>
                 {lb}
               </button>
             ))}
