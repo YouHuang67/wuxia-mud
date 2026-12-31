@@ -31,77 +31,27 @@ export function compareValues(
   }
 }
 
+const STAT_ALIAS: Partial<Record<StatKey, string>> = {
+  full_hp: 'fullHp',
+  full_fp: 'fullFp',
+  full_mp: 'fullMp',
+  max_food: 'maxFood',
+  max_water: 'maxWater',
+  realm_index: 'realmIndex',
+  pot: 'potential',
+  base_str: 'baseStr',
+  base_agi: 'baseAgi',
+  base_int: 'baseInt',
+  base_bon: 'baseBon',
+};
+
 export function readStatValue(state: GameState, key: StatKey, reg: ContentRegistry): number {
   const p = state.player;
   const d = derivePlayerStats(p, reg);
-  switch (key) {
-    case 'hp':
-      return p.hp;
-    case 'maxhp':
-      return p.maxhp;
-    case 'full_hp':
-      return d.fullHp;
-    case 'fp':
-      return p.fp;
-    case 'maxfp':
-      return p.maxfp;
-    case 'full_fp':
-      return d.fullFp;
-    case 'mp':
-      return p.mp;
-    case 'maxmp':
-      return p.maxmp;
-    case 'full_mp':
-      return d.fullMp;
-    case 'food':
-      return p.food;
-    case 'max_food':
-      return d.maxFood;
-    case 'water':
-      return p.water;
-    case 'max_water':
-      return d.maxWater;
-    case 'exp':
-      return p.exp;
-    case 'pot':
-      return p.potential;
-    case 'gold':
-      return p.gold;
-    case 'morals':
-      return p.morals;
-    case 'age':
-      return p.age;
-    case 'str':
-      return d.str;
-    case 'agi':
-      return d.agi;
-    case 'int':
-      return d.int;
-    case 'bon':
-      return d.bon;
-    case 'base_str':
-      return p.baseStr;
-    case 'base_agi':
-      return p.baseAgi;
-    case 'base_int':
-      return p.baseInt;
-    case 'base_bon':
-      return p.baseBon;
-    case 'face':
-      return d.face;
-    case 'luck':
-      return d.luck;
-    case 'atk':
-      return d.atk;
-    case 'pdef':
-      return d.pdef;
-    case 'hit':
-      return d.hit;
-    case 'eva':
-      return d.eva;
-    case 'realm_index':
-      return d.realmIndex;
-  }
+  const k = STAT_ALIAS[key] ?? key;
+  return (
+    (k in d ? (d as unknown as Record<string, number>)[k] : (p as unknown as Record<string, number>)[k]) ?? 0
+  );
 }
 
 export function readStatRatio(state: GameState, key: StatRatioKey, reg: ContentRegistry): number {
@@ -324,8 +274,15 @@ export function explainConditions(
       const itemName = reg.getItem(cond.item_id)?.name ?? cond.item_id;
       return [{ met, label: `需携有关键信物【${itemName}】` }];
     }
-    case 'flag':
+    case 'flag': {
+      if (cond.key === 'flag_grad_cur' && cond.value !== false) {
+        const masterName = state.player.teacherId
+          ? (reg.getNpc(state.player.teacherId)?.name ?? state.player.teacherId)
+          : '现任师父';
+        return [{ met, label: `需先切磋胜过现任师父【${masterName}】出师` }];
+      }
       return [{ met, label: cond.value === false ? '尚未触发前置剧情' : '需先完成前置试炼/剧情' }];
+    }
     case 'var':
       return [{ met, label: `历练条件需${OP_LABELS[cond.op]}${String(cond.value)}` }];
     case 'sect': {

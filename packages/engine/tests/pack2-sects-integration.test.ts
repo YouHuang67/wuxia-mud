@@ -111,10 +111,14 @@ describe('v1.0.0 Wave B Pack 2 (Three Sects + Crossroads + Free-Practitioner + D
     xz = trialXz.nextState;
     expect(xz.rumors.find((r) => r.id === 'rumor_p2_xuanzhen_trial')?.status).toBe('resolved');
 
+    // Before sparring current master (松风道人), cannot promote to 鹤亭道人
+    expect(talkAndChoose(xz, 'npc_p2_yuntai_heting', 'promote_heting', reg).accepted).toBe(false);
+    xz.flags['flag_grad_cur'] = true;
     const promHeting = talkAndChoose(xz, 'npc_p2_yuntai_heting', 'promote_heting', reg);
     expect(promHeting.accepted).toBe(true);
     xz = promHeting.nextState;
     expect(xz.player.teacherId).toBe('npc_p2_yuntai_heting');
+    expect(xz.flags['flag_grad_cur']).toBeUndefined();
 
     // CRITICAL anti-cutoff: after promoting to 鹤亭道人, 1st-gen 松风道人 STILL teaches入门基础武学!
     const learnFromSongfeng = step(
@@ -125,9 +129,11 @@ describe('v1.0.0 Wave B Pack 2 (Three Sects + Crossroads + Free-Practitioner + D
     expect(learnFromSongfeng.accepted).toBe(true);
     xz = learnFromSongfeng.nextState;
 
-    // Act 3: Move to yuntai_hall -> promote to 玄微真人 (int >= 26 via literacy/innate)
+    // Act 3: Move to yuntai_hall -> graduate from 鹤亭道人 -> promote to 玄微真人 (int >= 26 via literacy/innate)
     xz.player.skills['skill_literacy'] = { level: 30, progress: 0 };
     xz = step(xz, { type: 'MOVE', targetNodeId: 'yuntai_hall' }, reg).nextState;
+    expect(talkAndChoose(xz, 'npc_p2_yuntai_xuanwei', 'promote_xuanwei', reg).accepted).toBe(false);
+    xz.flags['flag_grad_cur'] = true;
     const promXuanwei = talkAndChoose(xz, 'npc_p2_yuntai_xuanwei', 'promote_xuanwei', reg);
     expect(promXuanwei.accepted).toBe(true);
     xz = promXuanwei.nextState;
@@ -167,6 +173,7 @@ describe('v1.0.0 Wave B Pack 2 (Three Sects + Crossroads + Free-Practitioner + D
     bgMale.npcOverrides['npc_p2_bagua_traitor'] = { defeatedCount: 1 };
     bgMale.player.skills['skill_bagua_kaishan_blade'] = { level: 100, progress: 0 };
     bgMale = talkAndChoose(bgMale, 'npc_p2_bagua_han_qianren', 'report_bagua_trial', reg).nextState;
+    bgMale.flags['flag_grad_cur'] = true;
     bgMale = talkAndChoose(bgMale, 'npc_p2_bagua_han_qianren', 'promote_han', reg).nextState;
     expect(bgMale.player.teacherId).toBe('npc_p2_bagua_han_qianren');
     // 1st-gen anti-cutoff
@@ -179,6 +186,7 @@ describe('v1.0.0 Wave B Pack 2 (Three Sects + Crossroads + Free-Practitioner + D
     ).toBe(true);
 
     bgMale = step(bgMale, { type: 'MOVE', targetNodeId: 'zhenyuan_hall' }, reg).nextState;
+    bgMale.flags['flag_grad_cur'] = true;
     const promYan = talkAndChoose(bgMale, 'npc_p2_bagua_yan_zidian', 'promote_yan', reg);
     expect(promYan.accepted).toBe(true);
     expect(promYan.nextState.player.teacherId).toBe('npc_p2_bagua_yan_zidian');
@@ -226,6 +234,7 @@ describe('v1.0.0 Wave B Pack 2 (Three Sects + Crossroads + Free-Practitioner + D
     lx.player.skills['skill_lingxue_chuxue_sword'] = { level: 60, progress: 0 };
     lx = talkAndChoose(lx, 'npc_p2_lingxue_qin_fengjian', 'report_lingxue_trial', reg).nextState;
     expect(lx.rumors.find((r) => r.id === 'rumor_p2_lingxue_trial')?.status).toBe('resolved');
+    lx.flags['flag_grad_cur'] = true;
     lx = talkAndChoose(lx, 'npc_p2_lingxue_qin_fengjian', 'promote_qin', reg).nextState;
     expect(lx.player.teacherId).toBe('npc_p2_lingxue_qin_fengjian');
     // 1st-gen anti-cutoff
@@ -239,6 +248,7 @@ describe('v1.0.0 Wave B Pack 2 (Three Sects + Crossroads + Free-Practitioner + D
 
     lx.player.skills['skill_lingxue_hanmei_sword'] = { level: 100, progress: 0 };
     lx = step(lx, { type: 'MOVE', targetNodeId: 'hanmei_hall' }, reg).nextState;
+    lx.flags['flag_grad_cur'] = true;
     const promBai = talkAndChoose(lx, 'npc_p2_lingxue_bai_chenshuang', 'promote_bai', reg);
     expect(promBai.accepted).toBe(true);
     expect(promBai.nextState.player.teacherId).toBe('npc_p2_lingxue_bai_chenshuang');

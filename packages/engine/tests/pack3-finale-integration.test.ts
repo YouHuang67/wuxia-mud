@@ -111,6 +111,7 @@ describe('v1.0.0 Wave C Pack 3 (Remaining 3 Sects + Jianlu Forge + Six Ridges + 
     hj = step(hj, { type: 'MOVE', targetNodeId: 'huajian_pavilion' }, reg).nextState;
     hj = talkAndChoose(hj, 'npc_p3_huajian_su_wanci', 'report_huajian_trial', reg).nextState;
     expect(hj.rumors.find((r) => r.id === 'rumor_p3_huajian_trial')?.status).toBe('resolved');
+    hj.flags['flag_grad_cur'] = true;
     hj = talkAndChoose(hj, 'npc_p3_huajian_sang_feihong', 'promote_sang', reg).nextState;
     expect(hj.player.teacherId).toBe('npc_p3_huajian_sang_feihong');
 
@@ -121,9 +122,10 @@ describe('v1.0.0 Wave C Pack 3 (Remaining 3 Sects + Jianlu Forge + Six Ridges + 
         .accepted,
     ).toBe(true);
 
-    // Act 3: Move to huajian_chamber -> promote to 李清漪
+    // Act 3: Move to huajian_chamber -> graduate from 桑飞虹 -> promote to 李清漪
     hj = step(hj, { type: 'MOVE', targetNodeId: 'huajian_pavilion' }, reg).nextState;
     hj = step(hj, { type: 'MOVE', targetNodeId: 'huajian_chamber' }, reg).nextState;
+    hj.flags['flag_grad_cur'] = true;
     const promLi = talkAndChoose(hj, 'npc_p3_huajian_li_qingyi', 'promote_li', reg);
     expect(promLi.accepted).toBe(true);
     hj = promLi.nextState;
@@ -216,11 +218,13 @@ describe('v1.0.0 Wave C Pack 3 (Remaining 3 Sects + Jianlu Forge + Six Ridges + 
     cl.npcOverrides['npc_p3_chilian_bully'] = { defeatedCount: 1 };
     cl.player.skills['skill_chilian_jifeng_staff'] = { level: 100, progress: 0 };
     cl.player.skills['basic_unarmed'] = { level: 30, progress: 0 }; // str = 24 + 3 = 27 >= 26
-    // [V100-WC-D2-01] Cannot skip Act-2 trial to promote directly to 余沧澜
+    // [V100-WC-D2-01] Cannot skip Act-2 trial to promote directly to 余沧澜 (even if graduated)
     const clEarlyHall = step(cl, { type: 'MOVE', targetNodeId: 'chilian_hall' }, reg).nextState;
+    clEarlyHall.flags['flag_grad_cur'] = true;
     expect(talkAndChoose(clEarlyHall, 'npc_p3_chilian_yu_canglan', 'promote_yu', reg).accepted).toBe(false);
 
     cl = talkAndChoose(cl, 'npc_p3_chilian_tangzhu', 'report_chilian_trial', reg).nextState;
+    cl.flags['flag_grad_cur'] = true;
     cl = talkAndChoose(cl, 'npc_p3_chilian_tangzhu', 'promote_tangzhu', reg).nextState;
     expect(cl.player.teacherId).toBe('npc_p3_chilian_tangzhu');
     expect(
@@ -229,6 +233,7 @@ describe('v1.0.0 Wave C Pack 3 (Remaining 3 Sects + Jianlu Forge + Six Ridges + 
     ).toBe(true);
 
     cl = step(cl, { type: 'MOVE', targetNodeId: 'chilian_hall' }, reg).nextState;
+    cl.flags['flag_grad_cur'] = true;
     cl = talkAndChoose(cl, 'npc_p3_chilian_yu_canglan', 'promote_yu', reg).nextState;
     expect(cl.player.teacherId).toBe('npc_p3_chilian_yu_canglan');
 
@@ -259,12 +264,14 @@ describe('v1.0.0 Wave C Pack 3 (Remaining 3 Sects + Jianlu Forge + Six Ridges + 
     xy.player.skills['basic_dodge'] = { level: 120, progress: 0 };
     xy.player.equippedSkills.dodge = 'skill_xuanying_mizong_step';
     xy = talkAndChoose(xy, 'npc_p3_xuanying_shen_moyi', 'report_xuanying_trial', reg).nextState;
+    xy.flags['flag_grad_cur'] = true;
     xy = talkAndChoose(xy, 'npc_p3_xuanying_shen_moyi', 'promote_shen_moyi', reg).nextState;
     expect(
       step(xy, { type: 'LEARN_SKILL', npcId: 'npc_p3_xuanying_chenyuan', skillId: 'skill_xuanying_wuding_fist' }, reg)
         .accepted,
     ).toBe(true);
     xy = step(xy, { type: 'MOVE', targetNodeId: 'xuanying_hall' }, reg).nextState;
+    xy.flags['flag_grad_cur'] = true;
     xy = talkAndChoose(xy, 'npc_p3_xuanying_xie_wuying', 'promote_xie', reg).nextState;
     expect(xy.player.teacherId).toBe('npc_p3_xuanying_xie_wuying');
 

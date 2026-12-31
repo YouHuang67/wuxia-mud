@@ -913,6 +913,121 @@ function main() {
   }
 
   // ============================================================================
+  // GATE-M5E (v1.0.9): Cross-Sect Maxed Grandmaster Regression vs 6 Masters & Guixu Bosses
+  // ============================================================================
+  const crossSectGrandmasters = [
+    {
+      label: '跨派满配宗师A·寒梅六剑+赤莲侠义录+嗜血劲+两仪内功',
+      sectId: 'sect_lingxue',
+      innate: { str: 18, agi: 24, int: 18, bon: 20 },
+      basicWeapon: 'basic_sword',
+      weaponSkill: 'skill_lingxue_hanmei_sword',
+      unarmedSkill: 'skill_xuanzhen_liangyi_fist',
+      dodgeSkill: 'skill_xuanying_mizong_step',
+      forceSkill: 'skill_xuanzhen_liangyi_force',
+      extraSkills: [
+        { id: 'skill_chilian_xiayi_lore', level: 200 },
+        { id: 'skill_xiaoyao_shixue_jin', level: 150 },
+      ],
+      keyItems: ['key_p2_hanmei_jade_slip'],
+      weaponType: 'sword',
+      customWeaponAtk: 135,
+      armorTier: 'heavy',
+    },
+    {
+      label: '跨派满配宗师B·八卦开山刀+赤莲侠义录+嗜血劲+赤莲护元功',
+      sectId: 'sect_bagua',
+      innate: { str: 24, agi: 20, int: 16, bon: 20 },
+      basicWeapon: 'basic_blade',
+      weaponSkill: 'skill_bagua_kaishan_blade',
+      unarmedSkill: 'skill_bagua_dingyue_palm',
+      dodgeSkill: 'skill_huajian_jingdie_step',
+      forceSkill: 'skill_chilian_huyuan_force',
+      extraSkills: [
+        { id: 'skill_chilian_xiayi_lore', level: 200 },
+        { id: 'skill_xiaoyao_shixue_jin', level: 150 },
+      ],
+      weaponType: 'blade',
+      customWeaponAtk: 135,
+      armorTier: 'heavy',
+    },
+  ];
+
+  console.log('[Gate-M5E v1.0.9 Cross-Sect Maxed Grandmaster Regression (2 Builds vs 6 Masters + 2 Guixu Bosses)]');
+  for (let cIdx = 0; cIdx < crossSectGrandmasters.length; cIdx += 1) {
+    const csCfg = crossSectGrandmasters[cIdx];
+
+    // 1) Against all 6 Sect Grandmasters (spar, 6 seeds each -> 36 bouts/build)
+    let gmWins = 0;
+    let gmRounds = 0;
+    let gmBouts = 0;
+    for (let gIdx = 0; gIdx < grandmasters.length; gIdx += 1) {
+      const [nodeId, npcId] = grandmasters[gIdx];
+      for (let s = 0; s < 6; s += 1) {
+        const ps = buildPlayer(reg, csCfg, 50_000 + cIdx * 1000 + gIdx * 30 + s);
+        const res = simulateBout(ps, nodeId, npcId, 'spar', reg);
+        totalSimulatedBouts += 1;
+        gmBouts += 1;
+        if (res.isDraw) totalDraws += 1;
+        if (res.anomaly) {
+          totalAnomalies += 1;
+          failures.push(res.anomaly);
+        }
+        if (res.won) gmWins += 1;
+        gmRounds += res.rounds;
+      }
+    }
+    const gmWinRate = gmWins / gmBouts;
+    const gmAvgRounds = gmRounds / gmBouts;
+    console.log(
+      `  - ${csCfg.label} vs 6大掌门: winRate=${(gmWinRate * 100).toFixed(0)}%, avgRounds=${gmAvgRounds.toFixed(1)} (${gmBouts} bouts)`,
+    );
+    if (gmWinRate < 0.7) {
+      failures.push(`Gate-M5E ${csCfg.label} vs 6-Masters winRate ${(gmWinRate * 100).toFixed(0)}% < 70%`);
+    }
+    if (gmAvgRounds < 4 || gmAvgRounds > 28) {
+      failures.push(`Gate-M5E ${csCfg.label} vs 6-Masters avgRounds ${gmAvgRounds.toFixed(1)} outside [4, 28]`);
+    }
+
+    // 2) Against both Guixu Finale Bosses (duel, 6 seeds each -> 12 bouts/build)
+    for (let bIdx = 0; bIdx < finaleBosses.length; bIdx += 1) {
+      const [nodeId, npcId, bName] = finaleBosses[bIdx];
+      let bWins = 0;
+      let bRounds = 0;
+      const BOUTS = 6;
+      for (let s = 0; s < BOUTS; s += 1) {
+        const ps = buildPlayer(
+          reg,
+          { ...csCfg, customWeaponAtk: 120 },
+          55_000 + cIdx * 1000 + bIdx * 100 + s,
+        );
+        ps.player.morals = npcId === 'npc_p3_guixu_mingxin' ? 60 : 180;
+        ps.inventory.push({ itemId: 'item_med_shengji_paste', quantity: 3 });
+        const res = simulateBout(ps, nodeId, npcId, 'duel', reg, { usePotions: true });
+        totalSimulatedBouts += 1;
+        if (res.isDraw) totalDraws += 1;
+        if (res.anomaly) {
+          totalAnomalies += 1;
+          failures.push(res.anomaly);
+        }
+        if (res.won) bWins += 1;
+        bRounds += res.rounds;
+      }
+      const bWinRate = bWins / BOUTS;
+      const bAvgRounds = bRounds / BOUTS;
+      console.log(
+        `  - ${csCfg.label} vs ${bName}: winRate=${(bWinRate * 100).toFixed(0)}%, avgRounds=${bAvgRounds.toFixed(1)} (${BOUTS} bouts)`,
+      );
+      if (bWinRate < 0.65) {
+        failures.push(`Gate-M5E ${csCfg.label} vs ${bName} winRate ${(bWinRate * 100).toFixed(0)}% < 65%`);
+      }
+      if (bAvgRounds < 8 || bAvgRounds > 40) {
+        failures.push(`Gate-M5E ${csCfg.label} vs ${bName} avgRounds ${bAvgRounds.toFixed(1)} outside [8, 40]`);
+      }
+    }
+  }
+
+  // ============================================================================
   // GATE-M6: Aggregate Draw Rate (< 0.5%), Zero Anomalies & Economy Solvability
   // ============================================================================
   const drawRatePct = totalSimulatedBouts > 0 ? (totalDraws / totalSimulatedBouts) * 100 : 0;

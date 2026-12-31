@@ -14,7 +14,7 @@ bundles:
       character:
         starter_node_id: anping_home
         respawn_node_id: anping_home
-        max_learned_skills: 30
+        max_learned_skills: 50
         luck_cap: 100
       clock:
         real_age_year_sec: 6048

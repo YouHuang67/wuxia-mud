@@ -945,9 +945,13 @@ export function applyEffectsInPlace(
         break;
       }
       case 'join_sect': {
+        const prevTeacher = state.player.teacherId;
         state.player.sectId = eff.sect_id;
         if (eff.teacher_id !== undefined) {
           state.player.teacherId = eff.teacher_id;
+          if (eff.teacher_id && eff.teacher_id !== prevTeacher) {
+            delete state.flags['flag_grad_cur'];
+          }
         }
         const sectName =
           eff.sect_id === reg.naming.unaffiliated_sect_id

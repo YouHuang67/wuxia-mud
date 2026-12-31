@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.9] - 2027-01-01
+
+### Added
+
+- **「青出于蓝」切磋胜师出师、同派升师与跨派改投体系（零存档 Schema 变更，`SaveEnvelope v1` 100% 兼容）**：
+  - **切磋/决斗胜师出师印证（`flag_grad_cur`）**：复用既有 `state.flags` 实现零 Schema 扩展状态机——切磋胜出或非致死决斗胜出现任师父即幂等置位 `flag_grad_cur` 并首次给出【出师印证】白话提示；`join_sect` 换拜新师时自动清零 `flag_grad_cur`，彻底堵死未拜师前历史胜场免战漏洞，条件受阻直显 `需先切磋胜过现任师父【<师名>】出师`。
+  - **全 19 位师父三阶门槛与跨派/回拜规则**：全面打通六大门派（玄真观、八卦门、凌雪剑派、花间阁、赤莲教、玄影门）1 阶初入与出师改投（保留八卦限男、花间限女门规）、7 处 2 阶中师（`出师 + 门派试炼 + 核心武学 >= 50 + 实战经验 >= 30,000`，含花间平转）与 6 处 3 阶掌门（`出师 + 核心武学 >= 100 + 实战经验 >= 120,000 + 内力上限 + 主属性 >= 26`）；外派弟子不可跨派跳级，本派已过试炼老弟子胜师后可直接回头重拜原高师；无门派逍遥散人（研读 5 本秘籍入门）解除终身锁定，日后仍可自由拜入六派。
+  - **已学武学上限扩至 `50` 门与跨派宗师平衡回归**：通过 `content/bundles.yaml` 仅对 `wuxia-world` 将 `max_learned_skills` 由 `30` 提至 `50`（严守冻结基线 `anping-demo.bundle.json` 字节零变化）；`scripts/check-balance.mjs` 新增 `Gate-M5E` 两套跨派满配宗师对阵 6 掌门与归墟双 Boss 共 `96` 场平衡回归（总平衡验证增至 `610` 场、`draws = 0`、`anomalies = 0`）。
+
+### Changed
+
+- **指南与散人秘籍文案同步 + 引擎等价去重逆势瘦身**：同步更新《玩法指南》门派/出师说明、5 本散人秘籍与行囊首次研读确认提示；通过 `conditions.ts / cultivation.ts / save.ts / combat.ts` 纯等价辅助抽取，在新增全套出师转派功能的同时将 PWA 代码包 `gzip -9` 较 `v1.0.8` 逆势净降 **`154 B`**（`184,140 B < 184,320 B`，余量 `+180 B`）；同步将全仓 5 份 `package.json`、`ENGINE_VERSION` 及永久交接文档（`README.md`、`docs/DEVELOPMENT.md`、`docs/plans/v109-sect-graduation-and-transfer-spec.md`）更新至 `1.0.9`。
+
 ## [1.0.8] - 2026-12-31
 
 ### Added

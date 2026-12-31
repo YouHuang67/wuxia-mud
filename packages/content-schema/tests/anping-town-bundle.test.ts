@@ -83,7 +83,7 @@ describe('v0.2.0 Dual-Target content/bundles.yaml & Anping Town (wuxia-world) Bu
     expect(worldTarget?.balanceOverrides?.character).toMatchObject({
       starter_node_id: 'anping_home',
       respawn_node_id: 'anping_home',
-      max_learned_skills: 30,
+      max_learned_skills: 50,
     });
     expect(worldTarget?.balanceOverrides?.clock).toEqual({
       real_age_year_sec: 6048,
@@ -120,7 +120,7 @@ describe('v0.2.0 Dual-Target content/bundles.yaml & Anping Town (wuxia-world) Bu
     // Formal wuxia-world overrides active
     expect(distWorld.balance.character.starter_node_id).toBe('anping_home');
     expect(distWorld.balance.character.respawn_node_id).toBe('anping_home');
-    expect(distWorld.balance.character.max_learned_skills).toBe(30);
+    expect(distWorld.balance.character.max_learned_skills).toBe(50);
     expect(distWorld.balance.clock.real_age_year_sec).toBe(6048);
     expect(distWorld.balance.clock.offline_advances_age).toBe(true);
     expect(distWorld.balance.economy.tuition_mode).toBe('per_level');

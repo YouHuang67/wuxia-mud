@@ -583,7 +583,7 @@ export function PureTextOverlaySheet({
                 pendingConfirm?.[0] === 0 && pendingConfirm[1].itemId === it.itemId
                   ? confirmBox(
                       'study-manual-xiaoyao',
-                      `未拜师研读《${pendingConfirm[1].skillName}》将自立「逍遥散人」，确认？`,
+                      `未拜师研读《${pendingConfirm[1].skillName}》将自立「逍遥散人」（日后仍可拜入六派），确认？`,
                       '取消',
                       '确认研读',
                       () => studyManual(pendingConfirm[1]),

@@ -14,7 +14,7 @@ import { cloneState, markNodeVisited } from './state-utils.js';
 import { syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.0.8';
+export const ENGINE_VERSION = '1.0.9';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -75,29 +75,36 @@ export function serializeSaveEnvelope(
   return JSON.stringify(envelope);
 }
 
+function failSave(
+  code: Extract<SaveLoadResult, { ok: false }>['code'],
+  message: string,
+): SaveLoadResult {
+  return { ok: false, code, message };
+}
+
 export function deserializeSaveEnvelope(
   rawJson: string,
   migrations: Record<number, SaveMigrationFn> = DEFAULT_MIGRATIONS,
 ): SaveLoadResult {
   if (typeof rawJson !== 'string' || rawJson.length > MAX_RAW_SAVE_JSON_LENGTH) {
-    return { ok: false, code: 'INVALID_JSON', message: '存档内容过大或格式无效，无法读取。' };
+    return failSave('INVALID_JSON', '存档内容过大或格式无效，无法读取。');
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
   } catch {
-    return { ok: false, code: 'INVALID_JSON', message: '存档内容格式有误或已损坏，无法读取。' };
+    return failSave('INVALID_JSON', '存档内容格式有误或已损坏，无法读取。');
   }
 
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档内容结构不完整，无法读取。' };
+  if (!isPlainObject(parsed)) {
+    return failSave('INVALID_ENVELOPE', '存档内容结构不完整，无法读取。');
   }
 
-  const record = parsed as Record<string, unknown>;
+  const record = parsed;
   const version = record['schema_version'];
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档缺少版本号，无法读取。' };
+    return failSave('INVALID_ENVELOPE', '存档缺少版本号，无法读取。');
   }
 
   if (version > CURRENT_SAVE_SCHEMA_VERSION) {
@@ -111,44 +118,32 @@ export function deserializeSaveEnvelope(
 
   const rawState = record['state'];
   const checksum = record['checksum_sha256'];
-  if (typeof rawState !== 'object' || rawState === null || Array.isArray(rawState) || typeof checksum !== 'string') {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档缺少关键进度数据，无法读取。' };
+  if (!isPlainObject(rawState) || typeof checksum !== 'string') {
+    return failSave('INVALID_ENVELOPE', '存档缺少关键进度数据，无法读取。');
   }
 
   const computedChecksum = sha256Hex(JSON.stringify(rawState));
   if (computedChecksum !== checksum) {
-    return {
-      ok: false,
-      code: 'CHECKSUM_MISMATCH',
-      message: '存档内容损坏或已被修改，无法读取。',
-    };
+    return failSave('CHECKSUM_MISMATCH', '存档内容损坏或已被修改，无法读取。');
   }
 
-  let workingState = rawState as Record<string, unknown>;
+  let workingState = rawState;
   let currentVer = version;
   while (currentVer < CURRENT_SAVE_SCHEMA_VERSION) {
     const migrate = migrations[currentVer];
     if (!migrate) {
-      return {
-        ok: false,
-        code: 'MIGRATION_FAILED',
-        message: `暂不支持从旧版存档（v${currentVer}）直接升级，请更新游戏后再试。`,
-      };
+      return failSave('MIGRATION_FAILED', `暂不支持从旧版存档（v${currentVer}）直接升级，请更新游戏后再试。`);
     }
     try {
       workingState = migrate(workingState);
       currentVer += 1;
     } catch (err) {
-      return {
-        ok: false,
-        code: 'MIGRATION_FAILED',
-        message: `旧版存档升级失败：${err instanceof Error ? err.message : String(err)}`,
-      };
+      return failSave('MIGRATION_FAILED', `旧版存档升级失败：${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
   if (!isValidCoreGameState(workingState)) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档核心数据残缺，无法读取。' };
+    return failSave('INVALID_ENVELOPE', '存档核心数据残缺，无法读取。');
   }
 
   const validatedState = workingState;
@@ -697,87 +692,62 @@ export function decodeSaveCode(
   migrations: Record<number, SaveMigrationFn> = DEFAULT_MIGRATIONS,
 ): SaveLoadResult {
   if (typeof rawCode !== 'string' || rawCode.length > MAX_RAW_WXM1_INPUT_LENGTH) {
-    return {
-      ok: false,
-      code: 'INVALID_CODE_FORMAT',
-      message: `存档码过长（最多 ${MAX_RAW_WXM1_INPUT_LENGTH} 字），请确认没有多粘贴其它内容。`,
-    };
+    return failSave(
+      'INVALID_CODE_FORMAT',
+      `存档码过长（最多 ${MAX_RAW_WXM1_INPUT_LENGTH} 字），请确认没有多粘贴其它内容。`,
+    );
   }
 
   const trimmed = rawCode.trim();
   const parts = trimmed.split('.');
   if (parts.length !== 3 || parts[0] !== WXM1_PREFIX) {
-    return {
-      ok: false,
-      code: 'INVALID_CODE_FORMAT',
-      message: '存档码格式有误，请确认以 WXM1. 开头并完整粘贴。',
-    };
+    return failSave('INVALID_CODE_FORMAT', '存档码格式有误，请确认以 WXM1. 开头并完整粘贴。');
   }
 
   const encoded = parts[1] ?? '';
   const expectedCrc = (parts[2] ?? '').toLowerCase();
   if (!encoded || !/^[0-9a-f]{8}$/.test(expectedCrc)) {
-    return {
-      ok: false,
-      code: 'INVALID_CODE_FORMAT',
-      message: '存档码不完整，可能被截断，请重新完整复制。',
-    };
+    return failSave('INVALID_CODE_FORMAT', '存档码不完整，可能被截断，请重新完整复制。');
   }
 
   let compressed: Uint8Array;
   try {
     compressed = base64UrlToBytes(encoded);
   } catch {
-    return {
-      ok: false,
-      code: 'INVALID_CODE_FORMAT',
-      message: '存档码粘贴有误或包含多余字符，请重新复制。',
-    };
+    return failSave('INVALID_CODE_FORMAT', '存档码粘贴有误或包含多余字符，请重新复制。');
   }
 
   const actualCrc = crc32Hex(compressed);
   if (actualCrc !== expectedCrc) {
-    return {
-      ok: false,
-      code: 'CODE_CHECKSUM_MISMATCH',
-      message: '存档码内容有误或已被改动，请确认完整复制后再试。',
-    };
+    return failSave('CODE_CHECKSUM_MISMATCH', '存档码内容有误或已被改动，请确认完整复制后再试。');
   }
 
   const rawBytes = inflateBounded(compressed, MAX_WXM1_DECOMPRESSED_BYTES);
   if (!rawBytes) {
-    return {
-      ok: false,
-      code: 'DECOMPRESS_FAILED',
-      message: '存档码内容损坏或数据异常，无法还原。',
-    };
+    return failSave('DECOMPRESS_FAILED', '存档码内容损坏或数据异常，无法还原。');
   }
 
   let jsonText: string;
   try {
     jsonText = utf8BytesToString(rawBytes);
   } catch {
-    return {
-      ok: false,
-      code: 'DECOMPRESS_FAILED',
-      message: '存档码内容损坏，无法读取。',
-    };
+    return failSave('DECOMPRESS_FAILED', '存档码内容损坏，无法读取。');
   }
 
   let payload: unknown;
   try {
     payload = JSON.parse(jsonText);
   } catch {
-    return { ok: false, code: 'INVALID_JSON', message: '存档码内容损坏，无法读取。' };
+    return failSave('INVALID_JSON', '存档码内容损坏，无法读取。');
   }
 
   if (!isPlainObject(payload)) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档码格式无效，无法读取。' };
+    return failSave('INVALID_ENVELOPE', '存档码格式无效，无法读取。');
   }
   const ver = payload['v'];
   const rawState = payload['s'];
   if (typeof ver !== 'number' || !Number.isInteger(ver) || !isPlainObject(rawState)) {
-    return { ok: false, code: 'INVALID_ENVELOPE', message: '存档码缺少版本或进度数据，无法读取。' };
+    return failSave('INVALID_ENVELOPE', '存档码缺少版本或进度数据，无法读取。');
   }
 
   const wrappedEnvelope = JSON.stringify({
@@ -868,6 +838,13 @@ export function reconcileStateWithRegistry(
     }
   }
 
+  const pruneKeys = (obj: Record<string, unknown> | undefined, keep: (k: string) => unknown): void => {
+    if (!obj) return;
+    for (const k of Object.keys(obj)) {
+      if (!keep(k)) delete obj[k];
+    }
+  };
+
   // Facet 3: Active combat (preserve dynamic bounty combat targets as well as static NPCs)
   if (next.activeCombat !== null) {
     const isBountyEnemy =
@@ -875,25 +852,9 @@ export function reconcileStateWithRegistry(
     if (!isBountyEnemy && !reg.getNpc(next.activeCombat.enemyId)) {
       next.activeCombat = null;
     } else {
-      for (const moveId of Object.keys(next.activeCombat.playerCooldowns)) {
-        if (!reg.getActiveMove(moveId)) {
-          delete next.activeCombat.playerCooldowns[moveId];
-        }
-      }
-      if (next.activeCombat.enemyCooldowns) {
-        for (const moveId of Object.keys(next.activeCombat.enemyCooldowns)) {
-          if (!reg.getActiveMove(moveId)) {
-            delete next.activeCombat.enemyCooldowns[moveId];
-          }
-        }
-      }
-      if (next.activeCombat.growthTrack) {
-        for (const skillId of Object.keys(next.activeCombat.growthTrack.usedSkills)) {
-          if (!reg.getSkill(skillId)) {
-            delete next.activeCombat.growthTrack.usedSkills[skillId];
-          }
-        }
-      }
+      pruneKeys(next.activeCombat.playerCooldowns, (id) => reg.getActiveMove(id));
+      pruneKeys(next.activeCombat.enemyCooldowns, (id) => reg.getActiveMove(id));
+      pruneKeys(next.activeCombat.growthTrack?.usedSkills, (id) => reg.getSkill(id));
     }
   }
 
@@ -908,11 +869,7 @@ export function reconcileStateWithRegistry(
   }
 
   // Facet 5: Skills, equipped skills, inventory, keyCollectibles, overflowStash, equippedGear, sect, teacher, customWeapon
-  for (const skillId of Object.keys(next.player.skills)) {
-    if (!reg.getSkill(skillId)) {
-      delete next.player.skills[skillId];
-    }
-  }
+  pruneKeys(next.player.skills, (id) => reg.getSkill(id));
   for (const slot of REQUIRED_SKILL_SLOTS as readonly SkillSlotKey[]) {
     const eqId = next.player.equippedSkills[slot];
     if (eqId !== null && (!reg.getSkill(eqId) || !next.player.skills[eqId])) {

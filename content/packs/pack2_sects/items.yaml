@@ -312,7 +312,7 @@ items:
   # ============================================================================
   - id: item_manual_shenfa_scroll
     name: 泛黄身法残卷
-    desc: 记载基本轻功、招架与《流风回雪步》；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    desc: 记载基本轻功、招架与《流风回雪步》；未拜师者研读自立逍遥散人（日后仍可拜入六派），已入派亦可兼修。
     type: manual
     key_item: false
     stackable: false
@@ -330,7 +330,7 @@ items:
 
   - id: item_manual_pojun_fist
     name: 破军拳谱
-    desc: 记载基本拳脚与《破军刚拳》；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    desc: 记载基本拳脚与《破军刚拳》；未拜师者研读自立逍遥散人（日后仍可拜入六派），已入派亦可兼修。
     type: manual
     key_item: false
     stackable: false
@@ -347,7 +347,7 @@ items:
 
   - id: item_manual_chisha_remnant
     name: 赤煞残经
-    desc: 邪道残本（道德低于一二八可读）；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    desc: 邪道残本（道德低于一二八可读）；未拜师者研读自立逍遥散人（日后仍可拜入六派），已入派亦可兼修。
     type: manual
     key_item: false
     stackable: false

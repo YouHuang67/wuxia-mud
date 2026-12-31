@@ -2202,6 +2202,32 @@ function restoreSparVitalsInPlace(
   syncPlayerDerivedCaps(state, reg);
 }
 
+function markTeacherGraduatedInPlace(state: GameState, npc: NpcDef, isSpar: boolean): string {
+  if (state.player.teacherId !== npc.id || state.flags['flag_grad_cur']) return '';
+  state.flags['flag_grad_cur'] = true;
+  return `\n【出师印证】已${isSpar ? '切磋' : ''}胜过师尊【${npc.name}】出师，可升拜高师或改投他派！`;
+}
+
+function pushCombatEndedNotice(
+  state: GameState,
+  npc: NpcDef,
+  blocks: TextBlock[],
+  events: GameEvent[],
+  msg: string,
+  span: TextBlock['spans'][number],
+  result: Extract<GameEvent, { type: 'COMBAT_ENDED' }>['result'],
+  killed?: boolean,
+): true {
+  blocks.push(createTextBlock(state, 'system_notice', [span]));
+  events.push(
+    killed !== undefined
+      ? { type: 'COMBAT_ENDED', enemyId: npc.id, result, killed }
+      : { type: 'COMBAT_ENDED', enemyId: npc.id, result },
+  );
+  pushRecentLog(state, msg);
+  return true;
+}
+
 function checkAndResolveCombatEndInPlace(
   state: GameState,
   npc: NpcDef,
@@ -2219,14 +2245,12 @@ function checkAndResolveCombatEndInPlace(
       override.defeatedCount = (override.defeatedCount ?? 0) + 1;
       state.npcOverrides[npc.id] = override;
       const growth = finishSparExitGrowth(state, npc, 'spar_win', c, reg);
-      const msg = appendGrowthText(
+      const gradNote = markTeacherGraduatedInPlace(state, npc, true);
+      const msg = `${appendGrowthText(
         `切磋点到为止，你略胜【${npc.name}】一筹！双方收招抱拳，气血内力已如常复原（点到为止，不伤性命）。`,
         growth,
-      );
-      blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: msg }]));
-      events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'spar_win' });
-      pushRecentLog(state, msg);
-      return true;
+      )}${gradNote}`;
+      return pushCombatEndedNotice(state, npc, blocks, events, msg, { kind: 'emphasis', text: msg }, 'spar_win');
     }
 
     if (npc.killable) {
@@ -2251,12 +2275,10 @@ function checkAndResolveCombatEndInPlace(
       const issuerName = reg.getNpc(state.activeBounty.issuerNpcId)?.name ?? state.activeBounty.issuerNpcId;
       bountySuffix = `悬赏目标已伏诛，请回【${issuerName}】处领赏（赏银 ${state.activeBounty.rewardGold} 两）！`;
     }
+    const gradNote = markTeacherGraduatedInPlace(state, npc, false);
     const rewardText = rewards.length > 0 ? `战利：${rewards.join('、')}。` : '';
-    const msg = appendGrowthText(`你击败了【${npc.name}】，对方抱拳退走。${rewardText}${bountySuffix}`, growth);
-    blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: msg }]));
-    events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'victory', killed: false });
-    pushRecentLog(state, msg);
-    return true;
+    const msg = `${appendGrowthText(`你击败了【${npc.name}】，对方抱拳退走。${rewardText}${bountySuffix}`, growth)}${gradNote}`;
+    return pushCombatEndedNotice(state, npc, blocks, events, msg, { kind: 'emphasis', text: msg }, 'victory', false);
   }
 
   // 2) Player defeated
@@ -2267,10 +2289,7 @@ function checkAndResolveCombatEndInPlace(
         `你在切磋中不敌【${npc.name}】，对方及时收势，双方点到为止，气血内力已如常复原（无死亡惩罚）。`,
         growth,
       );
-      blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'plain', text: msg }]));
-      events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'spar_loss' });
-      pushRecentLog(state, msg);
-      return true;
+      return pushCombatEndedNotice(state, npc, blocks, events, msg, { kind: 'plain', text: msg }, 'spar_loss');
     }
 
     const { growthTrack, enemyFullHp } = c;
@@ -2287,10 +2306,7 @@ function checkAndResolveCombatEndInPlace(
         `【${npc.name}】见你品行端正、重义守礼，手下留情未取你性命，你勉力撑起身子喘息。`,
         growth,
       );
-      blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: msg }]));
-      events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'defeat' });
-      pushRecentLog(state, msg);
-      return true;
+      return pushCombatEndedNotice(state, npc, blocks, events, msg, { kind: 'emphasis', text: msg }, 'defeat');
     }
 
     // True defeat -> resurrect at homeNodeId with full outer HP (QoL-3) and STRICTLY clear previousNodeId (PT-E1-03)
@@ -2308,10 +2324,15 @@ function checkAndResolveCombatEndInPlace(
       `你眼前一黑，重伤昏迷。恍惚间魂游幽冥，幸得还阳苏醒于【${homeName}】，气血内伤均已尽复。`,
       growth,
     );
-    blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'warning', text: msg, meta: { severity: 'danger' } }]));
-    events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'defeat' });
-    pushRecentLog(state, msg);
-    return true;
+    return pushCombatEndedNotice(
+      state,
+      npc,
+      blocks,
+      events,
+      msg,
+      { kind: 'warning', text: msg, meta: { severity: 'danger' } },
+      'defeat',
+    );
   }
 
   // 3) Max rounds draw cap
@@ -2330,10 +2351,7 @@ function checkAndResolveCombatEndInPlace(
       ? `双方切磋逾 ${reg.balance.combat.max_rounds_draw} 合仍难分高下，各自收招作罢，气血内力已如常复原。`
       : `双方大战逾 ${reg.balance.combat.max_rounds_draw} 合仍难分高下，各自收招作罢。`;
     const msg = appendGrowthText(baseMsg, growth, true);
-    blocks.push(createTextBlock(state, 'system_notice', [{ kind: 'plain', text: msg }]));
-    events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result: 'fled' });
-    pushRecentLog(state, msg);
-    return true;
+    return pushCombatEndedNotice(state, npc, blocks, events, msg, { kind: 'plain', text: msg }, 'fled');
   }
 
   return false;

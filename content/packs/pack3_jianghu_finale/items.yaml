@@ -435,7 +435,7 @@ items:
   # ============================================================================
   - id: item_manual_yangyuan_tome
     name: 养元吐纳录
-    desc: 记载基本内功与《太和养元功》；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    desc: 记载基本内功与《太和养元功》；未拜师者研读自立逍遥散人（日后仍可拜入六派），已入派亦可兼修。
     type: manual
     key_item: false
     stackable: false
@@ -452,7 +452,7 @@ items:
 
   - id: item_manual_duanchao_manual
     name: 断潮刀诀
-    desc: 记载基本刀法与《惊澜断潮刀》；未拜师者研读即自立逍遥散人（不再拜入六派），已入派者亦可兼修。
+    desc: 记载基本刀法与《惊澜断潮刀》；未拜师者研读自立逍遥散人（日后仍可拜入六派），已入派亦可兼修。
     type: manual
     key_item: false
     stackable: false

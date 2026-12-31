@@ -20,9 +20,9 @@ dialogues:
                 - { type: gender, op: "!=", value: female }
           - text: "梅婆婆慈爱点头：「既入花间阁门墙，纵使日后升拜师叔或李阁主，老婆子这儿入门武功照旧随问随教。」"
             condition: { type: sect, op: "==", value: sect_huajian }
-          - text: "梅婆婆赞许微笑：「少侠既已研读奇书自立逍遥散人一脉，洒脱不群，不妨上山与诸位女侠以武会友。」"
+          - text: "梅婆婆赞许微笑：「少侠自悟奇书称逍遥散人，洒脱不群！若为女侠有意拜入花间阁，婆婆随时相迎。」"
             condition: { type: sect, op: "==", value: sect_xiaoyao }
-          - text: "梅婆婆温和致礼：「各派侠客莅临栖霞峰皆以客礼相迎，无论男女皆可登雅阁向阁主请教切磋。」"
+          - text: "梅婆婆温和致礼：「各派侠客莅临皆以客礼相迎；女侠若已切磋胜师出师，亦可改投花间阁门下。」"
             condition:
               all:
                 - { type: sect, op: "!=", value: sect_none }
@@ -31,11 +31,29 @@ dialogues:
         choices:
           - id: join_huajian
             label: 敛衽拜入花间阁门下（限女弟子）
-            visibility_condition: { type: sect, op: "==", value: sect_none }
+            visibility_condition: { type: teacher, op: "==", value: none }
             enable_condition: { type: gender, op: "==", value: female }
             requires_confirm: true
-            confirm_warning: "拜入【栖霞峰·花间阁】后将专修轻灵掌刀、流霞长鞭与驻颜心法，不可再转投其他五大门派。是否确认拜梅婆婆为师？"
+            confirm_warning: "拜入【栖霞峰·花间阁】后将专修轻灵掌刀、流霞长鞭与驻颜心法；日后切磋胜过现任师父出师，即可升拜高师或改投他派（已学武学保留）。确认拜梅婆婆为师？"
             confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_huajian, teacher_id: npc_p3_huajian_meipopo }
+              - { type: add_rumor, rumor_id: rumor_p3_huajian_trial, text: "花间阁侍墨清墨常在栖霞山径考校入门弟子轻灵招法，切磋压服后可拜苏晚词或桑飞虹深造。" }
+          - id: transfer_huajian
+            label: 出师改投花间阁门下（限女弟子）
+            visibility_condition:
+              all:
+                - { type: teacher, op: "!=", value: none }
+                - { type: sect, op: "!=", value: sect_huajian }
+            enable_condition:
+              all:
+                - { type: gender, op: "==", value: female }
+                - { type: flag, key: flag_grad_cur, value: true }
+            requires_confirm: true
+            confirm_warning: "出师改投【栖霞峰·花间阁】后，已学旧派武学全部保留（可装配、放绝招与自练），旧派师父停授新课；今后胜过现任师父可再出师。确认改投？"
+            confirm_label: 确认改投
             cancel_label: 再想想
             next_node: joined
             effects:
@@ -55,15 +73,15 @@ dialogues:
       joined:
         lines:
           - text: "梅婆婆欢喜扶起你：「好姑娘！先随老婆子学好折梅纤手、青柳短刀、惊蝶步与芳华养气诀。」"
-          - text: "「待折梅纤手满五十级，切磋胜过山径侍墨清墨，便可去流霞花亭升拜苏晚词或桑飞虹！」"
+          - text: "「待切磋胜我出师、折梅手满五十、经验三万并过清墨试手，便可升拜苏晚词或桑飞虹！」"
         choices:
           - id: finish_huajian_join
             label: 弟子谨记教诲
             end: true
       huajian_rules:
         lines:
-          - text: "梅婆婆温言道：「本阁仅纳女徒，然绝不阻拦男侠登阁论武、切磋取碑，还请四海同道莫存顾虑。」"
-          - text: "「本门弟子通过清墨考校可拜二师学长鞭与驻颜录；芳华养气诀满百级且悟性二十六即可拜李阁主。」"
+          - text: "梅婆婆温言道：「本阁仅纳女徒，然男女皆可登阁切磋；切磋胜现任师父出师即可升拜或改投他派。」"
+          - text: "「二阶需出师、过试手、折梅手五十与经验三万；三阶需出师、养气诀百级、经验十二万、内力九百与悟性二十六。」"
         choices:
           - id: back_huajian_rules
             label: 明白了，多谢婆婆
@@ -122,7 +140,7 @@ dialogues:
       brush_hint:
         lines:
           - text: "清墨微笑道：「去安平书院答对顾先生的诗谜即可得紫毫毛笔，带给我便赠你奇书《养元吐纳录》。」"
-          - text: "「顺带提醒：未拜师者研读秘籍即自立逍遥散人，若欲拜入六派请先拜师再研读！」"
+          - text: "「未拜师研读秘籍会暂称逍遥散人，日后仍可随时拜入六大门派；已入派者亦可兼修！」"
         choices:
           - id: back_brush_hint
             label: 记下了
@@ -133,7 +151,7 @@ dialogues:
       brush_reward:
         lines:
           - text: "清墨欣喜接过紫毫毛笔细看笔锋，随即自案头锦匣捧出一册古朴线装的《养元吐纳录》交予你。"
-          - text: "「此书载有太和养元功，读书识字满八十即可研读。未入派者先读会自立逍遥散人，已入派则可兼修！」"
+          - text: "「此书载有太和养元功，识字满八十即可研读。散人研读后日后仍可拜入六派，已入派亦可兼修！」"
         choices:
           - id: finish_brush_reward
             label: 多谢清墨姑娘厚赠
@@ -175,14 +193,18 @@ dialogues:
             label: 恳请升拜苏晚词师叔习驻颜与内功
             visibility_condition:
               all:
-                - { type: sect, op: "==", value: sect_huajian }
                 - { type: teacher, op: "!=", value: npc_p3_huajian_su_wanci }
                 - { type: teacher, op: "!=", value: npc_p3_huajian_li_qingyi }
+                - any:
+                    - { type: sect, op: "==", value: sect_huajian }
+                    - { type: flag, key: flag_p3_huajian_trial_done, value: true }
             enable_condition:
               all:
                 - { type: gender, op: "==", value: female }
+                - { type: flag, key: flag_grad_cur, value: true }
                 - { type: flag, key: flag_p3_huajian_trial_done, value: true }
                 - { type: skill, skill_id: skill_huajian_zhemei_hand, op: ">=", value: 50 }
+                - { type: stat, key: exp, op: ">=", value: 30000 }
             next_node: promoted_su
             effects:
               - { type: join_sect, sect_id: sect_huajian, teacher_id: npc_p3_huajian_su_wanci }
@@ -196,7 +218,7 @@ dialogues:
             end: true
       huajian_trial_done:
         lines:
-          - text: "苏晚词展颜赞道：「步履灵动、收放自如，已过清墨试手！折梅纤手满五十级便可拜入我或桑师姐门下。」"
+          - text: "苏晚词展颜赞道：「已过清墨试手！切磋胜现任师父出师、折梅手满五十且经验满三万即可拜二师！」"
         choices:
           - id: back_su_trial
             label: 多谢苏师叔嘉许
@@ -231,14 +253,18 @@ dialogues:
             label: 恳请升拜桑飞虹长老习流霞长鞭
             visibility_condition:
               all:
-                - { type: sect, op: "==", value: sect_huajian }
                 - { type: teacher, op: "!=", value: npc_p3_huajian_sang_feihong }
                 - { type: teacher, op: "!=", value: npc_p3_huajian_li_qingyi }
+                - any:
+                    - { type: sect, op: "==", value: sect_huajian }
+                    - { type: flag, key: flag_p3_huajian_trial_done, value: true }
             enable_condition:
               all:
                 - { type: gender, op: "==", value: female }
+                - { type: flag, key: flag_grad_cur, value: true }
                 - { type: flag, key: flag_p3_huajian_trial_done, value: true }
                 - { type: skill, skill_id: skill_huajian_zhemei_hand, op: ">=", value: 50 }
+                - { type: stat, key: exp, op: ">=", value: 30000 }
             next_node: promoted_sang
             effects:
               - { type: join_sect, sect_id: sect_huajian, teacher_id: npc_p3_huajian_sang_feihong }
@@ -301,12 +327,16 @@ dialogues:
             label: 恳请拜入李阁主门下承继衣钵
             visibility_condition:
               all:
-                - { type: sect, op: "==", value: sect_huajian }
                 - { type: teacher, op: "!=", value: npc_p3_huajian_li_qingyi }
+                - any:
+                    - { type: sect, op: "==", value: sect_huajian }
+                    - { type: flag, key: flag_p3_huajian_trial_done, value: true }
             enable_condition:
               all:
                 - { type: gender, op: "==", value: female }
+                - { type: flag, key: flag_grad_cur, value: true }
                 - { type: skill, skill_id: skill_huajian_fanghua_force, op: ">=", value: 100 }
+                - { type: stat, key: exp, op: ">=", value: 120000 }
                 - { type: stat, key: maxfp, op: ">=", value: 900 }
                 - { type: stat, key: int, op: ">=", value: 26 }
             next_node: promoted_li
@@ -529,9 +559,9 @@ dialogues:
             condition: { type: sect, op: "==", value: sect_none }
           - text: "方执事大笑颔首：「既入赤莲门墙，日后哪怕拜了堂主或余教主，我这儿基础拳杖与侠义录照教不误。」"
             condition: { type: sect, op: "==", value: sect_chilian }
-          - text: "方执事豪迈抱拳：「少侠既已研读奇书自立逍遥散人，自在豪爽正合我教脾气，随时来广场痛快切磋！」"
+          - text: "方执事豪迈抱拳：「少侠自悟奇书称逍遥散人，自在豪爽！若愿拜入赤莲教，随时可拜我门下！」"
             condition: { type: sect, op: "==", value: sect_xiaoyao }
-          - text: "方执事抱拳致礼：「远来都是江湖豪杰，尽管在赤莲广场切磋论武，畅快淋漓一番！」"
+          - text: "方执事抱拳致礼：「远来都是江湖豪杰，可痛快切磋；若已切磋胜师出师，亦可改投赤莲教门下！」"
             condition:
               all:
                 - { type: sect, op: "!=", value: sect_none }
@@ -540,10 +570,25 @@ dialogues:
         choices:
           - id: join_chilian
             label: 抱拳拜入赤莲教门下
-            visibility_condition: { type: sect, op: "==", value: sect_none }
+            visibility_condition: { type: teacher, op: "==", value: none }
             requires_confirm: true
-            confirm_warning: "拜入【五指山·赤莲教】后将专修重拳铁杖与厚血侠义录，不可再转投其他五大门派。是否确认拜方执事为师？"
+            confirm_warning: "拜入【五指山·赤莲教】后将专修重拳铁杖与厚血侠义录；日后切磋胜过现任师父出师，即可升拜高师或改投他派（已学武学保留）。确认拜方执事为师？"
             confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_chilian, teacher_id: npc_p3_chilian_fang_zhishi }
+              - { type: add_rumor, rumor_id: rumor_p3_chilian_trial, text: "五指山卡有伪冒教众横行的恶霸欺压商旅，赤莲堂主正待本教弟子出手清理以立门功。" }
+          - id: transfer_chilian
+            label: 出师改投赤莲教门下
+            visibility_condition:
+              all:
+                - { type: teacher, op: "!=", value: none }
+                - { type: sect, op: "!=", value: sect_chilian }
+            enable_condition: { type: flag, key: flag_grad_cur, value: true }
+            requires_confirm: true
+            confirm_warning: "出师改投【五指山·赤莲教】后，已学旧派武学全部保留（可装配、放绝招与自练），旧派师父停授新课；今后胜过现任师父可再出师。确认改投？"
+            confirm_label: 确认改投
             cancel_label: 再想想
             next_node: joined
             effects:
@@ -563,15 +608,15 @@ dialogues:
       joined:
         lines:
           - text: "方执事大笑拍肩：「好！先跟我打好破阵长拳、疾风铁杖法、赤莲护元功与赤莲侠义录底子！」"
-          - text: "「待铁杖法满五十级，去五指山卡清理那个伪冒恶霸，便可找赤莲堂主升拜学重杖绝招！」"
+          - text: "「待切磋胜我出师、铁杖法满五十、经验三万并清理山卡恶霸，便可升拜赤莲堂主！」"
         choices:
           - id: finish_chilian_join
             label: 弟子谨记教诲
             end: true
       chilian_path:
         lines:
-          - text: "方执事朗声道：「压服山卡伪冒恶霸且铁杖法满五十级可拜护法堂主。」"
-          - text: "「待铁杖法满百级、内力上限九百且臂力二十六，即可登赤莲大殿拜余教主承继镇教绝艺！」"
+          - text: "方执事朗声道：「切磋胜过现任师父方算出师；出师后可同派升拜或改投他派，旧武学保留。」"
+          - text: "「二阶需出师、除恶霸、铁杖五十与经验三万；三阶需出师、铁杖百级、经验十二万、内力九百与臂力二十六。」"
         choices:
           - id: back_chilian_path
             label: 明白了，多谢执事
@@ -614,13 +659,17 @@ dialogues:
             label: 恳请升拜赤莲堂主门下深修重杖
             visibility_condition:
               all:
-                - { type: sect, op: "==", value: sect_chilian }
                 - { type: teacher, op: "!=", value: npc_p3_chilian_tangzhu }
                 - { type: teacher, op: "!=", value: npc_p3_chilian_yu_canglan }
+                - any:
+                    - { type: sect, op: "==", value: sect_chilian }
+                    - { type: flag, key: flag_p3_chilian_trial_done, value: true }
             enable_condition:
               all:
+                - { type: flag, key: flag_grad_cur, value: true }
                 - { type: flag, key: flag_p3_chilian_trial_done, value: true }
                 - { type: skill, skill_id: skill_chilian_jifeng_staff, op: ">=", value: 50 }
+                - { type: stat, key: exp, op: ">=", value: 30000 }
             next_node: promoted_tangzhu
             effects:
               - { type: join_sect, sect_id: sect_chilian, teacher_id: npc_p3_chilian_tangzhu }
@@ -634,7 +683,7 @@ dialogues:
             end: true
       chilian_trial_done:
         lines:
-          - text: "赤莲堂主大笑赞许：「痛快！山卡恶霸既除，只要铁杖法满五十级便可拜入本堂主门下深造！」"
+          - text: "赤莲堂主大笑赞许：「恶霸既除！切磋胜现任师父出师、铁杖法满五十且经验满三万即可拜我！」"
         choices:
           - id: back_tangzhu_trial
             label: 多谢堂主
@@ -665,12 +714,16 @@ dialogues:
             label: 恳请拜入余教主门下承继衣钵
             visibility_condition:
               all:
-                - { type: sect, op: "==", value: sect_chilian }
                 - { type: teacher, op: "!=", value: npc_p3_chilian_yu_canglan }
+                - any:
+                    - { type: sect, op: "==", value: sect_chilian }
+                    - { type: flag, key: flag_p3_chilian_trial_done, value: true }
             enable_condition:
               all:
+                - { type: flag, key: flag_grad_cur, value: true }
                 - { type: flag, key: flag_p3_chilian_trial_done, value: true }
                 - { type: skill, skill_id: skill_chilian_jifeng_staff, op: ">=", value: 100 }
+                - { type: stat, key: exp, op: ">=", value: 120000 }
                 - { type: stat, key: maxfp, op: ">=", value: 900 }
                 - { type: stat, key: str, op: ">=", value: 26 }
             next_node: promoted_yu
@@ -785,7 +838,7 @@ dialogues:
       bun_hint:
         lines:
           - text: "陆小胖吞了吞口水：「去安平镇悦来客栈买十只热肉包捎来，我把祖传的《断潮刀诀》送给你！」"
-          - text: "「顺口提醒一句：未拜师先读秘籍会自立逍遥散人，想进六派可得先拜师再看书！」"
+          - text: "「未拜师读秘籍会自立逍遥散人，日后仍可随时拜入六大门派；已入派也能直接兼修！」"
         choices:
           - id: back_bun_hint
             label: 记下了，回头带包子来
@@ -837,9 +890,9 @@ dialogues:
             condition: { type: sect, op: "==", value: sect_none }
           - text: "沉渊微微颔首：「既入玄影门下，纵使他日升拜沈长老或谢岛主，我处基础拳步与潜息功仍可随时请教。」"
             condition: { type: sect, op: "==", value: sect_xuanying }
-          - text: "沉渊目光微亮：「阁下既已借奇书自立逍遥散人，孤行沧溟倒与本门有几分神似，随时可于石崖切磋。」"
+          - text: "沉渊目光微亮：「阁下自悟奇书称逍遥散人，孤行沧溟，若愿拜入玄影门亦可随时拜我门下。」"
             condition: { type: sect, op: "==", value: sect_xiaoyao }
-          - text: "沉渊略一拱手：「外派侠客渡海而来皆是客，若想领教幻影迷踪步，石崖之上请便。」"
+          - text: "沉渊略一拱手：「外派侠客渡海而来皆可试步切磋；若已切磋胜师出师，亦可改投玄影门下。」"
             condition:
               all:
                 - { type: sect, op: "!=", value: sect_none }
@@ -848,10 +901,25 @@ dialogues:
         choices:
           - id: join_xuanying
             label: 拱手拜入玄影门下
-            visibility_condition: { type: sect, op: "==", value: sect_none }
+            visibility_condition: { type: teacher, op: "==", value: none }
             requires_confirm: true
-            confirm_warning: "拜入【东海孤岛·玄影门】后将专修断潮快刀、幻影残影步与烟障毒雾，不可再转投其他五大门派。是否确认拜沉渊为师？"
+            confirm_warning: "拜入【东海孤岛·玄影门】后将专修断潮快刀、幻影残影步与烟障毒雾；日后切磋胜过现任师父出师，即可升拜高师或改投他派（已学武学保留）。确认拜沉渊为师？"
             confirm_label: 确认拜师
+            cancel_label: 再想想
+            next_node: joined
+            effects:
+              - { type: join_sect, sect_id: sect_xuanying, teacher_id: npc_p3_xuanying_chenyuan }
+              - { type: add_rumor, rumor_id: rumor_p3_xuanying_trial, text: "海雾渡口常有海寇暗哨窥探孤岛虚实，玄影门沈墨衣正待门下弟子压服来敌以证身手。" }
+          - id: transfer_xuanying
+            label: 出师改投玄影门下
+            visibility_condition:
+              all:
+                - { type: teacher, op: "!=", value: none }
+                - { type: sect, op: "!=", value: sect_xuanying }
+            enable_condition: { type: flag, key: flag_grad_cur, value: true }
+            requires_confirm: true
+            confirm_warning: "出师改投【东海孤岛·玄影门】后，已学旧派武学全部保留（可装配、放绝招与自练），旧派师父停授新课；今后胜过现任师父可再出师。确认改投？"
+            confirm_label: 确认改投
             cancel_label: 再想想
             next_node: joined
             effects:
@@ -871,15 +939,15 @@ dialogues:
       joined:
         lines:
           - text: "沉渊微一颔首：「好。先随我修习无定奇拳、幻影迷踪步与沧溟潜息功。」"
-          - text: "「待无定奇拳满五十级，去渡口压服海寇暗哨，便可向沈墨衣长老求授断潮快刀！」"
+          - text: "「待切磋胜我出师、无定拳满五十、经验三万并压服海寇，便可升拜沈墨衣长老！」"
         choices:
           - id: finish_xuanying_join
             label: 弟子领命
             end: true
       xuanying_path:
         lines:
-          - text: "沉渊简短道：「压服渡口海寇暗哨且无定奇拳满五十级可拜沈长老习断潮快刀。」"
-          - text: "「待断潮快刀满百级、内力上限九百且敏捷二十六，便可入密殿拜谢无影岛主！」"
+          - text: "沉渊简短道：「切磋胜过现任师父方算出师；出师后可升拜高师或改投他派，旧武学保留。」"
+          - text: "「二阶需出师、压海寇、无定拳五十与经验三万；三阶需出师、断潮刀百级、经验十二万、内力九百与敏捷二十六。」"
         choices:
           - id: back_xuanying_path
             label: 明白了
@@ -921,13 +989,17 @@ dialogues:
             label: 恳请升拜沈墨衣长老习断潮快刀
             visibility_condition:
               all:
-                - { type: sect, op: "==", value: sect_xuanying }
                 - { type: teacher, op: "!=", value: npc_p3_xuanying_shen_moyi }
                 - { type: teacher, op: "!=", value: npc_p3_xuanying_xie_wuying }
+                - any:
+                    - { type: sect, op: "==", value: sect_xuanying }
+                    - { type: flag, key: flag_p3_xuanying_trial_done, value: true }
             enable_condition:
               all:
+                - { type: flag, key: flag_grad_cur, value: true }
                 - { type: flag, key: flag_p3_xuanying_trial_done, value: true }
                 - { type: skill, skill_id: skill_xuanying_wuding_fist, op: ">=", value: 50 }
+                - { type: stat, key: exp, op: ">=", value: 30000 }
             next_node: promoted_moyi
             effects:
               - { type: join_sect, sect_id: sect_xuanying, teacher_id: npc_p3_xuanying_shen_moyi }
@@ -941,7 +1013,7 @@ dialogues:
             end: true
       xuanying_trial_done:
         lines:
-          - text: "沈墨衣微微颔首：「干脆利落！无定奇拳满五十级即可正式拜入我门下，习得断潮快刀！」"
+          - text: "沈墨衣微微颔首：「干脆利落！切磋胜现任师父出师、无定拳满五十且经验满三万即可拜我！」"
         choices:
           - id: back_moyi_trial
             label: 谢沈长老
@@ -972,11 +1044,15 @@ dialogues:
             label: 恳请拜入谢岛主门下承继衣钵
             visibility_condition:
               all:
-                - { type: sect, op: "==", value: sect_xuanying }
                 - { type: teacher, op: "!=", value: npc_p3_xuanying_xie_wuying }
+                - any:
+                    - { type: sect, op: "==", value: sect_xuanying }
+                    - { type: flag, key: flag_p3_xuanying_trial_done, value: true }
             enable_condition:
               all:
+                - { type: flag, key: flag_grad_cur, value: true }
                 - { type: skill, skill_id: skill_xuanying_duanchao_blade, op: ">=", value: 100 }
+                - { type: stat, key: exp, op: ">=", value: 120000 }
                 - { type: stat, key: maxfp, op: ">=", value: 900 }
                 - { type: stat, key: agi, op: ">=", value: 26 }
             next_node: promoted_xie
