@@ -57,7 +57,9 @@ describe('v1.0.3 Wave 1: Engine Human-Friendly Clarity, Safe Meditate & VM Enric
     const bannedUserFacingTerms = [
       '有效轻功',
       '有效内功',
-      '门派内功',
+      '内功心法',
+      '心法',
+      '周天',
       '轻功飞渡锚点',
       '杂持',
       '无性',
@@ -271,7 +273,7 @@ describe('v1.0.3 Wave 1: Engine Human-Friendly Clarity, Safe Meditate & VM Enric
     const noForcePreview = selectRestMenuPreview(noForce, reg);
     expect(noForcePreview.meditate.recommendedMode).not.toBe('condense');
     expect(noForcePreview.meditate.enabled).toBe(false);
-    expect(noForcePreview.meditate.disabledReason).toContain('内功心法');
+    expect(noForcePreview.meditate.disabledReason).toContain('门派/武馆内功');
     expect(noForcePreview.meditate.disabledReason).not.toContain('门派内功');
 
     // Prepare active inner force below fullFp (sync fullHp so no accidental injury from maxfp bump)
@@ -560,7 +562,7 @@ describe('v1.0.3 Wave 1: Engine Human-Friendly Clarity, Safe Meditate & VM Enric
     noForceYet.player.skills['basic_force'] = { level: 8, progress: 0 };
     noForceYet.player.skills['basic_sword'] = { level: 8, progress: 0 };
     const noForceHint = selectNextStepHint(noForceYet, worldReg);
-    expect(noForceHint).toContain('内功心法');
+    expect(noForceHint).toContain('门派内功');
     expect(noForceHint).toContain('归元吐纳功');
     expect(noForceHint).toContain('打坐修内');
     expect(noForceHint).not.toContain('老井');

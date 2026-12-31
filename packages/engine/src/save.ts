@@ -14,7 +14,7 @@ import { cloneState, markNodeVisited } from './state-utils.js';
 import { syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.0.9';
+export const ENGINE_VERSION = '1.0.10';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;

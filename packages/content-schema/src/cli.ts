@@ -474,7 +474,8 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
         fileBase === 'patches.yml' ||
         'node_patches' in record ||
         'dialogue_patches' in record ||
-        'npc_patches' in record
+        'npc_patches' in record ||
+        'skill_patches' in record
       ) {
         const parsedPatches = PackPatchesDefSchema.safeParse(record);
         if (!parsedPatches.success) {
@@ -553,6 +554,7 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
       nodes as Array<Record<string, unknown>>,
       npcs as Array<Record<string, unknown>>,
       dialogues as Array<Record<string, unknown>>,
+      skills as Array<Record<string, unknown>>,
       preIssues,
     );
   }
@@ -608,6 +610,7 @@ function applyPendingPatchesInPlace(
   nodes: Array<Record<string, unknown>>,
   npcs: Array<Record<string, unknown>>,
   dialogues: Array<Record<string, unknown>>,
+  skills: Array<Record<string, unknown>>,
   issues: ContentValidationIssue[],
 ): void {
   const nodeById = new Map<string, Record<string, unknown>>();
@@ -632,7 +635,26 @@ function applyPendingPatchesInPlace(
     if (typeof dlg.id === 'string') dialogueById.set(dlg.id, dlg);
   }
 
+  const skillById = new Map<string, Record<string, unknown>>();
+  for (const sk of skills) {
+    if (typeof sk.id === 'string') skillById.set(sk.id, sk);
+  }
+
   for (const { relPath, patches } of pendingPatches) {
+    patches.skill_patches?.forEach((sp, pIdx) => {
+      const targetSkill = skillById.get(sp.skill_id);
+      if (!targetSkill) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${relPath}.skill_patches[${pIdx}].skill_id`,
+          message: `skill_patch targets unknown skill_id "${sp.skill_id}"`,
+        });
+        return;
+      }
+      if (sp.desc !== undefined) targetSkill.desc = sp.desc;
+    });
+
     // 1. node_patches (sync both bundle.nodes AND regions[].nodes)
     patches.node_patches?.forEach((np, pIdx) => {
       const basePath = `${relPath}.node_patches[${pIdx}]`;

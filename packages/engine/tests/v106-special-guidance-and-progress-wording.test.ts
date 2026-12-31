@@ -186,7 +186,7 @@ describe('v1.0.6 Wave 1 (R1): Special FP label, 7-case actionable rejection guid
     sNoForce = step(sNoForce, { type: 'START_COMBAT', npcId: 'npc_wu_instructor', mode: 'spar' }, reg).nextState;
     const rNoForce = assertRejectedCleanly(sNoForce, 'act_liuyun_jici');
     expect(rNoForce).toBe(
-      '【流云疾刺】施放需 20 内力（当前 0/0）：战后在「武学」装配内功心法，再去「休整 → 打坐修内」修出内力即可施放。',
+      '【流云疾刺】施放需 20 内力（当前 0/0）：战后在「武学」装配门派内功，再去「休整 → 打坐修内」修出内力即可施放。',
     );
 
     const sBasicForceOnly = cloneState(sNoForce);
@@ -287,7 +287,7 @@ describe('v1.0.6 Wave 1 (R1): Special FP label, 7-case actionable rejection guid
     sNoTeacher.player.skills['skill_wind_sword'] = { level: 20, progress: 0 };
     sNoTeacher.player.maxfp = 0;
     expect(selectNextStepHint(sNoTeacher, noForceTeacherReg)).toBe(
-      '提示：绝招需内力，先学内功心法再打坐修内',
+      '提示：绝招需内力，先学门派内功再打坐修内',
     );
 
     // 4) Learned non-basic force (归元吐纳功) but NOT equipped
@@ -295,7 +295,7 @@ describe('v1.0.6 Wave 1 (R1): Special FP label, 7-case actionable rejection guid
     learnedUnequipped.player.skills['skill_guiyuan_force'] = { level: 5, progress: 0 };
     learnedUnequipped.player.equippedSkills.force = null;
     expect(selectNextStepHint(learnedUnequipped, reg)).toBe(
-      '提示：绝招需内力，已学内功心法【归元吐纳功】，点「武学」装配后即可在「休整」免费打坐修出内力',
+      '提示：绝招需内力，已学门派内功【归元吐纳功】，点「武学」装配后即可在「休整」免费打坐修出内力',
     );
 
     // 5) Equipped non-basic force, maxfp < 20 <= fullFp, safe zone vs non-safe zone
@@ -354,7 +354,7 @@ describe('v1.0.6 Wave 1 (R1): Special FP label, 7-case actionable rejection guid
     // 8) Special still locked by skill level (清风剑法 Lv3 < 5) -> standard force hint, not 绝招需内力
     const lockedSpecial = makeQingfengDuelist(reg, { seed: 10609, swordLv: 3, maxfp: 0, fp: 0 });
     lockedSpecial.player.potential = 5;
-    expect(selectNextStepHint(lockedSpecial, reg)).toContain('尚未学会内功心法');
+    expect(selectNextStepHint(lockedSpecial, reg)).toContain('尚未学会门派内功');
     expect(selectNextStepHint(lockedSpecial, reg)).not.toContain('绝招需内力');
 
     // 9) Once maxfp >= 20 and maxed to fullFp -> special FP hint disappears cleanly

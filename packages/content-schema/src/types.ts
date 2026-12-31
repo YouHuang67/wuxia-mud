@@ -765,10 +765,16 @@ export interface NpcPatchDef {
   add_teachable_skills?: TeachableSkillDef[];
 }
 
+export interface SkillPatchDef {
+  skill_id: string;
+  desc?: string;
+}
+
 export interface PackPatchesDef {
   node_patches?: NodePatchDef[];
   dialogue_patches?: DialoguePatchDef[];
   npc_patches?: NpcPatchDef[];
+  skill_patches?: SkillPatchDef[];
 }
 
 // ============================================================================

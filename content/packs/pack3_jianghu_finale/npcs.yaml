@@ -602,7 +602,7 @@ npcs:
     sect_id: sect_chilian
     alignment: righteous
     kill_morals_delta: -18
-    look_desc: 身披红铜护腕的威猛堂主，手持沉重铁杖巡视广场，专授进阶重杖破甲与护元心法。
+    look_desc: 身披红铜护腕的威猛堂主，手持沉重铁杖巡视广场，专授进阶重杖破甲与护元内功。
     killable: false
     can_spar: true
     is_boss: false
@@ -973,7 +973,7 @@ npcs:
     sect_id: sect_xuanying
     alignment: neutral
     kill_morals_delta: -14
-    look_desc: 墨色劲装束身、腰悬狭长快刀的冷艳长老，刀出如海浪瞬至，专授断潮快刀与潜息心法。
+    look_desc: 墨色劲装束身、腰悬狭长快刀的冷艳长老，刀出如海浪瞬至，专授断潮快刀与潜息内功。
     killable: false
     can_spar: true
     is_boss: false

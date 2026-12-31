@@ -116,7 +116,7 @@ describe('v1.0.6 Wave 2: R1~R6 Entry Slots, Multi-Character Isolation, Special G
     expect(saveSpy).not.toHaveBeenCalled();
 
     const stageText1 = screen.getByTestId('pure-text-scroll-stage').textContent ?? '';
-    expect(stageText1).toContain('装配内功心法');
+    expect(stageText1).toContain('装配门派内功');
     expect(stageText1).toContain('休整 → 打坐修内');
 
     // Repeat click replaces notice in-place (no block spam) & still 0 IDB writes

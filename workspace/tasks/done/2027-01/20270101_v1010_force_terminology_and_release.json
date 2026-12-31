@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "task_id": "20270101_v1010_force_terminology_and_release",
+  "rev": 3,
+  "title": "v1010_force_terminology_and_release",
+  "goal": "v1.0.10 清扫引擎/前端/wuxia-world全6派49武学59NPC中全部心法与周天术语混淆（守住anping-demo字节冻结），单波升版1.0.10并过11项WSL门禁",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T01:13:17+08:00",
+  "updated_at": "2027-01-01T01:36:46+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/engine/src",
+    "packages/engine/tests",
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "content/packs/anping_town",
+    "content/packs/pack2_sects",
+    "content/packs/pack3_jianghu_finale",
+    "packages/content-schema/tests",
+    "packages/content-schema/dist/wuxia-world.bundle.json",
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "CHANGELOG.md",
+    "README.md",
+    "docs/DEVELOPMENT.md",
+    "docs/reviews/v1.0.10"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270101_v1010_force_terminology_and_release",
+  "progress": {
+    "step": "",
+    "next_action": "Dual-Model Release CR by cr-domain-v2 (docs/reviews/v1.0.10/cr-domain-v1010.md) and pm-checker (docs/reviews/v1.0.10/pm-v1010-release-check.md)",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "release-v101-mgr",
+    "to": "pm-checker",
+    "handed_off_at": "2027-01-01T01:27:52+08:00",
+    "summary": "v1.0.10 single-wave complete: 0 心法 / 0 周天 across engine/src, mobile-web/src & compiled wuxia-world.bundle.json (6 sects + martial hall + free, 49 skills/59 NPCs/59 dialogues/82 items/44 nodes), skill_patches preserves anping-demo byte-freeze (SHA-256 0 diff), 1.0.10 bump + CHANGELOG/README/DEVELOPMENT/acceptance report, all 11+ WSL gates passed (47/47 files 268/268 tests, 610 bouts, code_gzip9=184162B < 184320B, 6/6 SRI, VIEWPORT_SMOKE_OK)",
+    "next_action": "Dual-Model Release CR by cr-domain-v2 (docs/reviews/v1.0.10/cr-domain-v1010.md) and pm-checker (docs/reviews/v1.0.10/pm-v1010-release-check.md)",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "bb5ef038a0d1a484c58ca45be1d15209bfbce82c",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T01:36:46+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "done",
+    "evidence": [],
+    "artifacts": [],
+    "git_head": "bb5ef038a0d1a484c58ca45be1d15209bfbce82c",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T01:13:17+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "release-v101-mgr",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-01T01:27:52+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "release-v101-mgr",
+      "note": "handoff -> pm-checker (pending_review): v1.0.10 single-wave complete: 0 心法 / 0 周天 across engine/src, mobile-web/src & compiled wuxia-world.bundle.json (6 sects + martial hall + free, 49 skills/59 NPCs/59 dialogues/82 items/44 nodes), skill_patches preserves anping-demo byte-freeze (SHA-256 0 diff), 1.0.10 bump + CHANGELOG/README/DEVELOPMENT/acceptance report, all 11+ WSL gates passed (47/47 files 268/268 tests, 610 bouts, code_gzip9=184162B < 184320B, 6/6 SRI, VIEWPORT_SMOKE_OK)"
+    },
+    {
+      "ts": "2027-01-01T01:36:46+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: done"
+    }
+  ],
+  "extensions": {}
+}

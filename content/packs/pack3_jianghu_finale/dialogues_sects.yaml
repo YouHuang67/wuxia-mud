@@ -34,7 +34,7 @@ dialogues:
             visibility_condition: { type: teacher, op: "==", value: none }
             enable_condition: { type: gender, op: "==", value: female }
             requires_confirm: true
-            confirm_warning: "拜入【栖霞峰·花间阁】后将专修轻灵掌刀、流霞长鞭与驻颜心法；日后切磋胜过现任师父出师，即可升拜高师或改投他派（已学武学保留）。确认拜梅婆婆为师？"
+            confirm_warning: "拜入【栖霞峰·花间阁】后将专修轻灵掌刀、流霞长鞭与养气内功；日后切磋胜过现任师父出师，即可升拜高师或改投他派（已学武学保留）。确认拜梅婆婆为师？"
             confirm_label: 确认拜师
             cancel_label: 再想想
             next_node: joined
@@ -158,7 +158,7 @@ dialogues:
             end: true
 
   # ============================================================================
-  # 3. 苏晚词（流霞花亭 · 花间阁进阶二师：掌法/步法/心法/驻颜清心录）
+  # 3. 苏晚词（流霞花亭 · 花间阁进阶二师：掌法/步法/内功/驻颜清心录）
   # ============================================================================
   - id: dlg_p3_huajian_su_wanci
     speaker: npc_p3_huajian_su_wanci

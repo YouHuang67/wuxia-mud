@@ -1215,11 +1215,19 @@ export const NpcPatchDefSchema = z
   })
   .strict();
 
+export const SkillPatchDefSchema = z
+  .object({
+    skill_id: NonEmptyIdSchema,
+    desc: z.string().min(1).optional(),
+  })
+  .strict();
+
 export const PackPatchesDefSchema: z.ZodType<PackPatchesDef> = z
   .object({
     node_patches: z.array(NodePatchDefSchema).optional(),
     dialogue_patches: z.array(DialoguePatchDefSchema).optional(),
     npc_patches: z.array(NpcPatchDefSchema).optional(),
+    skill_patches: z.array(SkillPatchDefSchema).optional(),
   })
   .strict();
 

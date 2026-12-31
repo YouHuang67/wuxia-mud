@@ -47,7 +47,10 @@ function assertFullWuxiaGuideBody(body: HTMLElement): void {
   // Zero forbidden or fabricated wording
   expect(text).not.toContain('免耗潜能');
   expect(text).not.toContain('免潜能');
+  expect(text).toContain('装门派/武馆内功（仅基本内功不能打坐）');
   expect(text).not.toContain('出招先手');
+  expect(text).not.toContain('心法');
+  expect(text).not.toContain('周天');
 }
 
 describe('v1.0.8: Prominent Wuxia Guide, 5 zero-clutter entries & combat versus clarity', () => {

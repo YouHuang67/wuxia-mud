@@ -2,7 +2,7 @@
 
 # Workspace Board — wuxia-mud
 
-**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 58
+**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 59
 
 ## Active Tasks
 
@@ -16,6 +16,7 @@ _None._
 
 | ID | Resolution | Sealed At | Outcome |
 |---|---|---|---|
+| `20270101_v1010_force_terminology_and_release` | done | 2027-01-01T01:36:46+08:00 | done |
 | `20270101_v109_release_and_verify` | done | 2027-01-01T00:39:48+08:00 | done |
 | `20261231_v109_sect_graduation_and_transfer` | done | 2027-01-01T00:24:18+08:00 | v1.0.9 Wave 1 sect graduation (flag_grad_cur, 19-master 3-tier prereqs & cross-sect transfer/re-join, max_learned_skills=50 w/ anping-demo byte-frozen, Gate-M5E 610/610 balance OK, code_gzip9=184141B<184320B net -153B) passed Dual-Model CR (cr-domain-v2 #819 + cr-engineering-v2 #820 PASS, P0=0 P1=0 P2=0, 46/266 tests, VIEWPORT_SMOKE_OK) |
 | `20261231_v108_release_and_verify` | done | 2026-12-31T22:56:05+08:00 | v1.0.8 unified release (Wave 1+2+2.5) passed Dual-Model Release CR (cr-domain-v2 #801 + pm-checker #802 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (45/261 tests, code_gzip9=184294B<184320B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.8 and GitHub Pages deploy |
@@ -25,4 +26,3 @@ _None._
 | `20261231_v107_release_and_verify` | done | 2026-12-31T16:33:52+08:00 | v1.0.7 passed Dual-Model Release CR (cr-domain-v2 #751 + pm-checker #752 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (43/254 tests, code_gzip9=183650B<=183750B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.7 and GitHub Pages deploy |
 | `20261231_v107_update_notice_and_basic_clarity` | done | 2026-12-31T16:20:40+08:00 | v1.0.7 Wave 1 proactive update prompt banner, post-reload updated confirmation, basic-skill half-power/cap clarity, removal of repetitive 免耗潜能 wording & Round 2 span-emphasis P1 fix passed Dual-Model CR (cr-domain-v2 #741 + cr-engineering-v2 Round 2 #746 PASS, P0=0 P1=0, 43/254 tests, code_gzip9=183650B<=183750B, VIEWPORT_SMOKE_OK) |
 | `20261231_v106_release_and_verify` | done | 2026-12-31T14:11:02+08:00 | v1.0.6 passed 3-Way Release CR (pm-v106-director #729 + cr-domain-v2 #730 + pm-checker #731 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (42/248 tests, code_gzip9=183491B<=183500B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.6 and GitHub Pages deploy |
-| `20261231_v106_web_entry_slots_and_special_ux` | done | 2026-12-31T13:58:53+08:00 | v1.0.6 Wave 2 frontend R1-R6 (clickable aria-disabled specials w/ inline guidance & 0/0 FP combat header, warm-paper single-special layout R2, 武功进度 wording R3, shared VersionUpdateBar R4, Continue-first entry Hub R5, 4-slot activeSlotId auto-save & per-slot wallIdle w/ R6-INV-1/2/3 & future_locked R6) + S1-S5 dedup (code_gzip9=183491B<=183500B) passed 3-way review (pm-v106-director #724 + cr-domain-v2 #725 + cr-engineering-v2 #726 PASS, P0=0 P1=0, 42/248 tests, VIEWPORT_SMOKE_OK, 6 real 360x780 screenshots) |

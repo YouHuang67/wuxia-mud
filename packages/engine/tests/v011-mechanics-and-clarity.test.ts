@@ -627,12 +627,12 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     sOverCap.player.hp = 160;
     const medOver = step(sOverCap, { type: 'MEDITATE_FP' }, anping);
     expect(medOver.accepted).toBe(false);
-    expect(medOver.rejectReason).toContain('当前所配心法极限为 100');
+    expect(medOver.rejectReason).toContain('当前所配内功极限为 100');
     expect(medOver.rejectReason).not.toContain('240/100');
 
     const previewOver = selectRestMenuPreview(sOverCap, anping);
     expect(previewOver.meditate.enabled).toBe(false);
-    expect(previewOver.meditate.disabledReason).toContain('当前所配心法极限为 100');
+    expect(previewOver.meditate.disabledReason).toContain('当前所配内功极限为 100');
     expect(previewOver.autoRecover.enabled).toBe(false);
     expect(previewOver.idleRates.potPerHour).toBeGreaterThan(0);
   });

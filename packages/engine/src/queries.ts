@@ -304,7 +304,7 @@ export function evaluateFlyToAnchorEligibility(
   if (state.player.maxfp < anchor.fp_cost) {
     return {
       allowed: false,
-      reason: `内力上限需 ${anchor.fp_cost}（当前 ${state.player.maxfp}，需先学内功心法并打坐提上限）`,
+      reason: `内力上限需 ${anchor.fp_cost}（当前 ${state.player.maxfp}，需先学门派内功并打坐提上限）`,
     };
   }
   if (state.player.fp < anchor.fp_cost) {
@@ -1492,7 +1492,7 @@ export function selectSectAffinityHints(
 
 /**
  * Single-source-of-truth preview VM for rest/cultivation commands
- * (一键调息 / 三态打坐 / 宿歇 / 周天速率) consumed by mobile-web & CLI.
+ * (一键调息 / 三态打坐 / 宿歇 / 挂机修内速率) consumed by mobile-web & CLI.
  */
 export function selectRestMenuPreview(
   state: GameState,
@@ -1611,7 +1611,7 @@ export function selectRestMenuPreview(
     } else if (hasInternalInjury) {
       autoRecoverDisabledReason = `疗伤需内功修为${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}；可先吃金创药或去客栈休息`;
     } else {
-      autoRecoverDisabledReason = '需装配内功心法或去客栈休息';
+      autoRecoverDisabledReason = '需装配门派内功或去客栈休息';
     }
   }
 
@@ -1630,7 +1630,7 @@ export function selectRestMenuPreview(
   if (inCombat) {
     meditateDisabledReason = '战中不可打坐';
   } else if (!hasActiveSectForce) {
-    meditateDisabledReason = '需先学并装配一门内功心法（仅学基本内功无法打坐）';
+    meditateDisabledReason = '需先学并装配门派/武馆内功（仅基本内功不能打坐）';
   } else if (d.fullFp <= 0) {
     meditateDisabledReason = '内功等级尚浅';
   } else if (p.maxfp < d.fullFp) {
@@ -1657,7 +1657,7 @@ export function selectRestMenuPreview(
   } else {
     meditateDisabledReason =
       p.maxfp > d.fullFp
-        ? `当前所配心法极限为 ${d.fullFp}（已修内力 ${p.maxfp}），暂无法借此心法继续提升`
+        ? `当前所配内功极限为 ${d.fullFp}（已修内力 ${p.maxfp}），暂无法借此内功继续提升`
         : `已达当前修为上限（${p.maxfp}/${d.fullFp}）`;
   }
 
@@ -2226,16 +2226,16 @@ export function selectNextStepHint(
   if (!learnedNonBasicForce && learnedSkillCount > 0) {
     const forceTeacher = findStarterForceTeacher(effectiveState, reg);
     if (forceTeacher) {
-      const lead = spLead || '尚未学会内功心法，';
+      const lead = spLead || '尚未学会门派内功，';
       return forceTeacher.node.id === effectiveState.currentNodeId
         ? `提示：${lead}点「${forceTeacher.npc.name}」学「${forceTeacher.skill.name}」即可开启打坐修内`
         : `提示：${lead}可去「${forceTeacher.node.name}」找${forceTeacher.npc.name}学「${forceTeacher.skill.name}」开启打坐修内`;
     }
-    if (needsSpecialFp) return `提示：${spLead}先学内功心法再打坐修内`;
+    if (needsSpecialFp) return `提示：${spLead}先学门派内功再打坐修内`;
   }
 
   if (learnedNonBasicForce && !hasActiveSectForce) {
-    return `提示：${spLead}已学内功心法【${learnedNonBasicForce.name}】，点「武学」装配后即可在「休整」免费打坐修出内力`;
+    return `提示：${spLead}已学门派内功【${learnedNonBasicForce.name}】，点「武学」装配后即可在「休整」免费打坐修出内力`;
   }
 
   if (hasActiveSectForce) {

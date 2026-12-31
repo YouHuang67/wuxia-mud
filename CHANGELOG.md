@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.10] - 2027-01-01
+
+### Changed
+
+- **全仓内功与修内术语彻底统一（彻底消除「心法 / 内功心法 / 周天」概念混淆，100% 对齐界面「武学 -> 门派 -> 内功」）**：
+  - **引擎与前端面向玩家文案清零**：全量替换 `combat.ts / cultivation.ts / effects.ts / queries.ts` 中 13 处玩家提示（`内功心法` -> `门派内功` / `门派/武馆内功`，`当前所配心法极限` / `借此心法` -> `当前所配内功极限` / `借此内功`），同步精化 `VersionUpdateBar.tsx`《玩法指南》第 3 卡「怎么开内力」为 `「武学」装门派/武馆内功（仅基本内功不能打坐），「休整→打坐修内」一键冲满`；`packages/engine/src` 与 `apps/mobile-web/src` 面向玩家文案 `心法 = 0`、`周天 = 0`。
+  - **完整江湖世界 `wuxia-world`（6 大门派 + 武馆 + 散人，49 武学 / 59 NPC / 59 对话 / 82 物品 / 44 节点）无疏漏清扫**：
+    - 扩展 `@wuxia/content-schema` 编译期 `PackPatchesDef.skill_patches`（纯构建期、前端 `0 B` 增量），通过 `content/packs/anping_town/patches.yaml` 仅对 `wuxia-world` 将 `skill_guiyuan_force`（归元吐纳功）描述由 `入门内家心法` 改为 `入门内功`，严守 `anping-demo.bundle.json` 字节级冻结（`SHA-256 = BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6` 零变化）；
+    - 清扫 `anping_town/dialogues.yaml`、`pack2_sects/{dialogues,map_yuntai,skills}.yaml`、`pack3_jianghu_finale/{dialogues_sects,npcs,skills}.yaml` 全部剩余 `心法` / `周天` 词条，统一为 `内功 / 门派内功 / 挂机修内 / 拳理`，重编 `wuxia-world.bundle.json` 实测 `心法 = 0`、`周天 = 0` 且全 49 门武学槽位与前置 100% 自洽。
+  - **全量防回归守卫、升版与基线同步**：新增 `packages/engine/tests/v1010-force-terminology-guard.test.ts`（`2/2`）并更新 `v103-human-clarity-and-safety.test.ts` 禁用词表（将 `内功心法 / 心法 / 周天` 纳入永久红线）；全仓 5 份 `package.json`、`ENGINE_VERSION` 及 `README.md` / `docs/DEVELOPMENT.md` 同步升至 `1.0.10`（`47/47` 文件 `268/268` 用例全绿，`610` 场平衡全绿，`code_gzip9 = 184,162 B < 184,320 B`，余量 `+158 B`）。
+
 ## [1.0.9] - 2027-01-01
 
 ### Added

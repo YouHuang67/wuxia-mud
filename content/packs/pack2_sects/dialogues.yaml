@@ -422,7 +422,7 @@ dialogues:
             end: true
       promoted_xuanwei:
         lines:
-          - text: "玄微真人欣然抚须：「根骨澄明、悟性通达，本观两仪柔拳、玄剑、轻功与心法皆可传你至二百四十五级！」"
+          - text: "玄微真人欣然抚须：「根骨澄明、悟性通达，本观两仪柔拳、玄剑、轻功与内功皆可传你至二百四十五级！」"
         choices:
           - id: finish_xuanwei
             label: 弟子拜谢掌门师尊

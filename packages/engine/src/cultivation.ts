@@ -452,7 +452,7 @@ export function meditateFpInPlace(
   const derived = derivePlayerStats(state.player, reg);
   const forceSlot = derived.slots.force;
   if (!forceSlot.activeSkill || forceSlot.activeSkill.is_basic || forceSlot.specialLevel <= 0) {
-    return rejectCult('需先习得并装配一门内功心法（仅学基本内功无法打坐）。');
+    return rejectCult('需先习得并装配门派/武馆内功（仅基本内功不能打坐）。');
   }
 
   const mode: MeditateFpMode = options?.mode ?? 'breakthrough';
@@ -478,7 +478,7 @@ export function meditateFpInPlace(
   const rejectFpCap = (capWord: string): CultivationTickOutcome =>
     rejectCult(
       state.player.maxfp > derived.fullFp
-        ? `当前所配心法极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此心法继续提升。`
+        ? `当前所配内功极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此内功继续提升。`
         : `当前内力${capWord}已达修为上限（${state.player.maxfp}/${derived.fullFp}），请先升级内功或积累实战经验。`,
     );
 
@@ -867,9 +867,9 @@ export function autoRecoverInPlace(
           ? `客栈刚休息过（还需 ${restCdRem} 秒），且当前内功尚不足以自行疗伤，请吃【金创药】或稍候再歇。`
           : `内功修为不足（疗伤需内功修为 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}；可先吃【金创药】或去客栈休息）。`;
     } else if (!hasActiveSectForce && p.fp <= 0) {
-      rejectReason = '尚未装配内功心法且当前内力已空，请先装配内功心法、吃药或去客栈休息。';
+      rejectReason = '尚未装配门派内功且当前内力已空，请先装配门派内功、吃药或去客栈休息。';
     } else if (!hasActiveSectForce && p.fp < p.maxfp) {
-      rejectReason = '需先装配内功心法才能打坐回气，或去客栈休息/喝清水补内。';
+      rejectReason = '需先装配门派内功才能打坐回气，或去客栈休息/喝清水补内。';
     } else {
       rejectReason = '当前状态暂无法通过恢复进一步回血，请吃药或去客栈休息。';
     }

@@ -81,7 +81,7 @@ nodes:
         visibility_condition: null
         enable_condition: null
         effects:
-          - { type: narrative, text: "笔势圆融无滞，暗合玄真观两仪柔拳「借力打力、以静制动」的无上心法。" }
+          - { type: narrative, text: "笔势圆融无滞，暗合玄真观两仪柔拳「借力打力、以静制动」的无上拳理。" }
     exits:
       - { dir: south, target: yuntai_courtyard, label: 玄真前庭 }
     npcs:

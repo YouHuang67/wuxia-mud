@@ -4,26 +4,26 @@
 
 ---
 
-## 一、当前已上线基线（`v1.0.9`）
+## 一、当前已上线基线（`v1.0.10`）
 
 - **主干与线上状态**：
-  - Git 主干：`main === origin/main === tag v1.0.9`（合入 Wave 1「青出于蓝·切磋胜师出师、同派升师与跨派改投」+ Wave 2 封版）
+  - Git 主干：`main === origin/main === tag v1.0.10`（在 `v1.0.9` 出师转派基础上完成全仓内功/修内术语统一与防回归守卫）
   - 线上环境：<https://youhuang67.github.io/wuxia-mud/>（GitHub Pages + Workbox 离线预缓存 `sw.js` `6/6` 条目 SHA-256 SRI 实测一致）
-  - `/ws` 工作板：`v1.0.9` 封版后达成 `58/58` 历史任务全部 `sealed`（只读 `0444`），`Active = 0`，`doctor` `0 errors, 0 warnings`
+  - `/ws` 工作板：`v1.0.10` 封版后达成 `59/59` 历史任务全部 `sealed`（只读 `0444`），`Active = 0`，`doctor` `0 errors, 0 warnings`
 - **4 包 Monorepo 与目录职责**：
   1. `packages/content-schema`（`@wuxia/content-schema`）：Zod L1 结构校验 + L2a 跨引用/反死锁/纯正武侠门禁（`strictPureWuxiaGates`）、`createContentRegistry` 与编译产物 `dist/wuxia-world.bundle.json`、`dist/anping-demo.bundle.json`。
-  2. `packages/engine`（`@wuxia/engine`）：**零 DOM / React / Node 依赖**的纯 TypeScript 确定性状态机（`step(state, command, registry)`）、32 位确定性 PRNG、周天连续离线挂机（`mod-3600` 零漂移定点累加）、四维/装备重铸/战斗绝招推导、切磋胜师出师状态机（`flag_grad_cur`）、`SaveEnvelope v1` 与 `WXM1` 压缩存档码、`PureTextFormatter`（`TextBlock[] / TextSpan[]`）。
+  2. `packages/engine`（`@wuxia/engine`）：**零 DOM / React / Node 依赖**的纯 TypeScript 确定性状态机（`step(state, command, registry)`）、32 位确定性 PRNG、连续离线挂机（`mod-3600` 零漂移定点累加）、四维/装备重铸/战斗绝招推导、切磋胜师出师状态机（`flag_grad_cur`）、`SaveEnvelope v1` 与 `WXM1` 压缩存档码、`PureTextFormatter`（`TextBlock[] / TextSpan[]`）。
   3. `apps/cli-runner`（`@wuxia/cli-runner`）：Node 纯文字终端运行器与多流派通关/结局确定性剧本回归测试。
   4. `apps/mobile-web`（`@wuxia/mobile-web`）：React 19 + Vite + 原生 `useSyncExternalStore`（`makeStore`）+ Tailwind 纯文字竖屏单手 PWA，IndexedDB 主备双缓冲四槽独立角色存档（`auto` + `slot_1..slot_3`）、顶栏常驻「玩法指南」6 卡速查、战斗双卡主次视图与后台主动热更新提示。
   5. `content/`：YAML 真相源——`content/core/`（定名、平衡常量、50 档评价、公共基础武学与通用物品）+ `content/packs/`（`anping_demo` 冻结基线 + `pack1_anping_full` + `pack2_sects` + `pack3_jianghu_finale`；通过 `content/bundles.yaml` 仅对 `wuxia-world` 覆写 `max_learned_skills: 50`，合编为 `44` 节点 / `59` NPC / `49` 武学 / `82` 物品 / `59` 对话 / 六大门派 + 逍遥散人 / `5` 结局）。
   6. `scripts/`：`wsl-pnpm.sh` 单轨工具链封装、`check-balance.mjs`（`610` 场确定性对局平衡门禁，含 `Gate-M5E` 跨派满配宗师 96 场回归）、`check-pwa-artifacts.mjs`（PWA 预缓存与双包体 gzip 硬门禁）、`check-cleanroom.mjs`、`check-zero-graphics.mjs`。
   7. `docs/`：`DEVELOPMENT.md`（本手册）、`plans/`（各版本设计规格书）、`research/`（机制调研）、`reviews/`（历次独立工程与领域 CR 签字报告）。
   8. `workspace/`：`/ws` 单项目隔离任务板（`tasks/*.json` 为单真相源，`BOARD.md` 自动生成；严禁提交运行态 `.lock` / `tmp`）。
-- **门禁量化基线（`v1.0.9` 实测值）**：
-  - 单元测试：**`46 / 46` 文件，`266 / 266` 用例全绿**
+- **门禁量化基线（`v1.0.10` 实测值）**：
+  - 单元测试：**`47 / 47` 文件，`268 / 268` 用例全绿**
   - 数值平衡：**`610 / 610` 场确定性闭式指标与实战模拟全绿**（含 `Gate-M5E` 跨派满配宗师 `96` 场，`draws = 0`, `anomalies = 0`）
-  - 代码包体（`code_gzip9`）：**`184,140 B / 184,320 B`（`180 KiB` 硬上限，较 `v1.0.8` 逆势净降 `154 B`，当前余量 `+180 B`）**
-  - 世界数据包体（`world_gzip9`）：**`104,922 B / 262,144 B`（`256 KiB` 硬上限，当前余量 `+157,222 B`）**
+  - 代码包体（`code_gzip9`）：**`184,162 B / 184,320 B`（`180 KiB` 硬上限，当前余量 `+158 B`）**
+  - 世界数据包体（`world_gzip9`）：**`104,902 B / 262,144 B`（`256 KiB` 硬上限，当前余量 `+157,242 B`）**
 
 ---
 
@@ -38,12 +38,12 @@
 - **开发铁律**：
   1. 凡能用现有条件/效果 AST（`flag`、`var`、`sect`、`teacher`、`skill`、`stat`、`npc_defeated`、`cooldown_ready`）在 `content/**` YAML 表达的逻辑与文案，**一律放进 YAML（占 `code_gzip9` 0 B）**，不在 TS 代码里硬编码分支或长文案；
   2. `scripts/check-balance.mjs` 与 `packages/*/tests/**` 仅在开发/CI 运行，**不计入 `code_gzip9`**，可放心写详尽回归测试；
-  3. `v1.0.9` 已落地 `conditions.ts`、`cultivation.ts`、`save.ts`、`combat.ts` 等多处纯等价去重，使当前 `code_gzip9` 回落至 **`184,140 B`**（余量 **`+180 B`**）；后续版本若需新增前端/引擎逻辑，务必同步做纯等价结构去重，严禁直接突破 `184,320 B` 或魔改 `vite.config.ts`。
+  3. `v1.0.9` 已落地 `conditions.ts`、`cultivation.ts`、`save.ts`、`combat.ts` 等多处纯等价去重，使 `v1.0.10` `code_gzip9` 保持在 **`184,162 B`**（余量 **`+158 B`**）；后续版本若需新增前端/引擎逻辑，务必同步做纯等价结构去重，严禁直接突破 `184,320 B` 或魔改 `vite.config.ts`。
 - **高危踩坑警告（历史 P1 教训 `[V107-W1-E1-01]`）**：
   - **严禁为了省字节擅自缩写 `.span-*` 语义样式类名或公共 `data-testid`**！`packages/engine/src/formatter.ts` 中的 `SPAN_CLASS_MAP`（如 `.span-emphasis`、`.span-danger`、`.span-muted`、`.span-action`）与 `apps/mobile-web/src/styles/app.css` 跨包耦合；曾出现前端单侧缩写为 `.s-em` 导致主舞台 47 处重点加粗静默失效的事故。任何跨包类名或协议字段严禁单侧改名。
 
 ### 3. `SaveEnvelope v1` 与 `WXM1` 100% 向后兼容红线
-- 任何版本升级必须保证老玩家浏览器 IndexedDB 四槽旧档（`v0.1.2` 至 `v1.0.9`）与历史导出的 `.json` / `WXM1.` 密令**免清档直接加载**。
+- 任何版本升级必须保证老玩家浏览器 IndexedDB 四槽旧档（`v0.1.2` 至 `v1.0.10`）与历史导出的 `.json` / `WXM1.` 密令**免清档直接加载**。
 - **状态扩展规范**：
   - 优先复用 `state.flags`（`Record<string, boolean>`）与 `state.vars`（`Record<string, number | string | boolean>`），无需改动 `SaveEnvelope v1`（`CURRENT_SAVE_SCHEMA_VERSION = 1`）或 `isValidCoreGameState`（`packages/engine/src/save.ts:433-589`）；
   - 若确需在 `GameState` / `PlayerState` 新增字段，**必须声明为可选属性（`field?: ...`）**，在 `isValidCoreGameState` 中允许 `undefined`，并在 `reconcileStateWithRegistry`（`packages/engine/src/save.ts:802-961`）中做幂等默认值补齐；
@@ -125,7 +125,7 @@ py -3 $WS --root $ROOT seal <task_id> --approver coordinator --note "v1.0.9 veri
 
 ### 4. 版本号同步点、Git 代理推送、GitHub Actions 监控与线上 `6/6` SRI 验真
 
-每次发新版本（如 `1.0.10`），需同步版本号的文件固定为：
+每次发新版本（如 `1.0.11`），需同步版本号的文件固定为：
 - 5 份 `package.json`（根、`packages/content-schema`、`packages/engine`、`apps/cli-runner`、`apps/mobile-web`）、`packages/engine/src/save.ts`（`ENGINE_VERSION`）及 3 处引擎版本单测断言（`save.test.ts`、`v020-auto-shop-age-reconcile.test.ts`、`v100-full-hero-systems.test.ts`）；发版后确保 `dist-pwa` / `dist-cap` 与线上 JS 均命中新版本号 `× 2` 且旧版本号残留为 `0`；`pnpm-lock.yaml` 保持 `0` 改动。
 
 **Git 提交、独立代理推送与云端部署监控（需用户授权发版后执行）**：
@@ -149,7 +149,7 @@ $env:HTTP_PROXY = "http://127.0.0.1:7897"
 **线上 GitHub Pages `6/6` 预缓存与 SRI 实测验真标准**：
 1. 拉取 `https://youhuang67.github.io/wuxia-mud/sw.js`（带防缓存查询参数或 `Cache-Control: no-cache`），解析 Workbox `__WB_MANIFEST` 中的 **6 个预缓存条目**（`index.html`、`registerSW.js`、`manifest.webmanifest`、`assets/index-*.js`、`assets/index-*.css`、`content/wuxia-world.*.json`）；
 2. 逐一请求线上真实 URL，确认 **`6/6` 全部返回 `HTTP 200`**，且与本地 `apps/mobile-web/dist-pwa/` 构建产物的 **字节长度及 `sha256` 哈希 `6/6` 完全一致（`0` mismatch）**；
-3. 核验线上 `assets/index-*.js` 命中目标版本号（如 `"1.0.9"`），`content/wuxia-world.*.json` 实体计数完整无缺。
+3. 核验线上 `assets/index-*.js` 命中目标版本号（如 `"1.0.10"`），`content/wuxia-world.*.json` 实体计数完整无缺。
 
 ---
 

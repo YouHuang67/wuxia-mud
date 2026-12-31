@@ -118,7 +118,7 @@ skills:
 
   - id: skill_huajian_fanghua_force
     name: 芳华养气诀
-    desc: 花间阁正宗内家养气心法，气息清润绵长，周天运转极快，兼具轻灵守御之效。
+    desc: 花间阁正宗养气内功，气息清润绵长，挂机修内极快，兼具轻灵守御之效。
     slot_category: force
     weapon_type: null
     damage_category: internal
@@ -485,7 +485,7 @@ skills:
 
   - id: skill_xuanying_cangming_force
     name: 沧溟潜息功
-    desc: 玄影门海岛潜息心法，吐纳隐秘迅疾，战中可扬出迷烟障目兼施暗毒扰敌。
+    desc: 玄影门海岛潜息内功，吐纳隐秘迅疾，战中可扬出迷烟障目兼施暗毒扰敌。
     slot_category: force
     weapon_type: null
     damage_category: internal

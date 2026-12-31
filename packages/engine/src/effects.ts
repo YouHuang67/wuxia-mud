@@ -563,7 +563,7 @@ export function checkItemUseEffectiveness(
     if (p.maxfp === 0) {
       return {
         effective: false,
-        reason: `你当前内力上限为 0，请先学并装配内功心法，再去安全区「打坐修内」。`,
+        reason: `你当前内力上限为 0，请先学并装配门派内功，再去安全区「打坐修内」。`,
       };
     }
     return {

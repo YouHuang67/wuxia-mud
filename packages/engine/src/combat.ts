@@ -2636,7 +2636,7 @@ export function resolveCombatSpecialInPlace(
       return rejectCombat(
         hasSectForce
           ? `${prefix}（当前上限 ${state.player.maxfp}）：战后去「休整 → 打坐修内」提升内力上限即可施放。`
-          : `${prefix}（当前 ${curFp}）：战后在「武学」装配内功心法，再去「休整 → 打坐修内」修出内力即可施放。`,
+          : `${prefix}（当前 ${curFp}）：战后在「武学」装配门派内功，再去「休整 → 打坐修内」修出内力即可施放。`,
       );
     }
     return rejectCombat(

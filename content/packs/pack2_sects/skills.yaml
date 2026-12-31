@@ -163,7 +163,7 @@ skills:
 
   - id: skill_xuanzhen_liangyi_force
     name: 两仪归元功
-    desc: 玄真观正宗内家心法，气息绵长中正，周天运转极快，战中更可化劲震散对手内力。
+    desc: 玄真观正宗门派内功，气息绵长中正，挂机修内极快，战中更可化劲震散对手内力。
     slot_category: force
     weapon_type: null
     damage_category: internal
@@ -364,7 +364,7 @@ skills:
 
   - id: skill_bagua_zhenyue_force
     name: 镇岳吐纳功
-    desc: 八卦门外家刚猛内功，吐纳浑厚刚烈，力道加力极为出众，稳固周天运转。
+    desc: 八卦门外家刚猛内功，吐纳浑厚刚烈，力道加力极为出众，挂机修内稳固。
     slot_category: force
     weapon_type: null
     damage_category: internal
