@@ -20,10 +20,9 @@ export interface CheckUpdateOptions {
   version?: string;
 }
 
-const mk = (status: UpdateCheckResult['status'], message: string): UpdateCheckResult => ({
-  status,
-  message,
-});
+function mk(status: UpdateCheckResult['status'], message: string): UpdateCheckResult {
+  return { status, message };
+}
 const READY = mk('ready', '发现新版并已准备就绪，点「立即切换」进入新版（存档已自动保留）');
 const ERR = mk('error', '检查失败，请确认网络畅通或稍后再试');
 const ABORTED = mk('aborted', '');
@@ -32,10 +31,11 @@ let watchedSw: ServiceWorkerContainer | null = null;
 let prevCtrl: ServiceWorker | null = null;
 let pendingReload = false;
 
-export const isCap = (): boolean =>
-  Boolean(
+export function isCap(): boolean {
+  return Boolean(
     (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
   );
+}
 
 function onSessionCtrlChange(): void {
   const next = watchedSw?.controller ?? null;

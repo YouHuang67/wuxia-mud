@@ -4,17 +4,6 @@ import { renderAsciiGrid } from './AsciiGridBox.js';
 import { renderTextSpan } from './TextSpanButton.js';
 import { stripOuterBrackets, TwoStepConfirmPrompt } from './TwoStepConfirmPrompt.js';
 
-function isPromptStillInteractive(block: TextBlock, isLatest: boolean, st: GameState | null): boolean {
-  if (!isLatest || !st) return false;
-  const types = block.spans.map((s) => s.command?.type).filter(Boolean);
-  if (types.length === 0) return false;
-  if (types.includes('COMBAT_POST_CHOICE')) return st.activeCombat?.phase === 'post_combat_choice';
-  if (types.some((t) => t === 'CHOOSE_DIALOGUE' || t === 'ADVANCE_DIALOGUE' || t === 'END_DIALOGUE')) {
-    return st.activeDialogue !== null;
-  }
-  return true;
-}
-
 function declutterRoomHeaderSpans(
   rawSpans: readonly TextSpan[],
   appendRevisitLookLink: boolean,
@@ -105,7 +94,14 @@ export function renderTextBlock(
   }
 
   if (block.kind === 'prompt_choices') {
-    const active = isPromptStillInteractive(block, isLatestPromptBlock, committedState);
+    const types = isLatestPromptBlock && committedState ? block.spans.map((s) => s.command?.type).filter(Boolean) : [];
+    const active =
+      types.length > 0 &&
+      (types.includes('COMBAT_POST_CHOICE')
+        ? committedState!.activeCombat?.phase === 'post_combat_choice'
+        : types.some((t) => t === 'CHOOSE_DIALOGUE' || t === 'ADVANCE_DIALOGUE' || t === 'END_DIALOGUE')
+          ? committedState!.activeDialogue !== null
+          : true);
     if (active && block.spans.some((s) => Boolean(s.confirmSpec))) {
       return wrap(
         <TwoStepConfirmPrompt

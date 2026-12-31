@@ -25,10 +25,10 @@ export const ALL_SAVE_SLOT_IDS: readonly SaveSlotId[] = [
 ] as const;
 
 export const SLOT_DISPLAY_LABELS: Record<SaveSlotId, string> = {
-  auto: '自动存档',
-  slot_1: '手动档1',
-  slot_2: '手动档2',
-  slot_3: '手动档3',
+  auto: '档位1',
+  slot_1: '档位2',
+  slot_2: '档位3',
+  slot_3: '档位4',
 };
 
 export type ThemeId = 'paper' | 'night' | 'terminal';
@@ -97,6 +97,7 @@ export interface PlatformAdapter {
   ): Promise<string>;
   writeRawSlotForTesting(slotId: SaveSlotId, rawJson: string, target?: 'primary' | 'backup'): Promise<void>;
   loadSlot(slotId: SaveSlotId): Promise<LoadSlotOutcome>;
+  deleteSlot(slotId: SaveSlotId): Promise<void>;
   listSlots(reg: ContentRegistry): Promise<SlotSummary[]>;
   loadPreferences(): Promise<UiPreferences>;
   savePreferences(prefs: UiPreferences): Promise<void>;
@@ -113,38 +114,39 @@ export interface PlatformAdapter {
 export const noopSyncAdapter: SyncAdapter = { enabled: false };
 
 const DB_NAME = 'wuxia_mud_local_v1';
-const DB_VERSION = 1;
 const STORE_SLOTS = 'slots';
 const STORE_SLOTS_BAK = 'slots_bak';
 const STORE_PREFS = 'prefs';
 const PREFS_KEY = 'ui_preferences_v1';
-const nowIso = () => new Date().toISOString();
+const SLOT_STORES = [STORE_SLOTS, STORE_SLOTS_BAK];
+function nowIso(): string {
+  return new Date().toISOString();
+}
+function isRec(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+function isNonEmptyStr(v: unknown): v is string {
+  return typeof v === 'string' && v.length > 0;
+}
+
+const PREF_ENUMS: Record<string, readonly unknown[]> = {
+  theme: ['paper', 'night', 'terminal'],
+  fontSizeBody: [15, 17, 19, 21],
+  combatSpeed: ['beat', 'fast', 'instant'],
+  handMode: ['right', 'left'],
+};
 
 function sanitizePreferences(raw: unknown): UiPreferences {
-  const d = DEFAULT_UI_PREFERENCES;
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ...d, extensions: {} };
-  const r = raw as Record<string, unknown>;
-  const extRaw = r['extensions'];
-  const ext: Record<string, unknown> =
-    typeof extRaw === 'object' && extRaw !== null && !Array.isArray(extRaw)
-      ? { ...(extRaw as Record<string, unknown>) }
-      : {};
-  for (const [k, v] of Object.entries(r)) if (!(k in d)) ext[k] = v;
-  const pick = <T>(v: unknown, vals: readonly T[], fb: T): T =>
-    vals.includes(v as T) ? (v as T) : fb;
-  const b = (k: 'textFade' | 'showCharGauge' | 'showCmdInput') =>
-    typeof r[k] === 'boolean' ? (r[k] as boolean) : d[k];
-  return {
-    schemaVersion: 1,
-    theme: pick(r['theme'], ['paper', 'night', 'terminal'] as const, d.theme),
-    fontSizeBody: pick(r['fontSizeBody'], [15, 17, 19, 21] as const, d.fontSizeBody),
-    combatSpeed: pick(r['combatSpeed'], ['beat', 'fast', 'instant'] as const, d.combatSpeed),
-    textFade: b('textFade'),
-    handMode: pick(r['handMode'], ['right', 'left'] as const, d.handMode),
-    showCharGauge: b('showCharGauge'),
-    showCmdInput: b('showCmdInput'),
-    extensions: ext,
-  };
+  const res: Record<string, unknown> = { ...DEFAULT_UI_PREFERENCES, extensions: {} };
+  if (!isRec(raw)) return res as unknown as UiPreferences;
+  const ext: Record<string, unknown> = isRec(raw['extensions']) ? { ...raw['extensions'] } : {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!(k in res)) ext[k] = v;
+    else if (k in PREF_ENUMS) { if (PREF_ENUMS[k]!.includes(v)) res[k] = v; }
+    else if (typeof res[k] === 'boolean' && typeof v === 'boolean') res[k] = v;
+  }
+  res['extensions'] = ext;
+  return res as unknown as UiPreferences;
 }
 
 export class FutureVersionProtectedError extends Error {
@@ -177,21 +179,18 @@ export class WebPlatformAdapter implements PlatformAdapter {
   }
 
   private openDb(): Promise<IDBDatabase> {
-    if (this.isClosed) return Promise.reject(new Error('连接已关闭'));
-    return (
-      this.dbPromise ??
-      (this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-        if (typeof indexedDB === 'undefined') return reject(new Error('不支持本地存档'));
-        const req = indexedDB.open(this.dbName, DB_VERSION);
-        req.onupgradeneeded = () => {
-          for (const s of [STORE_SLOTS, STORE_SLOTS_BAK, STORE_PREFS]) {
-            if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error ?? new Error('打开存档失败'));
-      }))
-    );
+    if (this.isClosed) return Promise.reject(new Error('已关闭'));
+    return (this.dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') return reject(new Error('不支持存档'));
+      const req = indexedDB.open(this.dbName, 1);
+      req.onupgradeneeded = () => {
+        for (const s of [STORE_SLOTS, STORE_SLOTS_BAK, STORE_PREFS]) {
+          if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error ?? new Error('存档异常'));
+    }));
   }
 
   private async runTx<T>(
@@ -234,14 +233,37 @@ export class WebPlatformAdapter implements PlatformAdapter {
       if (isCap() && 'serviceWorker' in navigator) {
         await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
       }
-    } catch {
-      /* ignore */
-    }
+    } catch { /* ignore */ }
     try {
       if (window.isSecureContext) await navigator.storage?.persist?.();
-    } catch {
-      /* ignore */
-    }
+    } catch { /* ignore */ }
+  }
+
+  private withSlotWrite(
+    slotId: SaveSlotId,
+    fn: (pStore: IDBObjectStore, bStore: IDBObjectStore, pCur: unknown, pOk: boolean) => void,
+  ): Promise<void> {
+    return this.runTx<void>(SLOT_STORES, 'readwrite', (tx, finish, fail) => {
+      const pStore = tx.objectStore(STORE_SLOTS);
+      const bStore = tx.objectStore(STORE_SLOTS_BAK);
+      const pReq = pStore.get(slotId);
+      const bReq = bStore.get(slotId);
+      const inspect = (raw: unknown): number => {
+        if (!isNonEmptyStr(raw)) return 0;
+        const r = deserializeSaveEnvelope(raw);
+        if (!r.ok && r.code === 'UNSUPPORTED_FUTURE_VERSION') {
+          fail(new FutureVersionProtectedError(r.message));
+          return -1;
+        }
+        return r.ok ? 1 : 2;
+      };
+      bReq.onsuccess = () => {
+        const pSt = inspect(pReq.result);
+        if (pSt < 0 || (pSt === 0 && inspect(bReq.result) < 0)) return;
+        fn(pStore, bStore, pReq.result, pSt === 1);
+        finish();
+      };
+    });
   }
 
   saveSlot(
@@ -256,26 +278,23 @@ export class WebPlatformAdapter implements PlatformAdapter {
         savedAtIso: options.savedAtIso ?? nowIso(),
         ...(options.extensions ? { extensions: options.extensions } : {}),
       });
-      if (this.isClosed) return nextJson;
-      await this.runTx<void>([STORE_SLOTS, STORE_SLOTS_BAK], 'readwrite', (tx, finish, fail) => {
-        const pStore = tx.objectStore(STORE_SLOTS);
-        const bStore = tx.objectStore(STORE_SLOTS_BAK);
-        const req = pStore.get(slotId);
-        req.onsuccess = () => {
-          const cur = req.result;
-          if (typeof cur === 'string' && cur.length > 0) {
-            const check = deserializeSaveEnvelope(cur);
-            if (!check.ok && check.code === 'UNSUPPORTED_FUTURE_VERSION') {
-              fail(new FutureVersionProtectedError(check.message));
-              return;
-            }
-            if (check.ok) bStore.put(cur, slotId);
-          }
+      if (!this.isClosed) {
+        await this.withSlotWrite(slotId, (pStore, bStore, pCur, pOk) => {
+          if (pOk) bStore.put(pCur, slotId);
           pStore.put(nextJson, slotId);
-          finish();
-        };
-      });
+        });
+      }
       return nextJson;
+    });
+  }
+
+  deleteSlot(slotId: SaveSlotId): Promise<void> {
+    return this.trackOp(async () => {
+      if (this.isClosed) return;
+      await this.withSlotWrite(slotId, (pStore, bStore) => {
+        pStore.delete(slotId);
+        bStore.delete(slotId);
+      });
     });
   }
 
@@ -294,68 +313,59 @@ export class WebPlatformAdapter implements PlatformAdapter {
   loadSlot(slotId: SaveSlotId): Promise<LoadSlotOutcome> {
     return this.trackOp(async () => {
       if (this.isClosed) return { status: 'empty' };
-      const [pRaw, bRaw] = await this.runTx<[unknown, unknown]>(
-        [STORE_SLOTS, STORE_SLOTS_BAK],
-        'readonly',
-        (tx, finish) => {
-          const pReq = tx.objectStore(STORE_SLOTS).get(slotId);
-          const bReq = tx.objectStore(STORE_SLOTS_BAK).get(slotId);
-          bReq.onsuccess = () => finish([pReq.result, bReq.result]);
-        },
-      );
-      const hasP = typeof pRaw === 'string' && pRaw.length > 0;
-      const hasB = typeof bRaw === 'string' && bRaw.length > 0;
+      const [pRaw, bRaw] = await this.runTx<[unknown, unknown]>(SLOT_STORES, 'readonly', (tx, finish) => {
+        const pReq = tx.objectStore(STORE_SLOTS).get(slotId);
+        const bReq = tx.objectStore(STORE_SLOTS_BAK).get(slotId);
+        bReq.onsuccess = () => finish([pReq.result, bReq.result]);
+      });
+      const hasP = isNonEmptyStr(pRaw);
+      const hasB = isNonEmptyStr(bRaw);
       if (!hasP && !hasB) return { status: 'empty' };
-      const tryBak = (msg: string): LoadSlotOutcome => {
-        const bRes = deserializeSaveEnvelope(bRaw as string);
-        return bRes.ok
-          ? { status: 'ok', envelope: bRes.envelope, recoveredFromBackup: true, warningMessage: msg }
-          : { status: 'error', error: bRes };
+      const tryBak = (reason: string): LoadSlotOutcome => {
+        const r = deserializeSaveEnvelope(bRaw as string);
+        return r.ok ? { status: 'ok', envelope: r.envelope, recoveredFromBackup: true, warningMessage: `主存档${reason}，已从备份恢复。` } : { status: 'error', error: r };
       };
-      if (hasP) {
-        const pRes = deserializeSaveEnvelope(pRaw);
-        if (pRes.ok) return { status: 'ok', envelope: pRes.envelope, recoveredFromBackup: false };
-        if (pRes.code !== 'UNSUPPORTED_FUTURE_VERSION' && hasB) {
-          const bak = tryBak('主存档异常，已从备份恢复。');
-          if (bak.status === 'ok') return bak;
-        }
-        return { status: 'error', error: pRes };
+      if (!hasP) return tryBak('缺失');
+      const pRes = deserializeSaveEnvelope(pRaw);
+      if (pRes.ok) return { status: 'ok', envelope: pRes.envelope, recoveredFromBackup: false };
+      if (pRes.code !== 'UNSUPPORTED_FUTURE_VERSION' && hasB) {
+        const bak = tryBak('异常');
+        if (bak.status === 'ok') return bak;
       }
-      return tryBak('主存档缺失，已从备份恢复。');
+      return { status: 'error', error: pRes };
     });
   }
 
   async listSlots(reg: ContentRegistry): Promise<SlotSummary[]> {
-    const out: SlotSummary[] = [];
-    for (const slotId of ALL_SAVE_SLOT_IDS) {
-      const base = { slotId, slotLabel: SLOT_DISPLAY_LABELS[slotId], recoveredFromBackup: false, savedAt: '' };
-      const loaded = await this.loadSlot(slotId);
-      if (loaded.status === 'empty') {
-        out.push({ ...base, status: 'empty' });
-      } else if (loaded.status === 'error') {
-        out.push({
-          ...base,
-          status: loaded.error.code === 'UNSUPPORTED_FUTURE_VERSION' ? 'future_locked' : 'corrupt',
-          warningMessage: loaded.error.message,
-        });
-      } else {
+    return Promise.all(
+      ALL_SAVE_SLOT_IDS.map(async (slotId): Promise<SlotSummary> => {
+        const base = { slotId, slotLabel: SLOT_DISPLAY_LABELS[slotId], recoveredFromBackup: false, savedAt: '' };
+        const loaded = await this.loadSlot(slotId);
+        if (loaded.status === 'empty') return { ...base, status: 'empty' };
+        if (loaded.status === 'error') {
+          return {
+            ...base,
+            status: loaded.error.code === 'UNSUPPORTED_FUTURE_VERSION' ? 'future_locked' : 'corrupt',
+            warningMessage: loaded.error.message,
+          };
+        }
         const st = reconcileStateWithRegistry(loaded.envelope.state, reg);
         const charVm = selectCharacterTextSheet(st, reg);
-        out.push({
+        return {
           ...base,
           status: 'ok',
           recoveredFromBackup: loaded.recoveredFromBackup,
           savedAt: loaded.envelope.saved_at,
           playerName: charVm.name,
+          sectName: charVm.sectName,
           realmName: charVm.realmName,
           age: charVm.age,
           locationName: reg.getNode(st.currentNodeId)?.name ?? st.currentNodeId,
           virtualTimeSec: st.virtualTimeSec,
           ...(loaded.warningMessage ? { warningMessage: loaded.warningMessage } : {}),
-        });
-      }
-    }
-    return out;
+        };
+      }),
+    );
   }
 
   loadPreferences(): Promise<UiPreferences> {
@@ -366,10 +376,8 @@ export class WebPlatformAdapter implements PlatformAdapter {
           req.onsuccess = () => finish(req.result);
         });
         if (typeof raw === 'string') return sanitizePreferences(JSON.parse(raw));
-        if (raw && typeof raw === 'object') return sanitizePreferences(raw);
-      } catch {
-        /* ignore */
-      }
+        if (isRec(raw)) return sanitizePreferences(raw);
+      } catch { /* ignore */ }
       return { ...DEFAULT_UI_PREFERENCES, extensions: {} };
     });
   }

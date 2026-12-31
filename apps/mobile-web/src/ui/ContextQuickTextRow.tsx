@@ -31,9 +31,9 @@ import {
   type GameStoreState,
   type NpcDrawerFocusSection,
 } from '../store/gameStore.js';
-import { CyclingTextControl, cb, dv, pb, seg } from './CyclingTextControl.js';
-import { describeCombatStatus, mapStatusKindWord } from './PureTextStatusHeader.js';
-import { mkConfirm, renderDirectConfirm } from './TwoStepConfirmPrompt.js';
+import { CyclingTextControl, bd, cb, dv, dvk, dvt, pb, seg, sn, snt } from './CyclingTextControl.js';
+import { collectCombatStatusItems } from './PureTextStatusHeader.js';
+import { renderDirectConfirm } from './TwoStepConfirmPrompt.js';
 
 export interface ContextQuickTextRowProps {
   s: GameStoreState;
@@ -58,9 +58,9 @@ const WEAPON_TYPE_LABELS: Record<WeaponType, string> = {
   whip: '鞭',
 };
 
-const FORGE_WEAPON_TYPE_OPTIONS: ReadonlyArray<{ label: string; value: WeaponType }> = (
-  ['sword', 'blade', 'staff', 'whip'] as const
-).map((value) => ({ label: WEAPON_TYPE_LABELS[value], value }));
+const FORGE_WEAPON_TYPE_OPTIONS: ReadonlyArray<{ label: string; value: WeaponType }> = Object.entries(
+  WEAPON_TYPE_LABELS,
+).map(([value, label]) => ({ label, value: value as WeaponType }));
 
 export const COMPASS_DIR_LABELS: Record<string, string> = {
   north: '北',
@@ -101,9 +101,11 @@ const LEARN_SHORT_TAGS: Partial<Record<NonNullable<NpcTextVM['teachableSkills'][
   max_learned_skills: '门数已满',
 };
 
+const fcn = formatCompactNumber;
+
 function formatShortLearnBlockTag(sk: NpcTextVM['teachableSkills'][number]): string {
-  if (sk.blockedBy === 'exp') return sk.expReq ? `需经验${formatCompactNumber(sk.expReq)}` : '经验不足';
-  if (sk.blockedBy === 'gold') return sk.tuitionGoldCost ? `需${formatCompactNumber(sk.tuitionGoldCost)}两` : '银两不足';
+  if (sk.blockedBy === 'exp') return sk.expReq ? `需经验${fcn(sk.expReq)}` : '经验不足';
+  if (sk.blockedBy === 'gold') return sk.tuitionGoldCost ? `需${fcn(sk.tuitionGoldCost)}两` : '银两不足';
   if (sk.blockedBy && LEARN_SHORT_TAGS[sk.blockedBy]) return LEARN_SHORT_TAGS[sk.blockedBy]!;
   const chars = Array.from(sk.disabledReason ?? '');
   return chars.length > 9 ? `${chars.slice(0, 8).join('')}…` : chars.join('');
@@ -125,18 +127,11 @@ function fmtSpCost(sp: CombatTextDeckVM['specials'][number]): string {
 function fmtSpecialMeta(sp: CombatTextDeckVM['specials'][number]): string {
   if (sp.enabled) return fmtSpCost(sp);
   const r = sp.disabledReason ?? '';
-  return r.startsWith('已缴械') ? '已缴械' : r.replace(/^冷却/, '冷').replace(/^内力需/, '内需');
+  return r.startsWith('已缴械') ? '已缴械' : r.replace(/^冷却/, '冷');
 }
 
-function helpList(tid: string, title: string, rows: ReadonlyArray<readonly [string, string]>): React.JSX.Element {
-  return dv(
-    '',
-    <>
-      {dv('section-label', title)}
-      {rows.map(([k, v], i) => dv('dim-sm', <><strong>{k}</strong>：{v}</>, undefined, i))}
-    </>,
-    tid,
-  );
+function helpList(tid: string, title: string, rows: ReadonlyArray<readonly [string, string]>) {
+  return dvt('', tid, dv('section-label', title), rows.map(([k, v], i) => dvk('dim-sm', i, bd(k), `：${v}`)));
 }
 
 function drawerBox(
@@ -148,13 +143,7 @@ function drawerBox(
 ): React.JSX.Element {
   return (
     <div ref={panelRef} className="quick-drawer-panel" data-testid={testId}>
-      {dv(
-        'row-between quick-drawer-header',
-        <>
-          <div>{header}</div>
-          {dv('inline-row', cb('收起', onClose, undefined, false, false, 'drawer-close-btn'))}
-        </>,
-      )}
+      {dv('row-between quick-drawer-header', dv('', header), dv('inline-row', cb('收起', onClose, undefined, { c: 'drawer-close-btn' })))}
       {children}
     </div>
   );
@@ -171,12 +160,11 @@ export function ContextQuickTextRow({
   state,
   liveIdlePreview = null,
 }: ContextQuickTextRowProps): React.JSX.Element | null {
-  const { registry, quickDrawer, batchGranularity, isPlayingBeats, presentedCombatMeta, autoCombatActive, autoCombatNotice } = s;
-  const onToggleDrawer = s.toggleQuickDrawer;
-  const onDispatchCommand = (cmd: GameCommand, opts?: { debounceSave?: boolean }) => s.dispatchCommand(cmd, opts);
+  const { registry, quickDrawer, batchGranularity, isPlayingBeats, presentedCombatMeta, autoCombatActive, autoCombatNotice, toggleQuickDrawer: onToggleDrawer } = s;
+  const send = (cmd: GameCommand, opts?: { debounceSave?: boolean }) => s.dispatchCommand(cmd, opts);
   const [pendingConfirm, setPendingConfirm] = useState<NpcPendingConfirm>(null);
   const clrConfirm = () => setPendingConfirm(null);
-  const confirmBox = (pfx: string, spec: ConfirmSpec, onOk: () => void) =>
+  const confirmBox = (pfx: string, spec: ConfirmSpec | readonly [string, string, string], onOk: () => void) =>
     renderDirectConfirm(pfx, spec, clrConfirm, () => {
       clrConfirm();
       onOk();
@@ -191,6 +179,7 @@ export function ContextQuickTextRow({
   const npcFocusSectionRef = useRef<HTMLDivElement | null>(null);
   const currentCustomWeaponType = state.player.customWeapon?.weaponType;
   const hasPendingCustomWeapon = Boolean(state.player.pendingCustomWeapon);
+
   useEffect(() => {
     setPendingConfirm(null);
     setForgeBaseName('');
@@ -199,12 +188,8 @@ export function ContextQuickTextRow({
 
   useEffect(() => {
     if (!activeNpcDrawerId) return;
-    if (npcDrawerPanelRef.current) {
-      npcDrawerPanelRef.current.scrollTop = 0;
-    }
-    if (activeNpcFocusSection && npcFocusSectionRef.current) {
-      npcFocusSectionRef.current.scrollIntoView?.({ block: 'nearest' });
-    }
+    if (npcDrawerPanelRef.current) npcDrawerPanelRef.current.scrollTop = 0;
+    if (activeNpcFocusSection && npcFocusSectionRef.current) npcFocusSectionRef.current.scrollIntoView?.({ block: 'nearest' });
   }, [activeNpcDrawerId, activeNpcFocusSection]);
 
   if (state.activeDialogue !== null) return null;
@@ -214,10 +199,7 @@ export function ContextQuickTextRow({
   if (state.activeCombat === null && isPlayingBeats && presentedCombatMeta !== null) {
     return (
       <section className="combat-deck" aria-label="招式播放中" data-testid="combat-finishing-deck">
-        <div className="combat-deck-row">
-          <span className="sub-note">招式播放中…</span>
-          {pb('跳过动画', s.fastForwardBeats)}
-        </div>
+        {dv('combat-deck-row', sn('sub-note', '招式播放中…'), pb('跳过动画', s.fastForwardBeats))}
       </section>
     );
   }
@@ -227,13 +209,7 @@ export function ContextQuickTextRow({
     if (!deck) return null;
 
     if (deck.phase === 'post_combat_choice' && !isPlayingBeats) {
-      return (
-        <div className="context-dock">
-          <div className="context-quick-row" data-testid="post-combat-footer-hint">
-            <span className="sub-note">已败对手，请在上方选饶命或击杀</span>
-          </div>
-        </div>
-      );
+      return dv('context-dock', dvt('context-quick-row', 'post-combat-footer-hint', sn('sub-note', '对手已败，请选饶命/击杀')));
     }
 
     // #394 Redline 5: Active auto-combat collapses deck into a single 44px thumb-zone stop strip
@@ -241,24 +217,23 @@ export function ContextQuickTextRow({
       return (
         <section className="combat-deck" aria-label="自动战斗托管中" data-testid="combat-command-deck">
           <div className="combat-deck-row" style={{ alignItems: 'center' }} data-testid="combat-auto-bar">
-            <span className="sub-note" style={{ flex: '1 1 auto' }}>
-              托管出招中 · 第 {presentedCombatMeta?.round ?? deck.round} 合
-            </span>
-            {pb('停止自动', () => s.stopAutoCombat(), 'combat-stop-auto-btn', false, true, undefined, undefined, undefined, { flex: '0 0 auto', padding: '0 14px' })}
+            {sn('sub-note shop-item-info', `托管出招中 · 第 ${presentedCombatMeta?.round ?? deck.round} 合`)}
+            {pb('停止自动', () => s.stopAutoCombat(), 'combat-stop-auto-btn', { a: true, s: { flex: '0 0 auto', padding: '0 14px' } })}
           </div>
         </section>
       );
     }
 
+    const { specials, attackAction, fleeAction } = deck;
     const ac = state.activeCombat;
     const combatItems = selectInventoryTextList(state, registry).items.filter((i) => i.usableInCombat);
     const combatDerived = derivePlayerStats(state.player, registry);
-    const switchableSkills = selectSkillsTextList(state, registry).filter((s) => !s.isBasic && s.slotCategory !== 'knowledge');
+    const switchableSkills = selectSkillsTextList(state, registry).filter((sk) => !sk.isBasic && sk.slotCategory !== 'knowledge');
     const isSparMode = ac.mode === 'spar';
     const isBal = state.config.combatFreeActionMode === 'balanced';
     const hasFp = state.player.maxfp > 0 || state.player.fp > 0;
     const hasFpPlus = hasFp && deck.fpPlusCycle.options.length > 1;
-    const hasSpecials = deck.specials.length > 0;
+    const hasSpecials = specials.length > 0;
     const hasCombatItems = !isSparMode && combatItems.length > 0;
     const hasSwitchSkills = switchableSkills.some((sk) => {
       const slot = sk.slotCategory as SkillSlotKey;
@@ -278,102 +253,76 @@ export function ContextQuickTextRow({
       e.stopPropagation();
       if (quickDrawer?.kind !== 'combat_help') onToggleDrawer({ kind: 'combat_help' });
     };
-    const fleeBtn = pb(
-      deck.fleeAction.label,
-      () => onDispatchCommand(deck.fleeAction.command),
-      'combat-flee-btn',
-      !deck.fleeAction.enabled,
-      false,
-      deck.fleeAction.disabledReason,
-    );
+    const fleeBtn = pb(fleeAction.label, () => send(fleeAction.command), 'combat-flee-btn', { d: !fleeAction.enabled, t: fleeAction.disabledReason });
 
-    const renderCombatHelpDrawer = () => {
-      const ctrlNotes: Array<readonly [string, string]> = [
-        [deck.attackAction.label, deck.playerStunRounds > 0 ? '定身跳过本合' : '用已装招式出招'],
-      ];
-      if (hasFp) ctrlNotes.push(['吸气', `耗内回血·${isBal ? '耗合' : '免合'}`]);
-      ctrlNotes.push(['自动', '托管出招，遇险暂停']);
-      if (hasFpPlus) ctrlNotes.push(['加力', '增伤耗内，长按归零']);
-      if (hasCombatItems) ctrlNotes.push(['吃药', `服药疗伤·${isBal ? '每合限1' : '免合'}`]);
-      if (hasSwitchSkills) ctrlNotes.push(['换招', '战中切招·免合']);
-      ctrlNotes.push([deck.fleeAction.label, isSparMode ? '随时收手回满' : '脱战(首领/定身不可)']);
-      ctrlNotes.push([`${isPlayingBeats ? '快进/' : ''}回放/速度`, '看战报/切速度']);
-
-      const statusNotes: Array<readonly [string, string]> = [];
-      if (ac.playerStunRounds > 0) statusNotes.push([`自身停手(${ac.playerStunRounds}合)`, '无法出招']);
-      if (ac.enemyStunRounds > 0) statusNotes.push([`${deck.enemyName}定身(${ac.enemyStunRounds}合)`, '暂难反击']);
-      for (const st of ac.activeStatuses ?? []) {
-        if (st.remainingRounds > 0) {
-          statusNotes.push([
-            `${st.side === 'player' ? '自身' : deck.enemyName}${mapStatusKindWord(st)}(${st.remainingRounds}合)`,
-            describeCombatStatus(st),
-          ]);
-        }
-      }
-
-      return drawerBox(
+    let combatHelpNode: React.JSX.Element | null = null;
+    if (quickDrawer?.kind === 'combat_help') {
+      const ctrlNotes = (
+        [
+          [attackAction.label, deck.playerStunRounds > 0 ? '定身跳过' : '已装招出招'],
+          hasFp && ['吸气', `耗内回血·${isBal ? '耗合' : '免合'}`],
+          ['自动', '托管，遇险停'],
+          hasFpPlus && ['加力', '增伤耗内，长按归0'],
+          hasCombatItems && ['吃药', `疗伤·${isBal ? '每合限1' : '免合'}`],
+          hasSwitchSkills && ['换招', '战中切招·免合'],
+          [fleeAction.label, isSparMode ? '收手回满' : '脱战(首领/定身禁)'],
+          [`${isPlayingBeats ? '快进/' : ''}回放/速度`, '战报/切速'],
+        ] as Array<false | readonly [string, string]>
+      ).filter((x): x is readonly [string, string] => Boolean(x));
+      const statusNotes = collectCombatStatusItems(ac, deck.enemyName, '停手');
+      combatHelpNode = drawerBox(
         'combat-help-drawer',
-        <strong>战斗说明</strong>,
+        bd('战斗说明'),
         <>
-          <div data-testid="combat-help-specials">
-            {dv('section-label', '本战绝招')}
-            {hasSpecials
-              ? deck.specials.map((sp) =>
-                  dv(
+          {dvt(
+            '',
+            'combat-help-specials',
+            dv('section-label', '本战绝招'),
+            dvt(
+              'dim-sm',
+              'combat-help-special-howto',
+              '用法：在「武学」装配门派武功自动上场，内力够即点施放；缺内力战后「休整→打坐修内」（点虚线招可看缺项）。',
+            ),
+            hasSpecials
+              ? specials.map((sp) =>
+                  dvk(
                     'item-row',
-                    <>
-                      <div>
-                        <span className="special-tag">绝</span> <strong>{sp.name}</strong>{' '}
-                        <span className="dim-sm">（{sp.skillName}）</span>
-                      </div>
-                      {dv(
-                        'dim-sm',
-                        [
-                          fmtSpCost(sp) || '不耗内',
-                          sp.cooldownRounds > 0 ? `冷${sp.cooldownRounds}合` : '无冷',
-                          sp.enabled ? '可用' : (sp.disabledReason ?? ''),
-                        ]
-                          .filter(Boolean)
-                          .join(' · '),
-                      )}
-                      {dv('sub-note', sp.desc)}
-                    </>,
-                    undefined,
                     sp.activeId,
+                    dv('', sn('special-tag', '绝'), ' ', bd(sp.name), ' ', sn('dim-sm', `（${sp.skillName}）`)),
+                    dv(
+                      'dim-sm',
+                      [fmtSpCost(sp) || '不耗内', sp.cooldownRounds > 0 ? `冷${sp.cooldownRounds}合` : '无冷', sp.enabled ? '可用' : (sp.disabledReason ?? '')]
+                        .filter(Boolean)
+                        .join(' · '),
+                    ),
+                    dv('sub-note', sp.desc),
                   ),
                 )
-              : dv('dim-sm', '当前未装配带绝招的门派武功，在「武学」装配门派招式即自动上场。')}
-          </div>
+              : dv('dim-sm', '当前未装配带绝招的门派武功，在「武学」装配门派招式即自动上场。'),
+          )}
           {helpList('combat-help-controls', '本战操作', ctrlNotes)}
           {statusNotes.length > 0 ? helpList('combat-help-statuses', '当前状态', statusNotes) : null}
         </>,
         closeDrawer,
       );
-    };
+    }
 
     return (
       <>
-        {quickDrawer?.kind === 'combat_help' ? renderCombatHelpDrawer() : null}
+        {combatHelpNode}
 
         {quickDrawer?.kind === 'combat_items'
           ? drawerBox(
               'combat-items-drawer',
-              <>
-                <strong>吃药</strong>{' '}
-                <span className="dim-sm">{isBal ? '每合限1次 · 不耗回合' : '不耗回合'}</span>
-              </>,
+              <>{bd('吃药')} {sn('dim-sm', isBal ? '每合限1次 · 不耗回合' : '不耗回合')}</>,
               dv(
                 'row-wrap',
                 combatItems.map((it) =>
                   pb(
                     `${it.name} ×${it.quantity}${it.effectBrief ? ` · ${it.effectBrief}` : ''}`,
-                    () => onDispatchCommand({ type: 'COMBAT_USE_ITEM', itemId: it.itemId }),
+                    () => send({ type: 'COMBAT_USE_ITEM', itemId: it.itemId }),
                     `combat-item-${it.itemId}`,
-                    false,
-                    false,
-                    undefined,
-                    undefined,
-                    it.itemId,
+                    { k: it.itemId },
                   ),
                 ),
               ),
@@ -384,9 +333,7 @@ export function ContextQuickTextRow({
         {quickDrawer?.kind === 'combat_switch'
           ? drawerBox(
               'combat-switch-drawer',
-              <>
-                <strong>战中换招</strong> <span className="dim-sm">不耗回合</span>
-              </>,
+              <>{bd('战中换招')} {sn('dim-sm', '不耗回合')}</>,
               dv(
                 'row-wrap',
                 switchableSkills.map((sk) => {
@@ -398,13 +345,13 @@ export function ContextQuickTextRow({
                     <Fragment key={sk.skillId}>
                       {pb(
                         isPrimary ? `卸下${sk.name}` : `装配${sk.name}`,
-                        () => onDispatchCommand({ type: 'COMBAT_SWITCH_SKILL', slot, skillId: isPrimary ? null : sk.skillId }),
+                        () => send({ type: 'COMBAT_SWITCH_SKILL', slot, skillId: isPrimary ? null : sk.skillId }),
                         `combat-switch-primary-${sk.skillId}`,
                       )}
                       {canParry
                         ? pb(
                             isParry ? `卸招架(${sk.name})` : `设招架(${sk.name})`,
-                            () => onDispatchCommand({ type: 'COMBAT_SWITCH_SKILL', slot: 'parry', skillId: isParry ? null : sk.skillId }),
+                            () => send({ type: 'COMBAT_SWITCH_SKILL', slot: 'parry', skillId: isParry ? null : sk.skillId }),
                             `combat-switch-parry-${sk.skillId}`,
                           )
                         : null}
@@ -417,76 +364,64 @@ export function ContextQuickTextRow({
           : null}
 
         <section className="combat-deck" aria-label="战斗指令区" data-testid="combat-command-deck">
-          {autoCombatNotice ? dv('span-damage dim-sm', autoCombatNotice, 'combat-auto-notice') : null}
+          {autoCombatNotice ? dvt('span-damage dim-sm', 'combat-auto-notice', autoCombatNotice) : null}
 
           {hasSpecials ? (
             <div
-              className={`combat-specials-grid${deck.specials.length === 1 ? ' is-single' : ''}`}
+              className={`combat-specials-grid${specials.length === 1 ? ' is-single' : ''}`}
               data-testid="combat-specials-row"
               onContextMenu={openCombatHelp}
             >
-              {deck.specials.map((sp) => {
+              {specials.map((sp) => {
                 const meta = fmtSpecialMeta(sp);
                 return (
                   <button
                     key={sp.activeId}
                     type="button"
-                    disabled={!sp.enabled}
+                    aria-disabled={!sp.enabled || undefined}
                     title={sp.disabledReason ?? sp.desc}
                     className="chrome-action-btn"
                     data-testid={`combat-special-item-${sp.activeId}`}
-                    onClick={() => onDispatchCommand(sp.command)}
+                    onClick={() => send(sp.command)}
                     onContextMenu={openCombatHelp}
                   >
-                    <span className="inline-row">
-                      <span className="special-tag">绝</span>
-                      <strong>{sp.name}</strong>
-                    </span>
-                    {meta ? <span className="dim-sm">{meta}</span> : null}
+                    {sn('inline-row', sn('special-tag', '绝'), bd(sp.name))}
+                    {meta ? sn('dim-sm', meta) : null}
                   </button>
                 );
               })}
             </div>
           ) : null}
 
-          <div className="combat-deck-row" data-testid="combat-deck-row-1">
-            {pb(deck.attackAction.label, () => onDispatchCommand(deck.attackAction.command), 'combat-attack-btn')}
-            {hasFp
-              ? pb(
-                  deck.inhaleAction.label,
-                  () => onDispatchCommand(deck.inhaleAction.command),
-                  'combat-inhale-btn',
-                  !deck.inhaleAction.enabled,
-                  false,
-                  deck.inhaleAction.disabledReason,
-                )
-              : null}
-            {pb('自动', s.startAutoCombat, 'combat-auto-btn')}
-            {!needsRow2 ? fleeBtn : null}
-          </div>
+          {dvt(
+            'combat-deck-row',
+            'combat-deck-row-1',
+            pb(attackAction.label, () => send(attackAction.command), 'combat-attack-btn'),
+            hasFp
+              ? pb(deck.inhaleAction.label, () => send(deck.inhaleAction.command), 'combat-inhale-btn', { d: !deck.inhaleAction.enabled, t: deck.inhaleAction.disabledReason })
+              : null,
+            pb('自动', s.startAutoCombat, 'combat-auto-btn'),
+            !needsRow2 ? fleeBtn : null,
+          )}
 
-          {needsRow2 ? (
-            <div className="combat-deck-row" data-testid="combat-deck-row-2">
-              {hasFpPlus ? (
-                <CyclingTextControl
-                  options={deck.fpPlusCycle.options.map((o) => ({ label: o.label, value: o.value }))}
-                  currentValue={deck.fpPlusCycle.currentValue}
-                  className="chrome-action-btn is-pill"
-                  testId="combat-fp-plus-cycle"
-                  onSelectImmediate={(value) =>
-                    onDispatchCommand({ type: 'SET_FP_PLUS', value }, { debounceSave: true })
-                  }
-                />
-              ) : null}
-              {hasCombatItems
-                ? pb('吃药', () => toggleCombatSub('combat_items'), 'combat-items-btn', false, quickDrawer?.kind === 'combat_items')
-                : null}
-              {hasSwitchSkills
-                ? pb('换招', () => toggleCombatSub('combat_switch'), 'combat-switch-btn', false, quickDrawer?.kind === 'combat_switch')
-                : null}
-              {fleeBtn}
-            </div>
-          ) : null}
+          {needsRow2
+            ? dvt(
+                'combat-deck-row',
+                'combat-deck-row-2',
+                hasFpPlus ? (
+                  <CyclingTextControl
+                    options={deck.fpPlusCycle.options.map((o) => ({ label: o.label, value: o.value }))}
+                    currentValue={deck.fpPlusCycle.currentValue}
+                    className="chrome-action-btn is-pill"
+                    testId="combat-fp-plus-cycle"
+                    onSelectImmediate={(value) => send({ type: 'SET_FP_PLUS', value }, { debounceSave: true })}
+                  />
+                ) : null,
+                hasCombatItems ? pb('吃药', () => toggleCombatSub('combat_items'), 'combat-items-btn', { a: quickDrawer?.kind === 'combat_items' }) : null,
+                hasSwitchSkills ? pb('换招', () => toggleCombatSub('combat_switch'), 'combat-switch-btn', { a: quickDrawer?.kind === 'combat_switch' }) : null,
+                fleeBtn,
+              )
+            : null}
         </section>
       </>
     );
@@ -494,27 +429,20 @@ export function ContextQuickTextRow({
 
   const p = state.player;
   const derived = derivePlayerStats(p, registry);
-  const { exp: liveExp, pot: livePot, gold: liveGold, overrides: liveOverrides } =
-    buildLiveResources(p, liveIdlePreview);
+  const { exp: liveExp, pot: livePot, gold: liveGold, overrides: liveOverrides } = buildLiveResources(p, liveIdlePreview);
 
   const roomSummary = selectRoomQuickSummary(state, registry);
   const restVm = selectRestMenuPreview(state, registry);
   const nextStepHint = selectNextStepHint(state, registry, liveOverrides);
-  const npcSheet =
-    quickDrawer?.kind === 'npc'
-      ? selectNpcTextSheet(state, quickDrawer.npcId, registry, liveOverrides)
-      : null;
+  const npcSheet = quickDrawer?.kind === 'npc' ? selectNpcTextSheet(state, quickDrawer.npcId, registry, liveOverrides) : null;
   const hasAnyInjury = p.hp < p.maxhp || p.maxhp < derived.fullHp;
   const liveExpPerHour = liveIdlePreview?.expPerHour ?? restVm.idleRates.expPerHour;
-  const isExploreDrawerOpen =
-    (quickDrawer?.kind === 'npc' && Boolean(npcSheet)) || quickDrawer?.kind === 'cultivate';
+  const isExploreDrawerOpen = (quickDrawer?.kind === 'npc' && Boolean(npcSheet)) || quickDrawer?.kind === 'cultivate';
 
   const backTargetId = roomSummary.backLink?.targetNodeId;
   const exitsByDir: Record<string, RoomQuickExitItem[]> = {};
   for (const ex of roomSummary.exits) {
-    const bucket = exitsByDir[ex.dir];
-    if (bucket) bucket.push(ex);
-    else exitsByDir[ex.dir] = [ex];
+    (exitsByDir[ex.dir] ??= []).push(ex);
   }
 
   const seenExitTargets = new Set<string>();
@@ -527,9 +455,6 @@ export function ContextQuickTextRow({
     if (isBack) backMarked = true;
     const dirWord = COMPASS_DIR_LABELS[ex.dir] ?? ex.dir;
     const dirPrefix = dirCount >= 2 ? `${dirWord}${idx + 1}` : dirWord;
-    const testId = isFirstForTarget
-      ? `quick-exit-${ex.targetNodeId}`
-      : `quick-exit-${ex.targetNodeId}-${ex.dir}-${idx}`;
     return (
       <button
         key={`${ex.dir}_${ex.targetNodeId}_${idx}`}
@@ -537,16 +462,14 @@ export function ContextQuickTextRow({
         disabled={!ex.enabled}
         className="chrome-action-btn compass-btn"
         title={ex.disabledReason}
-        data-testid={testId}
+        data-testid={isFirstForTarget ? `quick-exit-${ex.targetNodeId}` : `quick-exit-${ex.targetNodeId}-${ex.dir}-${idx}`}
         data-dir={ex.dir}
         data-back={isBack ? 'true' : undefined}
-        onClick={() =>
-          onDispatchCommand({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir })
-        }
+        onClick={() => send({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir })}
       >
-        <span className="compass-dir-tag">{dirPrefix}·</span>
+        {sn('compass-dir-tag', `${dirPrefix}·`)}
         {ex.label}
-        {isBack ? <span className="compass-dir-tag">(回)</span> : null}
+        {isBack ? sn('compass-dir-tag', '(回)') : null}
       </button>
     );
   };
@@ -565,28 +488,25 @@ export function ContextQuickTextRow({
     const slots = [l, m, r].filter((d) => (exitsByDir[d]?.length ?? 0) > 0);
     if (!slots.length) return null;
     if (slots.length === 2) {
-      return dv(
+      return dvt(
         'compass-dual-grid',
-        <>
-          {dv(`compass-slot-left${slots[0] === m ? ' is-center' : ''}`, renderDirList(slots[0]!))}
-          {dv(`compass-slot-right${slots[1] === m ? ' is-center' : ''}`, renderDirList(slots[1]!))}
-        </>,
         tid,
+        dv(`compass-slot-left${slots[0] === m ? ' is-center' : ''}`, renderDirList(slots[0]!)),
+        dv(`compass-slot-right${slots[1] === m ? ' is-center' : ''}`, renderDirList(slots[1]!)),
       );
     }
     const cls = slots.length === 1 ? (slots[0] === l ? 'is-left' : slots[0] === r ? 'is-right' : 'is-center') : 'is-spread';
-    return dv(`compass-band ${cls}`, slots.map((d) => <Fragment key={d}>{renderDirList(d)}</Fragment>), tid);
+    return dvt(`compass-band ${cls}`, tid, slots.map((d) => <Fragment key={d}>{renderDirList(d)}</Fragment>));
   };
 
   const auxDirsPresent = COMPASS_AUX_DIRS.filter((d) => (exitsByDir[d]?.length ?? 0) > 0);
   const unmatchedBackLink =
-    roomSummary.backLink &&
-    !roomSummary.exits.some((e) => e.targetNodeId === roomSummary.backLink!.targetNodeId)
+    roomSummary.backLink && !roomSummary.exits.some((e) => e.targetNodeId === roomSummary.backLink!.targetNodeId)
       ? roomSummary.backLink
       : null;
   const hasAuxBand = auxDirsPresent.length > 0 || Boolean(unmatchedBackLink);
 
-  const { autoRecover: ar, meditate: md, rest: rs } = restVm;
+  const { autoRecover: ar, meditate: md, rest: rs, hasActiveSectForce: hasForce } = restVm;
   const isMeditateRefill = md.recommendedMode === 'refill';
   const restRows: Array<[string, string, string, boolean, () => void]> = [
     [
@@ -594,32 +514,26 @@ export function ContextQuickTextRow({
       '一键恢复',
       ar.enabled
         ? ar.usesRestSpot === 'inn'
-          ? '客栈免费全满（含内伤）'
+          ? '客栈全满（含内伤）'
           : ar.usesRestSpot === 'bed'
-            ? '床榻回满外伤内力'
-            : '自动运功回血回内'
+            ? '床榻回外伤内力'
+            : '运功回血回内'
         : (ar.disabledReason ?? '气血内力已满'),
       ar.enabled,
-      () => onDispatchCommand({ type: 'AUTO_RECOVER' }),
+      () => send({ type: 'AUTO_RECOVER' }),
     ],
     [
       'quick-meditate-fp-btn',
-      restVm.hasActiveSectForce && isMeditateRefill ? '打坐回气' : '打坐修内',
-      !restVm.hasActiveSectForce
+      hasForce && isMeditateRefill ? '打坐回气' : '打坐修内',
+      !hasForce
         ? '需先装内功，如「归元吐纳功」'
         : md.enabled
           ? isMeditateRefill
             ? `回满内力 ${md.currentFp}/${md.maxFp}`
-            : `上限 ${md.maxFp}→${md.fullFp} · 免费增血限`
+            : `上限 ${md.maxFp}→${md.fullFp} · 增血限`
           : (md.disabledReason ?? ''),
-      restVm.hasActiveSectForce && md.enabled,
-      () =>
-        s.runInstantBatch({
-          kind: 'meditate_fp',
-          meditateMode: isMeditateRefill ? 'refill' : 'breakthrough',
-          maxSteps: 50000,
-          granularity: 'until_stop',
-        }),
+      hasForce && md.enabled,
+      () => s.runInstantBatch({ kind: 'meditate_fp', meditateMode: isMeditateRefill ? 'refill' : 'breakthrough', maxSteps: 50000, granularity: 'until_stop' }),
     ],
   ];
 
@@ -628,20 +542,251 @@ export function ContextQuickTextRow({
     restRows.push([
       'quick-rest-inn-btn',
       isInn ? '客栈休息' : '床榻小憩',
-      rs.enabled ? (isInn ? '回满气血、内伤与内力' : '回满外伤与内力') : (rs.disabledReason ?? ''),
+      rs.enabled ? (isInn ? '回满血、内伤与内力' : '回外伤与内力') : (rs.disabledReason ?? ''),
       rs.enabled,
-      () => onDispatchCommand({ type: 'REST_AT_INN', duration: 'nap' }),
+      () => send({ type: 'REST_AT_INN', duration: 'nap' }),
     ]);
   }
 
   const maxRestFpPlus = Math.min(p.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2));
   const restFpPlusOptions = p.maxfp > 0 ? buildRestFpPlusOptions(maxRestFpPlus) : [];
 
-  const idleRateNote = formatIdleRateSummary(
-    restVm.idleRates,
-    registry.balance.clock.offline_cap_sec,
-    registry.balance.clock.offline_advances_age,
-  );
+  const npcSecs: React.JSX.Element[] = [];
+  if (npcSheet) {
+    const wrapSec = (
+      key: 'learn' | 'forge' | 'shop_buy' | 'shop_pawn',
+      testId: string,
+      left: React.ReactNode,
+      right: React.ReactNode,
+      body: React.ReactNode,
+      wrapHeader = false,
+    ) => {
+      const focused = activeNpcFocusSection === key;
+      const el = (
+        <div key={key} className={`item-row${focused ? ' npc-focused-section' : ''}`} data-testid={testId}>
+          <div ref={focused ? npcFocusSectionRef : undefined} className={wrapHeader ? 'row-between row-wrap gap-b' : 'row-between'}>
+            {left}
+            {right}
+          </div>
+          {body}
+        </div>
+      );
+      if (focused) npcSecs.unshift(el);
+      else npcSecs.push(el);
+    };
+
+    if (npcSheet.teachableSkills.length > 0) {
+      const learnedCount = Object.keys(p.skills).length;
+      const maxLearned = registry.balance.character.max_learned_skills;
+      const hasTuition = npcSheet.teachableSkills.some((sk) => (sk.tuitionGoldCost ?? 0) > 0);
+      const showExpDeficitBanner = !npcSheet.teachableSkills.some((sk) => sk.canLearn) && npcSheet.blockedByExpMinReq != null;
+      const condFootnotes = [
+        ...new Set(
+          npcSheet.teachableSkills
+            .filter((sk) => !sk.canLearn && sk.blockedBy === 'condition' && sk.disabledReason && Array.from(sk.disabledReason).length > 9)
+            .map((sk) => sk.disabledReason!),
+        ),
+      ];
+      wrapSec(
+        'learn',
+        'npc-learn-section',
+        snt(
+          'meta-sm span-emphasis',
+          'npc-learn-pot-line',
+          `向师父学武（实战经验 ${fcn(liveExp)} · 潜能 ${fcn(livePot)}${hasTuition ? ` · 银两 ${fcn(liveGold)}两` : ''} · 已学 ${learnedCount}/${maxLearned} 门）`,
+        ),
+        seg(LEARN_GRANULARITY_OPTIONS, batchGranularity, s.setBatchGranularity, 'npc-learn-granularity', '学武方式', true, 'npc-learn-granularity-toggle'),
+        <>
+          {learnedCount >= 12 ? dvt('dim-sm', 'npc-learn-cap-hint', `已学 ${learnedCount}/${maxLearned} 门，宜主修`) : null}
+          {showExpDeficitBanner
+            ? dvt(
+                'npc-exp-banner',
+                'npc-learn-exp-banner',
+                `实战经验不足（当前 ${fcn(liveExp)}，下级需 ${fcn(npcSheet.blockedByExpMinReq!)}）：交谈、义工、除恶或自动增长（约 +${Math.max(1, Math.round(liveExpPerHour / 60))}/分）`,
+              )
+            : null}
+          {livePot === 0 ? dvt('dim-sm', 'npc-learn-zero-pot-hint', '潜能不足：等待自动增长、做日常义工或击败野外恶徒均可获得潜能') : null}
+          {dv(
+            'row-wrap',
+            npcSheet.teachableSkills.map((sk) =>
+              pb(
+                sk.canLearn
+                  ? `学 · ${sk.skillName} ${sk.currentLevel}/${sk.maxLevel}${(sk.tuitionGoldCost ?? 0) > 0 ? ` (${fcn(sk.tuitionGoldCost!)}两)` : ''}`
+                  : `${sk.skillName} ${sk.currentLevel}/${sk.maxLevel}${formatShortLearnBlockTag(sk) ? ` · ${formatShortLearnBlockTag(sk)}` : ''}`,
+                () => s.runInstantBatch({ kind: 'learn', npcId: npcSheet.npcId, skillId: sk.skillId, maxSteps: 5000 }),
+                `learn-skill-${sk.skillId}`,
+                { d: !sk.canLearn, t: sk.disabledReason, c: 'npc-skill-btn', k: sk.skillId },
+              ),
+            ),
+          )}
+          {condFootnotes.length > 0 ? dv('dim-sm', `解锁条件：${condFootnotes.join('；')}`) : null}
+        </>,
+        true,
+      );
+    }
+
+    if (npcSheet.forge) {
+      const f = npcSheet.forge;
+      const curW = f.currentWeapon;
+      const isInit = !f.hasCustomWeapon || !curW;
+      const trimmed = forgeBaseName.trim();
+      const nameCheck = trimmed ? validateCustomWeaponBaseName(trimmed) : null;
+      const [minExp, goldCost, disabledReason, canAction] = isInit
+        ? [f.forgeMinExp, f.forgeGoldCost, f.forgeDisabledReason, f.canForge && Boolean(nameCheck?.ok)]
+        : [f.reforgeMinExp, f.reforgeGoldCost, f.reforgeDisabledReason, f.canReforge && (!trimmed || Boolean(nameCheck?.ok))];
+      wrapSec(
+        'forge',
+        'npc-forge-section',
+        sn('dim-note', '剑炉神兵'),
+        sn('meta-sm', `银两 ${fcn(liveGold)} 两`),
+        f.pendingWeapon && curW
+          ? dvt(
+              'soft-card',
+              'forge-compare-box',
+              dv('sub-note', '重铸出炉，请定夺：'),
+              dvt('meta-sm', 'forge-compare-old', `旧兵：${formatCustomWeaponSummary(curW)}`),
+              dvt('meta-sm span-heal', 'forge-compare-new', `新兵：${formatCustomWeaponSummary(f.pendingWeapon)}`),
+              dv(
+                'row-wrap gap-t',
+                pb('保留旧兵', () => send({ type: 'RESOLVE_REFORGE', decision: 'keep_old' }), 'forge-keep-old-btn'),
+                pb('换用新兵', () => send({ type: 'RESOLVE_REFORGE', decision: 'use_new' }), 'forge-use-new-btn', { a: true }),
+              ),
+            )
+          : dv(
+              'soft-card',
+              !isInit ? dvt('meta-sm', 'forge-current-weapon', `当前神兵：${formatCustomWeaponSummary(curW)}`) : null,
+              dv('dim-sm', `${isInit ? '初铸：' : '重铸（'}实战经验 ≥ ${fcn(minExp)} · ${fcn(goldCost)} 两${isInit ? '（2~4汉字）' : '）'}`),
+              dv(
+                'row-wrap gap-t gap-b',
+                seg(FORGE_WEAPON_TYPE_OPTIONS, forgeWeaponType, setForgeWeaponType, 'forge-weapon-type', '神兵兵种', true),
+                <input
+                  type="text"
+                  className="forge-name-input"
+                  maxLength={4}
+                  value={forgeBaseName}
+                  onChange={(e) => setForgeBaseName(e.target.value)}
+                  placeholder={isInit ? '如：青霜' : `留空沿用「${curW.baseName}」`}
+                  aria-label="神兵名"
+                  data-testid="forge-name-input"
+                />,
+              ),
+              isInit && !trimmed ? dvt('dim-sm', 'forge-name-empty-hint', '请先输入 2~4 个汉字神兵名') : null,
+              nameCheck && !nameCheck.ok ? dvt('span-damage dim-sm', 'forge-name-error', nameCheck.reason) : null,
+              disabledReason ? dvt('dim-sm', 'forge-disabled-reason', disabledReason) : null,
+              pb(
+                `${isInit ? '铸造' : '重铸'}神兵（${fcn(goldCost)}两）`,
+                () => {
+                  if (isInit) {
+                    if (!canAction || !nameCheck?.ok) return;
+                    send({ type: 'FORGE_CUSTOM_WEAPON', npcId: npcSheet.npcId, weaponType: forgeWeaponType, baseName: nameCheck.normalized });
+                    setForgeBaseName('');
+                  } else {
+                    setPendingConfirm({ kind: 'reforge' });
+                  }
+                },
+                isInit ? 'forge-submit-btn' : 'forge-reforge-btn',
+                { d: !canAction },
+              ),
+              !isInit && pendingConfirm?.kind === 'reforge'
+                ? confirmBox(
+                    'forge-reforge-confirm',
+                    [
+                      `${
+                        forgeWeaponType !== curW.weaponType
+                          ? `从「${WEAPON_TYPE_LABELS[curW.weaponType]}」跨兵种改铸为「${WEAPON_TYPE_LABELS[forgeWeaponType]}」！`
+                          : `沿用原兵种「${WEAPON_TYPE_LABELS[forgeWeaponType]}」。`
+                      }需 ${fcn(goldCost)} 两（${formatCustomWeaponDisplayName(curW)}出炉可留旧或换新，均计入重铸次数），确认？`,
+                      '取消',
+                      '确认开炉',
+                    ],
+                    () => {
+                      send({
+                        type: 'REFORGE_CUSTOM_WEAPON',
+                        npcId: npcSheet.npcId,
+                        weaponType: forgeWeaponType,
+                        ...(nameCheck?.ok ? { baseName: nameCheck.normalized } : {}),
+                      });
+                      setForgeBaseName('');
+                    },
+                  )
+                : null,
+            ),
+      );
+    }
+
+    const shopRow = (k: string, info: React.ReactNode, ...acts: React.ReactNode[]) =>
+      dvk('shop-item-row', k, dv('shop-item-info', info), dv('shop-row-actions', ...acts));
+
+    if (npcSheet.shop && npcSheet.shop.buyItems.length > 0) {
+      const buy = (itemId: string, count: number) => send({ type: 'BUY_ITEM', npcId: npcSheet.npcId, itemId, count });
+      wrapSec(
+        'shop_buy',
+        'shop-buy-section',
+        sn('dim-note', '货架'),
+        sn('meta-sm', `银两 ${liveGold} 两`),
+        dv(
+          'rest-cmd-list',
+          npcSheet.shop.buyItems.map((it) =>
+            shopRow(
+              it.itemId,
+              <>{dv('', bd(it.name), ' ', sn('dim-sm', it.effectBrief))}{it.disabledReason ? dv('dim-sm', it.disabledReason) : null}</>,
+              cb(`${it.unitPrice}两·买`, () => buy(it.itemId, 1), `shop-buy-${it.itemId}`, { d: !it.canBuy }),
+              it.stackable && it.canBuy && liveGold >= it.unitPrice * 5
+                ? cb('×5', () => buy(it.itemId, 5), `shop-buy5-${it.itemId}`, { c: 'meta-sm' })
+                : null,
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (npcSheet.shop?.canPawnSell) {
+      const sell = (itemId: string, count: number) => send({ type: 'SELL_ITEM', npcId: npcSheet.npcId, itemId, count });
+      wrapSec(
+        'shop_pawn',
+        'shop-pawn-section',
+        sn('dim-note', '典当换银（7折）'),
+        sn('meta-sm', `现有 ${liveGold} 两`),
+        <>
+          {npcSheet.shop.pawnItems.length === 0
+            ? dv('dim-sm', '暂无可典当物品。')
+            : dv(
+                'rest-cmd-list',
+                npcSheet.shop.pawnItems.map((it) => {
+                  const total = it.unitSellPrice * it.quantity;
+                  return shopRow(
+                    it.itemId,
+                    <>{bd(it.name)}{it.quantity > 1 ? ` ×${it.quantity}` : ''}</>,
+                    cb(`当1(+${fcn(it.unitSellPrice)}两)`, () => sell(it.itemId, 1), `shop-sell-${it.itemId}`),
+                    it.quantity > 1
+                      ? cb(
+                          `全当(+${fcn(total)}两)`,
+                          () => {
+                            if (it.quantity >= 3 || total >= 100) {
+                              setPendingConfirm({ kind: 'pawn', itemId: it.itemId, name: it.name, quantity: it.quantity, totalGold: total });
+                            } else {
+                              clrConfirm();
+                              sell(it.itemId, it.quantity);
+                            }
+                          },
+                          `shop-sell-all-${it.itemId}`,
+                          { c: 'meta-sm' },
+                        )
+                      : null,
+                  );
+                }),
+              )}
+          {pendingConfirm?.kind === 'pawn'
+            ? confirmBox(
+                'shop-pawn-all-confirm',
+                [`全当【${pendingConfirm.name}】×${pendingConfirm.quantity}（得 ${fcn(pendingConfirm.totalGold)} 两）？不可赎回。`, '取消', '确认全当'],
+                () => sell(pendingConfirm.itemId, pendingConfirm.quantity),
+              )
+            : null}
+        </>,
+      );
+    }
+  }
 
   return (
     <>
@@ -649,13 +794,8 @@ export function ContextQuickTextRow({
         ? drawerBox(
             'quick-npc-sheet',
             <>
-              <strong>
-                {npcSheet.title ? `${npcSheet.title} · ` : ''}
-                {npcSheet.name}
-              </strong>{' '}
-              <span className="sub-note" data-testid="npc-sheet-realm">
-                {npcSheet.realmHint ? `${npcSheet.realmName}（${npcSheet.realmHint}）` : npcSheet.realmName}
-              </span>
+              {bd(`${npcSheet.title ? `${npcSheet.title} · ` : ''}${npcSheet.name}`)}{' '}
+              {snt('sub-note', 'npc-sheet-realm', npcSheet.realmHint ? `${npcSheet.realmName}（${npcSheet.realmHint}）` : npcSheet.realmName)}
             </>,
             <>
               {dv('dim-sm npc-look-note', npcSheet.lookDesc)}
@@ -673,338 +813,35 @@ export function ContextQuickTextRow({
                           if (act.confirmSpec) setPendingConfirm({ kind: 'npc', command: act.command, spec: act.confirmSpec });
                           else {
                             clrConfirm();
-                            onDispatchCommand(act.command);
+                            send(act.command);
                           }
                         },
                         `npc-action-${act.command.type}`,
-                        Boolean(act.disabledReason),
-                        activeNpcFocusSection === 'bounty' &&
-                          (act.command.type === 'ACCEPT_BOUNTY' || act.command.type === 'CLAIM_BOUNTY'),
-                        act.disabledReason,
-                        undefined,
-                        idx,
+                        {
+                          d: Boolean(act.disabledReason),
+                          a: activeNpcFocusSection === 'bounty' && (act.command.type === 'ACCEPT_BOUNTY' || act.command.type === 'CLAIM_BOUNTY'),
+                          t: act.disabledReason,
+                          k: idx,
+                        },
                       ),
                     ),
                   )}
                   {npcSheet.actions
                     .filter((act) => Boolean(act.disabledReason))
                     .map((act, idx) =>
-                      dv('dim-sm', `${act.label}：${act.disabledReason}`, `npc-action-reason-${act.command.type}`, idx),
+                      dvk('dim-sm', idx, snt('', `npc-action-reason-${act.command.type}`, `${act.label}：${act.disabledReason}`)),
                     )}
                   {npcSheet.actions.some((act) => act.command.type === 'START_COMBAT' && act.command.mode === 'spar')
-                    ? dv('dim-sm', '切磋可获少量实战经验与招式熟练；决斗恶徒奖励更丰厚', 'npc-spar-growth-hint')
+                    ? dvt('dim-sm', 'npc-spar-growth-hint', '切磋可获少量实战经验与武功进度（免耗潜能）；决斗恶徒奖励更丰厚')
                     : null}
                 </div>
               ) : null}
 
               {pendingConfirm?.kind === 'npc'
-                ? confirmBox('npc-duel-warn', pendingConfirm.spec, () => onDispatchCommand(pendingConfirm.command))
+                ? confirmBox('npc-duel-warn', pendingConfirm.spec, () => send(pendingConfirm.command))
                 : null}
 
-          {(() => {
-            const sectionNodes: Partial<Record<'learn' | 'forge' | 'shop_buy' | 'shop_pawn', React.JSX.Element>> = {};
-            const wrapSec = (
-              key: 'learn' | 'forge' | 'shop_buy' | 'shop_pawn',
-              testId: string,
-              left: React.ReactNode,
-              right: React.ReactNode,
-              body: React.ReactNode,
-              wrapHeader = false,
-            ) => {
-              const focused = activeNpcFocusSection === key;
-              sectionNodes[key] = (
-                <div
-                  key={key}
-                  className={`item-row${focused ? ' npc-focused-section' : ''}`}
-                  data-testid={testId}
-                >
-                  <div
-                    ref={focused ? npcFocusSectionRef : undefined}
-                    className="row-between"
-                    style={wrapHeader ? { marginBottom: '6px', flexWrap: 'wrap', rowGap: '4px' } : { marginBottom: '4px' }}
-                  >
-                    {left}
-                    {right}
-                  </div>
-                  {body}
-                </div>
-              );
-            };
-
-            if (npcSheet.teachableSkills.length > 0) {
-              const learnedCount = Object.keys(p.skills).length;
-              const maxLearned = registry.balance.character.max_learned_skills;
-              const hasTuition = npcSheet.teachableSkills.some((sk) => (sk.tuitionGoldCost ?? 0) > 0);
-              const showExpDeficitBanner =
-                !npcSheet.teachableSkills.some((sk) => sk.canLearn) &&
-                npcSheet.blockedByExpMinReq != null;
-              const condFootnotes = Array.from(
-                new Set(
-                  npcSheet.teachableSkills
-                    .filter(
-                      (sk) =>
-                        !sk.canLearn &&
-                        sk.blockedBy === 'condition' &&
-                        Boolean(sk.disabledReason) &&
-                        Array.from(sk.disabledReason!).length > 9,
-                    )
-                    .map((sk) => sk.disabledReason!),
-                ),
-              );
-              wrapSec(
-                'learn',
-                'npc-learn-section',
-                <span className="meta-sm span-emphasis" data-testid="npc-learn-pot-line">
-                  向师父学武（实战经验 {formatCompactNumber(liveExp)} · 潜能 {formatCompactNumber(livePot)}
-                  {hasTuition ? ` · 银两 ${formatCompactNumber(liveGold)}两` : ''} · 已学 {learnedCount}/
-                  {maxLearned} 门）
-                </span>,
-                seg(LEARN_GRANULARITY_OPTIONS, batchGranularity, s.setBatchGranularity, 'npc-learn-granularity', '学武方式', true, 'npc-learn-granularity-toggle'),
-                <>
-                  {learnedCount >= 12
-                    ? dv('dim-sm', `已学 ${learnedCount}/${maxLearned} 门，请优先主修`, 'npc-learn-cap-hint')
-                    : null}
-                  {showExpDeficitBanner ? (
-                    <div className="npc-exp-banner" data-testid="npc-learn-exp-banner">
-                      实战经验不足（当前 {formatCompactNumber(liveExp)}，下级需{' '}
-                      {formatCompactNumber(npcSheet.blockedByExpMinReq!)}）：可「交谈」、义工、除恶，或等自动增长（约 +
-                      {Math.max(1, Math.round(liveExpPerHour / 60))}/分）
-                    </div>
-                  ) : null}
-                  {livePot === 0 ? (
-                    <div className="dim-sm" data-testid="npc-learn-zero-pot-hint">
-                      潜能不足：等待自动增长、做日常义工或击败野外恶徒均可获得潜能
-                    </div>
-                  ) : null}
-                  <div className="row-wrap">
-                    {npcSheet.teachableSkills.map((sk) =>
-                      pb(
-                        sk.canLearn
-                          ? `学 · ${sk.skillName} ${sk.currentLevel}/${sk.maxLevel}${
-                              (sk.tuitionGoldCost ?? 0) > 0 ? ` (${formatCompactNumber(sk.tuitionGoldCost!)}两)` : ''
-                            }`
-                          : `${sk.skillName} ${sk.currentLevel}/${sk.maxLevel}${
-                              formatShortLearnBlockTag(sk) ? ` · ${formatShortLearnBlockTag(sk)}` : ''
-                            }`,
-                        () =>
-                          s.runInstantBatch({
-                            kind: 'learn',
-                            npcId: npcSheet.npcId,
-                            skillId: sk.skillId,
-                            maxSteps: 5000,
-                          }),
-                        `learn-skill-${sk.skillId}`,
-                        !sk.canLearn,
-                        false,
-                        sk.disabledReason,
-                        'npc-skill-btn',
-                        sk.skillId,
-                      ),
-                    )}
-                  </div>
-                  {condFootnotes.length > 0 ? (
-                    <div className="dim-sm">解锁条件：{condFootnotes.join('；')}</div>
-                  ) : null}
-                </>,
-                true,
-              );
-            }
-
-            if (npcSheet.forge) {
-              const forgeVm = npcSheet.forge;
-              wrapSec(
-                'forge',
-                'npc-forge-section',
-                <span className="dim-note">剑炉神兵</span>,
-                <span className="meta-sm">现有银两 {formatCompactNumber(liveGold)} 两</span>,
-                forgeVm.pendingWeapon && forgeVm.currentWeapon ? (
-                  <div className="soft-card" data-testid="forge-compare-box">
-                    <div className="sub-note">重铸出炉，请比对定夺：</div>
-                    <div className="meta-sm" data-testid="forge-compare-old">
-                      旧兵：{formatCustomWeaponSummary(forgeVm.currentWeapon)}
-                    </div>
-                    <div className="meta-sm span-heal" data-testid="forge-compare-new">
-                      新兵：{formatCustomWeaponSummary(forgeVm.pendingWeapon)}
-                    </div>
-                      <div className="row-wrap" style={{ marginTop: '6px' }}>
-                        {pb('保留旧兵', () => onDispatchCommand({ type: 'RESOLVE_REFORGE', decision: 'keep_old' }), 'forge-keep-old-btn')}
-                        {pb('换用新兵', () => onDispatchCommand({ type: 'RESOLVE_REFORGE', decision: 'use_new' }), 'forge-use-new-btn', false, true)}
-                      </div>
-                  </div>
-                ) : (() => {
-                  const curWeapon = forgeVm.currentWeapon;
-                  const isInit = !forgeVm.hasCustomWeapon || !curWeapon;
-                  const trimmed = forgeBaseName.trim();
-                  const nameCheck = trimmed ? validateCustomWeaponBaseName(trimmed) : null;
-                  const [minExp, goldCost, disabledReason, canAction] = isInit
-                    ? [forgeVm.forgeMinExp, forgeVm.forgeGoldCost, forgeVm.forgeDisabledReason, forgeVm.canForge && Boolean(nameCheck?.ok)]
-                    : [forgeVm.reforgeMinExp, forgeVm.reforgeGoldCost, forgeVm.reforgeDisabledReason, forgeVm.canReforge && (!trimmed || Boolean(nameCheck?.ok))];
-                  return (
-                    <div className="soft-card">
-                      {!isInit ? dv('meta-sm', `当前本命神兵：${formatCustomWeaponSummary(curWeapon)}`, 'forge-current-weapon') : null}
-                      {dv(
-                        'dim-sm',
-                        `${isInit ? '初铸条件：' : '重铸可留旧或换新（'}实战经验 ≥ ${formatCompactNumber(minExp)} · 费用 ${formatCompactNumber(goldCost)} 两${isInit ? '（本名 2~4 汉字）' : '）'}`,
-                      )}
-                      <div className="row-wrap" style={{ alignItems: 'center', margin: '6px 0' }}>
-                        {seg(FORGE_WEAPON_TYPE_OPTIONS, forgeWeaponType, setForgeWeaponType, 'forge-weapon-type', '神兵兵种', true)}
-                        <input
-                          type="text"
-                          className="forge-name-input"
-                          maxLength={4}
-                          value={forgeBaseName}
-                          onChange={(e) => setForgeBaseName(e.target.value)}
-                          placeholder={isInit ? '如：青霜' : `留空沿用「${curWeapon.baseName}」`}
-                          aria-label="神兵名（2至4汉字）"
-                          data-testid="forge-name-input"
-                        />
-                      </div>
-                      {isInit && !trimmed ? dv('dim-sm', '请先输入 2~4 个汉字神兵名', 'forge-name-empty-hint') : null}
-                      {nameCheck && !nameCheck.ok ? dv('span-damage dim-sm', nameCheck.reason, 'forge-name-error') : null}
-                      {disabledReason ? dv('dim-sm', disabledReason, 'forge-disabled-reason') : null}
-                      {pb(
-                        `${isInit ? '铸造' : '重铸'}神兵（${formatCompactNumber(goldCost)}两）`,
-                        () => {
-                          if (isInit) {
-                            if (!canAction || !nameCheck?.ok) return;
-                            onDispatchCommand({
-                              type: 'FORGE_CUSTOM_WEAPON',
-                              npcId: npcSheet.npcId,
-                              weaponType: forgeWeaponType,
-                              baseName: nameCheck.normalized,
-                            });
-                            setForgeBaseName('');
-                          } else {
-                            setPendingConfirm({ kind: 'reforge' });
-                          }
-                        },
-                        isInit ? 'forge-submit-btn' : 'forge-reforge-btn',
-                        !canAction,
-                      )}
-                      {!isInit && pendingConfirm?.kind === 'reforge'
-                        ? confirmBox(
-                            'forge-reforge-confirm',
-                            mkConfirm(
-                              `${
-                                forgeWeaponType !== curWeapon.weaponType
-                                  ? `将从「${WEAPON_TYPE_LABELS[curWeapon.weaponType]}」跨兵种改铸为「${WEAPON_TYPE_LABELS[forgeWeaponType]}」！`
-                                  : `沿用原兵种「${WEAPON_TYPE_LABELS[forgeWeaponType]}」。`
-                              }重铸需 ${formatCompactNumber(goldCost)} 两（原兵「${formatCustomWeaponDisplayName(curWeapon)}」出炉可留旧或换新，均计入重铸次数），确认开炉？`,
-                              '暂不重铸',
-                              '确认开炉',
-                            ),
-                            () => {
-                              onDispatchCommand({
-                                type: 'REFORGE_CUSTOM_WEAPON',
-                                npcId: npcSheet.npcId,
-                                weaponType: forgeWeaponType,
-                                ...(nameCheck?.ok ? { baseName: nameCheck.normalized } : {}),
-                              });
-                              setForgeBaseName('');
-                            },
-                          )
-                        : null}
-                    </div>
-                  );
-                })(),
-              );
-            }
-
-            if (npcSheet.shop && npcSheet.shop.buyItems.length > 0) {
-              const buy = (itemId: string, count: number) =>
-                onDispatchCommand({ type: 'BUY_ITEM', npcId: npcSheet.npcId, itemId, count });
-              wrapSec(
-                'shop_buy',
-                'shop-buy-section',
-                <span className="dim-note">货架</span>,
-                <span className="meta-sm">现有银两 {liveGold} 两</span>,
-                <div className="rest-cmd-list">
-                  {npcSheet.shop.buyItems.map((it) => (
-                    <div key={it.itemId} className="shop-item-row">
-                      <div className="shop-item-info">
-                        <div>
-                          <strong>{it.name}</strong> <span className="dim-sm">{it.effectBrief}</span>
-                        </div>
-                        {it.disabledReason ? <div className="dim-sm">{it.disabledReason}</div> : null}
-                      </div>
-                      <div className="shop-row-actions">
-                        {cb(`${it.unitPrice}两·买`, () => buy(it.itemId, 1), `shop-buy-${it.itemId}`, !it.canBuy)}
-                        {it.stackable && it.canBuy && liveGold >= it.unitPrice * 5
-                          ? cb('×5', () => buy(it.itemId, 5), `shop-buy5-${it.itemId}`, false, false, 'meta-sm')
-                          : null}
-                      </div>
-                    </div>
-                  ))}
-                </div>,
-              );
-            }
-
-            if (npcSheet.shop?.canPawnSell) {
-              const sell = (itemId: string, count: number) =>
-                onDispatchCommand({ type: 'SELL_ITEM', npcId: npcSheet.npcId, itemId, count });
-              wrapSec(
-                'shop_pawn',
-                'shop-pawn-section',
-                <span className="dim-note">典当换银（按原价 7 折收购）</span>,
-                <span className="meta-sm">现有 {liveGold} 两</span>,
-                <>
-                  {npcSheet.shop.pawnItems.length === 0 ? (
-                    <div className="dim-sm">暂无可典当闲置物品（已装备与信物不列）。</div>
-                  ) : (
-                    <div className="rest-cmd-list">
-                      {npcSheet.shop.pawnItems.map((it) => {
-                        const total = it.unitSellPrice * it.quantity;
-                        return (
-                          <div key={it.itemId} className="shop-item-row">
-                            <div className="shop-item-info">
-                              <strong>{it.name}</strong>
-                              {it.quantity > 1 ? ` ×${it.quantity}` : ''}
-                            </div>
-                            <div className="shop-row-actions">
-                              {cb(`当1(+${formatCompactNumber(it.unitSellPrice)}两)`, () => sell(it.itemId, 1), `shop-sell-${it.itemId}`)}
-                              {it.quantity > 1
-                                ? cb(
-                                    `全当(+${formatCompactNumber(total)}两)`,
-                                    () => {
-                                      if (it.quantity >= 3 || total >= 100) {
-                                        setPendingConfirm({ kind: 'pawn', itemId: it.itemId, name: it.name, quantity: it.quantity, totalGold: total });
-                                      } else {
-                                        clrConfirm();
-                                        sell(it.itemId, it.quantity);
-                                      }
-                                    },
-                                    `shop-sell-all-${it.itemId}`,
-                                    false,
-                                    false,
-                                    'meta-sm',
-                                  )
-                                : null}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {pendingConfirm?.kind === 'pawn'
-                    ? confirmBox(
-                        'shop-pawn-all-confirm',
-                        mkConfirm(
-                          `确认典当全部【${pendingConfirm.name}】×${pendingConfirm.quantity}（得 ${formatCompactNumber(pendingConfirm.totalGold)} 两）？典当不可赎回。`,
-                          '暂不典当',
-                          '确认全当',
-                        ),
-                        () => sell(pendingConfirm.itemId, pendingConfirm.quantity),
-                      )
-                    : null}
-                </>,
-              );
-            }
-
-            return (['learn', 'forge', 'shop_buy', 'shop_pawn'] as const)
-              .slice()
-              .sort((a, b) => (a === activeNpcFocusSection ? -1 : b === activeNpcFocusSection ? 1 : 0))
-              .map((key) => sectionNodes[key] ?? null);
-          })()}
+              {npcSecs}
             </>,
             closeDrawer,
             npcDrawerPanelRef,
@@ -1014,21 +851,19 @@ export function ContextQuickTextRow({
       {quickDrawer?.kind === 'cultivate'
         ? drawerBox(
             'quick-cultivate-drawer',
-            <strong>休整</strong>,
+            bd('休整'),
             <>
-              <div className="meta-sm">
-                气血 {p.hp}/{p.maxhp}
-                {p.maxhp < derived.fullHp ? (
-                  <span className="span-damage">
-                    （满值 {derived.fullHp} · 内伤 -{derived.fullHp - p.maxhp}）
-                  </span>
-                ) : null}
-                {p.maxfp > 0 || restVm.hasActiveSectForce ? ` · 内力 ${p.fp}/${p.maxfp}` : ''}
-                {` · 潜能 ${livePot}`}
-              </div>
+              {dv(
+                'meta-sm',
+                `气血 ${p.hp}/${p.maxhp}`,
+                p.maxhp < derived.fullHp ? sn('span-damage', `（满${derived.fullHp} · 内伤-${derived.fullHp - p.maxhp}）`) : null,
+                p.maxfp > 0 || hasForce ? ` · 内力 ${p.fp}/${p.maxfp}` : '',
+                ` · 潜能 ${livePot}`,
+              )}
 
-              <div className="rest-cmd-list">
-                {restRows.map(([testId, title, meta, enabled, onRun]) => (
+              {dv(
+                'rest-cmd-list',
+                restRows.map(([testId, title, meta, enabled, onRun]) => (
                   <button
                     key={testId}
                     type="button"
@@ -1040,111 +875,97 @@ export function ContextQuickTextRow({
                       onRun();
                     }}
                   >
-                    <span className="rest-cmd-title">{title}</span>
-                    <span className="rest-cmd-meta">{meta}</span>
+                    {sn('rest-cmd-title', title)}
+                    {sn('rest-cmd-meta', meta)}
                   </button>
-                ))}
-              </div>
+                )),
+              )}
 
-              {p.maxfp > 0 ? (
-                <div className="rest-fp-plus-box" data-testid="rest-fp-plus-section">
-                  <div className="row-between">
-                    <span className="meta-sm">
-                      <strong>加力</strong>
-                      {p.fpPlus > 0 ? `（当前 +${p.fpPlus}）` : ''}
-                    </span>
-                    {seg(
-                      restFpPlusOptions,
-                      p.fpPlus,
-                      (value) => onDispatchCommand({ type: 'SET_FP_PLUS', value }, { debounceSave: true }),
-                      'rest-fp-plus',
-                      '战外加力',
-                      true,
-                    )}
-                  </div>
-                  <div className="dim-sm">每次出招多耗内力换额外伤害</div>
-                </div>
-              ) : null}
+              {p.maxfp > 0
+                ? dvt(
+                    'rest-fp-plus-box',
+                    'rest-fp-plus-section',
+                    dv(
+                      'row-between',
+                      sn('meta-sm', bd('加力'), p.fpPlus > 0 ? `（当前 +${p.fpPlus}）` : ''),
+                      seg(
+                        restFpPlusOptions,
+                        p.fpPlus,
+                        (value) => send({ type: 'SET_FP_PLUS', value }, { debounceSave: true }),
+                        'rest-fp-plus',
+                        '战外加力',
+                        true,
+                      ),
+                    ),
+                    dv('dim-sm', '每次出招多耗内力换额外伤害'),
+                  )
+                : null}
 
-              <div className="dim-sm" style={{ marginTop: '6px' }} data-testid="rest-idle-rate-note">
-                {idleRateNote}
-              </div>
+              {dvt('dim-sm gap-t', 'rest-idle-rate-note', formatIdleRateSummary(restVm.idleRates, registry.balance.clock.offline_cap_sec, registry.balance.clock.offline_advances_age))}
             </>,
             closeDrawer,
           )
         : null}
 
-      {!isExploreDrawerOpen ? (
-        <div className="context-dock">
-          {nextStepHint ? (
-            <div className="next-step-hint" data-testid="next-step-hint">
-              {nextStepHint}
-            </div>
-          ) : null}
-
-          <div className="context-quick-row" data-testid="exploration-entity-row">
-            <span className="dock-row-label">{roomSummary.npcs.length > 0 ? '人物' : '静修'}</span>
-            <div className="dock-row-items">
-              {roomSummary.npcs.map((npc) => {
-                const badge = getNpcRoleBadge(npc, state, registry);
-                return pb(
-                  <>
-                    {npc.name}
-                    {badge ? <span className="npc-role-badge">·{badge}</span> : null}
-                  </>,
-                  () => onToggleDrawer({ kind: 'npc', npcId: npc.npcId }),
-                  `quick-npc-direct-${npc.npcId}`,
-                  false,
-                  false,
-                  undefined,
-                  'dock-npc-btn',
-                  npc.npcId,
-                );
-              })}
-            </div>
-
-            {cb(
-              hasAnyInjury ? '休整·伤' : '休整',
-              () => onToggleDrawer({ kind: 'cultivate' }),
-              'quick-cultivate-btn',
-              false,
-              false,
-              hasAnyInjury ? 'span-damage' : undefined,
-            )}
-          </div>
-
-          <div className="compass-dock" aria-label="去向罗盘" data-testid="exploration-quick-row">
-            {renderTriBand('northwest', 'north', 'northeast', 'compass-band-north')}
-            <div className="compass-center-grid" data-testid="compass-band-we">
-              <div className="compass-slot-left">{renderDirList('west')}</div>
-              <span className="compass-center-anchor" data-testid="compass-center-anchor">
-                · {roomSummary.nodeName} ·
-              </span>
-              <div className="compass-slot-right">{renderDirList('east')}</div>
-            </div>
-            {renderTriBand('southwest', 'south', 'southeast', 'compass-band-south')}
-            {hasAuxBand ? (
-              <div className="compass-band is-center" data-testid="compass-band-aux">
-                {auxDirsPresent.map((d) => (
-                  <Fragment key={d}>{renderDirList(d)}</Fragment>
-                ))}
-                {unmatchedBackLink ? (
-                  <button
-                    type="button"
-                    className="chrome-action-btn compass-btn"
-                    data-testid={`quick-exit-${unmatchedBackLink.targetNodeId}`}
-                    data-back="true"
-                    onClick={() => onDispatchCommand({ type: 'GO_BACK' })}
-                  >
-                    <span className="compass-dir-tag">返回·</span>
-                    {unmatchedBackLink.label.replace(/^(?:←\s*)?返回\s*/, '')}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      {!isExploreDrawerOpen
+        ? dv(
+            'context-dock',
+            nextStepHint ? dvt('next-step-hint', 'next-step-hint', nextStepHint) : null,
+            dvt(
+              'context-quick-row',
+              'exploration-entity-row',
+              sn('dock-row-label', roomSummary.npcs.length > 0 ? '人物' : '静修'),
+              dv(
+                'dock-row-items',
+                roomSummary.npcs.map((npc) => {
+                  const badge = getNpcRoleBadge(npc, state, registry);
+                  return pb(
+                    <>{npc.name}{badge ? sn('npc-role-badge', `·${badge}`) : null}</>,
+                    () => onToggleDrawer({ kind: 'npc', npcId: npc.npcId }),
+                    `quick-npc-direct-${npc.npcId}`,
+                    { c: 'dock-npc-btn', k: npc.npcId },
+                  );
+                }),
+              ),
+              cb(
+                hasAnyInjury ? '休整·伤' : '休整',
+                () => onToggleDrawer({ kind: 'cultivate' }),
+                'quick-cultivate-btn',
+                hasAnyInjury ? { c: 'span-damage' } : undefined,
+              ),
+            ),
+            <div className="compass-dock" aria-label="去向罗盘" data-testid="exploration-quick-row">
+              {renderTriBand('northwest', 'north', 'northeast', 'compass-band-north')}
+              {dvt(
+                'compass-center-grid',
+                'compass-band-we',
+                dv('compass-slot-left', renderDirList('west')),
+                snt('compass-center-anchor', 'compass-center-anchor', `· ${roomSummary.nodeName} ·`),
+                dv('compass-slot-right', renderDirList('east')),
+              )}
+              {renderTriBand('southwest', 'south', 'southeast', 'compass-band-south')}
+              {hasAuxBand
+                ? dvt(
+                    'compass-band is-center',
+                    'compass-band-aux',
+                    auxDirsPresent.map((d) => <Fragment key={d}>{renderDirList(d)}</Fragment>),
+                    unmatchedBackLink ? (
+                      <button
+                        type="button"
+                        className="chrome-action-btn compass-btn"
+                        data-testid={`quick-exit-${unmatchedBackLink.targetNodeId}`}
+                        data-back="true"
+                        onClick={() => send({ type: 'GO_BACK' })}
+                      >
+                        {sn('compass-dir-tag', '返回·')}
+                        {unmatchedBackLink.label.replace(/^(?:←\s*)?返回\s*/, '')}
+                      </button>
+                    ) : null,
+                  )
+                : null}
+            </div>,
+          )
+        : null}
     </>
   );
 }

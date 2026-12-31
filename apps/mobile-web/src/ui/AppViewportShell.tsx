@@ -10,13 +10,7 @@ const THEME_META_COLOR: Record<ThemeId, string> = {
   terminal: '#0F1310',
 };
 
-const MORE_GROUP_TABS = new Set<OverlayTab | null>([
-  'more',
-  'map',
-  'journal',
-  'help',
-  'settings',
-]);
+export const SUB_TABS_UNDER_MORE = new Set<OverlayTab | null>(['map', 'journal', 'help', 'settings']);
 
 const NAV_ITEMS: ReadonlyArray<readonly [OverlayTab | null, string, string]> = [
   [null, '江湖', 'tab-jianghu'],
@@ -30,7 +24,7 @@ export interface AppViewportShellProps {
   s: GameStoreState;
   showBottomTabs: boolean;
   activeOverlay: OverlayTab | null;
-  isPlaying: boolean;
+  hasOpenLayer: boolean;
   onCloseTopLayer: () => boolean;
   children: React.ReactNode;
 }
@@ -39,12 +33,11 @@ export function AppViewportShell({
   s,
   showBottomTabs,
   activeOverlay,
-  isPlaying,
+  hasOpenLayer,
   onCloseTopLayer,
   children,
 }: AppViewportShellProps): React.JSX.Element {
   const theme = s.prefs.theme;
-  const hasOpenLayer = activeOverlay !== null || (isPlaying && s.quickDrawer !== null);
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const syncVh = () => {
@@ -71,19 +64,13 @@ export function AppViewportShell({
     try {
       const cur = window.history.state as { wuxiaOverlayLayer?: boolean } | null;
       if (!cur?.wuxiaOverlayLayer) window.history.pushState({ wuxiaOverlayLayer: true }, '');
-    } catch {
-      // Ignore restricted History API
-    }
+    } catch { /* ignore */ }
   }, [hasOpenLayer]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && onCloseTopLayer()) e.preventDefault();
-    };
-    const onPop = () => {
-      onCloseTopLayer();
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && onCloseTopLayer()) e.preventDefault(); };
+    const onPop = () => { onCloseTopLayer(); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('popstate', onPop);
     return () => {
@@ -98,19 +85,9 @@ export function AppViewportShell({
       {showBottomTabs ? (
         <nav className="bottom-tab-nav" aria-label="主视图页签" data-testid="bottom-tab-nav">
           {NAV_ITEMS.map(([key, label, testId]) => {
-            const isActive = key === 'more' ? MORE_GROUP_TABS.has(activeOverlay) : activeOverlay === key;
-            return cb(
-              label,
-              () => s.setActiveOverlay(key !== null && isActive && activeOverlay === key ? null : key),
-              testId,
-              false,
-              isActive,
-              undefined,
-              undefined,
-              testId,
-              undefined,
-              { flex: '1 1 0' },
-            );
+            const isActive =
+              key === 'more' ? activeOverlay === 'more' || SUB_TABS_UNDER_MORE.has(activeOverlay) : activeOverlay === key;
+            return cb(label, () => s.setActiveOverlay(key !== null && isActive && activeOverlay === key ? null : key), testId, { a: isActive, k: testId });
           })}
         </nav>
       ) : null}

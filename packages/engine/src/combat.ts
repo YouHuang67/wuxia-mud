@@ -425,10 +425,13 @@ export function computeCombatGrowthSettlement(
             : `${sk.skillName} +${sk.gain}`,
       );
     const overflowText = displaySkills.length > 3 ? `等${displaySkills.length}门` : '';
+    const skPart =
+      shownTokens.length > 0
+        ? ` · 武功进度（免耗潜能）：${shownTokens.join('、')}${overflowText}`
+        : '';
 
     if (tier === 'effort' || tier === 'glancing') {
       const famTag = sparFamiliar ? '（切磋·招路渐熟）' : '';
-      const skPart = shownTokens.length > 0 ? ` · ${shownTokens.join('、')}${overflowText}` : '';
       const lead = tier === 'glancing' ? '过招擦伤未透甲，交手有所得' : '未能破开护体，过招亦有体悟';
       summaryText = `${lead}：实战经验 +${expGain}${famTag}${skPart}`;
     } else {
@@ -436,7 +439,6 @@ export function computeCombatGrowthSettlement(
       if (tier === 'penetrated') tagParts.push(ratio >= 1 ? '越级破防' : '破防感悟');
       if (sparFamiliar) tagParts.push(tagParts.length === 0 ? '切磋·招路渐熟' : '招路渐熟');
       const tagStr = tagParts.length > 0 ? `（${tagParts.join('·')}）` : '';
-      const skPart = shownTokens.length > 0 ? ` · 熟练：${shownTokens.join('、')}${overflowText}` : '';
       summaryText = `历练：实战经验 +${expGain}${tagStr}${skPart}`;
     }
   }
@@ -2567,7 +2569,9 @@ export function resolveCombatSpecialInPlace(
 ): CombatActionOutcome {
   const c = state.activeCombat;
   if (!c || c.phase !== 'active') return rejectCombat('当前不在可施展绝招的战斗状态。');
-  if (c.playerStunRounds > 0) return rejectCombat('你正被定身，无法施展绝招，请先缓过这一合。');
+  if (c.playerStunRounds > 0) {
+    return rejectCombat(`你正被定身（余 ${c.playerStunRounds} 合），无法施展绝招，点「跳过本合」缓过即可。`);
+  }
   const npc = resolveCombatNpc(state, c.enemyId, reg);
   const entry = reg.getActiveMove(activeId);
   if (!npc || !entry) return rejectCombat('未找到该绝招定义。');
@@ -2576,7 +2580,9 @@ export function resolveCombatSpecialInPlace(
 
   const learned = state.player.skills[skill.id];
   if (!learned || learned.level < move.unlock_level) {
-    return rejectCombat(`【${skill.name}】需达 ${move.unlock_level} 级方可施展【${move.name}】。`);
+    return rejectCombat(
+      `【${move.name}】需【${skill.name}】达 ${move.unlock_level} 级解锁（当前 ${learned?.level ?? 0} 级）。`,
+    );
   }
 
   // [ENG-V100-05] Collect across all 3 active slots: [effectiveAttackSlot, dodge, force]
@@ -2591,9 +2597,24 @@ export function resolveCombatSpecialInPlace(
   }
 
   const cd = c.playerCooldowns[activeId] ?? 0;
-  if (cd > 0) return rejectCombat(`【${move.name}】冷却中，还需 ${cd} 回合。`);
+  if (cd > 0) return rejectCombat(`【${move.name}】冷却中，还需 ${cd} 回合才可再次施放。`);
   if (state.player.fp < move.fp_cost) {
-    return rejectCombat(`内力不足（需 ${move.fp_cost}，当前 ${state.player.fp}）。`);
+    const forceSlot = playerEff.derived.slots.force;
+    const hasSectForce = Boolean(
+      forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0,
+    );
+    const prefix = `【${move.name}】施放需 ${move.fp_cost} 内力`;
+    const curFp = `${state.player.fp}/${state.player.maxfp}`;
+    if (state.player.maxfp < move.fp_cost) {
+      return rejectCombat(
+        hasSectForce
+          ? `${prefix}（当前上限 ${state.player.maxfp}）：战后去「休整 → 打坐修内」提升内力上限即可施放。`
+          : `${prefix}（当前 ${curFp}）：战后在「武学」装配内功心法，再去「休整 → 打坐修内」修出内力即可施放。`,
+      );
+    }
+    return rejectCombat(
+      `${prefix}（当前 ${curFp}）：内力已耗，战后在「休整」打坐回气或客栈休息即可回满。`,
+    );
   }
 
   state.player.fp -= move.fp_cost;

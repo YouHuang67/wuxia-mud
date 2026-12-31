@@ -11,6 +11,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react
 import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
 import type { NpcDrawerFocusSection, PostCombatReplayMeta } from '../store/gameStore.js';
+import { dv, dvt, sn } from './CyclingTextControl.js';
 import { renderTextBlock } from './TextBlockView.js';
 import {
   extractVisibleClientRects,
@@ -57,19 +58,17 @@ export function PureTextScrollStage({
   onOpenNpcFromDialogue,
 }: PureTextScrollStageProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const downPosRef = useRef<{ x: number; y: number } | null>(null);
-  const trackRef = useRef({
-    top: 0,
-    sh: 0,
-    ch: 0,
-    prog: false,
-    raf: 0,
-    rev: false,
-    hid: false,
-    post: false,
-  });
+  const downPosRef = useRef<readonly [number, number] | null>(null);
+  const trackRef = useRef({ top: 0, sh: 0, ch: 0, prog: false, raf: 0, rev: false, hid: false, post: false });
   trackRef.current.rev = isReviewing;
   trackRef.current.hid = hidden;
+
+  const syncTrack = (el: HTMLDivElement) => {
+    const t = trackRef.current;
+    t.top = el.scrollTop;
+    t.sh = el.scrollHeight;
+    t.ch = el.clientHeight;
+  };
 
   const pinToBottom = useCallback((el: HTMLDivElement) => {
     const t = trackRef.current;
@@ -82,9 +81,7 @@ export function PureTextScrollStage({
     } else {
       el.scrollTop = el.scrollHeight;
     }
-    t.top = el.scrollTop;
-    t.sh = el.scrollHeight;
-    t.ch = el.clientHeight;
+    syncTrack(el);
   }, []);
 
   const isPostCombatChoice = committedState?.activeCombat?.phase === 'post_combat_choice';
@@ -113,17 +110,16 @@ export function PureTextScrollStage({
       mo?.disconnect();
       ro?.disconnect();
       const t = trackRef.current;
-      if (t.raf && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(t.raf);
+      if (t.raf) {
+        cancelAnimationFrame?.(t.raf);
         t.raf = 0;
       }
     };
   }, [pinToBottom]);
 
   const handleScroll = () => {
-    if (hidden) return;
     const el = containerRef.current;
-    if (!el) return;
+    if (hidden || !el) return;
     const t = trackRef.current;
     const nextRev = el.scrollHeight - el.scrollTop - el.clientHeight > REVIEW_SCROLL_THRESHOLD_PX;
     if (
@@ -132,69 +128,53 @@ export function PureTextScrollStage({
       el.scrollTop >= t.top - 2 &&
       (t.prog || (t.sh > 0 && el.scrollHeight > t.sh) || (t.ch > 0 && el.clientHeight < t.ch))
     ) {
-      pinToBottom(el);
-      return;
+      return pinToBottom(el);
     }
     t.prog = false;
-    t.top = el.scrollTop;
-    t.sh = el.scrollHeight;
-    t.ch = el.clientHeight;
+    syncTrack(el);
     if (nextRev !== isReviewing) onSetReviewing(nextRev);
   };
 
   const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = containerRef.current;
     if (!el) return;
-
     const targetEl = e.target instanceof Element ? e.target : null;
     if (
       targetEl &&
       targetEl !== el &&
       targetEl.closest(
-        'button, a, input, textarea, select, label, [data-voronoi-target="true"], [data-voronoi-disabled="true"], [aria-disabled="true"], [data-confirm-control="true"], .two-step-confirm-box',
+        'button,a,input,textarea,select,label,[data-voronoi-target="true"],[data-voronoi-disabled="true"],[aria-disabled="true"],[data-confirm-control="true"],.two-step-confirm-box',
       )
     ) {
       return;
     }
-
     if (downPosRef.current) {
-      const moved = Math.hypot(e.clientX - downPosRef.current.x, e.clientY - downPosRef.current.y);
+      const [dx, dy] = downPosRef.current;
       downPosRef.current = null;
-      if (moved > 12) return;
+      if (Math.hypot(e.clientX - dx, e.clientY - dy) > 12) return;
     }
-
     if (typeof window !== 'undefined' && window.getSelection?.()?.toString().trim()) return;
 
     const cRect = el.getBoundingClientRect();
-    const nodes = el.querySelectorAll<HTMLElement>(
-      '[data-voronoi-target="true"], [data-voronoi-disabled="true"]',
-    );
     const candidates: VoronoiCandidate<HTMLElement>[] = [];
-    for (let i = 0; i < nodes.length; i += 1) {
-      const node = nodes[i]!;
+    el.querySelectorAll<HTMLElement>('[data-voronoi-target="true"], [data-voronoi-disabled="true"]').forEach((node, i) => {
       const rects = extractVisibleClientRects(node, cRect);
-      if (rects.length === 0) continue;
-      candidates.push({
-        id: node.getAttribute('data-voronoi-id') ?? `v_${i}`,
-        payload: node,
-        rects,
-        disabled:
-          node.getAttribute('aria-disabled') === 'true' ||
-          node.getAttribute('data-voronoi-disabled') === 'true',
-      });
-    }
+      if (rects.length) {
+        candidates.push({
+          id: node.getAttribute('data-voronoi-id') ?? `v_${i}`,
+          payload: node,
+          rects,
+          disabled: node.getAttribute('aria-disabled') === 'true' || node.getAttribute('data-voronoi-disabled') === 'true',
+        });
+      }
+    });
 
     const hit = findVoronoiNearestTarget(e.clientX, e.clientY, candidates, VORONOI_MAX_RADIUS_PX);
     if (hit) {
       if (!hit.disabled) hit.payload.click();
       return;
     }
-
-    if (isPlayingBeats) {
-      onFastForwardBeats();
-      return;
-    }
-
+    if (isPlayingBeats) return onFastForwardBeats();
     if (committedState?.activeDialogue && selectDialogueTextFrame(committedState, registry)?.hasMoreLines) {
       onDispatchCommand({ type: 'ADVANCE_DIALOGUE' });
     }
@@ -202,10 +182,9 @@ export function PureTextScrollStage({
 
   let latestPromptIdx = -1;
   let latestRoomHeaderIdx = -1;
-  for (let i = blocks.length - 1; i >= 0; i -= 1) {
+  for (let i = blocks.length - 1; i >= 0 && (latestPromptIdx < 0 || latestRoomHeaderIdx < 0); i -= 1) {
     if (latestPromptIdx < 0 && blocks[i]?.kind === 'prompt_choices') latestPromptIdx = i;
     if (latestRoomHeaderIdx < 0 && blocks[i]?.kind === 'room_header') latestRoomHeaderIdx = i;
-    if (latestPromptIdx >= 0 && latestRoomHeaderIdx >= 0) break;
   }
 
   let dlgNpcId = '';
@@ -217,28 +196,14 @@ export function PureTextScrollStage({
       const { name, teachableSkills, forge, bountyBoard, shop, actions } = npcSheet;
       dlgNpcId = npcSheet.npcId;
       const add = (sec: NpcDrawerFocusSection, label: string) => dialogueShortcuts.push([sec, label]);
-      if (teachableSkills.length > 0) {
+      if (teachableSkills.length) {
         const n = teachableSkills.filter((sk) => sk.canLearn).length;
         const pot = formatCompactNumber(committedState.player.potential);
-        add(
-          'learn',
-          n > 0
-            ? `向【${name}】学武（可学 ${n} 门 · 潜能 ${pot}）`
-            : `查看【${name}】可授武功（${teachableSkills.length} 门 · 潜能 ${pot}）`,
-        );
+        add('learn', `${n > 0 ? `向【${name}】学武（可学 ${n} 门` : `查看【${name}】可授武功（${teachableSkills.length} 门`} · 潜能 ${pot}）`);
       }
-      if (forge) {
-        add('forge', forge.pendingWeapon ? '比对出炉神兵' : forge.hasCustomWeapon ? '重铸本命神兵' : '铸造本命神兵');
-      }
-      if (bountyBoard) {
-        add(
-          'bounty',
-          actions.some((a) => a.command.type === 'CLAIM_BOUNTY')
-            ? `向【${name}】领取悬赏奖励`
-            : `查看【${name}】${bountyBoard === 'evil' ? '暗榜' : '悬赏'}`,
-        );
-      }
-      if (shop && shop.buyItems.length > 0) add('shop_buy', `查看【${name}】货架（${shop.buyItems.length} 件）`);
+      if (forge) add('forge', forge.pendingWeapon ? '比对出炉神兵' : forge.hasCustomWeapon ? '重铸本命神兵' : '铸造本命神兵');
+      if (bountyBoard) add('bounty', actions.some((a) => a.command.type === 'CLAIM_BOUNTY') ? `向【${name}】领取悬赏奖励` : `查看【${name}】${bountyBoard === 'evil' ? '暗榜' : '悬赏'}`);
+      if (shop?.buyItems.length) add('shop_buy', `查看【${name}】货架（${shop.buyItems.length} 件）`);
       if (shop?.canPawnSell) add('shop_pawn', `去【${name}】处典当换银`);
     }
   }
@@ -248,39 +213,33 @@ export function PureTextScrollStage({
     <main
       ref={containerRef}
       className={`scroll-stage${isReviewing ? ' is-reviewing' : ''}`}
-      style={{
-        ['--font-size-body' as string]: `${prefs.fontSizeBody}px`,
-        ...(hidden ? { display: 'none' } : {}),
-      }}
+      style={{ ['--font-size-body' as string]: `${prefs.fontSizeBody}px`, ...(hidden ? { display: 'none' } : {}) }}
       data-testid="pure-text-scroll-stage"
       onScroll={handleScroll}
       onPointerDown={(e) => {
-        downPosRef.current = { x: e.clientX, y: e.clientY };
+        downPosRef.current = [e.clientX, e.clientY];
       }}
       onClick={handleContainerClick}
     >
-      {blocks.map((block, idx) => {
-        const showInlineReplay =
-          !isCombatDisplayActive &&
-          postCombatReplayMeta !== null &&
+      {blocks.map((block, idx) => (
+        <Fragment key={block.id}>
+          {renderTextBlock(
+            block,
+            true,
+            idx === latestPromptIdx,
+            idx === latestRoomHeaderIdx,
+            isCombatDisplayActive,
+            committedState,
+            onDispatchCommand,
+            beatProgress[block.id],
+          )}
+          {!isCombatDisplayActive &&
+          postCombatReplayMeta &&
           postCombatReplayMeta.roundCount > 0 &&
           block.id === postCombatReplayMeta.afterBlockId &&
-          Boolean(onOpenReplay);
-
-        return (
-          <Fragment key={block.id}>
-            {renderTextBlock(
-              block,
-              true,
-              idx === latestPromptIdx,
-              idx === latestRoomHeaderIdx,
-              isCombatDisplayActive,
-              committedState,
-              onDispatchCommand,
-              beatProgress[block.id],
-            )}
-            {showInlineReplay && postCombatReplayMeta && onOpenReplay ? (
-              <div className="text-block is-system-notice">
+          onOpenReplay
+            ? dv(
+                'text-block is-system-notice',
                 <span
                   role="button"
                   tabIndex={0}
@@ -300,51 +259,53 @@ export function PureTextScrollStage({
                   }}
                 >
                   回放本战（{postCombatReplayMeta.roundCount}合）
-                </span>
-              </div>
-            ) : null}
-          </Fragment>
-        );
-      })}
+                </span>,
+              )
+            : null}
+        </Fragment>
+      ))}
 
-      {visibleDialogueShortcuts.length > 0 && onOpenNpcFromDialogue ? (
-        <div className="dialogue-service-bar" data-testid="dialogue-service-bar">
-          {visibleDialogueShortcuts.map(([sec, label], idx) => (
+      {visibleDialogueShortcuts.length > 0 && onOpenNpcFromDialogue
+        ? dvt(
+            'dialogue-service-bar',
+            'dialogue-service-bar',
+            visibleDialogueShortcuts.map(([sec, label], idx) => (
+              <button
+                key={sec}
+                type="button"
+                className={`dialogue-service-btn${idx === 0 ? ' is-primary' : ''}`}
+                data-testid={`dialogue-shortcut-${sec}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenNpcFromDialogue(dlgNpcId, sec);
+                }}
+              >
+                {sn('dialogue-service-label', label)}
+                <span aria-hidden="true" className="dialogue-service-arrow">
+                  →
+                </span>
+              </button>
+            )),
+          )
+        : null}
+
+      {isReviewing
+        ? dv(
+            'back-to-present-bar',
             <button
-              key={sec}
               type="button"
-              className={`dialogue-service-btn${idx === 0 ? ' is-primary' : ''}`}
-              data-testid={`dialogue-shortcut-${sec}`}
+              className="back-to-present-btn"
+              data-testid="back-to-present-btn"
               onClick={(e) => {
                 e.stopPropagation();
-                onOpenNpcFromDialogue(dlgNpcId, sec);
+                onSetReviewing(false);
+                if (containerRef.current) pinToBottom(containerRef.current);
               }}
             >
-              <span className="dialogue-service-label">{label}</span>
-              <span aria-hidden="true" className="dialogue-service-arrow">
-                →
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {isReviewing ? (
-        <div className="back-to-present-bar">
-          <button
-            type="button"
-            className="back-to-present-btn"
-            data-testid="back-to-present-btn"
-            onClick={(e) => {
-              e.stopPropagation();
-              onSetReviewing(false);
-              if (containerRef.current) pinToBottom(containerRef.current);
-            }}
-          >
-            回到当下
-          </button>
-        </div>
-      ) : null}
+              回到当下
+            </button>,
+          )
+        : null}
     </main>
   );
 }

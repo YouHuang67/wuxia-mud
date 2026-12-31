@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type React from 'react';
+import { jsx, jsxs } from 'react/jsx-runtime';
 
 export interface CyclingOption<T> {
   readonly label: string;
@@ -20,14 +21,7 @@ export interface CyclingTextControlProps<T> {
 }
 
 export const MAX_CYCLING_STEPS = 4;
-const MOVE_CANCEL_THRESHOLD_PX = 10;
 
-/**
- * Pure-text in-place cycling control (PT-E1-04 #2 & M0-W3B-E-07):
- * 1. Hard-capped at <= 4 steps.
- * 2. Long-press 400ms resets straight back to safe index 0; cancels if finger drags > 10px; suppresses contextmenu.
- * 3. Immediate store update + 300ms debounced persistence commit (flushed cleanly on unmount).
- */
 export function CyclingTextControl<T>({
   prefixLabel,
   options,
@@ -40,12 +34,12 @@ export function CyclingTextControl<T>({
   className = 'chrome-action-btn',
   testId,
 }: CyclingTextControlProps<T>): React.JSX.Element {
-  const cappedOptions = options.slice(0, MAX_CYCLING_STEPS);
+  const capped = options.slice(0, MAX_CYCLING_STEPS);
   const stRef = useRef<{
     lp: ReturnType<typeof setTimeout> | null;
     db: ReturnType<typeof setTimeout> | null;
-    p: { value: T; index: number } | null;
-    xy: { x: number; y: number } | null;
+    p: readonly [T, number] | null;
+    xy: readonly [number, number] | null;
     fired: boolean;
     cb: typeof onCommitDebounced;
   }>({ lp: null, db: null, p: null, xy: null, fired: false, cb: onCommitDebounced });
@@ -59,36 +53,34 @@ export function CyclingTextControl<T>({
     }
   };
 
+  const flush = () => {
+    const s = stRef.current;
+    const p = s.p;
+    s.p = s.db = null;
+    if (p) s.cb?.(p[0], p[1]);
+  };
+
   useEffect(
     () => () => {
-      const s = stRef.current;
       stopLp();
-      if (s.db !== null) clearTimeout(s.db);
-      s.db = null;
-      const p = s.p;
-      s.p = null;
-      if (p) s.cb?.(p.value, p.index);
+      if (stRef.current.db !== null) clearTimeout(stRef.current.db);
+      flush();
     },
     [],
   );
 
-  const currentIdx = Math.max(0, cappedOptions.findIndex((o) => o.value === currentValue));
-  const currentOption = cappedOptions[currentIdx] ?? cappedOptions[0];
+  const curIdx = Math.max(0, capped.findIndex((o) => o.value === currentValue));
+  const curOpt = capped[curIdx] ?? capped[0];
 
   const apply = (idx: number) => {
-    const target = cappedOptions[idx];
+    const target = capped[idx];
     if (!target) return;
     onSelectImmediate(target.value, idx);
     const s = stRef.current;
     if (!s.cb) return;
-    s.p = { value: target.value, index: idx };
+    s.p = [target.value, idx];
     if (s.db !== null) clearTimeout(s.db);
-    s.db = setTimeout(() => {
-      const p = s.p;
-      s.p = null;
-      s.db = null;
-      if (p) s.cb?.(p.value, p.index);
-    }, debounceMs);
+    s.db = setTimeout(flush, debounceMs);
   };
 
   const endPtr = () => {
@@ -96,8 +88,8 @@ export function CyclingTextControl<T>({
     stRef.current.xy = null;
   };
 
-  const displayLabel = currentOption ? currentOption.label : '-';
-  const cleanPrefix = prefixLabel ? `${prefixLabel.replace(/[:：\s]+$/, '')} ` : '';
+  const label = curOpt ? curOpt.label : '-';
+  const prefix = prefixLabel ? `${prefixLabel.replace(/[:：\s]+$/, '')} ` : '';
 
   return (
     <button
@@ -106,27 +98,21 @@ export function CyclingTextControl<T>({
       className={className}
       data-testid={testId}
       onPointerDown={(e) => {
-        if (disabled || cappedOptions.length <= 1) return;
+        if (disabled || capped.length <= 1) return;
         const s = stRef.current;
-        s.xy = { x: e.clientX, y: e.clientY };
+        s.xy = [e.clientX, e.clientY];
         s.fired = false;
         stopLp();
         s.lp = setTimeout(() => {
           s.fired = true;
           s.lp = null;
-          try {
-            navigator?.vibrate?.(10);
-          } catch {
-            /* ignore */
-          }
+          try { navigator?.vibrate?.(10); } catch { /* ignore */ }
           apply(0);
         }, longPressMs);
       }}
       onPointerMove={(e) => {
         const s = stRef.current;
-        if (s.xy && s.lp !== null && Math.hypot(e.clientX - s.xy.x, e.clientY - s.xy.y) > MOVE_CANCEL_THRESHOLD_PX) {
-          endPtr();
-        }
+        if (s.xy && s.lp !== null && Math.hypot(e.clientX - s.xy[0], e.clientY - s.xy[1]) > 10) endPtr();
       }}
       onPointerUp={endPtr}
       onPointerCancel={endPtr}
@@ -135,74 +121,94 @@ export function CyclingTextControl<T>({
         if (stRef.current.lp !== null || stRef.current.fired) e.preventDefault();
       }}
       onClick={() => {
-        if (disabled || cappedOptions.length === 0) return;
+        if (disabled || !capped.length) return;
         if (stRef.current.fired) {
           stRef.current.fired = false;
           return;
         }
-        apply(cappedOptions.length === 1 ? 0 : (currentIdx + 1) % cappedOptions.length);
+        apply(capped.length === 1 ? 0 : (curIdx + 1) % capped.length);
       }}
     >
-      {cleanPrefix ? `${cleanPrefix}${displayLabel}` : displayLabel}
+      {prefix ? `${prefix}${label}` : label}
     </button>
   );
 }
 
-export function dv(
+function mkEl(
+  tag: 'div' | 'span' | 'strong',
   className: string,
-  children: React.ReactNode,
-  testId?: string,
-  key?: React.Key,
-  style?: React.CSSProperties,
+  tid: string | undefined,
+  key: React.Key | undefined,
+  ch: React.ReactNode[],
 ): React.JSX.Element {
-  return (
-    <div key={key} className={className} data-testid={testId} style={style}>
-      {children}
-    </div>
+  return (ch.length > 1 ? jsxs : jsx)(
+    tag,
+    { className: className || undefined, 'data-testid': tid, children: ch.length === 1 ? ch[0] : ch },
+    key,
   );
 }
 
-export function cb(
+export function dv(cls: string, ...ch: React.ReactNode[]): React.JSX.Element {
+  return mkEl('div', cls, undefined, undefined, ch);
+}
+export function dvt(cls: string, tid: string, ...ch: React.ReactNode[]): React.JSX.Element {
+  return mkEl('div', cls, tid, undefined, ch);
+}
+export function dvk(cls: string, key: React.Key, ...ch: React.ReactNode[]): React.JSX.Element {
+  return mkEl('div', cls, undefined, key, ch);
+}
+export function sn(cls: string, ...ch: React.ReactNode[]): React.JSX.Element {
+  return mkEl('span', cls, undefined, undefined, ch);
+}
+export function snt(cls: string, tid: string, ...ch: React.ReactNode[]): React.JSX.Element {
+  return mkEl('span', cls, tid, undefined, ch);
+}
+export function bd(...ch: React.ReactNode[]): React.JSX.Element {
+  return mkEl('strong', '', undefined, undefined, ch);
+}
+
+export interface BtnOpts {
+  d?: boolean;
+  a?: boolean;
+  c?: string;
+  k?: React.Key;
+  t?: string;
+  e?: boolean;
+  s?: React.CSSProperties;
+}
+
+function mkBtn(
+  base: string,
   children: React.ReactNode,
   onClick: () => void,
   testId?: string,
-  disabled?: boolean,
-  active?: boolean,
-  className?: string,
-  ariaExpanded?: boolean,
-  key?: React.Key,
-  title?: string,
-  style?: React.CSSProperties,
+  o?: BtnOpts,
 ): React.JSX.Element {
-  return (
-    <button
-      key={key}
-      type="button"
-      disabled={disabled}
-      title={title}
-      style={style}
-      aria-expanded={ariaExpanded}
-      className={`chrome-action-btn${active ? ' is-active' : ''}${className ? ` ${className}` : ''}`}
-      data-testid={testId}
-      onClick={onClick}
-    >
-      {children}
-    </button>
+  return jsx(
+    'button',
+    {
+      type: 'button',
+      disabled: o?.d,
+      title: o?.t,
+      style: o?.s,
+      'aria-expanded': o?.e,
+      className: `${base}${o?.a ? ' is-active' : ''}${o?.c ? ` ${o.c}` : ''}`,
+      'data-testid': testId,
+      onClick,
+      children,
+    },
+    o?.k,
   );
 }
 
-export function pb(
-  children: React.ReactNode,
-  onClick: () => void,
-  testId?: string,
-  disabled?: boolean,
-  active?: boolean,
-  title?: string,
-  className?: string,
-  key?: React.Key,
-  style?: React.CSSProperties,
-): React.JSX.Element {
-  return cb(children, onClick, testId, disabled, active, className ? `is-pill ${className}` : 'is-pill', undefined, key, title, style);
+export function ib(ch: React.ReactNode, fn: () => void, tid?: string, o?: BtnOpts): React.JSX.Element {
+  return mkBtn('overlay-inline-btn', ch, fn, tid, o);
+}
+export function cb(ch: React.ReactNode, fn: () => void, tid?: string, o?: BtnOpts): React.JSX.Element {
+  return mkBtn('chrome-action-btn', ch, fn, tid, o);
+}
+export function pb(ch: React.ReactNode, fn: () => void, tid?: string, o?: BtnOpts): React.JSX.Element {
+  return mkBtn('chrome-action-btn is-pill', ch, fn, tid, o);
 }
 
 export function seg<T extends string | number>(
@@ -215,12 +221,7 @@ export function seg<T extends string | number>(
   groupTestId = `${itemTestIdPrefix}-group`,
 ): React.JSX.Element {
   return (
-    <div
-      role="group"
-      aria-label={ariaLabel}
-      className={`seg-group${compact ? ' is-compact' : ''}`}
-      data-testid={groupTestId}
-    >
+    <div role="group" aria-label={ariaLabel} className={`seg-group${compact ? ' is-compact' : ''}`} data-testid={groupTestId}>
       {options.map((opt) => {
         const active = opt.value === currentValue;
         return (
@@ -230,9 +231,7 @@ export function seg<T extends string | number>(
             aria-pressed={active}
             className={`seg-btn${active ? ' is-active' : ''}`}
             data-testid={`${itemTestIdPrefix}-${String(opt.value)}`}
-            onClick={() => {
-              if (!active) onSelect(opt.value);
-            }}
+            onClick={() => { if (!active) onSelect(opt.value); }}
           >
             {opt.label}
           </button>

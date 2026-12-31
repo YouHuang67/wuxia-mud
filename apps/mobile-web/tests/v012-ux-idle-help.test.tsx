@@ -263,7 +263,7 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
 });
 
 describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practice/StudyPot, and Pure-Text 江湖指南', () => {
-  it('renders minimalist create view (外攻·招架, no 命数, 【自动卷宗】 vs 定格) and keeps classic 八卦男/花间女', () => {
+  it('renders minimalist save hub first when saves exist (档位1/档位2), then create view after clicking + 新建侠客', () => {
     const reg = loadAnpingDemoRegistry();
     render(
       <CharacterCreateView
@@ -271,23 +271,39 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
         slotSummaries={[
           {
             slotId: 'auto',
-            slotLabel: '自动存档',
+            slotLabel: '档位1',
             status: 'ok',
             recoveredFromBackup: false,
             savedAt: '2026-12-29T00:00:00.000Z',
             playerName: '陆沉',
+            sectName: '江湖散人',
             locationName: '安平镇西街',
             realmName: '不堪一击',
           },
           {
             slotId: 'slot_1',
-            slotLabel: '手动档1',
+            slotLabel: '档位2',
             status: 'ok',
             recoveredFromBackup: false,
             savedAt: '2026-12-29T00:00:00.000Z',
             playerName: '沈青',
+            sectName: '清风剑派',
             locationName: '悦来客栈',
             realmName: '初学乍练',
+          },
+          {
+            slotId: 'slot_2',
+            slotLabel: '档位3',
+            status: 'empty',
+            recoveredFromBackup: false,
+            savedAt: '',
+          },
+          {
+            slotId: 'slot_3',
+            slotLabel: '档位4',
+            status: 'empty',
+            recoveredFromBackup: false,
+            savedAt: '',
           },
         ]}
         prefs={DEFAULT_UI_PREFERENCES}
@@ -299,12 +315,18 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     );
 
     const view = screen.getByTestId('character-create-view');
+    // v1.0.6 R5: when saves exist, default to Save Hub without expanding creation form
+    expect(screen.getByTestId('entry-save-hub')).toBeInTheDocument();
+    expect(screen.queryByTestId('hero-name-input')).not.toBeInTheDocument();
+    expect(view.textContent).toContain('【档位1】');
+    expect(view.textContent).toContain('【档位2】');
+    expect(view.textContent).not.toContain('手动档1（手动）');
+
+    // Click + 新建侠客 to enter creation form
+    fireEvent.click(screen.getByTestId('entry-new-character-btn'));
     expect(view.textContent).toContain('伤害·格挡');
     expect(view.textContent).not.toContain('外攻·负重');
     expect(view.textContent).not.toContain('命数');
-    expect(view.textContent).toContain('【自动存档】');
-    expect(view.textContent).toContain('【手动档1】');
-    expect(view.textContent).not.toContain('手动档1（手动）');
     expect(view.textContent).not.toContain('万兽山庄');
     expect(view.textContent).not.toContain('天师道');
 

@@ -121,6 +121,7 @@ describe('v1.0.5 Wave 2: Flat Combat Specials Grid, Dynamic Combat Help Drawer &
     expect(sp1Btn.textContent).toContain('流云疾刺');
     expect(sp1Btn.textContent).toContain('20内·停1');
     expect(sp1Btn).not.toBeDisabled();
+    expect(sp1Btn).not.toHaveAttribute('aria-disabled', 'true');
 
     // Context menu (right-click / long-press) prevents default and opens combat-help-drawer with native sp.desc
     const ctxEv = createEvent.contextMenu(sp1Btn);
@@ -192,16 +193,17 @@ describe('v1.0.5 Wave 2: Flat Combat Specials Grid, Dynamic Combat Help Drawer &
     expect(row4.className).not.toContain('is-single');
     expect(within(row4).getAllByRole('button')).toHaveLength(4);
 
-    // Check enabled cost tags & level-lock disabled reason
+    // Check enabled cost tags & level-lock disabled reason (aria-disabled clickable guidance in v1.0.6)
     expect(screen.getByTestId('combat-special-item-act_huajian_fubing').textContent).toContain('55内');
-    expect(screen.getByTestId('combat-special-item-act_huajian_luoxia')).toBeDisabled();
+    expect(screen.getByTestId('combat-special-item-act_huajian_luoxia')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('combat-special-item-act_huajian_luoxia')).not.toBeDisabled();
     expect(screen.getByTestId('combat-special-item-act_huajian_luoxia').textContent).toContain('需120级');
     expect(screen.getByTestId('combat-special-item-act_huajian_nichang').textContent).toContain('35内·免');
     expect(screen.getByTestId('combat-special-item-act_taihe_guiyuan').textContent).toContain('42内·免');
 
     // Inject cooldown + low FP + active statuses (disarm + pdef debuff + enemy stun) to verify disabled tags & help status block
     const stMod = cloneState(store.getState().committedState!);
-    stMod.player.fp = 38; // < 42 (太和护脉 -> 内需42), >= 35 (霓裳轻身)
+    stMod.player.fp = 38; // < 42 (太和护脉 -> 内力38/42), >= 35 (霓裳轻身)
     stMod.activeCombat!.playerCooldowns['act_huajian_nichang'] = 2; // 冷2合
     stMod.activeCombat!.enemyStunRounds = 1;
     stMod.activeCombat!.activeStatuses = [
@@ -212,12 +214,12 @@ describe('v1.0.5 Wave 2: Flat Combat Specials Grid, Dynamic Combat Help Drawer &
       await store.getState().importFromWxm1(adapter.exportWxm1Code(stMod, reg.contentHash));
     });
 
-    expect(screen.getByTestId('combat-special-item-act_huajian_fubing')).toBeDisabled();
+    expect(screen.getByTestId('combat-special-item-act_huajian_fubing')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('combat-special-item-act_huajian_fubing').textContent).toContain('已缴械');
-    expect(screen.getByTestId('combat-special-item-act_huajian_nichang')).toBeDisabled();
+    expect(screen.getByTestId('combat-special-item-act_huajian_nichang')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('combat-special-item-act_huajian_nichang').textContent).toContain('冷2合');
-    expect(screen.getByTestId('combat-special-item-act_taihe_guiyuan')).toBeDisabled();
-    expect(screen.getByTestId('combat-special-item-act_taihe_guiyuan').textContent).toContain('内需42');
+    expect(screen.getByTestId('combat-special-item-act_taihe_guiyuan')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('combat-special-item-act_taihe_guiyuan').textContent).toContain('内力38/42');
 
     // Help drawer shows active statuses + all visible controls (吃药, 换招, 加力, 吸气, 逃跑)
     fireEvent.click(screen.getByTestId('combat-help-btn'));

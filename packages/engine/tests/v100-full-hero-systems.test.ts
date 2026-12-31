@@ -875,7 +875,7 @@ describe('v1.0.0 Full Hero Altar 8 Core Systems', () => {
 
   it('9) SaveEnvelope v1 compatibility + 44-node / 30-rumor simulated full endgame WXM1 <= 3,000 chars with lossless rumor backfill ([ENG-V100-01])', () => {
     const reg = createV100Registry();
-    expect(ENGINE_VERSION).toBe('1.0.5');
+    expect(ENGINE_VERSION).toBe('1.0.6');
 
     // A) Legacy v0.1.2 / v0.2.0 save without ANY v1.0.0 optional fields loads cleanly
     const legacy = makeTestState(1017, reg);

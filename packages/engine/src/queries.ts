@@ -104,19 +104,11 @@ export function selectStatusHeader(state: GameState, reg: ContentRegistry): Stat
   const mpPlusTag = p.mpPlus > 0 ? `(+${p.mpPlus})` : '';
 
   // V11-W1-E-02: Each resource compacts independently at >= 10000 and ALWAYS preserves /max denominator.
-  const hpText =
-    p.maxhp >= 10000
-      ? `血${formatCompactNumber(p.hp)}/${formatCompactNumber(p.maxhp)}${injuredTag}`
-      : `血${p.hp}/${p.maxhp}${injuredTag}`;
-  const fpText =
-    p.maxfp >= 10000
-      ? `内${formatCompactNumber(p.fp)}/${formatCompactNumber(p.maxfp)}${fpPlusTag}`
-      : `内${p.fp}/${p.maxfp}${fpPlusTag}`;
-  const mpText = showMp
-    ? p.maxmp >= 10000
-      ? `法${formatCompactNumber(p.mp)}/${formatCompactNumber(p.maxmp)}${mpPlusTag}`
-      : `法${p.mp}/${p.maxmp}${mpPlusTag}`
-    : undefined;
+  const fmtRes = (k: string, cur: number, max: number, suf = ''): string =>
+    `${k}${max >= 10000 ? `${formatCompactNumber(cur)}/${formatCompactNumber(max)}` : `${cur}/${max}`}${suf}`;
+  const hpText = fmtRes('血', p.hp, p.maxhp, injuredTag);
+  const fpText = fmtRes('内', p.fp, p.maxfp, fpPlusTag);
+  const mpText = showMp ? fmtRes('法', p.mp, p.maxmp, mpPlusTag) : undefined;
 
   const alerts: string[] = [];
   if (p.maxhp < d.fullHp) {
@@ -143,10 +135,7 @@ export function selectStatusHeader(state: GameState, reg: ContentRegistry): Stat
     const enemyName = enemy?.name ?? state.activeCombat.enemyId;
     const selfParts = [hpText, fpText];
     if (mpText) selfParts.push(mpText);
-    const enemyCompact =
-      state.activeCombat.enemyMaxHp >= 10000
-        ? `血${formatCompactNumber(state.activeCombat.enemyHp)}/${formatCompactNumber(state.activeCombat.enemyMaxHp)}`
-        : `血${state.activeCombat.enemyHp}/${state.activeCombat.enemyMaxHp}`;
+    const enemyCompact = fmtRes('血', state.activeCombat.enemyHp, state.activeCombat.enemyMaxHp);
     vm.combatHeader = {
       selfLine: `己 ${selfParts.join(' ')}`,
       enemyLine: `敌(${enemyName}) ${enemyCompact}`,
@@ -456,25 +445,21 @@ function buildNpcShopVM(
       const itemDef = reg.getItem(entry.item_id);
       if (!itemDef) continue;
       const unitPrice = entry.price ?? itemDef.price;
-      let canBuy = true;
-      let disabledReason: string | undefined;
-      if (state.player.gold < unitPrice) {
-        canBuy = false;
-        disabledReason = '银两不足';
-      } else if (!canFitInInventory(state, itemDef, 1, reg)) {
-        canBuy = false;
-        disabledReason = '背包已满';
-      }
-      const vmItem: NpcShopBuyItemVM = {
+      const disabledReason =
+        state.player.gold < unitPrice
+          ? '银两不足'
+          : !canFitInInventory(state, itemDef, 1, reg)
+            ? '背包已满'
+            : undefined;
+      buyItems.push({
         itemId: itemDef.id,
         name: itemDef.name,
         effectBrief: formatShopItemEffectBrief(itemDef),
         unitPrice,
         stackable: itemDef.stackable,
-        canBuy,
-      };
-      if (disabledReason) vmItem.disabledReason = disabledReason;
-      buyItems.push(vmItem);
+        canBuy: !disabledReason,
+        ...(disabledReason ? { disabledReason } : {}),
+      });
     }
   }
 
@@ -522,47 +507,37 @@ function buildNpcForgeVM(
     ? undefined
     : formatForgeConditionUnmetReason(state, npc.forge_condition, reg);
 
-  let canForge = !hasCustomWeapon && state.activeCombat === null && forgeCondMet;
-  let forgeDisabledReason: string | undefined;
-  if (hasCustomWeapon) {
-    canForge = false;
-    forgeDisabledReason = '已有本命神兵，请改用重铸';
-  } else if (state.activeCombat) {
-    canForge = false;
-    forgeDisabledReason = '战斗中无法铸兵';
-  } else if (!forgeCondMet) {
-    canForge = false;
-    forgeDisabledReason = forgeCondReason;
-  } else if (state.player.exp < FORGE_MIN_EXP) {
-    canForge = false;
-    forgeDisabledReason = `需实战经验 ≥ ${FORGE_MIN_EXP}（当前 ${state.player.exp}）`;
-  } else if (state.player.gold < FORGE_BASE_GOLD_COST) {
-    canForge = false;
-    forgeDisabledReason = `需银两 ${FORGE_BASE_GOLD_COST} 两（现有 ${state.player.gold} 两）`;
-  }
+  const expNeed = (min: number): string => `需实战经验 ≥ ${min}（当前 ${state.player.exp}）`;
+  const goldNeed = (cost: number): string => `需银两 ${cost} 两（现有 ${state.player.gold} 两）`;
+  const forgeDisabledReason = hasCustomWeapon
+    ? '已有本命神兵，请改用重铸'
+    : state.activeCombat
+      ? '战斗中无法铸兵'
+      : !forgeCondMet
+        ? forgeCondReason
+        : state.player.exp < FORGE_MIN_EXP
+          ? expNeed(FORGE_MIN_EXP)
+          : state.player.gold < FORGE_BASE_GOLD_COST
+            ? goldNeed(FORGE_BASE_GOLD_COST)
+            : undefined;
+  const canForge = !hasCustomWeapon && !state.activeCombat && forgeCondMet && !forgeDisabledReason;
 
   const reforgeReq = computeReforgeRequirements(current?.reforgeCount ?? 0);
-  let canReforge = hasCustomWeapon && pending === null && state.activeCombat === null && forgeCondMet;
-  let reforgeDisabledReason: string | undefined;
-  if (!hasCustomWeapon) {
-    canReforge = false;
-    reforgeDisabledReason = '请先初铸本命神兵';
-  } else if (pending !== null) {
-    canReforge = false;
-    reforgeDisabledReason = '请先选择炉中待选新兵';
-  } else if (state.activeCombat) {
-    canReforge = false;
-    reforgeDisabledReason = '战斗中无法重铸';
-  } else if (!forgeCondMet) {
-    canReforge = false;
-    reforgeDisabledReason = forgeCondReason;
-  } else if (state.player.exp < reforgeReq.minExp) {
-    canReforge = false;
-    reforgeDisabledReason = `需实战经验 ≥ ${reforgeReq.minExp}（当前 ${state.player.exp}）`;
-  } else if (state.player.gold < reforgeReq.goldCost) {
-    canReforge = false;
-    reforgeDisabledReason = `需银两 ${reforgeReq.goldCost} 两（现有 ${state.player.gold} 两）`;
-  }
+  const reforgeDisabledReason = !hasCustomWeapon
+    ? '请先初铸本命神兵'
+    : pending !== null
+      ? '请先选择炉中待选新兵'
+      : state.activeCombat
+        ? '战斗中无法重铸'
+        : !forgeCondMet
+          ? forgeCondReason
+          : state.player.exp < reforgeReq.minExp
+            ? expNeed(reforgeReq.minExp)
+            : state.player.gold < reforgeReq.goldCost
+              ? goldNeed(reforgeReq.goldCost)
+              : undefined;
+  const canReforge =
+    hasCustomWeapon && pending === null && !state.activeCombat && forgeCondMet && !reforgeDisabledReason;
 
   return {
     hasCustomWeapon,
@@ -647,48 +622,39 @@ export function evaluateTeachableSkill(
   const tuitionGoldCost =
     !atMax && skillDef ? computeLearnTuitionCost(effectiveState, skillDef, reg).goldCost : 0;
 
-  let canLearn = true;
   let blockedBy: TeachableSkillBlockKind | null = null;
   let blockedReason: string | undefined;
 
   if (!skillDef) {
-    canLearn = false;
     blockedBy = 'condition';
     blockedReason = '未知武学';
   } else if (teachEntry.condition && !evaluateCondition(effectiveState, teachEntry.condition, reg)) {
-    canLearn = false;
     blockedBy = 'condition';
     blockedReason = formatUnmetReason(effectiveState, teachEntry.condition, reg) ?? '尚不满足请教条件';
   } else if (currentLevel >= teachEntry.max_level) {
-    canLearn = false;
     blockedBy = 'max_level';
     blockedReason = `已达师父传授上限（${teachEntry.max_level} 级）`;
   } else if (currentLevel >= globalMaxLevel) {
-    canLearn = false;
     blockedBy = 'max_level';
     blockedReason = `已满级（${globalMaxLevel} 级）`;
   } else if (
     !learned &&
     Object.keys(effectiveState.player.skills).length >= reg.balance.character.max_learned_skills
   ) {
-    canLearn = false;
     blockedBy = 'max_learned_skills';
     blockedReason = `已学武功已达上限（${reg.balance.character.max_learned_skills} 门）`;
   } else if (effPotential < 1) {
-    canLearn = false;
     blockedBy = 'potential';
     blockedReason = '潜能不足';
   } else if (requiresExpGate && effExp < expReq) {
-    canLearn = false;
     blockedBy = 'exp';
     blockedReason = `实战经验需 ≥ ${expReq}`;
   } else if (tuitionGoldCost > 0 && effGold < tuitionGoldCost) {
-    canLearn = false;
     blockedBy = 'gold';
     blockedReason = `学费需 ${tuitionGoldCost} 两（现有 ${effGold} 两）`;
   }
 
-  const evaluation: TeachableSkillEvaluation = {
+  return {
     skillId: teachEntry.skill_id,
     skillName: skillDef?.name ?? teachEntry.skill_id,
     currentLevel,
@@ -696,11 +662,10 @@ export function evaluateTeachableSkill(
     maxLevel: teachEntry.max_level,
     expReq,
     tuitionGoldCost,
-    canLearn,
+    canLearn: blockedBy === null,
     blockedBy,
+    ...(blockedReason ? { blockedReason } : {}),
   };
-  if (blockedReason) evaluation.blockedReason = blockedReason;
-  return evaluation;
 }
 
 export function selectNpcTextSheet(
@@ -927,28 +892,20 @@ export function selectCombatTextDeck(
 
   for (const { skill, move, blockedByDisarm } of availableActives) {
     const learnedLv = state.player.skills[skill.id]?.level ?? 0;
-    let enabled = true;
-    let disabledReason: string | undefined;
     const cd = Math.max(0, c.playerCooldowns[move.id] ?? 0);
+    const disabledReason = blockedByDisarm
+      ? '已缴械（战后自动取回）'
+      : c.playerStunRounds > 0
+        ? '定身中'
+        : learnedLv < move.unlock_level
+          ? `需${move.unlock_level}级`
+          : cd > 0
+            ? `冷却${cd}合`
+            : state.player.fp < move.fp_cost
+              ? `内力${state.player.fp}/${move.fp_cost}`
+              : undefined;
 
-    if (blockedByDisarm) {
-      enabled = false;
-      disabledReason = '已缴械（战后自动取回）';
-    } else if (c.playerStunRounds > 0) {
-      enabled = false;
-      disabledReason = '定身中';
-    } else if (learnedLv < move.unlock_level) {
-      enabled = false;
-      disabledReason = `需${move.unlock_level}级`;
-    } else if (cd > 0) {
-      enabled = false;
-      disabledReason = `冷却${cd}合`;
-    } else if (state.player.fp < move.fp_cost) {
-      enabled = false;
-      disabledReason = `内力需${move.fp_cost}`;
-    }
-
-    const item: CombatTextDeckVM['specials'][number] = {
+    specials.push({
       activeId: move.id,
       name: move.name,
       skillName: skill.name,
@@ -959,11 +916,10 @@ export function selectCombatTextDeck(
       costTag: move.consumes_turn ? '耗合' : '·免',
       fpCost: move.fp_cost,
       selfStunRounds: move.self_stun_rounds,
-      enabled,
+      enabled: !disabledReason,
       command: { type: 'COMBAT_SPECIAL', activeId: move.id },
-    };
-    if (disabledReason) item.disabledReason = disabledReason;
-    specials.push(item);
+      ...(disabledReason ? { disabledReason } : {}),
+    });
   }
 
   const inhaleBlockedByStun = isBalanced && c.playerStunRounds > 0;
@@ -1267,42 +1223,29 @@ export function selectSkillsTextList(
       hardBlockedReason = `需实战经验 ≥ ${expRequired}（当前 ${effExp}）`;
     }
 
-    let canPractice = true;
-    let practiceBlockedReason: string | undefined;
-    if (!allowPractice) {
-      canPractice = false;
-      practiceBlockedReason = '需找师父学';
-    } else if (hardBlockedReason) {
-      canPractice = false;
-      practiceBlockedReason = hardBlockedReason;
-    } else if (def.practice_constraints.require_no_internal_injury && p.maxhp < d.fullHp) {
-      canPractice = false;
-      practiceBlockedReason = '有内伤，请先疗伤';
-    } else if (def.slot_category === 'weapon' && (!d.hasWeapon || d.weaponType !== def.weapon_type)) {
-      const wLabel = def.weapon_type ? (WEAPON_TYPE_LABELS_ZH[def.weapon_type] ?? '对应') : '对应';
-      canPractice = false;
-      practiceBlockedReason = `缺${wLabel}类兵器`;
-    } else if (p.maxfp < effectiveLevel * def.practice_constraints.require_maxfp_ratio) {
-      const reqMaxFp = effectiveLevel * def.practice_constraints.require_maxfp_ratio;
-      canPractice = false;
-      practiceBlockedReason = `内力上限需 ≥ ${reqMaxFp}`;
-    }
+    const practiceBlockedReason = !allowPractice
+      ? '需找师父学'
+      : hardBlockedReason
+        ? hardBlockedReason
+        : def.practice_constraints.require_no_internal_injury && p.maxhp < d.fullHp
+          ? '有内伤，请先疗伤'
+          : def.slot_category === 'weapon' && (!d.hasWeapon || d.weaponType !== def.weapon_type)
+            ? `缺${def.weapon_type ? (WEAPON_TYPE_LABELS_ZH[def.weapon_type] ?? '对应') : '对应'}类兵器`
+            : p.maxfp < effectiveLevel * def.practice_constraints.require_maxfp_ratio
+              ? `内力上限需 ≥ ${effectiveLevel * def.practice_constraints.require_maxfp_ratio}`
+              : undefined;
+    const canPractice = !practiceBlockedReason;
 
-    let canStudyPot = true;
-    let studyPotBlockedReason: string | undefined;
-    if (!allowPractice) {
-      canStudyPot = false;
-      studyPotBlockedReason = '需找师父学';
-    } else if (learned.level < 1) {
-      canStudyPot = false;
-      studyPotBlockedReason = '尚未入门';
-    } else if (hardBlockedReason) {
-      canStudyPot = false;
-      studyPotBlockedReason = hardBlockedReason;
-    } else if (effPotential < 1) {
-      canStudyPot = false;
-      studyPotBlockedReason = '潜能不足';
-    }
+    const studyPotBlockedReason = !allowPractice
+      ? '需找师父学'
+      : learned.level < 1
+        ? '尚未入门'
+        : hardBlockedReason
+          ? hardBlockedReason
+          : effPotential < 1
+            ? '潜能不足'
+            : undefined;
+    const canStudyPot = !studyPotBlockedReason;
 
     const teacherHint = resolveBestTeacherHint(skillId);
 
@@ -1424,43 +1367,31 @@ export function selectInventoryTextList(
         const sk = reg.getSkill(ms.skill_id);
         const currentLevel = effectiveState.player.skills[ms.skill_id]?.level ?? 0;
         const minLit = Math.max(1, ms.min_literacy ?? 1);
-        let canStudy = effectiveState.activeCombat === null;
-        let disabledReason: string | undefined;
+        const expReq = sk && sk.slot_category !== 'knowledge' ? computeExpGateForSkillLevel(currentLevel) : 0;
+        const disabledReason = effectiveState.activeCombat
+          ? '战中不可研读'
+          : curLit < minLit
+            ? `需${litSkill?.name ?? '读书识字'} ${minLit} 级（当前 ${curLit} 级${litWhereHint}）`
+            : ms.condition && !evaluateCondition(effectiveState, ms.condition, reg)
+              ? (formatUnmetReason(effectiveState, ms.condition, reg) ?? '条件未达')
+              : currentLevel >= ms.max_level
+                ? `已研至上限（${ms.max_level} 级）`
+                : effPotential < 1
+                  ? '潜能不足'
+                  : expReq > 0 && effExp < expReq
+                    ? `需实战经验 ≥ ${expReq}`
+                    : undefined;
 
-        if (effectiveState.activeCombat) {
-          canStudy = false;
-          disabledReason = '战中不可研读';
-        } else if (curLit < minLit) {
-          canStudy = false;
-          disabledReason = `需${litSkill?.name ?? '读书识字'} ${minLit} 级（当前 ${curLit} 级${litWhereHint}）`;
-        } else if (ms.condition && !evaluateCondition(effectiveState, ms.condition, reg)) {
-          canStudy = false;
-          disabledReason = formatUnmetReason(effectiveState, ms.condition, reg) ?? '条件未达';
-        } else if (currentLevel >= ms.max_level) {
-          canStudy = false;
-          disabledReason = `已研至上限（${ms.max_level} 级）`;
-        } else if (effPotential < 1) {
-          canStudy = false;
-          disabledReason = '潜能不足';
-        } else if (sk && sk.slot_category !== 'knowledge') {
-          const expReq = computeExpGateForSkillLevel(currentLevel);
-          if (effExp < expReq) {
-            canStudy = false;
-            disabledReason = `需实战经验 ≥ ${expReq}`;
-          }
-        }
-
-        const act: ManualStudyActionVM = {
+        return {
           itemId: entry.itemId,
           skillId: ms.skill_id,
           skillName: sk?.name ?? ms.skill_id,
           currentLevel,
           maxLevel: ms.max_level,
-          canStudy,
+          canStudy: !disabledReason,
           willJoinFreePractitioner: isUnaffiliated,
+          ...(disabledReason ? { disabledReason } : {}),
         };
-        if (disabledReason) act.disabledReason = disabledReason;
-        return act;
       });
     }
 
@@ -1540,21 +1471,13 @@ export function selectSectAffinityHints(
       }
     }
 
-    let fit: SectAffinityHint['fit'];
-    let hint: string;
-    if (rules.length === 0 || metCount === rules.length) {
-      fit = 'ideal';
-      hint = sect.affinity_hint;
-    } else if (sect.hard_innate_gate) {
-      fit = 'mismatch';
-      hint = sect.gate_warning_hint ?? sect.affinity_hint;
-    } else if (metCount > 0) {
-      fit = 'possible';
-      hint = sect.affinity_hint;
-    } else {
-      fit = 'mismatch';
-      hint = sect.gate_warning_hint ?? sect.affinity_hint;
-    }
+    const fit: SectAffinityHint['fit'] =
+      rules.length === 0 || metCount === rules.length
+        ? 'ideal'
+        : sect.hard_innate_gate || metCount === 0
+          ? 'mismatch'
+          : 'possible';
+    const hint = fit === 'mismatch' ? (sect.gate_warning_hint ?? sect.affinity_hint) : sect.affinity_hint;
 
     hints.push({
       sectId: sect.id,
@@ -1623,40 +1546,34 @@ export function selectRestMenuPreview(
   // 2) Heal internal injury (HEAL_INJURY)
   const fpKfLv = forceSlot.effectiveLevel;
   const estimatedRecover = Math.min(Math.max(0, d.fullHp - p.maxhp), 10 + Math.floor(fpKfLv / 5));
-  let healEnabled = false;
-  let healDisabledReason: string | undefined;
-  if (inCombat) {
-    healDisabledReason = '战中不可运功疗伤';
-  } else if (!hasInternalInjury) {
-    healDisabledReason = '无内伤';
-  } else if (fpKfLv < cfg.heal_min_force_lv || p.maxfp < cfg.heal_min_maxfp) {
-    healDisabledReason = `需内功修为${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}；可先吃金创药或去客栈休息`;
-  } else if (p.maxhp < Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio)) {
-    healDisabledReason = '内伤过重（上限不足三成），请快吃【金创药】或去客栈休息';
-  } else if (p.fp < cfg.heal_min_fp) {
-    healDisabledReason = `当前内力不足${cfg.heal_min_fp}（请先打坐回气）`;
-  } else {
-    healEnabled = true;
-  }
+  const healDisabledReason = inCombat
+    ? '战中不可运功疗伤'
+    : !hasInternalInjury
+      ? '无内伤'
+      : fpKfLv < cfg.heal_min_force_lv || p.maxfp < cfg.heal_min_maxfp
+        ? `需内功修为${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}；可先吃金创药或去客栈休息`
+        : p.maxhp < Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio)
+          ? '内伤过重（上限不足三成），请快吃【金创药】或去客栈休息'
+          : p.fp < cfg.heal_min_fp
+            ? `当前内力不足${cfg.heal_min_fp}（请先打坐回气）`
+            : undefined;
+  const healEnabled = !healDisabledReason;
 
   // 3) Rest at inn / bed (REST_AT_INN)
-  let restEnabled = false;
-  let restDisabledReason: string | undefined;
-  if (inCombat) {
-    restDisabledReason = '战中不可休息';
-  } else if (!spot) {
-    restDisabledReason = '需去客栈或床榻';
-  } else if (spot === 'inn' && p.hp >= d.fullHp && p.maxhp >= d.fullHp && p.fp >= p.maxfp) {
-    restDisabledReason = '气血与内力已满，无需休息';
-  } else if (spot === 'bed' && p.hp >= p.maxhp && p.fp >= p.maxfp) {
-    restDisabledReason = hasInternalInjury
-      ? '床榻仅复外伤与内力，内伤请疗伤或去客栈休息'
-      : '气血与内力已满，无需休息';
-  } else if (cooldownRemainingSec > 0) {
-    restDisabledReason = `刚休息过，还需 ${cooldownRemainingSec} 秒`;
-  } else {
-    restEnabled = true;
-  }
+  const restDisabledReason = inCombat
+    ? '战中不可休息'
+    : !spot
+      ? '需去客栈或床榻'
+      : spot === 'inn' && p.hp >= d.fullHp && p.maxhp >= d.fullHp && p.fp >= p.maxfp
+        ? '气血与内力已满，无需休息'
+        : spot === 'bed' && p.hp >= p.maxhp && p.fp >= p.maxfp
+          ? hasInternalInjury
+            ? '床榻仅复外伤与内力，内伤请疗伤或去客栈休息'
+            : '气血与内力已满，无需休息'
+          : cooldownRemainingSec > 0
+            ? `刚休息过，还需 ${cooldownRemainingSec} 秒`
+            : undefined;
+  const restEnabled = !restDisabledReason;
 
   // 4) Auto recover (AUTO_RECOVER) preview matching all 7 boundaries
   let autoRecoverEnabled = false;
@@ -2290,26 +2207,48 @@ export function selectNextStepHint(
   const hasActiveSectForce = Boolean(
     forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0,
   );
-  const learnedNonBasicForce = Object.entries(p.skills)
-    .map(([id, entry]) => ({ def: reg.getSkill(id), level: entry.level }))
-    .find((x) => x.level > 0 && x.def && x.def.slot_category === 'force' && !x.def.is_basic);
+  let learnedNonBasicForce: SkillDef | null = null;
+  let minSpecialFpCost = 0;
+  for (const [id, entry] of Object.entries(p.skills)) {
+    if (entry.level <= 0) continue;
+    const def = reg.getSkill(id);
+    if (!def || def.is_basic) continue;
+    if (!learnedNonBasicForce && def.slot_category === 'force') learnedNonBasicForce = def;
+    for (const mv of def.actives) {
+      if (mv.kind === 'martial' && mv.fp_cost > 0 && entry.level >= mv.unlock_level) {
+        if (minSpecialFpCost === 0 || mv.fp_cost < minSpecialFpCost) minSpecialFpCost = mv.fp_cost;
+      }
+    }
+  }
+  const needsSpecialFp = minSpecialFpCost > 0 && p.maxfp < minSpecialFpCost;
+  const spLead = needsSpecialFp ? '绝招需内力，' : '';
 
   if (!learnedNonBasicForce && learnedSkillCount > 0) {
     const forceTeacher = findStarterForceTeacher(effectiveState, reg);
     if (forceTeacher) {
-      if (forceTeacher.node.id === effectiveState.currentNodeId) {
-        return `提示：尚未学会内功心法，点「${forceTeacher.npc.name}」学「${forceTeacher.skill.name}」即可开启打坐修内`;
-      }
-      return `提示：尚未学会内功心法，可去「${forceTeacher.node.name}」找${forceTeacher.npc.name}学「${forceTeacher.skill.name}」开启打坐修内`;
+      const lead = spLead || '尚未学会内功心法，';
+      return forceTeacher.node.id === effectiveState.currentNodeId
+        ? `提示：${lead}点「${forceTeacher.npc.name}」学「${forceTeacher.skill.name}」即可开启打坐修内`
+        : `提示：${lead}可去「${forceTeacher.node.name}」找${forceTeacher.npc.name}学「${forceTeacher.skill.name}」开启打坐修内`;
     }
+    if (needsSpecialFp) return `提示：${spLead}先学内功心法再打坐修内`;
   }
 
-  if (learnedNonBasicForce?.def && !hasActiveSectForce) {
-    return `提示：已学内功心法【${learnedNonBasicForce.def.name}】，点「武学」装配后即可在「休整」免费打坐修出内力`;
+  if (learnedNonBasicForce && !hasActiveSectForce) {
+    return `提示：${spLead}已学内功心法【${learnedNonBasicForce.name}】，点「武学」装配后即可在「休整」免费打坐修出内力`;
   }
 
-  if (hasActiveSectForce && p.maxfp < d.fullFp && curNode?.safe_zone === true) {
-    return '提示：点右下「休整 → 打坐修内」免费拉满内力与血上限';
+  if (hasActiveSectForce) {
+    if (p.maxfp < d.fullFp) {
+      if (curNode?.safe_zone === true) {
+        return `提示：${spLead}点右下「休整 → 打坐修内」免费拉满内力与血上限`;
+      }
+      if (needsSpecialFp) {
+        return `提示：${spLead}回安全区点右下「休整 → 打坐修内」即可修出内力`;
+      }
+    } else if (needsSpecialFp) {
+      return `提示：${spLead}先升内功再打坐修内`;
+    }
   }
 
   // 6) Unaffiliated player with solid starter foundation on multi-region world -> guide out of town to join sects

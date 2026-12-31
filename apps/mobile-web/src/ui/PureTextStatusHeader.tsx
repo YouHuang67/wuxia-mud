@@ -1,4 +1,5 @@
 import {
+  collectPlayerCombatActives,
   derivePlayerStats,
   formatCompactNumber,
   resolveCombatNpc,
@@ -9,12 +10,8 @@ import {
 } from '@wuxia/engine';
 import type React from 'react';
 import type { CombatPlaybackSpeed } from '../platform/storage.js';
-import {
-  getEnemyExternalInjury,
-  type GameStoreState,
-  type OverlayTab,
-} from '../store/gameStore.js';
-import { CyclingTextControl, cb } from './CyclingTextControl.js';
+import { buildLiveResources, getEnemyExternalInjury, type GameStoreState, type OverlayTab } from '../store/gameStore.js';
+import { CyclingTextControl, bd, cb, dv, dvt, sn, snt } from './CyclingTextControl.js';
 
 export const COMBAT_SPEED_OPTIONS: ReadonlyArray<{ label: string; value: CombatPlaybackSpeed }> = [
   { label: '慢', value: 'beat' },
@@ -23,13 +20,11 @@ export const COMBAT_SPEED_OPTIONS: ReadonlyArray<{ label: string; value: CombatP
 ];
 
 export function formatVitalPair(cur: number, max: number): string {
-  return max >= 10000
-    ? `${formatCompactNumber(cur)}/${formatCompactNumber(max)}`
-    : `${cur}/${max}`;
+  return max >= 10000 ? `${formatCompactNumber(cur)}/${formatCompactNumber(max)}` : `${cur}/${max}`;
 }
 
 const STATUS_META: Record<CombatStatusEntry['kind'], readonly [string, string, string]> = {
-  disarm: ['缴械', '缴械', '兵器暂落，战后取回'],
+  disarm: ['缴械', '缴械', '兵器暂落'],
   poison: ['中毒', '中毒', '每合扣血'],
   phantom_dodge: ['残影', '残影', '闪避大增'],
   pdef: ['护体', '破防', '防御'],
@@ -55,6 +50,22 @@ export function describeCombatStatus(st: CombatStatusEntry): string {
   return b.length > 2 ? b : `${b}${st.delta >= 0 ? '提升' : '降低'}`;
 }
 
+export function collectCombatStatusItems(
+  ac: { playerStunRounds: number; enemyStunRounds: number; activeStatuses?: readonly CombatStatusEntry[] },
+  enemyName: string,
+  selfStunWord: string,
+): Array<readonly [string, string]> {
+  const out: Array<readonly [string, string]> = [];
+  if (ac.playerStunRounds > 0) out.push([`自身${selfStunWord}(${ac.playerStunRounds}合)`, '无法出招']);
+  if (ac.enemyStunRounds > 0) out.push([`${enemyName}定身(${ac.enemyStunRounds}合)`, '暂难反击']);
+  for (const st of ac.activeStatuses ?? []) {
+    if (st.remainingRounds > 0) {
+      out.push([`${st.side === 'player' ? '自身' : enemyName}${mapStatusKindWord(st)}(${st.remainingRounds}合)`, describeCombatStatus(st)]);
+    }
+  }
+  return out;
+}
+
 export function formatCompactStatusBadges(
   labels: readonly string[] | null,
   enemyName: string,
@@ -63,7 +74,7 @@ export function formatCompactStatusBadges(
   fallbackStunRounds = 0,
   maxBadges = 2,
 ): string[] {
-  const raw: Array<{ word: string; rounds: number | null }> = [];
+  const raw: Array<readonly [string, number | null]> = [];
   if (labels !== null) {
     for (const lb of labels) {
       const self = lb.startsWith('自身');
@@ -73,22 +84,22 @@ export function formatCompactStatusBadges(
       if (!m?.[1]) continue;
       let word = m[1].trim();
       if (isSelf && (word === '僵直' || word === '定身')) word = '停手';
-      const rounds = m[2] ? Number.parseInt(m[2], 10) : null;
-      raw.push({ word, rounds: Number.isFinite(rounds) ? rounds : null });
+      const r = m[2] ? Number.parseInt(m[2], 10) : NaN;
+      raw.push([word, Number.isFinite(r) ? r : null]);
     }
   } else {
-    if (fallbackStunRounds > 0) raw.push({ word: isSelf ? '停手' : '定身', rounds: fallbackStunRounds });
+    if (fallbackStunRounds > 0) raw.push([isSelf ? '停手' : '定身', fallbackStunRounds]);
     const side = isSelf ? 'player' : 'enemy';
     for (const st of fallbackStatuses ?? []) {
-      if (st.side === side && st.remainingRounds > 0) raw.push({ word: mapStatusKindWord(st), rounds: st.remainingRounds });
+      if (st.side === side && st.remainingRounds > 0) raw.push([mapStatusKindWord(st), st.remainingRounds]);
     }
   }
   const prio = (w: string) => {
     const i = STATUS_PRIORITY_TOKENS.indexOf(w);
     return i < 0 ? 99 : i;
   };
-  raw.sort((a, b) => prio(a.word) - prio(b.word));
-  const badges = raw.map((e) => (e.rounds ? `[${e.word}${e.rounds}合]` : `[${e.word}]`));
+  raw.sort((a, b) => prio(a[0]) - prio(b[0]));
+  const badges = raw.map(([w, r]) => (r ? `[${w}${r}合]` : `[${w}]`));
   const cap = Math.max(1, maxBadges);
   return badges.length <= cap ? badges : [...badges.slice(0, cap), `+${badges.length - cap}`];
 }
@@ -98,6 +109,12 @@ export interface PureTextStatusHeaderProps {
   state: GameState;
   activeOverlay: OverlayTab | null;
   liveIdlePreview?: PendingIdlePreview | null;
+}
+
+function renderHpChip(hp: number, maxHp: number, fullHp: number, injured: boolean, critTid: string, normCls: string) {
+  return fullHp > 0 && hp / fullHp < 0.4
+    ? snt('hp-crit-badge', critTid, `血 ${formatVitalPair(hp, maxHp)}·危`)
+    : sn(`${normCls}${hp < maxHp || injured ? ' span-damage' : ''}`, `血 ${formatVitalPair(hp, maxHp)}`);
 }
 
 export function PureTextStatusHeader({
@@ -110,18 +127,11 @@ export function PureTextStatusHeader({
   const replayRoundCount =
     (s.activeBattleId ? s.combatReplays.find((r) => r.battleId === s.activeBattleId)?.rounds.length : 0) ?? 0;
   const toggleOverlay = (tab: OverlayTab) => s.setActiveOverlay(s.activeOverlay === tab ? null : tab);
-  const toggleRestDrawer = () => {
+  const openDrawer = (kind: 'cultivate' | 'combat_help') => {
+    if (kind === 'combat_help' && s.autoCombatActive) s.stopAutoCombat();
     if (s.activeOverlay !== null) s.setActiveOverlay(null);
-    s.toggleQuickDrawer({ kind: 'cultivate' });
+    s.toggleQuickDrawer({ kind });
   };
-  const toggleCombatReplay = () => (s.activeOverlay === 'replay' ? s.setActiveOverlay(null) : s.openReplay());
-  const isHelpDrawerOpen = activeOverlay === null && s.quickDrawer?.kind === 'combat_help';
-  const toggleCombatHelp = () => {
-    if (s.autoCombatActive) s.stopAutoCombat();
-    if (s.activeOverlay !== null) s.setActiveOverlay(null);
-    s.toggleQuickDrawer({ kind: 'combat_help' });
-  };
-  const isRestDrawerOpen = activeOverlay === null && s.quickDrawer?.kind === 'cultivate';
   const p = state.player;
   const derived = derivePlayerStats(p, registry);
   const locationText = registry.getNode(state.currentNodeId)?.name ?? state.currentNodeId;
@@ -142,100 +152,72 @@ export function PureTextStatusHeader({
     const tMaxHp = pf?.targetMaxHp ?? ac?.enemyMaxHp ?? 1;
     const tFullHp = pf?.targetFullHp ?? ac?.enemyFullHp ?? 1;
     const tInjury = (pf?.targetInjuryText ?? getEnemyExternalInjury(tHp, tFullHp, registry)).split('，')[0]!;
-    const selfStatusText = formatCompactStatusBadges(
-      pf ? pf.activeStatusLabels : null,
-      enemyName,
-      true,
-      ac?.activeStatuses,
-      ac?.playerStunRounds ?? 0,
-    ).join('');
-    const enemyStatusText = formatCompactStatusBadges(
-      pf ? pf.activeStatusLabels : null,
-      enemyName,
-      false,
-      ac?.activeStatuses,
-      ac?.enemyStunRounds ?? 0,
-      Array.from(enemyRealm).length >= 4 ? 1 : 2,
-    ).join('');
+    const badge = (self: boolean, max = 2) =>
+      formatCompactStatusBadges(
+        pf ? pf.activeStatusLabels : null,
+        enemyName,
+        self,
+        ac?.activeStatuses,
+        self ? (ac?.playerStunRounds ?? 0) : (ac?.enemyStunRounds ?? 0),
+        max,
+      ).join('');
+    const selfStatusText = badge(true);
+    const enemyStatusText = badge(false, Array.from(enemyRealm).length >= 4 ? 1 : 2);
     const isSelfInjured = aMaxHp < aFullHp;
+    const hasCombatActives = collectPlayerCombatActives(state, registry).length > 0;
+    const isHelpOpen = activeOverlay === null && s.quickDrawer?.kind === 'combat_help';
 
     return (
       <header className="status-header is-combat" data-testid="pure-text-status-header">
-        <div className="combat-ctrl-bar">
-          <div className="header-combat-title" data-testid="combat-header-title">
-            {combatMeta.mode === 'spar' ? '切磋' : '决斗'} · 第{' '}
-            {isPlayingBeats && presentedCombatMeta ? presentedCombatMeta.round : combatMeta.round} 合
-          </div>
-          <div className="header-combat-controls">
-            {isPlayingBeats ? cb('快进', s.fastForwardBeats, 'combat-fast-forward-btn') : null}
-            {cb(
-              replayRoundCount > 0 ? `回放(${replayRoundCount})` : '回放',
-              toggleCombatReplay,
-              'combat-replay-btn',
-              false,
-              activeOverlay === 'replay',
-            )}
+        {dv(
+          'combat-ctrl-bar',
+          dvt(
+            'header-combat-title',
+            'combat-header-title',
+            `${combatMeta.mode === 'spar' ? '切磋' : '决斗'} · 第 ${isPlayingBeats && presentedCombatMeta ? presentedCombatMeta.round : combatMeta.round} 合`,
+          ),
+          dv(
+            'header-combat-controls',
+            isPlayingBeats ? cb('快进', s.fastForwardBeats, 'combat-fast-forward-btn') : null,
+            cb(replayRoundCount > 0 ? `回放(${replayRoundCount})` : '回放', () => (s.activeOverlay === 'replay' ? s.setActiveOverlay(null) : s.openReplay()), 'combat-replay-btn', { a: activeOverlay === 'replay' }),
             <CyclingTextControl
               prefixLabel="速度"
               options={COMBAT_SPEED_OPTIONS}
               currentValue={prefs.combatSpeed}
               testId="combat-speed-cycle"
               onSelectImmediate={(combatSpeed) => s.updatePreferences({ combatSpeed }, { debounceSave: true })}
-            />
-            {ac?.phase === 'active'
-              ? cb('说明', toggleCombatHelp, 'combat-help-btn', false, isHelpDrawerOpen, undefined, isHelpDrawerOpen)
-              : null}
-          </div>
-        </div>
+            />,
+            ac?.phase === 'active' ? cb('说明', () => openDrawer('combat_help'), 'combat-help-btn', { a: isHelpOpen, e: isHelpOpen }) : null,
+          ),
+        )}
 
-        <div className="combat-versus-banner" data-testid="combat-versus-banner">
-          <div className="combat-versus-row" data-testid="combat-self-line">
-            <div className="combat-versus-left">
-              <strong>【你】</strong>
-              {aFullHp > 0 && aHp / aFullHp < 0.4 ? (
-                <span className="hp-crit-badge" data-testid="combat-self-crit-badge">
-                  血 {formatVitalPair(aHp, aMaxHp)}·危
-                </span>
-              ) : (
-                <span className={`combat-versus-hp${aHp < aMaxHp || isSelfInjured ? ' span-damage' : ''}`}>
-                  血 {formatVitalPair(aHp, aMaxHp)}
-                </span>
-              )}
-              {isSelfInjured ? (
-                <span className="span-damage meta-sm">
-                  {aMaxHp >= 10000 || p.fpPlus > 0 || selfStatusText ? '[伤]' : `[伤·满${aFullHp}]`}
-                </span>
-              ) : null}
-            </div>
-            <div className="combat-versus-right">
-              {aMaxFp > 0 || aFp > 0 ? (
-                <span className="meta-sm">
-                  内 {formatVitalPair(aFp, aMaxFp)}
-                  {p.fpPlus > 0 ? `(加力${p.fpPlus})` : ''}
-                </span>
-              ) : null}
-              {selfStatusText ? (
-                <span className="span-warning meta-sm" data-testid="combat-self-status-badges">
-                  {selfStatusText}
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="combat-versus-row" data-testid="combat-enemy-line">
-            <div className="combat-versus-left">
-              <strong>{enemyName}</strong>
-              <span className="combat-versus-hp">血 {formatVitalPair(tHp, tMaxHp)}</span>
-              {tMaxHp < tFullHp ? <span className="span-accent meta-sm">[伤]</span> : null}
-            </div>
-            <div className="combat-versus-right">
-              <span className={enemyStatusText ? 'span-accent meta-sm' : 'meta-sm'} data-testid="combat-enemy-status-badges">
-                {enemyRealm ? `${enemyRealm}·` : ''}
-                {enemyStatusText || tInjury}
-              </span>
-            </div>
-          </div>
-        </div>
+        {dvt(
+          'combat-versus-banner',
+          'combat-versus-banner',
+          dvt(
+            'combat-versus-row',
+            'combat-self-line',
+            dv(
+              'combat-versus-left',
+              bd('【你】'),
+              renderHpChip(aHp, aMaxHp, aFullHp, isSelfInjured, 'combat-self-crit-badge', 'combat-versus-hp'),
+              isSelfInjured ? sn('span-damage meta-sm', aMaxHp >= 10000 || p.fpPlus > 0 || selfStatusText ? '[伤]' : `[伤·满${aFullHp}]`) : null,
+            ),
+            dv(
+              'combat-versus-right',
+              aMaxFp > 0 || aFp > 0 || hasCombatActives
+                ? sn('meta-sm', `内 ${formatVitalPair(aFp, aMaxFp)}${p.fpPlus > 0 ? `(加力${p.fpPlus})` : ''}`)
+                : null,
+              selfStatusText ? snt('span-warning meta-sm', 'combat-self-status-badges', selfStatusText) : null,
+            ),
+          ),
+          dvt(
+            'combat-versus-row',
+            'combat-enemy-line',
+            dv('combat-versus-left', bd(enemyName), sn('combat-versus-hp', `血 ${formatVitalPair(tHp, tMaxHp)}`), tMaxHp < tFullHp ? sn('span-accent meta-sm', '[伤]') : null),
+            dv('combat-versus-right', snt(enemyStatusText ? 'span-accent meta-sm' : 'meta-sm', 'combat-enemy-status-badges', `${enemyRealm ? `${enemyRealm}·` : ''}${enemyStatusText || tInjury}`)),
+          ),
+        )}
       </header>
     );
   }
@@ -243,68 +225,35 @@ export function PureTextStatusHeader({
   if (state.activeDialogue !== null) {
     return (
       <header className="status-header" data-testid="pure-text-status-header">
-        <div className="header-combat-title" data-testid="header-location-line">
-          {locationText}
-        </div>
-        {activeOverlay !== 'ending'
-          ? cb('暂离', () => s.dispatchCommand({ type: 'END_DIALOGUE' }), 'header-leave-dialogue-btn')
-          : null}
+        {dvt('header-combat-title', 'header-location-line', locationText)}
+        {activeOverlay !== 'ending' ? cb('暂离', () => s.dispatchCommand({ type: 'END_DIALOGUE' }), 'header-leave-dialogue-btn') : null}
       </header>
     );
   }
 
   const hasInternalInjury = p.maxhp < derived.fullHp;
-  const isCriticalHp = derived.fullHp > 0 && p.hp / derived.fullHp < 0.4;
   const hasFp = p.maxfp > 0 || p.fp > 0;
-  const nonInjuryAlert = state.overflowStash.length > 0 ? '临时存放' : null;
-  const liveExp = p.exp + (liveIdlePreview?.deltaExp ?? 0);
-  const livePot = p.potential + (liveIdlePreview?.deltaPot ?? 0);
-  const liveGold = p.gold + (liveIdlePreview?.deltaGold ?? 0);
+  const fcn = formatCompactNumber;
+  const live = buildLiveResources(p, liveIdlePreview);
 
   return (
     <header className="status-header is-explore" data-testid="pure-text-status-header">
-      <div className="header-top-row">
-        <button
-          type="button"
-          className="header-tap-left"
-          aria-pressed={activeOverlay === 'map'}
-          data-testid="header-location-line"
-          onClick={() => toggleOverlay('map')}
-        >
-          <span>{locationText}</span>
-          <span className="header-caret" aria-hidden="true">
-            ▾
-          </span>
-          {nonInjuryAlert ? <span className="span-damage dim-sm">· {nonInjuryAlert}</span> : null}
-        </button>
-
-        <button
-          type="button"
-          className="header-tap-right"
-          aria-pressed={isRestDrawerOpen}
-          data-testid="header-resource-line"
-          onClick={toggleRestDrawer}
-        >
-          <span className="hp-capsule">
-            {isCriticalHp ? (
-              <span className="hp-crit-badge" data-testid="explore-hp-crit-badge">
-                血 {formatVitalPair(p.hp, p.maxhp)}·危
-              </span>
-            ) : (
-              <span className={`hp-num${p.hp < p.maxhp || hasInternalInjury ? ' span-damage' : ''}`}>
-                血 {formatVitalPair(p.hp, p.maxhp)}
-              </span>
-            )}
-            {hasInternalInjury ? (
-              <span className="span-damage" data-testid="explore-internal-injury-tag">
-                [内伤]
-              </span>
-            ) : null}
-            {hasFp ? <span className="meta-sm">· 内 {formatVitalPair(p.fp, p.maxfp)}</span> : null}
-          </span>
-        </button>
-      </div>
-
+      {dv(
+        'header-top-row',
+        <button type="button" className="header-tap-left" aria-pressed={activeOverlay === 'map'} data-testid="header-location-line" onClick={() => toggleOverlay('map')}>
+          {sn('', locationText)}
+          <span className="header-caret" aria-hidden="true">▾</span>
+          {state.overflowStash.length > 0 ? sn('span-damage dim-sm', '· 临时存放') : null}
+        </button>,
+        <button type="button" className="header-tap-right" aria-pressed={activeOverlay === null && s.quickDrawer?.kind === 'cultivate'} data-testid="header-resource-line" onClick={() => openDrawer('cultivate')}>
+          {sn(
+            'hp-capsule',
+            renderHpChip(p.hp, p.maxhp, derived.fullHp, hasInternalInjury, 'explore-hp-crit-badge', 'hp-num'),
+            hasInternalInjury ? snt('span-damage', 'explore-internal-injury-tag', '[内伤]') : null,
+            hasFp ? sn('meta-sm', `· 内 ${formatVitalPair(p.fp, p.maxfp)}`) : null,
+          )}
+        </button>,
+      )}
       <button
         type="button"
         className={`header-sub-strip${activeOverlay === 'character' ? ' is-active' : ''}`}
@@ -312,8 +261,7 @@ export function PureTextStatusHeader({
         data-testid="header-live-resources"
         onClick={() => toggleOverlay('character')}
       >
-        实战经验 {formatCompactNumber(liveExp)} · 潜能 {formatCompactNumber(livePot)} · 银两{' '}
-        {formatCompactNumber(liveGold)}两
+        {`实战经验 ${fcn(live.exp)} · 潜能 ${fcn(live.pot)} · 银两 ${fcn(live.gold)}两`}
       </button>
     </header>
   );

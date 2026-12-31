@@ -52,11 +52,8 @@ export function App({ store }: AppProps): React.JSX.Element {
     const pause = (reason: string) => {
       if (store.getState().autoCombatActive) store.getState().stopAutoCombat(reason);
     };
-    const onVis = () => {
-      if (document.visibilityState === 'visible') settle();
-      else pause('切至后台，自动战斗暂停。');
-    };
-    const onHide = () => pause('离页，自动战斗暂停。');
+    const onVis = () => (document.visibilityState === 'visible' ? settle() : pause('后台暂停自动战斗。'));
+    const onHide = () => pause('离页暂停自动战斗。');
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('pageshow', settle);
     window.addEventListener('pagehide', onHide);
@@ -91,7 +88,7 @@ export function App({ store }: AppProps): React.JSX.Element {
       s={s}
       showBottomTabs={isPlaying && !isCombatDisplayActive && !inDialogue}
       activeOverlay={activeOverlay}
-      isPlaying={isPlaying}
+      hasOpenLayer={activeOverlay !== null || (isPlaying && s.quickDrawer !== null)}
       onCloseTopLayer={handleCloseTopLayer}
     >
       {!isPlaying ? (
@@ -100,9 +97,11 @@ export function App({ store }: AppProps): React.JSX.Element {
           slotSummaries={s.slotSummaries}
           prefs={s.prefs}
           noticeBanner={s.noticeBanner}
+          booted={s.booted}
           onStartNewGame={s.startNewGame}
           onLoadSlot={s.loadFromSlot}
           onImportWxm1={s.importFromWxm1}
+          onDeleteSlot={s.deleteSlot}
         />
       ) : (
         <>

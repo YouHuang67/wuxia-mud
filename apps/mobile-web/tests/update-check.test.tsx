@@ -12,6 +12,7 @@ import {
   reloadForAppUpdate,
 } from '../src/platform/updateCheck.js';
 import type { GameStoreState } from '../src/store/gameStore.js';
+import { CharacterCreateView } from '../src/ui/CharacterCreateView.js';
 import { PureTextOverlaySheet } from '../src/ui/PureTextOverlaySheet.js';
 
 class MockEventTarget {
@@ -415,6 +416,7 @@ describe('PureTextOverlaySheet more tab version & update control', () => {
     const mockStore = {
       registry: reg,
       prefs: DEFAULT_UI_PREFERENCES,
+      activeSlotId: 'auto' as const,
       slotSummaries: [],
       batchGranularity: 'one_step' as const,
       combatReplays: [],
@@ -424,17 +426,21 @@ describe('PureTextOverlaySheet more tab version & update control', () => {
       overlayFeedback: null,
       setActiveOverlay: () => {},
       openReplay: () => {},
+      openEndingSummary: () => {},
+      openNpcFromDialogue: () => {},
+      studyManualBatch: () => {},
       dispatchCommand: () => {},
       setBatchGranularity: () => {},
       runInstantBatch: () => {},
       updatePreferences: () => {},
       saveToManualSlot: async () => ({ ok: true, message: '' }),
       loadFromSlot: async () => ({ ok: true, message: '' }),
+      deleteSlot: async () => ({ ok: true, message: '' }),
       importFromWxm1: async () => ({ ok: true, message: '' }),
       importFromJson: async () => ({ ok: true, message: '' }),
       exportCurrentWxm1: () => null,
       exportCurrentJson: () => null,
-      returnToCreateScreen: () => {},
+      returnToCreateScreen: async () => {},
     } as unknown as GameStoreState;
     const baseProps = {
       s: mockStore,
@@ -519,5 +525,68 @@ describe('PureTextOverlaySheet more tab version & update control', () => {
     expect(hangReg.listenerCount('updatefound')).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
     void rerender;
+  });
+
+  it('mounts shared VersionUpdateBar on CharacterCreateView in both 0-save and save-hub states with full update flow', async () => {
+    vi.stubGlobal('__APP_VERSION__', '1.0.5');
+    const reg = loadAnpingDemoRegistry();
+    const swReg = new MockRegistration();
+    swReg.waiting = new MockServiceWorker('installed');
+    setMockServiceWorker(new MockServiceWorkerContainer(swReg));
+    setMockOnline(true);
+    const reloadSpy = vi.fn();
+
+    // 0-save state
+    const { rerender, unmount } = render(
+      <CharacterCreateView
+        registry={reg}
+        slotSummaries={[]}
+        prefs={DEFAULT_UI_PREFERENCES}
+        noticeBanner={null}
+        onStartNewGame={async () => {}}
+        onLoadSlot={async () => ({ ok: true, message: '' })}
+        onImportWxm1={async () => ({ ok: true, message: '' })}
+        onReloadApp={reloadSpy}
+      />,
+    );
+    expect(screen.getByTestId('entry-version-card')).toBeInTheDocument();
+    expect(screen.getByTestId('app-version-text')).toHaveTextContent('v1.0.5');
+    fireEvent.click(screen.getByTestId('check-update-btn'));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('apply-update-btn')).toBeInTheDocument();
+
+    // Save-hub state retains shared VersionUpdateBar & pending ready latch
+    rerender(
+      <CharacterCreateView
+        registry={reg}
+        slotSummaries={[
+          {
+            slotId: 'auto',
+            slotLabel: '档位1',
+            status: 'ok',
+            recoveredFromBackup: false,
+            savedAt: '2026-12-30T00:00:00.000Z',
+            playerName: '陆沉',
+            sectName: '江湖散人',
+            locationName: '安平镇西街',
+            realmName: '初学乍练',
+          },
+        ]}
+        prefs={DEFAULT_UI_PREFERENCES}
+        noticeBanner={null}
+        onStartNewGame={async () => {}}
+        onLoadSlot={async () => ({ ok: true, message: '' })}
+        onImportWxm1={async () => ({ ok: true, message: '' })}
+        onReloadApp={reloadSpy}
+      />,
+    );
+    expect(screen.getByTestId('entry-save-hub')).toBeInTheDocument();
+    expect(screen.getByTestId('entry-version-card')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('apply-update-btn'));
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    unmount();
   });
 });

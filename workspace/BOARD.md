@@ -2,7 +2,7 @@
 
 # Workspace Board — wuxia-mud
 
-**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 47
+**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 50
 
 ## Active Tasks
 
@@ -16,6 +16,9 @@ _None._
 
 | ID | Resolution | Sealed At | Outcome |
 |---|---|---|---|
+| `20261231_v106_release_and_verify` | done | 2026-12-31T14:11:02+08:00 | v1.0.6 passed 3-Way Release CR (pm-v106-director #729 + cr-domain-v2 #730 + pm-checker #731 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (42/248 tests, code_gzip9=183491B<=183500B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.6 and GitHub Pages deploy |
+| `20261231_v106_web_entry_slots_and_special_ux` | done | 2026-12-31T13:58:53+08:00 | v1.0.6 Wave 2 frontend R1-R6 (clickable aria-disabled specials w/ inline guidance & 0/0 FP combat header, warm-paper single-special layout R2, 武功进度 wording R3, shared VersionUpdateBar R4, Continue-first entry Hub R5, 4-slot activeSlotId auto-save & per-slot wallIdle w/ R6-INV-1/2/3 & future_locked R6) + S1-S5 dedup (code_gzip9=183491B<=183500B) passed 3-way review (pm-v106-director #724 + cr-domain-v2 #725 + cr-engineering-v2 #726 PASS, P0=0 P1=0, 42/248 tests, VIEWPORT_SMOKE_OK, 6 real 360x780 screenshots) |
+| `20261231_v106_engine_special_guidance_and_progress_wording` | done | 2026-12-31T12:04:32+08:00 | v1.0.6 Wave 1 engine single-source R1 special guidance (内力fp/fpCost + 7-case actionable guidance + next-step hint) & R3 武功进度（免耗潜能） passed 3-way review (pm-v106-director #714 + cr-domain-v2 #715 + cr-engineering-v2 #716 PASS, P0=0 P1=0, 128/128 engine tests, BALANCE-GATE-OK, code_gzip9=183315B<=183350B) |
 | `20261231_v105_release_and_verify` | done | 2026-12-31T10:44:57+08:00 | v1.0.5 passed Dual-Model Release CR (cr-domain-v2 #701 + pm-checker #702 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (40/239 tests, code_gzip9=183177B<=183200B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.5 and GitHub Pages deploy |
 | `20261231_v105_web_flat_specials_and_combat_help` | done | 2026-12-31T10:31:38+08:00 | v1.0.5 Wave 2 zero-drawer flat combat specials grid with [绝] tag, modern combat topbar [说明] toggle + dynamic drawer using native sp.desc, Skills card innate specials line & code_gzip9=183177B<=183200B passed Dual-Model CR (cr-domain-v2 #697 + cr-engineering-v2 #698 PASS, P0=0 P1=0, 239/239 tests, VIEWPORT_SMOKE_OK, 4 real 360x780 screenshots) |
 | `20261231_v105_engine_exp_pacing_and_specials_vm` | done | 2026-12-31T09:15:49+08:00 | v1.0.5 Wave 1 Hero-Altar-aligned generous exp pacing (cubic idle/bounty, monotonic Patch M1-M3 combat growth, basic_force symmetry) & specials/actives readonly VM passed Dual-Model CR (cr-domain-v2 #688 + cr-engineering-v2 #689 PASS, P0=0 P1=0, 236/236 tests, BALANCE-GATE-OK) |
@@ -23,6 +26,3 @@ _None._
 | `20261231_v104_web_minimal_skills_and_combat_ux` | done | 2026-12-31T01:40:40+08:00 | v1.0.4 Wave 2 minimalist 2-block Skills UI, 1-tap weapon equip, inline basic learn, Character/Bag dedup & combat growth UX passed Dual-Model CR (cr-domain-v2 #660 + cr-engineering-v2 #661 PASS, P0=0 P1=0, 230/230 tests, code_gzip9=182669B<=182800B, VIEWPORT_SMOKE_OK, 4 real 360x780 screenshots) |
 | `20261230_v104_engine_combat_growth_and_skills` | done | 2026-12-31T00:19:56+08:00 | v1.0.4 Wave 1 wuxia combat growth (spar/duel/loss/piercedHits/effort + used-skill proficiency & breakthrough w/ anti-spam spar_fam cooldown) & hard-cap-first skill blockers + teacherHint passed Dual-Model CR (cr-domain-v2 #652 + cr-engineering-v2 #653 PASS, P0=0 P1=0, 227/227 tests, BALANCE-GATE-OK) |
 | `20261230_v103_release_and_verify` | done | 2026-12-30T20:52:24+08:00 | v1.0.3 passed Dual-Model Release CR (cr-domain-v2 #628 + pm-checker #629 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (222/222 tests, code_gzip9=181591B<=182500B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.3 and GitHub Pages deploy |
-| `20261230_v103_web_human_ux_overhaul` | done | 2026-12-30T20:35:31+08:00 | v1.0.3 Wave 2 full-page human-clarity & anti-trap mobile-web overhaul passed Dual-Model CR (cr-domain-v2 #622 + cr-engineering-v2 #623 PASS, P0=0 P1=0, 222/222 tests, code_gzip9=181590B<=182500B, VIEWPORT_SMOKE_OK, 5 real 360x780 screenshots) |
-| `20261230_v103_engine_human_clarity` | done | 2026-12-30T19:40:21+08:00 | v1.0.3 Wave 1 engine human-clarity & anti-trap overhaul passed Dual-Model Round 2 CR (cr-domain-v2 #610 + cr-engineering-v2 #611 PASS, P0=0 P1=0, 113/113 engine tests, BALANCE-GATE-OK, code_gzip9=180191B) |
-| `20261230_v102_release_and_verify` | done | 2026-12-30T17:20:25+08:00 | v1.0.2 passed Dual-Model Release CR (cr-domain-v2 #582 + pm-checker #583 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (211/211 tests, code_gzip9=178294B<=182000B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.2 and GitHub Pages deploy |

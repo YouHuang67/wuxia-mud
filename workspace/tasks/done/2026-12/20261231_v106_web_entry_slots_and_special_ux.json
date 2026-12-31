@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "task_id": "20261231_v106_web_entry_slots_and_special_ux",
+  "rev": 4,
+  "title": "v106_web_entry_slots_and_special_ux",
+  "goal": "v1.0.6 Wave 2 frontend R1-R6 (clickable aria-disabled specials w/ inline guidance & 0/0 FP header when specials exist, unified warm-paper single-special layout R2, R3 武功进度 wording, shared VersionUpdateBar on entry & More R4, Continue-first entry Hub vs Create toggle R5, independent 4-slot activeSlotId auto-save & per-slot wallIdle w/ R6-INV-1/2/3 & future_locked guards R6), S1-S5 bundle dedup keeping code_gzip9 <= 183,500 B & 6 real 360x780 screenshots",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-31T12:04:32+08:00",
+  "updated_at": "2026-12-31T13:58:53+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "docs/reviews/v1.0.6"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261231_v106_web_entry_slots_and_special_ux",
+  "progress": {
+    "step": "",
+    "next_action": "Independent review and SIGN-OFF by pm-v106-director (R1-R6 + 6 screenshots), cr-domain-v2 (docs/reviews/v1.0.6/cr-domain-wave2.md), and cr-engineering-v2 (docs/reviews/v1.0.6/cr-engineering-wave2.md) reporting to @coordinator.",
+    "evidence": [
+      "10/10 WSL gates passed (typecheck, lint, 4/4 test 248/248, cleanroom 0, zero-graphics 0, balance-check OK, build:pwa + pwa-artifacts code_gzip9=183491 B sw_sri=6/6 zod_leaks=0, build:cap + cap-artifacts OK, test:viewport VIEWPORT_SMOKE_OK)",
+      "6 post-build 360x780@2x screenshots in v106-screenshots (sw=360/360, More 17px sh=ch=673)",
+      "docs/reviews/v1.0.6/requirements-spec.md",
+      "docs/reviews/v1.0.6/cr-domain-wave2.md",
+      "docs/reviews/v1.0.6/cr-engineering-wave2.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "ui-v106-dev",
+    "to": "pm-v106-director,cr-domain-v2,cr-engineering-v2",
+    "handed_off_at": "2026-12-31T13:47:38+08:00",
+    "summary": "Completed v1.0.6 Wave 2 frontend (R1-R6 + S1-S5 bundle slimming): code_gzip9=183491 B (<=183500 B), all 10 WSL gates green (4/4 packages 42 files 248 tests, VIEWPORT_SMOKE_OK), hygiene 0 BOM/CRLF/any/Emoji/legacy terms, 6 post-build 360x780@2x screenshots captured and verified.",
+    "next_action": "Independent review and SIGN-OFF by pm-v106-director (R1-R6 + 6 screenshots), cr-domain-v2 (docs/reviews/v1.0.6/cr-domain-wave2.md), and cr-engineering-v2 (docs/reviews/v1.0.6/cr-engineering-wave2.md) reporting to @coordinator.",
+    "evidence": [
+      "10/10 WSL gates passed (typecheck, lint, 4/4 test 248/248, cleanroom 0, zero-graphics 0, balance-check OK, build:pwa + pwa-artifacts code_gzip9=183491 B sw_sri=6/6 zod_leaks=0, build:cap + cap-artifacts OK, test:viewport VIEWPORT_SMOKE_OK)",
+      "6 post-build 360x780@2x screenshots in v106-screenshots (sw=360/360, More 17px sh=ch=673)"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "94490413e545dddfc8bcd7f3fb01ed624a9e65e4",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-31T13:58:53+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.6 Wave 2 frontend R1-R6 (clickable aria-disabled specials w/ inline guidance & 0/0 FP combat header, warm-paper single-special layout R2, 武功进度 wording R3, shared VersionUpdateBar R4, Continue-first entry Hub R5, 4-slot activeSlotId auto-save & per-slot wallIdle w/ R6-INV-1/2/3 & future_locked R6) + S1-S5 dedup (code_gzip9=183491B<=183500B) passed 3-way review (pm-v106-director #724 + cr-domain-v2 #725 + cr-engineering-v2 #726 PASS, P0=0 P1=0, 42/248 tests, VIEWPORT_SMOKE_OK, 6 real 360x780 screenshots)",
+    "evidence": [
+      "10/10 WSL gates passed (typecheck, lint, 4/4 test 248/248, cleanroom 0, zero-graphics 0, balance-check OK, build:pwa + pwa-artifacts code_gzip9=183491 B sw_sri=6/6 zod_leaks=0, build:cap + cap-artifacts OK, test:viewport VIEWPORT_SMOKE_OK)",
+      "6 post-build 360x780@2x screenshots in v106-screenshots (sw=360/360, More 17px sh=ch=673)",
+      "docs/reviews/v1.0.6/requirements-spec.md",
+      "docs/reviews/v1.0.6/cr-domain-wave2.md",
+      "docs/reviews/v1.0.6/cr-engineering-wave2.md"
+    ],
+    "artifacts": [],
+    "git_head": "94490413e545dddfc8bcd7f3fb01ed624a9e65e4",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-31T12:04:32+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-31T12:05:53+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "ui-v106-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T13:47:38+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "ui-v106-dev",
+      "note": "handoff -> pm-v106-director,cr-domain-v2,cr-engineering-v2 (pending_review): Completed v1.0.6 Wave 2 frontend (R1-R6 + S1-S5 bundle slimming): code_gzip9=183491 B (<=183500 B), all 10 WSL gates green (4/4 packages 42 files 248 tests, VIEWPORT_SMOKE_OK), hygiene 0 BOM/CRLF/any/Emoji/legacy terms, 6 post-build 360x780@2x screenshots captured and verified."
+    },
+    {
+      "ts": "2026-12-31T13:58:53+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.6 Wave 2 frontend R1-R6 (clickable aria-disabled specials w/ inline guidance & 0/0 FP combat header, warm-paper single-special layout R2, 武功进度 wording R3, shared VersionUpdateBar R4, Continue-first entry Hub R5, 4-slot activeSlotId auto-save & per-slot wallIdle w/ R6-INV-1/2/3 & future_locked R6) + S1-S5 dedup (code_gzip9=183491B<=183500B) passed 3-way review (pm-v106-director #724 + cr-domain-v2 #725 + cr-engineering-v2 #726 PASS, P0=0 P1=0, 42/248 tests, VIEWPORT_SMOKE_OK, 6 real 360x780 screenshots)"
+    }
+  ],
+  "extensions": {}
+}

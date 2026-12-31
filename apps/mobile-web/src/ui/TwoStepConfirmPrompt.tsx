@@ -1,6 +1,7 @@
 import type { ConfirmSpec, GameCommand, TextSpan } from '@wuxia/engine';
 import { useEffect, useState } from 'react';
 import type React from 'react';
+import { dv, dvk, dvt } from './CyclingTextControl.js';
 
 export interface DirectConfirmModeProps {
   mode: 'direct';
@@ -21,21 +22,16 @@ export interface SpansPromptModeProps {
 
 export type TwoStepConfirmPromptProps = DirectConfirmModeProps | SpansPromptModeProps;
 
-export function mkConfirm(
-  warningText: string,
-  cancelLabel: string,
-  confirmLabel: string,
-): ConfirmSpec {
-  return { warningText, cancelLabel, confirmLabel, cooldownMs: 400 };
-}
-
 export function renderDirectConfirm(
   testIdPrefix: string,
-  confirmSpec: ConfirmSpec,
+  spec: ConfirmSpec | readonly [string, string, string],
   onCancel: () => void,
   onConfirm: () => void,
   detailLines?: readonly string[],
 ): React.JSX.Element {
+  const confirmSpec: ConfirmSpec = Array.isArray(spec)
+    ? { warningText: spec[0], cancelLabel: spec[1], confirmLabel: spec[2], cooldownMs: 400 }
+    : (spec as ConfirmSpec);
   return (
     <TwoStepConfirmPrompt
       mode="direct"
@@ -62,25 +58,18 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
   const initialWaitMs =
     props.mode === 'direct' ? props.confirmSpec.cooldownMs : (props.initialCooldownMs ?? 400);
 
-  const [isInitialLocked, setIsInitialLocked] = useState(true);
   const [activeConfirm, setActiveConfirm] = useState<{
     spec: ConfirmSpec;
     command: GameCommand;
   } | null>(null);
-  const [isMorphLocked, setIsMorphLocked] = useState(false);
+  const [locked, setLocked] = useState(true);
+  const waitMs = activeConfirm ? activeConfirm.spec.cooldownMs : initialWaitMs;
 
   useEffect(() => {
-    setIsInitialLocked(true);
-    const t = setTimeout(() => setIsInitialLocked(false), initialWaitMs);
+    setLocked(true);
+    const t = setTimeout(() => setLocked(false), waitMs);
     return () => clearTimeout(t);
-  }, [initialWaitMs]);
-
-  useEffect(() => {
-    setIsMorphLocked(Boolean(activeConfirm));
-    if (!activeConfirm) return;
-    const t = setTimeout(() => setIsMorphLocked(false), activeConfirm.spec.cooldownMs);
-    return () => clearTimeout(t);
-  }, [activeConfirm]);
+  }, [waitMs, activeConfirm]);
 
   const stop = (e: React.MouseEvent, fn?: () => void) => {
     e.stopPropagation();
@@ -89,7 +78,6 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
 
   const renderConfirmBox = (
     spec: ConfirmSpec,
-    locked: boolean,
     onCancel: () => void,
     onAccept: () => void,
     details?: readonly string[],
@@ -101,22 +89,13 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
       onClick={(e) => stop(e)}
     >
       <p className="confirm-warning-text">{spec.warningText}</p>
-      {details && details.length > 0 ? (
-        <div className="meta-sm" style={{ marginBottom: '8px' }}>
-          {details.map((line, idx) => (
-            <div key={idx}>{line}</div>
-          ))}
-        </div>
-      ) : null}
-      <div className="confirm-actions-row" data-testid={`${prefix}-actions-row`}>
-        <button
-          type="button"
-          className="confirm-cancel-btn"
-          data-testid={`${prefix}-cancel-btn`}
-          onClick={(e) => stop(e, onCancel)}
-        >
+      {details && details.length > 0 ? dv('meta-sm gap-b', details.map((line, idx) => dvk('', idx, line))) : null}
+      {dvt(
+        'confirm-actions-row',
+        `${prefix}-actions-row`,
+        <button type="button" className="confirm-cancel-btn" data-testid={`${prefix}-cancel-btn`} onClick={(e) => stop(e, onCancel)}>
           {stripOuterBrackets(spec.cancelLabel)}
-        </button>
+        </button>,
         <button
           type="button"
           className="confirm-danger-btn"
@@ -125,59 +104,38 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
           onClick={(e) => stop(e, () => !locked && onAccept())}
         >
           {stripOuterBrackets(spec.confirmLabel)}
-        </button>
-      </div>
+        </button>,
+      )}
     </div>
   );
 
   if (props.mode === 'direct') {
-    return renderConfirmBox(
-      props.confirmSpec,
-      isInitialLocked,
-      props.onCancel,
-      props.onConfirm,
-      props.detailLines,
-    );
+    return renderConfirmBox(props.confirmSpec, props.onCancel, props.onConfirm, props.detailLines);
   }
 
   if (activeConfirm) {
-    return renderConfirmBox(
-      activeConfirm.spec,
-      isMorphLocked,
-      () => setActiveConfirm(null),
-      () => {
-        const cmd = activeConfirm.command;
-        setActiveConfirm(null);
-        props.onExecuteCommand(cmd);
-      },
-    );
+    return renderConfirmBox(activeConfirm.spec, () => setActiveConfirm(null), () => {
+      const cmd = activeConfirm.command;
+      setActiveConfirm(null);
+      props.onExecuteCommand(cmd);
+    });
   }
 
   return (
     <div
       data-confirm-control="true"
       data-testid={`${prefix}-initial`}
-      style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}
-      onClick={(e) => e.stopPropagation()}
+      className="row-wrap"
+      onClick={(e) => stop(e)}
     >
       {props.spans.map((span, idx) => {
         if (!span.command) {
-          return span.text.trim() ? (
-            <span key={idx} className="span-plain">
-              {span.text}
-            </span>
-          ) : null;
+          return span.text.trim() ? <span key={idx} className="span-plain">{span.text}</span> : null;
         }
         const label = stripOuterBrackets(span.text);
         if (span.disabledReason) {
           return (
-            <span
-              key={idx}
-              className="span-disabled-link"
-              aria-disabled="true"
-              data-voronoi-disabled="true"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <span key={idx} className="span-disabled-link" aria-disabled="true" data-voronoi-disabled="true" onClick={(e) => stop(e)}>
               {label}（{span.disabledReason}）
             </span>
           );
@@ -188,14 +146,15 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
             key={idx}
             type="button"
             className={`chrome-action-btn is-pill${isDanger ? ' span-damage' : ''}`}
-            aria-disabled={isInitialLocked ? 'true' : undefined}
+            aria-disabled={locked ? 'true' : undefined}
             data-testid={isDanger ? `${prefix}-trigger-danger` : `${prefix}-trigger-safe-${idx}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (isInitialLocked || !span.command) return;
-              if (span.confirmSpec) setActiveConfirm({ spec: span.confirmSpec, command: span.command });
-              else props.onExecuteCommand(span.command);
-            }}
+            onClick={(e) =>
+              stop(e, () => {
+                if (locked || !span.command) return;
+                if (span.confirmSpec) setActiveConfirm({ spec: span.confirmSpec, command: span.command });
+                else props.onExecuteCommand(span.command);
+              })
+            }
           >
             {label}
           </button>
