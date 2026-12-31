@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type React from 'react';
 import type { StoreApi } from 'zustand';
 import { useStore } from 'zustand';
@@ -54,9 +54,9 @@ export function App({ store }: AppProps): React.JSX.Element {
     };
     const onVis = () => {
       if (document.visibilityState === 'visible') settle();
-      else pause('已切至后台，自动战斗已暂停。');
+      else pause('切至后台，自动战斗暂停。');
     };
-    const onHide = () => pause('已离开页面，自动战斗已暂停。');
+    const onHide = () => pause('离页，自动战斗暂停。');
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('pageshow', settle);
     window.addEventListener('pagehide', onHide);
@@ -67,7 +67,7 @@ export function App({ store }: AppProps): React.JSX.Element {
     };
   }, [store]);
 
-  const handleCloseTopLayer = useCallback(() => {
+  const handleCloseTopLayer = () => {
     if (!isPlaying) return false;
     if (s.activeOverlay !== null) {
       s.setActiveOverlay(null);
@@ -78,7 +78,7 @@ export function App({ store }: AppProps): React.JSX.Element {
       return true;
     }
     return false;
-  }, [isPlaying, s]);
+  };
 
   const liveIdlePreview = shouldPollLiveIdle ? s.getPendingIdlePreview() : null;
   // V11-E1-05: During combat, ONLY the read-only 'replay' overlay is permitted!
@@ -88,11 +88,10 @@ export function App({ store }: AppProps): React.JSX.Element {
 
   return (
     <AppViewportShell
-      theme={s.prefs.theme}
+      s={s}
       showBottomTabs={isPlaying && !isCombatDisplayActive && !inDialogue}
       activeOverlay={activeOverlay}
-      quickDrawer={isPlaying ? s.quickDrawer : null}
-      onSelectTab={s.setActiveOverlay}
+      isPlaying={isPlaying}
       onCloseTopLayer={handleCloseTopLayer}
     >
       {!isPlaying ? (
@@ -134,36 +133,11 @@ export function App({ store }: AppProps): React.JSX.Element {
 
           {activeOverlay ? (
             <PureTextOverlaySheet
+              s={s}
               tab={activeOverlay}
               state={committed}
-              registry={s.registry}
-              prefs={s.prefs}
-              slotSummaries={s.slotSummaries}
-              batchGranularity={s.batchGranularity}
               isCombatDisplayActive={isCombatDisplayActive}
-              combatReplays={s.combatReplays}
-              selectedReplayBattleId={s.selectedReplayBattleId}
-              activeEnding={s.activeEnding}
-              noticeBanner={s.noticeBanner}
-              overlayFeedback={s.overlayFeedback}
               liveIdlePreview={liveIdlePreview}
-              onSelectOverlayTab={s.setActiveOverlay}
-              onOpenReplay={s.openReplay}
-              onOpenEnding={s.openEndingSummary}
-              onOpenNpcSection={s.openNpcFromDialogue}
-              onClose={() => s.setActiveOverlay(null)}
-              onDispatchCommand={s.dispatchCommand}
-              onSetBatchGranularity={s.setBatchGranularity}
-              onRunInstantBatch={s.runInstantBatch}
-              onStudyManualBatch={s.studyManualBatch}
-              onUpdatePrefs={s.updatePreferences}
-              onSaveManualSlot={s.saveToManualSlot}
-              onLoadSlot={s.loadFromSlot}
-              onImportWxm1={s.importFromWxm1}
-              onImportJson={s.importFromJson}
-              onExportWxm1={s.exportCurrentWxm1}
-              onExportJson={s.exportCurrentJson}
-              onReturnToCreate={s.returnToCreateScreen}
             />
           ) : (
             <ContextQuickTextRow s={s} state={committed} liveIdlePreview={liveIdlePreview} />

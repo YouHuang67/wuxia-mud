@@ -929,7 +929,7 @@ export function selectCombatTextDeck(
     const learnedLv = state.player.skills[skill.id]?.level ?? 0;
     let enabled = true;
     let disabledReason: string | undefined;
-    const cd = c.playerCooldowns[move.id] ?? 0;
+    const cd = Math.max(0, c.playerCooldowns[move.id] ?? 0);
 
     if (blockedByDisarm) {
       enabled = false;
@@ -951,6 +951,11 @@ export function selectCombatTextDeck(
     const item: CombatTextDeckVM['specials'][number] = {
       activeId: move.id,
       name: move.name,
+      skillName: skill.name,
+      desc: move.desc,
+      unlockLevel: move.unlock_level,
+      cooldownRounds: move.cooldown_rounds,
+      cooldownLeft: cd,
       costTag: move.consumes_turn ? '耗合' : '·免',
       fpCost: move.fp_cost,
       selfStunRounds: move.self_stun_rounds,
@@ -1326,6 +1331,17 @@ export function selectSkillsTextList(
     if (studyPotBlockedReason) item.studyPotBlockedReason = studyPotBlockedReason;
     if (hardBlockedReason) item.hardBlockedReason = hardBlockedReason;
     if (teacherHint) item.teacherHint = teacherHint;
+    const martialActives = def.actives.filter((a) => a.kind === 'martial');
+    if (martialActives.length > 0) {
+      item.actives = martialActives.map((a) => ({
+        id: a.id,
+        name: a.name,
+        fpCost: a.fp_cost,
+        cooldownRounds: a.cooldown_rounds,
+        unlockLevel: a.unlock_level,
+        unlocked: learned.level >= a.unlock_level,
+      }));
+    }
     items.push(item);
   }
 

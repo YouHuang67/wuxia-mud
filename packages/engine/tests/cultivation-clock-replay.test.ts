@@ -501,13 +501,13 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
       anping,
     );
 
-    // 1) Newbie without sect force (r=0, int=20, fast): v0.2.0 decoupled curve -> 369 / 123 / 24
+    // 1) Newbie without sect force (r=0, int=20, fast): v1.0.5 cubic curve -> 922 / 492 / 36
     const rNoForce = computeIdleRates(s0, anping);
     expect(rNoForce.hasActiveSectForce).toBe(false);
     expect(rNoForce.forceMultiplier).toBe(1.0);
-    expect(rNoForce.potPerHour).toBe(369);
-    expect(rNoForce.expPerHour).toBe(123);
-    expect(rNoForce.goldPerHour).toBe(24);
+    expect(rNoForce.potPerHour).toBe(922);
+    expect(rNoForce.expPerHour).toBe(492);
+    expect(rNoForce.goldPerHour).toBe(36);
 
     // 2) ZHOUTIAN-CR-02: equipping basic_force ONLY MUST NOT grant sect force multiplier!
     s0.player.skills['basic_force'] = { level: 80, progress: 0 };
@@ -515,9 +515,9 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     const rBasicOnly = computeIdleRates(s0, anping);
     expect(rBasicOnly.hasActiveSectForce).toBe(false);
     expect(rBasicOnly.forceMultiplier).toBe(1.0);
-    expect(rBasicOnly.potPerHour).toBe(369);
+    expect(rBasicOnly.potPerHour).toBe(922);
 
-    // 3) Newbie with 归元吐纳功 Lv5 (r=0, eff=5, +0.15, int=20, fast): 429 / 143 / 24
+    // 3) Newbie with 归元吐纳功 Lv5 (r=0, eff=5, +0.15, int=20, fast): 1073 / 572 / 36
     s0.player.skills['basic_force'] = { level: 0, progress: 0 };
     s0.player.skills['skill_guiyuan_force'] = { level: 5, progress: 0 };
     s0.player.equippedSkills.force = 'skill_guiyuan_force';
@@ -525,19 +525,19 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     expect(rGuiyuan5.hasActiveSectForce).toBe(true);
     expect(rGuiyuan5.activeForceName).toBe('归元吐纳功');
     expect(rGuiyuan5.bonusPct).toBe(19);
-    expect(rGuiyuan5.potPerHour).toBe(429);
-    expect(rGuiyuan5.expPerHour).toBe(143);
-    expect(rGuiyuan5.goldPerHour).toBe(24); // Gold strictly isolated from M_idle!
+    expect(rGuiyuan5.potPerHour).toBe(1073);
+    expect(rGuiyuan5.expPerHour).toBe(572);
+    expect(rGuiyuan5.goldPerHour).toBe(36); // Gold strictly isolated from M_idle!
 
-    // 4) 2h15m (8100s) return -> exact +965 pot, +321 exp, +54 gold & plain Chinese summary prose
+    // 4) 2h15m (8100s) return -> exact +2414 pot, +1287 exp, +81 gold & plain Chinese summary prose
     const res2h15m = step(s0, { type: 'RESOLVE_IDLE', elapsedSec: 8100 }, anping);
     expect(res2h15m.accepted).toBe(true);
-    expect(res2h15m.nextState.player.potential - s0.player.potential).toBe(965);
-    expect(res2h15m.nextState.player.exp - s0.player.exp).toBe(321);
-    expect(res2h15m.nextState.player.gold - s0.player.gold).toBe(54);
+    expect(res2h15m.nextState.player.potential - s0.player.potential).toBe(2414);
+    expect(res2h15m.nextState.player.exp - s0.player.exp).toBe(1287);
+    expect(res2h15m.nextState.player.gold - s0.player.gold).toBe(81);
     expect(res2h15m.nextState.player.age).toBe(s0.player.age); // offline_advances_age: false on anping-demo
     const summaryText = res2h15m.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(summaryText).toContain('挂机收益（2时15分）：潜能 +965 · 经验 +321 · 银两 +54两（归元吐纳功 +19% · 离线不限时）');
+    expect(summaryText).toContain('挂机收益（2时15分）：潜能 +2414 · 经验 +1287 · 银两 +81两（归元吐纳功 +19% · 离线不限时）');
     expect(summaryText).not.toContain('不增年岁');
   });
 
@@ -574,9 +574,9 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     const tick30d = computeIdleTick(s, anping, thirtyDaysSec);
     expect(tick30d.reachedCap).toBe(false);
     expect(tick30d.cappedSec).toBe(thirtyDaysSec);
-    expect(tick30d.deltaPot).toBe(429 * 720);
-    expect(tick30d.deltaExp).toBe(143 * 720);
-    expect(tick30d.deltaGold).toBe(24 * 720);
+    expect(tick30d.deltaPot).toBe(1073 * 720);
+    expect(tick30d.deltaExp).toBe(572 * 720);
+    expect(tick30d.deltaGold).toBe(36 * 720);
 
     // 20-year extreme value bounded cleanly by 10-year MAX_SAFE_IDLE_SEC guardrail (zero overflow!)
     const tick20y = computeIdleTick(s, anping, MAX_SAFE_IDLE_SEC * 2);
@@ -585,10 +585,10 @@ describe('v0.1.2 U5 Continuous Zhoutian Idle (Unlimited Cap, Mod-3600 Zero Drift
     expect(Number.isSafeInteger(tick20y.deltaExp)).toBe(true);
 
     // 3) maxRates (ZHOUTIAN-CR-01B) takes element-wise Math.min
-    const tickCapped = computeIdleTick(s, anping, 3600, [0, 0, 0], [369, 123, 24]);
-    expect(tickCapped.deltaPot).toBe(369);
-    expect(tickCapped.deltaExp).toBe(123);
-    expect(tickCapped.deltaGold).toBe(24);
+    const tickCapped = computeIdleTick(s, anping, 3600, [0, 0, 0], [922, 492, 36]);
+    expect(tickCapped.deltaPot).toBe(922);
+    expect(tickCapped.deltaExp).toBe(492);
+    expect(tickCapped.deltaGold).toBe(36);
 
     // 4) Vital recovery tail notes: restores outer hp/fp ONLY, NEVER cures internal injury!
     const sInj = structuredClone(s);

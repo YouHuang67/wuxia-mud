@@ -13,6 +13,8 @@ import {
   type SyncAdapter,
 } from '@wuxia/engine';
 
+import { isCap } from './updateCheck.js';
+
 export type SaveSlotId = 'auto' | 'slot_1' | 'slot_2' | 'slot_3';
 
 export const ALL_SAVE_SLOT_IDS: readonly SaveSlotId[] = [
@@ -116,6 +118,7 @@ const STORE_SLOTS = 'slots';
 const STORE_SLOTS_BAK = 'slots_bak';
 const STORE_PREFS = 'prefs';
 const PREFS_KEY = 'ui_preferences_v1';
+const nowIso = () => new Date().toISOString();
 
 function sanitizePreferences(raw: unknown): UiPreferences {
   const d = DEFAULT_UI_PREFERENCES;
@@ -127,15 +130,17 @@ function sanitizePreferences(raw: unknown): UiPreferences {
       ? { ...(extRaw as Record<string, unknown>) }
       : {};
   for (const [k, v] of Object.entries(r)) if (!(k in d)) ext[k] = v;
+  const pick = <T>(v: unknown, vals: readonly T[], fb: T): T =>
+    vals.includes(v as T) ? (v as T) : fb;
   const b = (k: 'textFade' | 'showCharGauge' | 'showCmdInput') =>
     typeof r[k] === 'boolean' ? (r[k] as boolean) : d[k];
   return {
     schemaVersion: 1,
-    theme: r['theme'] === 'paper' || r['theme'] === 'night' || r['theme'] === 'terminal' ? r['theme'] : d.theme,
-    fontSizeBody: r['fontSizeBody'] === 15 || r['fontSizeBody'] === 17 || r['fontSizeBody'] === 19 || r['fontSizeBody'] === 21 ? r['fontSizeBody'] : d.fontSizeBody,
-    combatSpeed: r['combatSpeed'] === 'beat' || r['combatSpeed'] === 'fast' || r['combatSpeed'] === 'instant' ? r['combatSpeed'] : d.combatSpeed,
+    theme: pick(r['theme'], ['paper', 'night', 'terminal'] as const, d.theme),
+    fontSizeBody: pick(r['fontSizeBody'], [15, 17, 19, 21] as const, d.fontSizeBody),
+    combatSpeed: pick(r['combatSpeed'], ['beat', 'fast', 'instant'] as const, d.combatSpeed),
     textFade: b('textFade'),
-    handMode: r['handMode'] === 'right' || r['handMode'] === 'left' ? r['handMode'] : d.handMode,
+    handMode: pick(r['handMode'], ['right', 'left'] as const, d.handMode),
     showCharGauge: b('showCharGauge'),
     showCmdInput: b('showCmdInput'),
     extensions: ext,
@@ -172,11 +177,11 @@ export class WebPlatformAdapter implements PlatformAdapter {
   }
 
   private openDb(): Promise<IDBDatabase> {
-    if (this.isClosed) return Promise.reject(new Error('存档连接已关闭。'));
+    if (this.isClosed) return Promise.reject(new Error('连接已关闭'));
     return (
       this.dbPromise ??
       (this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-        if (typeof indexedDB === 'undefined') return reject(new Error('当前浏览器不支持本地存档'));
+        if (typeof indexedDB === 'undefined') return reject(new Error('不支持本地存档'));
         const req = indexedDB.open(this.dbName, DB_VERSION);
         req.onupgradeneeded = () => {
           for (const s of [STORE_SLOTS, STORE_SLOTS_BAK, STORE_PREFS]) {
@@ -184,7 +189,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
           }
         };
         req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error ?? new Error('打开存档库失败'));
+        req.onerror = () => reject(req.error ?? new Error('打开存档失败'));
       }))
     );
   }
@@ -210,7 +215,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
         },
       );
       tx.oncomplete = () => resolve(result);
-      tx.onabort = tx.onerror = () => reject(err ?? tx.error ?? new Error('存档读写失败'));
+      tx.onabort = tx.onerror = () => reject(err ?? tx.error ?? new Error('读写失败'));
     });
   }
 
@@ -226,7 +231,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
   async initEnv(): Promise<void> {
     if (typeof window === 'undefined') return;
     try {
-      if ((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() && 'serviceWorker' in navigator) {
+      if (isCap() && 'serviceWorker' in navigator) {
         await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
       }
     } catch {
@@ -248,7 +253,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
       const nextJson = serializeSaveEnvelope(state, {
         slotId,
         contentHash: options.contentHash,
-        savedAtIso: options.savedAtIso ?? new Date().toISOString(),
+        savedAtIso: options.savedAtIso ?? nowIso(),
         ...(options.extensions ? { extensions: options.extensions } : {}),
       });
       if (this.isClosed) return nextJson;
@@ -311,37 +316,33 @@ export class WebPlatformAdapter implements PlatformAdapter {
         const pRes = deserializeSaveEnvelope(pRaw);
         if (pRes.ok) return { status: 'ok', envelope: pRes.envelope, recoveredFromBackup: false };
         if (pRes.code !== 'UNSUPPORTED_FUTURE_VERSION' && hasB) {
-          const bak = tryBak('主存档读取异常，已自动从备份恢复。');
+          const bak = tryBak('主存档异常，已从备份恢复。');
           if (bak.status === 'ok') return bak;
         }
         return { status: 'error', error: pRes };
       }
-      return tryBak('主存档缺失，已自动从备份恢复。');
+      return tryBak('主存档缺失，已从备份恢复。');
     });
   }
 
   async listSlots(reg: ContentRegistry): Promise<SlotSummary[]> {
     const out: SlotSummary[] = [];
     for (const slotId of ALL_SAVE_SLOT_IDS) {
-      const slotLabel = SLOT_DISPLAY_LABELS[slotId];
+      const base = { slotId, slotLabel: SLOT_DISPLAY_LABELS[slotId], recoveredFromBackup: false, savedAt: '' };
       const loaded = await this.loadSlot(slotId);
       if (loaded.status === 'empty') {
-        out.push({ slotId, slotLabel, status: 'empty', recoveredFromBackup: false, savedAt: '' });
+        out.push({ ...base, status: 'empty' });
       } else if (loaded.status === 'error') {
         out.push({
-          slotId,
-          slotLabel,
+          ...base,
           status: loaded.error.code === 'UNSUPPORTED_FUTURE_VERSION' ? 'future_locked' : 'corrupt',
-          recoveredFromBackup: false,
-          savedAt: '',
           warningMessage: loaded.error.message,
         });
       } else {
         const st = reconcileStateWithRegistry(loaded.envelope.state, reg);
         const charVm = selectCharacterTextSheet(st, reg);
         out.push({
-          slotId,
-          slotLabel,
+          ...base,
           status: 'ok',
           recoveredFromBackup: loaded.recoveredFromBackup,
           savedAt: loaded.envelope.saved_at,
@@ -384,11 +385,11 @@ export class WebPlatformAdapter implements PlatformAdapter {
   }
 
   exportJsonString(state: GameState, slotId: string, contentHash: string): string {
-    return serializeSaveEnvelope(state, { slotId, contentHash, savedAtIso: new Date().toISOString() });
+    return serializeSaveEnvelope(state, { slotId, contentHash, savedAtIso: nowIso() });
   }
 
   exportWxm1Code(state: GameState, contentHash: string, rumorTextById?: ReadonlyMap<string, string>): string {
-    return encodeSaveCode(state, { contentHash, savedAtIso: new Date().toISOString(), ...(rumorTextById ? { rumorTextById } : {}) });
+    return encodeSaveCode(state, { contentHash, savedAtIso: nowIso(), ...(rumorTextById ? { rumorTextById } : {}) });
   }
 
   importJsonString = deserializeSaveEnvelope;

@@ -113,7 +113,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     const han = getRequiredNpc(reg, 'npc_p2_bagua_han_qianren');
     const yan = getRequiredNpc(reg, 'npc_p2_bagua_yan_zidian');
 
-    // Scenario 1a: Lv1 newbie vs 周教头 (0 dmg, 1 round spar_loss) -> effort floor +1 exp, +1 basic skills
+    // Scenario 1a: Lv1 newbie vs 周教头 (0 dmg, 1 round spar_loss) -> effort capped <=6 (+4 exp), +1 basic skills
     const s1a = makePlayerAtLevel(reg, 1, {
       weaponSkillId: 'basic_sword',
       basicWeaponId: 'basic_sword',
@@ -137,12 +137,12 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r1a.tier).toBe('effort');
-    expect(r1a.expGain).toBe(1);
+    expect(r1a.expGain).toBe(4);
     expect(r1a.skillGains.find((g) => g.skillId === 'basic_sword')?.gain).toBe(1);
     expect(r1a.skillGains.find((g) => g.skillId === 'basic_dodge')?.gain).toBe(1);
-    expect(r1a.summaryText).toContain('虽未破防，交手亦有所悟：实战经验 +1');
+    expect(r1a.summaryText).toContain('未能破开护体，过招亦有体悟：实战经验 +4');
 
-    // Scenario 1b: Lv1 newbie vs 周教头 (pierced 25 dmg, 3 rounds spar_loss) -> +6 exp, basic_sword breaks through to Lv2!
+    // Scenario 1b: Lv1 newbie vs 周教头 (pierced 25 dmg, 3 rounds spar_loss) -> +40 exp, basic_sword breaks through to Lv2!
     const r1b = computeCombatGrowthSettlement(
       s1a,
       zhou,
@@ -161,16 +161,16 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r1b.tier).toBe('penetrated');
-    expect(r1b.expGain).toBe(6);
+    expect(r1b.expGain).toBe(40);
     const r1bSword = r1b.skillGains.find((g) => g.skillId === 'basic_sword');
     expect(r1bSword?.gain).toBe(5);
     expect(r1bSword?.leveledUp).toBe(true);
     expect(r1bSword?.newLevel).toBe(2);
-    expect(r1b.skillGains.find((g) => g.skillId === 'basic_dodge')?.gain).toBe(3);
+    expect(r1b.skillGains.find((g) => g.skillId === 'basic_dodge')?.gain).toBe(5);
     expect(r1b.summaryText).toContain('越级破防');
     expect(r1b.summaryText).toContain('突破 2 级！');
 
-    // Scenario 2: Lv8 vs 周教头 (pierced 45 dmg, 4 rounds spar_loss) -> +9 exp, 清风剑法 +10, 基本剑法 +5
+    // Scenario 2: Lv8 vs 周教头 (pierced 45 dmg, 4 rounds spar_loss) -> +60 exp, 清风剑法 +15, 基本剑法 +7
     const s2 = makePlayerAtLevel(reg, 8);
     const r2 = computeCombatGrowthSettlement(
       s2,
@@ -190,12 +190,12 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r2.tier).toBe('penetrated');
-    expect(r2.expGain).toBe(9);
-    expect(r2.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain).toBe(10);
-    expect(r2.skillGains.find((g) => g.skillId === 'basic_sword')?.gain).toBe(5);
-    expect(r2.skillGains.find((g) => g.skillId === 'basic_parry')?.gain).toBe(3);
+    expect(r2.expGain).toBe(60);
+    expect(r2.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain).toBe(15);
+    expect(r2.skillGains.find((g) => g.skillId === 'basic_sword')?.gain).toBe(7);
+    expect(r2.skillGains.find((g) => g.skillId === 'basic_parry')?.gain).toBe(5);
 
-    // Scenario 3: Lv15 vs 疤面恶徒 (duel_win) -> ratio ~0.71, M_win ~0.47, exp +30
+    // Scenario 3: Lv15 vs 疤面恶徒 (duel_win) -> ratio ~0.71, M_win ~0.47, exp +76
     const s3 = makePlayerAtLevel(reg, 15, {
       forceSkillId: 'skill_guiyuan_force',
       forceLv: 10,
@@ -218,12 +218,12 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r3.tier).toBe('duel_win');
-    expect(r3.expGain).toBe(30);
-    expect(r3.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain).toBe(8);
-    expect(r3.skillGains.find((g) => g.skillId === 'basic_sword')?.gain).toBe(4);
-    expect(r3.skillGains.find((g) => g.skillId === 'skill_guiyuan_force')?.gain).toBe(6);
+    expect(r3.expGain).toBe(76);
+    expect(r3.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain).toBe(12);
+    expect(r3.skillGains.find((g) => g.skillId === 'basic_sword')?.gain).toBe(6);
+    expect(r3.skillGains.find((g) => g.skillId === 'skill_guiyuan_force')?.gain).toBe(9);
 
-    // Scenario 4: Lv50 bullying 疤面恶徒 (duel_win) -> 5% exp floor (+3), 0 skill proficiency
+    // Scenario 4: Lv50 bullying 疤面恶徒 (duel_win) -> 5% exp floor (+8), 0 skill proficiency
     const s4 = makePlayerAtLevel(reg, 50);
     const r4 = computeCombatGrowthSettlement(
       s4,
@@ -242,10 +242,10 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       ruffian.combat_stats.full_hp,
       reg,
     );
-    expect(r4.expGain).toBe(3);
+    expect(r4.expGain).toBe(8);
     expect(r4.skillGains).toHaveLength(0);
 
-    // Scenario 5: Lv30 vs 韩千刃 (pierced 220 dmg, 6 rounds spar_loss) -> +67 exp, 开山劈风刀 +22, 基本刀法 +9, 踏罡游步 +9
+    // Scenario 5: Lv30 vs 韩千刃 (pierced 220 dmg, 6 rounds spar_loss) -> +449 exp, 开山劈风刀 +32, 基本刀法 +14, 踏罡游步 +14
     const s5 = makePlayerAtLevel(reg, 30, {
       basicWeaponId: 'basic_blade',
       weaponSkillId: 'skill_bagua_kaishan_blade',
@@ -270,12 +270,12 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r5.tier).toBe('penetrated');
-    expect(r5.expGain).toBe(67);
-    expect(r5.skillGains.find((g) => g.skillId === 'skill_bagua_kaishan_blade')?.gain).toBe(21);
-    expect(r5.skillGains.find((g) => g.skillId === 'basic_blade')?.gain).toBe(9);
-    expect(r5.skillGains.find((g) => g.skillId === 'skill_bagua_tagang_step')?.gain).toBe(9);
+    expect(r5.expGain).toBe(449);
+    expect(r5.skillGains.find((g) => g.skillId === 'skill_bagua_kaishan_blade')?.gain).toBe(32);
+    expect(r5.skillGains.find((g) => g.skillId === 'basic_blade')?.gain).toBe(14);
+    expect(r5.skillGains.find((g) => g.skillId === 'skill_bagua_tagang_step')?.gain).toBe(14);
 
-    // Scenario 6a & 6b: Lv60 peer vs 周教头 (spar_win 0.35x = 167 vs duel_win = 476)
+    // Scenario 6a & 6b: Lv60 peer vs 周教头 (spar_win 0.55x = 1355 vs duel_win = 2463)
     const s6 = makePlayerAtLevel(reg, 60, { forceSkillId: 'skill_guiyuan_force' });
     const peerTrack: CombatGrowthTracker = {
       playerActions: 7,
@@ -304,8 +304,8 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       zhou.combat_stats.full_hp,
       reg,
     );
-    expect(r6b.expGain).toBe(476);
-    expect(r6a.expGain).toBe(Math.round(476 * 0.35)); // 167 under Patch A
+    expect(r6b.expGain).toBe(2463);
+    expect(r6a.expGain).toBe(Math.round(2463 * 0.55)); // 1355 under v1.0.5 0.55x spar factor
     expect(r6a.expGain).toBeLessThan(r6b.expGain);
     expect(r6a.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain).toBeGreaterThan(0);
 
@@ -333,7 +333,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     expect(r7.skillGains).toHaveLength(0);
     expect(r7.shallowSuffix).toBe(true);
 
-    // Scenario 8a: Stress test - Lv1 suicide vs Grandmaster 严紫电 (E ~211.8) -> strictly +1 exp
+    // Scenario 8a: Stress test - Lv1 suicide vs Grandmaster 严紫电 (E ~211.8) -> capped <= 6 (+4 exp)
     const r8a = computeCombatGrowthSettlement(
       s1a,
       yan,
@@ -352,7 +352,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r8a.tier).toBe('effort');
-    expect(r8a.expGain).toBe(1);
+    expect(r8a.expGain).toBe(4);
     expect(r8a.skillGains.find((g) => g.skillId === 'basic_unarmed')?.gain).toBe(1);
 
     // Scenario 8b: Stress test - Lv15 1-round 0-dmg withdraw script -> strictly 0 exp, 0 skill
@@ -407,10 +407,10 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r8c.playerRating).toBeGreaterThanOrEqual(50);
-    expect(r8c.expGain).toBe(3);
+    expect(r8c.expGain).toBe(8);
     expect(r8c.skillGains).toHaveLength(0);
 
-    // Patch A: Same-NPC 180s familiarity decay -> 0.25x exp (>=1), 0.35x skill, ·招路渐熟; switching NPC or waiting 180s restores 100%
+    // Same-NPC 180s familiarity decay -> 0.55x exp (>=1), 0.60x skill, ·招路渐熟; switching NPC or waiting 180s restores 100%
     const sFam = cloneState(s6);
     sFam.virtualTimeSec = 1000;
     const firstSpar = applyCombatGrowthInPlace(
@@ -423,12 +423,13 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(firstSpar.sparFamiliar).toBe(false);
-    expect(firstSpar.expGain).toBe(167);
+    expect(firstSpar.expGain).toBe(1355);
     expect(firstSpar.summaryText).not.toContain('招路渐熟');
     expect(sFam.cooldowns?.['spar_fam_npc_wu_instructor']).toBe(1000 + SPAR_FAMILIARITY_WINDOW_SEC);
 
-    // Immediate repeat (within 180s) -> 0.25x exp, 0.35x skill, tagged ·招路渐熟
+    // Immediate repeat (within 180s) at identical baseline stats -> exact 0.55x exp, 0.60x skill, tagged ·招路渐熟
     sFam.virtualTimeSec = 1030;
+    sFam.player.exp = s6.player.exp;
     const secondSpar = computeCombatGrowthSettlement(
       sFam,
       zhou,
@@ -439,10 +440,10 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(secondSpar.sparFamiliar).toBe(true);
-    expect(secondSpar.expGain).toBe(Math.max(1, Math.round(firstSpar.expGain * 0.25)));
+    expect(secondSpar.expGain).toBe(Math.max(1, Math.round(firstSpar.expGain * 0.55)));
     const firstSwordGain = firstSpar.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain ?? 0;
     const secondSwordGain = secondSpar.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain ?? 0;
-    expect(secondSwordGain).toBe(Math.floor(firstSwordGain * 0.35));
+    expect(secondSwordGain).toBe(Math.floor(firstSwordGain * 0.6));
     expect(secondSpar.summaryText).toContain('·招路渐熟');
 
     // Different NPC during周教头's familiarity window -> 100% fresh!
@@ -474,7 +475,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     expect(recoveredSpar.expGain).toBe(firstSpar.expGain);
     expect(recoveredSpar.summaryText).not.toContain('招路渐熟');
 
-    // Patch B: Grazing damage without breaking pdef (piercedHits === 0) MUST fall back to effort, NOT penetrated!
+    // Patch B + v1.0.5 Glancing: Grazing damage without breaking pdef (piercedHits === 0) enters glancing, NOT penetrated!
     const rGraze = computeCombatGrowthSettlement(
       s2,
       han,
@@ -485,7 +486,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
         roundsFought: 4,
         directHitsLanded: 2,
         piercedHits: 0,
-        directDamageDealt: 40, // >= 2% of 1250 (25), but failed to pierce pdef!
+        directDamageDealt: 40, // >= 1% of 1250 (12), but failed to pierce pdef!
         internalInjuryDealt: 0,
         usedSkills: { skill_qingfeng_sword: 8, basic_sword: 4 },
       },
@@ -493,8 +494,8 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(rGraze.penetrated).toBe(false);
-    expect(rGraze.tier).toBe('effort');
-    expect(rGraze.summaryText).toContain('虽未破防，交手亦有所悟');
+    expect(rGraze.tier).toBe('glancing');
+    expect(rGraze.summaryText).toContain('过招擦伤未透甲，交手有所得');
     expect(rGraze.summaryText).not.toContain('越级破防');
 
     const rPierced = computeCombatGrowthSettlement(
@@ -708,8 +709,8 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     const postRes = step(sDuel, { type: 'COMBAT_POST_CHOICE', decision: 'spare' }, reg);
     expect(postRes.accepted).toBe(true);
     expect(postRes.nextState.activeCombat).toBeNull();
-    // Single settled dynamic exp (~30, NEVER 65 + 30 = 95!) + original pot_reward preserved
-    expect(postRes.nextState.player.exp - expBeforeDuel).toBe(30);
+    // Single settled dynamic exp (76, NEVER double-counted!) + original pot_reward preserved
+    expect(postRes.nextState.player.exp - expBeforeDuel).toBe(76);
     expect(postRes.nextState.player.potential).toBe(potBeforeDuel + 35);
 
     // 3) 0-action immediate spar withdraw -> 0 exp, 0 skill, no familiarity cooldown set, shallow suffix shown

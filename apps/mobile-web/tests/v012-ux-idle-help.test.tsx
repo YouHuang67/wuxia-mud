@@ -40,9 +40,9 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
     store.getState().settleIdleNow();
 
     const st = store.getState().committedState!;
-    // v0.2.0 decoupled curve at r=0, int=20, fast (1.0x): potPerHour=369 -> 48h=17,712 pot; goldPerHour=24 -> 48h=1,152 gold!
-    expect(st.player.potential - initPot).toBe(369 * 48);
-    expect(st.player.gold - initGold).toBe(24 * 48);
+    // v1.0.5 cubic curve at r=0, int=20, fast (1.0x): potPerHour=922 -> 48h=44,256 pot; goldPerHour=36 -> 48h=1,728 gold!
+    expect(st.player.potential - initPot).toBe(922 * 48);
+    expect(st.player.gold - initGold).toBe(36 * 48);
     expect(st.player.age).toBe(initAge); // anping-demo keeps offline_advances_age: false!
 
     const summaryText = store
@@ -133,7 +133,7 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
       mode: 'duel',
     });
     expect(store.getState().committedState!.activeCombat).not.toBeNull();
-    expect(store.getState().getWallIdleMetaForTesting()?.combatEntryRates).toEqual([369, 123, 24]);
+    expect(store.getState().getWallIdleMetaForTesting()?.combatEntryRates).toEqual([922, 492, 36]);
 
     // Advance 1 hour mid-combat & switch to 归元吐纳功 mid-battle (exploit attempt!)
     nowSpy.mockReturnValue(t0 + 3600 * 1000);
@@ -156,9 +156,9 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
     }
     expect(store.getState().committedState!.activeCombat).toBeNull();
 
-    // Deferred post-combat payout MUST be capped at combatEntryRates (369, NOT boosted rate!) and MUST NOT auto-heal outer HP!
+    // Deferred post-combat payout MUST be capped at combatEntryRates (922, NOT boosted rate!) and MUST NOT auto-heal outer HP!
     const afterFlee = store.getState().committedState!;
-    expect(afterFlee.player.potential - potInCombatBefore).toBe(369);
+    expect(afterFlee.player.potential - potInCombatBefore).toBe(922);
     expect(afterFlee.player.hp).toBeLessThanOrEqual(60);
     expect(store.getState().getWallIdleMetaForTesting()?.combatEntryRates).toBeUndefined();
 
@@ -190,7 +190,7 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
     const seqBefore = stateRefBefore.eventSeq;
     const vTimeBefore = stateRefBefore.virtualTimeSec;
 
-    // 1 second micro-tick at 369/123/24 per hour -> delta is [0,0,0] -> #399 Redline 2 keeps lastTickWallMs & carry intact (0 step/clone/IDB)!
+    // 1 second micro-tick at 922/492/36 per hour -> delta is [0,0,0] -> #399 Redline 2 keeps lastTickWallMs & carry intact (0 step/clone/IDB)!
     nowSpy.mockReturnValue(t0 + 1000);
     store.getState().settleIdleNow();
 
@@ -200,15 +200,15 @@ describe('v0.1.2 Continuous Zhoutian Wall-Clock Shell (Unlimited Duration + ZHOU
     expect(saveSpy).not.toHaveBeenCalled();
     expect(store.getState().getWallIdleMetaForTesting()?.carry).toEqual([0, 0, 0]);
 
-    // Step 1 second at a time for 3599 more seconds (total 3600s = 1h) -> exact 0 drift: +369/+123/+24!
+    // Step 1 second at a time for 3599 more seconds (total 3600s = 1h) -> exact 0 drift: +922/+492/+36!
     for (let s = 2; s <= 3600; s += 1) {
       nowSpy.mockReturnValue(t0 + s * 1000);
       store.getState().settleIdleNow();
     }
     const after1h = store.getState().committedState!;
-    expect(after1h.player.potential - initPot).toBe(369);
-    expect(after1h.player.exp - initExp).toBe(123);
-    expect(after1h.player.gold - initGold).toBe(24);
+    expect(after1h.player.potential - initPot).toBe(922);
+    expect(after1h.player.exp - initExp).toBe(492);
+    expect(after1h.player.gold - initGold).toBe(36);
     expect(store.getState().getWallIdleMetaForTesting()?.carry).toEqual([0, 0, 0]);
 
     store.getState().disposeTimers();
@@ -408,7 +408,7 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     fireEvent.click(studyBtn);
     expect(store.getState().committedState!.player.skills['skill_qingfeng_sword']!.level).toBeGreaterThan(10);
 
-    // 5) Combat deck: single special (流云疾刺) renders directly on Row 1, spar hides [服药], 0 combat-mp-plus-cycle
+    // 5) Combat deck: single special (流云疾刺) renders flat in combat-specials-row with [绝] tag, spar hides [服药], 0 combat-mp-plus-cycle
     act(() => {
       store.getState().dispatchCommand({
         type: 'START_COMBAT',
@@ -416,9 +416,12 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
         mode: 'spar',
       });
     });
-    const directSpecial = await screen.findByTestId('combat-special-direct-btn');
-    expect(directSpecial).toHaveTextContent('流云疾刺');
+    expect(await screen.findByTestId('combat-specials-row')).toBeInTheDocument();
+    const flatSpecial = screen.getByTestId('combat-special-item-act_liuyun_jici');
+    expect(flatSpecial).toHaveTextContent('绝');
+    expect(flatSpecial).toHaveTextContent('流云疾刺');
     expect(screen.queryByTestId('combat-specials-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('combat-special-direct-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('combat-items-btn')).not.toBeInTheDocument(); // Spar hides consumable items!
     expect(screen.queryByTestId('combat-mp-plus-cycle')).not.toBeInTheDocument();
 

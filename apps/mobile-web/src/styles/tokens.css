@@ -67,8 +67,8 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+html, body, #root, p, form, button, input, textarea { margin: 0; }
 html, body, #root {
-  margin: 0;
   padding: 0;
   width: 100%;
   height: 100%;
@@ -80,8 +80,7 @@ html, body, #root {
   overflow-x: hidden;
 }
 
-p, form { margin: 0; }
-button, input, textarea { margin: 0; font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 
 .app-shell {
   --font-size-chrome: 14px;
@@ -138,7 +137,7 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 
 .header-top-row > .header-tap-left,
 .header-top-row > .header-tap-right {
-  min-height: 36px;
+  min-height: 0;
   height: 36px;
 }
 
@@ -191,7 +190,7 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 
 .status-header.is-combat { height: 92px; padding: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; }
 .combat-ctrl-bar { height: 40px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid var(--line-rule); }
-.combat-ctrl-bar .chrome-action-btn { min-height: 38px; padding: 0 6px; }
+.combat-ctrl-bar .chrome-action-btn { min-width: 36px; min-height: 38px; padding: 0 5px; }
 .combat-versus-banner { height: 51px; padding: 1px 14px; background: var(--bg-panel); display: flex; flex-direction: column; justify-content: center; }
 .combat-versus-row { height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; overflow: hidden; }
 .combat-versus-left, .combat-versus-right { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
@@ -202,6 +201,7 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 
 .header-combat-title { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-combat-controls, .inline-row { display: inline-flex; align-items: center; gap: 4px; }
+.header-combat-controls { flex: 0 0 auto; }
 
 .meta-sm, .more-nav-meta { font-size: 13px; color: var(--ink-sub); }
 .nowrap { white-space: nowrap; flex-shrink: 0; }
@@ -338,13 +338,21 @@ button, input, textarea { margin: 0; font: inherit; color: inherit; }
 .compass-slot-left { grid-column: 1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 6px; min-width: 0; }
 .compass-slot-right { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; min-width: 0; }
 .compass-center-grid > .compass-slot-right { grid-column: 3; }
-.compass-btn { background: var(--bg-paper); border: 1px solid var(--border-strong); border-radius: 4px; color: var(--ink-main); font-size: 13px; padding: 0 7px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.compass-btn, .combat-specials-grid > button { background: var(--bg-paper); border: 1px solid var(--border-strong); border-radius: 4px; color: var(--ink-main); }
+.compass-btn { font-size: 13px; padding: 0 7px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .compass-dir-tag { color: var(--ink-dim); margin-right: 1px; }
 .dialogue-service-bar { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line-rule); }
 .dialogue-service-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 8px 10px; background: var(--bg-panel); border: 1px solid var(--line-rule); border-radius: 4px; color: var(--ink-link); font-size: 13px; font-weight: 600; line-height: 1.4; text-align: left; cursor: pointer; }
 .dialogue-service-btn.is-primary { background: var(--ink-main); border-color: var(--ink-main); color: var(--bg-page); }
 .dialogue-service-label { flex: 1 1 auto; min-width: 0; text-align: left; }
 .dialogue-service-arrow { flex: 0 0 auto; margin-left: 8px; }
+.combat-specials-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.combat-specials-grid.is-single { grid-template-columns: 1fr; }
+.combat-specials-grid > button { justify-content: space-between; gap: 4px; width: 100%; min-width: 0; padding: 0 6px; }
+.combat-specials-grid .inline-row { min-width: 0; overflow: hidden; }
+.combat-specials-grid strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combat-specials-grid .dim-sm, .special-tag { flex: 0 0 auto; }
+.special-tag { padding: 1px 4px; border-radius: 2px; background: var(--ink-accent); color: var(--bg-page); font-size: 11px; font-weight: 700; line-height: 1.2; }
 .combat-deck-row { display: flex; justify-content: space-between; gap: 6px; min-height: 44px; }
 .combat-deck-row > .chrome-action-btn { flex: 1 1 0; min-width: 0; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

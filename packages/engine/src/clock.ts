@@ -17,7 +17,7 @@ import { derivePlayerStats, syncPlayerDerivedCaps } from './stats.js';
 export const IDLE_DENOMINATOR = 3600;
 /**
  * 10-year integer overflow guardrail (315,360,000s) when offline_cap_sec === 0 (unlimited):
- * Even at max realm (r=49, rate ~9,217/h), rate * 315_360_000 ~= 2.9e12 << MAX_SAFE_INTEGER (9.0e15).
+ * Even at max realm (r=49, 2.15x pot ~184,952/h, exp ~169,856/h), rate * 315_360_000 ~= 5.83e13 << MAX_SAFE_INTEGER (9.01e15).
  */
 export const MAX_SAFE_IDLE_SEC = 315_360_000;
 
@@ -109,20 +109,22 @@ export function formatIdleDurationZh(totalSec: number): string {
 }
 
 /**
- * Computes deterministic continuous idle rates (per hour) strictly from current GameState (v0.2.0 decoupled curve):
- * - basePot/h  = 360 * (1 + 0.20*r + 0.008*r^2) * pace
- * - baseExp/h  = 120 * (1 + 0.30*r + 0.020*r^2) * pace
- * - baseGold/h = 24  * (1 + 0.25*r) * pace (STRICTLY isolated from M_idle!)
+ * Computes deterministic continuous idle rates (per hour) strictly from current GameState (v1.0.5 cubic curve):
+ * - basePot/h  = 900 * (1 + 0.35*r + 0.020*r^2 + 0.00025*r^3) * pace
+ * - baseExp/h  = 480 * (1 + 0.45*r + 0.032*r^2 + 0.00055*r^3) * pace
+ * - baseGold/h = 36  * (1 + 0.30*r) * pace (STRICTLY isolated from M_idle!)
  * - ZHOUTIAN-CR-02: M_force requires non-basic sect force with specialLevel > 0.
  */
 export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRateSnapshot {
   const d = derivePlayerStats(state.player, reg);
   const r = d.realmIndex;
+  const r2 = r * r;
+  const r3 = r2 * r;
   const paceScale = state.config.paceMode === 'fast' ? 1.0 : 0.6;
 
-  const basePotPerHour = 360 * (1 + 0.2 * r + 0.008 * r * r) * paceScale;
-  const baseExpPerHour = 120 * (1 + 0.3 * r + 0.02 * r * r) * paceScale;
-  const baseGoldPerHour = 24 * (1 + 0.25 * r) * paceScale;
+  const basePotPerHour = 900 * (1 + 0.35 * r + 0.02 * r2 + 0.00025 * r3) * paceScale;
+  const baseExpPerHour = 480 * (1 + 0.45 * r + 0.032 * r2 + 0.00055 * r3) * paceScale;
+  const baseGoldPerHour = 36 * (1 + 0.3 * r) * paceScale;
 
   const forceSlot = d.slots.force;
   const hasActiveSectForce = Boolean(

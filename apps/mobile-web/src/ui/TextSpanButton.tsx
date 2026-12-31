@@ -3,14 +3,7 @@ import type React from 'react';
 
 export function realmIndexToTierGroup(realmIndex?: number): number {
   const idx = realmIndex ?? 0;
-  if (idx <= 5) return 1;
-  if (idx <= 11) return 2;
-  if (idx <= 19) return 3;
-  if (idx <= 27) return 4;
-  if (idx <= 35) return 5;
-  if (idx <= 41) return 6;
-  if (idx <= 46) return 7;
-  return 8;
+  return [5, 11, 19, 27, 35, 41, 46].findIndex((n) => idx <= n) + 1 || 8;
 }
 
 const SPAN_CLASS_MAP: Partial<Record<TextSpan['kind'], string>> = {

@@ -2,7 +2,7 @@
 
 # Workspace Board — wuxia-mud
 
-**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 44
+**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 47
 
 ## Active Tasks
 
@@ -16,6 +16,9 @@ _None._
 
 | ID | Resolution | Sealed At | Outcome |
 |---|---|---|---|
+| `20261231_v105_release_and_verify` | done | 2026-12-31T10:44:57+08:00 | v1.0.5 passed Dual-Model Release CR (cr-domain-v2 #701 + pm-checker #702 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (40/239 tests, code_gzip9=183177B<=183200B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.5 and GitHub Pages deploy |
+| `20261231_v105_web_flat_specials_and_combat_help` | done | 2026-12-31T10:31:38+08:00 | v1.0.5 Wave 2 zero-drawer flat combat specials grid with [绝] tag, modern combat topbar [说明] toggle + dynamic drawer using native sp.desc, Skills card innate specials line & code_gzip9=183177B<=183200B passed Dual-Model CR (cr-domain-v2 #697 + cr-engineering-v2 #698 PASS, P0=0 P1=0, 239/239 tests, VIEWPORT_SMOKE_OK, 4 real 360x780 screenshots) |
+| `20261231_v105_engine_exp_pacing_and_specials_vm` | done | 2026-12-31T09:15:49+08:00 | v1.0.5 Wave 1 Hero-Altar-aligned generous exp pacing (cubic idle/bounty, monotonic Patch M1-M3 combat growth, basic_force symmetry) & specials/actives readonly VM passed Dual-Model CR (cr-domain-v2 #688 + cr-engineering-v2 #689 PASS, P0=0 P1=0, 236/236 tests, BALANCE-GATE-OK) |
 | `20261231_v104_release_and_verify` | done | 2026-12-31T01:54:29+08:00 | v1.0.4 passed Dual-Model Release CR (cr-domain-v2 #665 + pm-checker #666 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (230/230 tests, code_gzip9=182669B<=182800B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.4 and GitHub Pages deploy |
 | `20261231_v104_web_minimal_skills_and_combat_ux` | done | 2026-12-31T01:40:40+08:00 | v1.0.4 Wave 2 minimalist 2-block Skills UI, 1-tap weapon equip, inline basic learn, Character/Bag dedup & combat growth UX passed Dual-Model CR (cr-domain-v2 #660 + cr-engineering-v2 #661 PASS, P0=0 P1=0, 230/230 tests, code_gzip9=182669B<=182800B, VIEWPORT_SMOKE_OK, 4 real 360x780 screenshots) |
 | `20261230_v104_engine_combat_growth_and_skills` | done | 2026-12-31T00:19:56+08:00 | v1.0.4 Wave 1 wuxia combat growth (spar/duel/loss/piercedHits/effort + used-skill proficiency & breakthrough w/ anti-spam spar_fam cooldown) & hard-cap-first skill blockers + teacherHint passed Dual-Model CR (cr-domain-v2 #652 + cr-engineering-v2 #653 PASS, P0=0 P1=0, 227/227 tests, BALANCE-GATE-OK) |
@@ -23,6 +26,3 @@ _None._
 | `20261230_v103_web_human_ux_overhaul` | done | 2026-12-30T20:35:31+08:00 | v1.0.3 Wave 2 full-page human-clarity & anti-trap mobile-web overhaul passed Dual-Model CR (cr-domain-v2 #622 + cr-engineering-v2 #623 PASS, P0=0 P1=0, 222/222 tests, code_gzip9=181590B<=182500B, VIEWPORT_SMOKE_OK, 5 real 360x780 screenshots) |
 | `20261230_v103_engine_human_clarity` | done | 2026-12-30T19:40:21+08:00 | v1.0.3 Wave 1 engine human-clarity & anti-trap overhaul passed Dual-Model Round 2 CR (cr-domain-v2 #610 + cr-engineering-v2 #611 PASS, P0=0 P1=0, 113/113 engine tests, BALANCE-GATE-OK, code_gzip9=180191B) |
 | `20261230_v102_release_and_verify` | done | 2026-12-30T17:20:25+08:00 | v1.0.2 passed Dual-Model Release CR (cr-domain-v2 #582 + pm-checker #583 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (211/211 tests, code_gzip9=178294B<=182000B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.2 and GitHub Pages deploy |
-| `20261230_v102_web_ux_razor_compass_tabs` | done | 2026-12-30T17:05:28+08:00 | v1.0.2 Wave 2 First-Principles & Occam's-Razor mobile-web overhaul passed Dual-Model CR (cr-domain-v2 #576 + cr-engineering-v2 #577 PASS, P0=0 P1=0, 211/211 tests, code_gzip9=178294B<=182000B, VIEWPORT_SMOKE_OK, 5 real 360x780 screenshots) |
-| `20261230_v102_engine_content_hint_exp` | done | 2026-12-30T16:00:23+08:00 | v1.0.2 Wave 1 engine & content (previewPendingIdle, shared evaluateTeachableSkill/selectNextStepHint truth, liveOverrides, repeatable-chore & evil-only nearby exp scan, Zhou +50 starter exp) passed Dual-Model Round 2 CR (cr-domain-v2 #562 + cr-engineering-v2 #569 PASS, 207/207 tests, BALANCE-GATE-OK) |
-| `20261230_v101_release_and_verify` | done | 2026-12-30T13:27:15+08:00 | v1.0.1 passed Dual-Model Release CR (cr-domain #541 + pm-checker #542 PASS), all 11 WSL gates green (201/201 tests, code_gzip9=181397B<184320B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.1 and GitHub Pages deploy |

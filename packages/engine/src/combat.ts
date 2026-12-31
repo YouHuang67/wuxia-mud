@@ -65,8 +65,8 @@ import {
 
 export const MAX_STATUS_PDEF_BUFF = 35;
 export const SPAR_FAMILIARITY_WINDOW_SEC = 180;
-export const SPAR_FAMILIARITY_EXP_MULT = 0.25;
-export const SPAR_FAMILIARITY_SKILL_MULT = 0.35;
+export const SPAR_FAMILIARITY_EXP_MULT = 0.55;
+export const SPAR_FAMILIARITY_SKILL_MULT = 0.6;
 
 export type CombatGrowthOutcome =
   | 'spar_win'
@@ -79,6 +79,7 @@ export type CombatGrowthOutcome =
 export type CombatGrowthTier =
   | 'none'
   | 'effort'
+  | 'glancing'
   | 'penetrated'
   | 'spar_win'
   | 'duel_win';
@@ -147,7 +148,7 @@ function expEquivLv(exp: number): number {
 }
 
 function peerDuelExp(tierLv: number): number {
-  return Math.round(16 + 0.1 * tierLv * tierLv);
+  return Math.round(55 + 0.38 * tierLv * tierLv + 0.0022 * tierLv * tierLv * tierLv);
 }
 
 function resolveBaseDuelExp(
@@ -155,20 +156,19 @@ function resolveBaseDuelExp(
   csExpReward: number,
   isBounty: boolean,
 ): number {
+  const dyn = peerDuelExp(eRef);
   return isBounty
-    ? Math.round(peerDuelExp(eRef) * 0.35)
+    ? Math.round(dyn * 0.4)
     : csExpReward > 0
-      ? csExpReward
-      : peerDuelExp(eRef);
+      ? Math.max(Math.round(csExpReward * 2.5), dyn)
+      : dyn;
 }
 
 /**
- * Pure closed-form combat growth & skill-proficiency settlement calculator:
+ * Pure closed-form combat growth & skill-proficiency settlement calculator (v1.0.5 Patch M1~M3):
  * - Zero RNG, deterministic from ratings (P/E), mode, outcome, and CombatGrowthTracker.
- * - Patch A: spar win factor 0.35, spar eWinRef cap min(E, P*1.45+6),
- *   and 180s same-NPC familiarity decay (0.25x exp >= 1, 0.35x skill proficiency).
- * - Patch B: true penetration requires piercedHits >= 1 plus >= max(5, floor(enemyFullHp * 0.02))
- *   direct damage or internal injury.
+ * - Strictly monotonic non-win chain: 0 <= effort <= glancing <= penetrated < modeWinExp.
+ * - Spar win factor 0.55 and 180s same-NPC familiarity decay (0.55x exp >= 1, 0.60x skill proficiency).
  */
 export function computeCombatGrowthSettlement(
   state: GameState,
@@ -205,8 +205,8 @@ export function computeCombatGrowthSettlement(
   const sparFamiliar =
     mode === 'spar' && checkTimeSec < (state.cooldowns?.[`spar_fam_${npc.id}`] ?? 0);
 
-  const mWin =
-    ratio >= 1 ? Math.min(1.8, 1 + 0.8 * (ratio - 1)) : Math.max(0.05, Math.pow(ratio, 2.2));
+  const stomp = ratio < 1 ? Math.max(0.05, Math.pow(ratio, 2.2)) : 1;
+  const mWin = ratio >= 1 ? Math.min(1.8, 1 + 0.8 * (ratio - 1)) : stomp;
 
   const csExpReward = npc.combat_stats.exp_reward ?? 0;
   const isBounty = npc.id.startsWith('bounty_target_');
@@ -219,7 +219,7 @@ export function computeCombatGrowthSettlement(
   const sparBaseWinExp = Math.max(
     1,
     Math.round(
-      Math.max(1, Math.round(resolveBaseDuelExp(eWinRefSpar, csExpReward, isBounty) * mWin)) * 0.35,
+      Math.max(1, Math.round(resolveBaseDuelExp(eWinRefSpar, csExpReward, isBounty) * mWin)) * 0.55,
     ),
   );
   const modeWinExp = mode === 'duel' ? duelWinExp : sparBaseWinExp;
@@ -228,7 +228,52 @@ export function computeCombatGrowthSettlement(
   const penetrated =
     safeTrack.piercedHits >= 1 &&
     (safeTrack.directDamageDealt >= minPenDmg || safeTrack.internalInjuryDealt > 0);
+  const minGlanceDmg = Math.max(6, Math.floor(fullEnemyHp * 0.01));
+  const glanced =
+    !penetrated &&
+    safeTrack.directDamageDealt >= minGlanceDmg &&
+    safeTrack.roundsFought >= 2 &&
+    safeTrack.playerActions >= 1;
   const dmgFrac = Math.min(1, Math.max(0, safeTrack.directDamageDealt) / fullEnemyHp);
+  const sqrtDmg = Math.sqrt(dmgFrac);
+
+  // Patch M1~M3: explicit monotonic chain 0 <= effVal <= glanceVal <= penVal < modeWinExp
+  const maxNonWin = Math.max(0, modeWinExp - 1);
+  const penCap =
+    maxNonWin > 0
+      ? Math.min(maxNonWin, Math.max(1, Math.floor(modeWinExp * (mode === 'duel' ? 0.7 : 0.85))))
+      : 0;
+  const glanceCap =
+    penCap > 0
+      ? Math.min(penCap, Math.max(1, Math.floor(modeWinExp * (mode === 'duel' ? 0.32 : 0.37))))
+      : 0;
+  const effCap =
+    glanceCap > 0
+      ? Math.min(glanceCap, Math.max(1, Math.floor(modeWinExp * (mode === 'duel' ? 0.24 : 0.3))))
+      : 0;
+
+  const baseRef = Math.min(playerRating, enemyRating);
+  const basePeer = peerDuelExp(baseRef);
+  const roundFactor = Math.min(5, Math.max(1, safeTrack.roundsFought)) / 5;
+  const effScale = mode === 'duel' ? 0.18 : 0.14;
+  let rawEff = Math.round(basePeer * effScale * (0.35 + 0.65 * roundFactor) * stomp);
+  if (safeTrack.roundsFought <= 1 && playerRating <= 8) {
+    rawEff = Math.min(rawEff, 6);
+  }
+  const effVal = effCap > 0 ? clampInt(Math.max(1, rawEff), 1, effCap) : 0;
+
+  const glanceScale = mode === 'duel' ? 0.28 : 0.22;
+  const mGlance = ratio >= 1 ? Math.min(1.25, 1 + 0.25 * Math.min(ratio - 1, 1)) : stomp;
+  const rawGlance = Math.round(
+    basePeer * glanceScale * (0.8 + 0.2 * roundFactor + 0.25 * Math.min(0.4, sqrtDmg)) * mGlance,
+  );
+  const glanceVal = glanceCap > 0 ? clampInt(rawGlance, effVal, glanceCap) : 0;
+
+  const tRef = Math.min(enemyRating, playerRating * 1.25 + 4);
+  const mPen = ratio < 1 ? stomp : Math.min(1.5, 1 + 0.35 * Math.min(ratio - 1, 1.5));
+  const penScale = mode === 'duel' ? 0.65 : 0.52;
+  const rawPen = Math.round(peerDuelExp(tRef) * penScale * (0.42 + 0.58 * sqrtDmg) * mPen);
+  const penVal = penCap > 0 ? clampInt(rawPen, glanceVal, penCap) : 0;
 
   let tier: CombatGrowthTier;
   let expGain = 0;
@@ -251,37 +296,18 @@ export function computeCombatGrowthSettlement(
     shallowSuffix = outcome === 'fled' || outcome === 'draw';
   } else if (penetrated) {
     tier = 'penetrated';
-    const tRef = Math.min(enemyRating, playerRating * 1.35 + 4);
-    const mPen =
-      ratio < 1
-        ? Math.max(0.05, Math.pow(ratio, 2.2))
-        : Math.min(1.5, 1 + 0.35 * Math.min(ratio - 1, 1.5));
-    const modeScale = mode === 'duel' ? 0.65 : 0.45;
-    const sqrtDmg = Math.sqrt(dmgFrac);
-    const penCap = Math.max(1, Math.floor(modeWinExp * (mode === 'duel' ? 0.65 : 0.8)));
-    expGain = clampInt(
-      Math.round(peerDuelExp(tRef) * modeScale * (0.22 + 0.58 * sqrtDmg) * mPen),
-      1,
-      penCap,
-    );
+    expGain = penVal;
     quality = 0.3 + 0.45 * sqrtDmg;
   } else if (outcome === 'fled' && (safeTrack.roundsFought < 2 || safeTrack.playerActions < 2)) {
     tier = 'none';
     shallowSuffix = true;
+  } else if (glanced) {
+    tier = 'glancing';
+    expGain = glanceVal;
+    quality = 0.24 + 0.1 * Math.min(0.4, sqrtDmg);
   } else {
     tier = 'effort';
-    const roundFactor = Math.min(3, Math.max(1, safeTrack.roundsFought)) / 3;
-    const rawEff = Math.floor(
-      (1 + 0.12 * playerRating) * roundFactor * (ratio < 1 ? Math.max(0.1, ratio) : 1),
-    );
-    expGain =
-      mode === 'spar'
-        ? clampInt(rawEff, 1, Math.max(1, Math.floor(0.06 * peerDuelExp(playerRating))))
-        : clampInt(
-            Math.round(rawEff * 1.4),
-            1,
-            Math.max(2, Math.floor(0.09 * peerDuelExp(playerRating))),
-          );
+    expGain = effVal;
     quality = 0.15;
   }
 
@@ -323,10 +349,11 @@ export function computeCombatGrowthSettlement(
       const rSk = enemyRating / Math.max(5, oldLevel);
       const mSk =
         rSk >= 1 ? Math.min(1.6, 1 + 0.45 * (rSk - 1)) : Math.max(0.05, rSk * rSk);
-      const rawG = Math.floor(Math.min(16, uses) * 1.6 * intFactor * quality * mSk);
+      const rawG = Math.floor(Math.min(16, uses) * 2.4 * intFactor * quality * mSk);
+      const effortSkillCap = Math.max(4, Math.min(20, Math.floor(threshold * 0.08)));
       const baseGain =
-        quality <= 0.15
-          ? Math.min(3, Math.max(rSk >= 0.5 ? 1 : 0, rawG))
+        tier === 'effort'
+          ? Math.min(effortSkillCap, Math.max(rSk >= 0.5 ? 1 : 0, rawG))
           : rawG < 1
             ? rSk >= 0.5
               ? 1
@@ -399,10 +426,11 @@ export function computeCombatGrowthSettlement(
       );
     const overflowText = displaySkills.length > 3 ? `等${displaySkills.length}门` : '';
 
-    if (tier === 'effort') {
+    if (tier === 'effort' || tier === 'glancing') {
       const famTag = sparFamiliar ? '（切磋·招路渐熟）' : '';
       const skPart = shownTokens.length > 0 ? ` · ${shownTokens.join('、')}${overflowText}` : '';
-      summaryText = `虽未破防，交手亦有所悟：实战经验 +${expGain}${famTag}${skPart}`;
+      const lead = tier === 'glancing' ? '过招擦伤未透甲，交手有所得' : '未能破开护体，过招亦有体悟';
+      summaryText = `${lead}：实战经验 +${expGain}${famTag}${skPart}`;
     } else {
       const tagParts: string[] = [];
       if (tier === 'penetrated') tagParts.push(ratio >= 1 ? '越级破防' : '破防感悟');
@@ -480,6 +508,19 @@ export function applyCombatGrowthInPlace(
   return settlement;
 }
 
+function addForceUseWeight(track: CombatGrowthTracker, forceSlot: EffectiveSlotSkill): void {
+  const activeId = forceSlot.activeSkill?.id;
+  const basicId = forceSlot.basicSkill?.id;
+  if (activeId) {
+    addSkillUseWeight(track, activeId, 1);
+    if (basicId && basicId !== activeId) {
+      addSkillUseWeight(track, basicId, 1);
+    }
+  } else if (basicId) {
+    addSkillUseWeight(track, basicId, 1);
+  }
+}
+
 function recordPlayerNormalAttackSkills(
   c: ActiveCombatState,
   playerEff: CombatEffectivePlayerProfile,
@@ -494,10 +535,7 @@ function recordPlayerNormalAttackSkills(
     addSkillUseWeight(track, atkBasicId, 1);
   }
   if (fpSpent > 0) {
-    const forceId =
-      playerEff.derived.slots.force.activeSkill?.id ??
-      playerEff.derived.slots.force.basicSkill?.id;
-    addSkillUseWeight(track, forceId, 1);
+    addForceUseWeight(track, playerEff.derived.slots.force);
   }
 }
 
@@ -522,10 +560,7 @@ function recordPlayerSpecialSkills(
     addSkillUseWeight(track, basicId, 1);
   }
   if (totalFpSpent > 0) {
-    const forceId =
-      playerEff.derived.slots.force.activeSkill?.id ??
-      playerEff.derived.slots.force.basicSkill?.id;
-    addSkillUseWeight(track, forceId, 1);
+    addForceUseWeight(track, playerEff.derived.slots.force);
   }
 }
 
@@ -1268,6 +1303,9 @@ function resolveSingleStrikeCore(
     if (params.actorSide === 'player' && c) {
       state.player.fp = Math.max(0, state.player.fp - parryFpSpent);
       c.enemyHp = Math.max(0, Math.min(c.enemyMaxHp, c.enemyHp - chipDamage));
+      if (chipDamage > 1) {
+        ensureCombatGrowthTracker(c).directDamageDealt += chipDamage - 1;
+      }
     } else if (c) {
       c.enemyFp = Math.max(0, c.enemyFp - parryFpSpent);
       state.player.hp = Math.max(0, Math.min(state.player.maxhp, state.player.hp - chipDamage));
@@ -2869,9 +2907,7 @@ export function resolveCombatInhaleInPlace(
   state.player.fp = Math.max(0, state.player.fp - spentFp);
   state.player.hp = Math.min(state.player.maxhp, state.player.hp + recoveredHp);
   if (spentFp > 0) {
-    const forceId =
-      playerStats.slots.force.activeSkill?.id ?? playerStats.slots.force.basicSkill?.id;
-    addSkillUseWeight(ensureCombatGrowthTracker(c), forceId, 1);
+    addForceUseWeight(ensureCombatGrowthTracker(c), playerStats.slots.force);
   }
 
   const events: GameEvent[] = [{ type: 'STAT_CHANGED', summary: `吸气回复气血 +${recoveredHp}` }];

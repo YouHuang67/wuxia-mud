@@ -1,4 +1,4 @@
-import type { ContentRegistry, SkillDef, WeaponType } from '@wuxia/content-schema';
+import type { SkillDef, WeaponType } from '@wuxia/content-schema';
 import {
   derivePlayerStats,
   formatCompactNumber,
@@ -13,9 +13,6 @@ import {
   selectRestMenuPreview,
   selectRoomQuickSummary,
   selectSkillsTextList,
-  type BatchGranularity,
-  type EndingSummaryVM,
-  type GameCommand,
   type GameState,
   type ManualStudyActionVM,
   type PendingIdlePreview,
@@ -29,7 +26,6 @@ import {
   triggerJsonDownload,
   type BodyFontSizePx,
   type CombatPlaybackSpeed,
-  type SaveSlotId,
   type SlotSummary,
   type ThemeId,
   type UiPreferences,
@@ -44,9 +40,8 @@ import {
 import {
   buildLiveResources,
   formatIdleRateSummary,
-  type CombatReplayRecord,
+  type GameStoreState,
   type InstantBatchInput,
-  type NpcDrawerFocusSection,
   type OverlayTab,
 } from '../store/gameStore.js';
 import { renderAsciiGrid } from './AsciiGridBox.js';
@@ -55,43 +50,18 @@ import {
   COMPASS_DIR_LABELS,
   LEARN_GRANULARITY_OPTIONS,
 } from './ContextQuickTextRow.js';
-import { pb, seg } from './CyclingTextControl.js';
+import { cb, dv, pb, seg } from './CyclingTextControl.js';
 import { COMBAT_SPEED_OPTIONS } from './PureTextStatusHeader.js';
 import { renderTextBlock } from './TextBlockView.js';
 import { realmIndexToTierGroup } from './TextSpanButton.js';
 import { mkConfirm, renderDirectConfirm, stripOuterBrackets } from './TwoStepConfirmPrompt.js';
 
 export interface PureTextOverlaySheetProps {
+  s: GameStoreState;
   tab: OverlayTab;
   state: GameState;
-  registry: ContentRegistry;
-  prefs: UiPreferences;
-  slotSummaries: readonly SlotSummary[];
-  batchGranularity: BatchGranularity;
   isCombatDisplayActive: boolean;
-  combatReplays: readonly CombatReplayRecord[];
-  selectedReplayBattleId: string | null;
-  activeEnding?: EndingSummaryVM | null;
-  noticeBanner: string | null;
-  overlayFeedback: string | null;
   liveIdlePreview?: PendingIdlePreview | null;
-  onSelectOverlayTab: (tab: OverlayTab) => void;
-  onOpenReplay: (battleId: string) => void;
-  onOpenEnding?: (endingId: string) => void;
-  onOpenNpcSection?: (npcId: string, focusSection?: NpcDrawerFocusSection) => void;
-  onClose: () => void;
-  onDispatchCommand: (command: GameCommand, options?: { debounceSave?: boolean }) => void;
-  onSetBatchGranularity: (g: BatchGranularity) => void;
-  onRunInstantBatch: (plan: InstantBatchInput) => void;
-  onStudyManualBatch?: (itemId: string, skillId?: string) => void;
-  onUpdatePrefs: (patch: Partial<UiPreferences>, options?: { debounceSave?: boolean }) => void;
-  onSaveManualSlot: (slotId: SaveSlotId) => Promise<{ ok: boolean; message: string }>;
-  onLoadSlot: (slotId: SaveSlotId) => Promise<{ ok: boolean; message: string }>;
-  onImportWxm1: (rawCode: string) => Promise<{ ok: boolean; message: string }>;
-  onImportJson: (rawJson: string) => Promise<{ ok: boolean; message: string }>;
-  onExportWxm1: () => string | null;
-  onExportJson: (slotId?: string) => string | null;
-  onReturnToCreate: () => void;
   onReloadApp?: () => void;
 }
 
@@ -134,15 +104,15 @@ const FONT_SIZE_OPTIONS: ReadonlyArray<{ label: string; value: BodyFontSizePx }>
 const HELP_GUIDE_ITEMS: ReadonlyArray<readonly [string, string]> = [
   [
     '一 · 怎么变强',
-    '找师父学基本功，基本功决定门派武功上限；门派功可免费自练（不超基本功），实战经验定总上限。装内功心法后可在「休整」免费打坐涨内力与血上限；稳固后可拜六派或读秘籍自立「逍遥散人」。',
+    '找师父学基本功，基本功决定门派武功上限；门派功可免费自练，实战经验定总上限。装内功可在「休整」打坐涨内力血限；稳固后可拜六派或读秘籍自立「逍遥散人」。',
   ],
   [
     '二 · 回血与疗伤',
-    '血少是外伤，点「休整」或吃药补回；血上限降是内伤，需吃金创药、客栈休息，或装内功心法运功疗伤。',
+    '血少为外伤，点「休整」或吃药补回；血上限降为内伤，吃金创药、客栈休息或装内功疗伤。',
   ],
   [
     '三 · 切磋与决斗',
-    '「切磋」点到为止、战后回满且随时收手，亦长实战经验与招式熟练，越级破防感悟更深；「决斗」分生死，胜恶徒奖励更丰厚，遇看不透深浅的高手莫轻敌。',
+    '「切磋」点到为止、战后回满，亦长实战经验与招式熟练，越级破防感悟更深；「决斗」分生死，胜恶徒赏更丰。',
   ],
 ];
 
@@ -190,18 +160,6 @@ function getSkillCategoryTag(def: SkillDef | undefined, slotCategory: string): s
     : (SLOT_CAT_LABELS[slotCategory] ?? '武学');
 }
 
-function directConfirm(
-  testIdPrefix: string,
-  warning: string,
-  cancel: string,
-  confirm: string,
-  onCancel: () => void,
-  onConfirm: () => void,
-  detailLines?: readonly string[],
-): React.JSX.Element {
-  return renderDirectConfirm(testIdPrefix, mkConfirm(warning, cancel, confirm), onCancel, onConfirm, detailLines);
-}
-
 function ib(
   children: React.ReactNode,
   onClick: () => void,
@@ -233,38 +191,17 @@ type OverlayPendingConfirm =
   | { kind: 'overwrite'; slot: SlotSummary };
 
 export function PureTextOverlaySheet({
+  s,
   tab,
   state,
-  registry,
-  prefs,
-  slotSummaries,
-  batchGranularity,
   isCombatDisplayActive,
-  combatReplays,
-  selectedReplayBattleId,
-  activeEnding = null,
-  noticeBanner,
-  overlayFeedback,
   liveIdlePreview = null,
-  onSelectOverlayTab,
-  onOpenReplay,
-  onOpenEnding,
-  onOpenNpcSection,
-  onClose,
-  onDispatchCommand,
-  onSetBatchGranularity,
-  onRunInstantBatch,
-  onStudyManualBatch,
-  onUpdatePrefs,
-  onSaveManualSlot,
-  onLoadSlot,
-  onImportWxm1,
-  onImportJson,
-  onExportWxm1,
-  onExportJson,
-  onReturnToCreate,
   onReloadApp = reloadForAppUpdate,
 }: PureTextOverlaySheetProps): React.JSX.Element {
+  const { registry, prefs, slotSummaries, batchGranularity, combatReplays, selectedReplayBattleId, activeEnding = null, noticeBanner, overlayFeedback } = s;
+  const send = s.dispatchCommand;
+  const onSelectOverlayTab = s.setActiveOverlay;
+  const onClose = () => s.setActiveOverlay(null);
   const [mapScope, setMapScope] = useState<'region' | 'world'>('region');
   const [showResolvedRumors, setShowResolvedRumors] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<OverlayPendingConfirm>(null);
@@ -301,7 +238,25 @@ export function PureTextOverlaySheet({
   };
 
   const p = state.player;
-  const send = onDispatchCommand;
+  const clrConfirm = () => setPendingConfirm(null);
+  const confirmBox = (
+    pfx: string,
+    warn: string,
+    cancel: string,
+    ok: string,
+    onOk: () => void,
+    details?: readonly string[],
+  ) =>
+    renderDirectConfirm(
+      pfx,
+      mkConfirm(warn, cancel, ok),
+      clrConfirm,
+      () => {
+        clrConfirm();
+        onOk();
+      },
+      details,
+    );
   const charVm = selectCharacterTextSheet(state, registry);
   const locationText = registry.getNode(state.currentNodeId)?.name ?? state.currentNodeId;
   const { pot: displayPot, overrides: liveOverrides } = buildLiveResources(p, liveIdlePreview);
@@ -325,9 +280,9 @@ export function PureTextOverlaySheet({
   };
   const runBatch = (plan: InstantBatchInput) => {
     setLocalNotice(null);
-    onRunInstantBatch(plan);
+    s.runInstantBatch(plan);
   };
-  const setPref = (patch: Partial<UiPreferences>) => onUpdatePrefs(patch, { debounceSave: true });
+  const setPref = (patch: Partial<UiPreferences>) => s.updatePreferences(patch, { debounceSave: true });
 
   return (
     <section
@@ -338,58 +293,45 @@ export function PureTextOverlaySheet({
     >
       <div className="sheet-header">
         <div className="inline-row">
-          {!isCombatDisplayActive && SUB_TABS_UNDER_MORE.has(tab) ? (
-            <button
-              type="button"
-              className="chrome-action-btn"
-              data-testid="back-to-more-btn"
-              onClick={() => onSelectOverlayTab('more')}
-            >
-              ← 更多
-            </button>
-          ) : null}
+          {!isCombatDisplayActive && SUB_TABS_UNDER_MORE.has(tab)
+            ? cb('← 更多', () => onSelectOverlayTab('more'), 'back-to-more-btn')
+            : null}
           <span className="sheet-title">{headerTitle}</span>
         </div>
-        <button
-          type="button"
-          className="chrome-action-btn"
-          data-testid="close-overlay-btn"
-          onClick={onClose}
-        >
-          {tab === 'replay' && isCombatDisplayActive ? '返回战局' : '返回'}
-        </button>
+        {cb(tab === 'replay' && isCombatDisplayActive ? '返回战局' : '返回', onClose, 'close-overlay-btn')}
       </div>
 
-      {feedbackMessage && tab !== 'replay' && tab !== 'ending' ? (
-        <div className="sub-note" data-testid="overlay-feedback-banner">
-          {feedbackMessage}
-        </div>
-      ) : null}
+      {feedbackMessage && tab !== 'replay' && tab !== 'ending'
+        ? dv('sub-note', feedbackMessage, 'overlay-feedback-banner')
+        : null}
 
-      {tab === 'replay' ? (
-        <div data-testid="combat-replay-body">
-          {!targetReplay || targetReplay.rounds.length === 0 ? (
-            <div className="dim-note" data-testid="combat-replay-empty">
-              {isCombatDisplayActive ? '战局从存档续接，继续出招后自动记录。' : '当前尚无可回放的近期战报。'}
-            </div>
-          ) : (
-            [...targetReplay.rounds].reverse().map((r) => (
-              <div
-                key={`rep_${targetReplay.battleId}_r${r.round}`}
-                className="soft-card"
-                data-testid={`replay-round-${r.round}`}
-              >
-                <div className="meta-sm span-emphasis" style={{ marginBottom: '4px' }}>
-                  ── 第 {r.round} 合{r.note ? `（${r.note}）` : ''} ──
-                </div>
-                {r.blocks.map((blk) =>
-                  renderTextBlock(blk, false, false, false, true, state, () => {}),
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      ) : null}
+      {tab === 'replay'
+        ? dv(
+            '',
+            !targetReplay || targetReplay.rounds.length === 0
+              ? dv('dim-note', isCombatDisplayActive ? '战局续接中，出招后自动记录。' : '暂无近期战报。', 'combat-replay-empty')
+              : [...targetReplay.rounds].reverse().map((r) =>
+                  dv(
+                    'soft-card',
+                    <>
+                      {dv(
+                        'meta-sm span-emphasis',
+                        `── 第 ${r.round} 合${r.note ? `（${r.note}）` : ''} ──`,
+                        undefined,
+                        undefined,
+                        { marginBottom: '4px' },
+                      )}
+                      {r.blocks.map((blk) =>
+                        renderTextBlock(blk, false, false, false, true, state, () => {}),
+                      )}
+                    </>,
+                    `replay-round-${r.round}`,
+                    `rep_${targetReplay.battleId}_r${r.round}`,
+                  ),
+                ),
+            'combat-replay-body',
+          )
+        : null}
 
       {tab === 'more' ? (
         <div>
@@ -404,12 +346,13 @@ export function PureTextOverlaySheet({
                 : activeRumorCount > 0
                   ? `传闻 ${activeRumorCount} 条`
                   : '悬赏 · 传闻 · 战报';
-            const navEntries: ReadonlyArray<readonly [OverlayTab, string, string]> = [
-              ['map', '地图', `${locationText} · 已去过 ${state.visitedNodeIds.length} 处`],
-              ['journal', '悬赏与传闻', journalMeta],
-              ['help', '玩法指南', '变强 · 疗伤 · 切磋与决斗'],
-              ['settings', '存档', `本地 ${savedCount} 份 · 导入/导出`],
+            const navEntries: ReadonlyArray<readonly [OverlayTab, string]> = [
+              ['map', `${locationText} · 已去过 ${state.visitedNodeIds.length} 处`],
+              ['journal', journalMeta],
+              ['help', '变强 · 疗伤 · 切磋与决斗'],
+              ['settings', `本地 ${savedCount} 份 · 导入/导出`],
             ];
+            const uSt = updateState.status;
             return (
               <>
                 <div className="soft-card" data-testid="more-version-card">
@@ -421,38 +364,23 @@ export function PureTextOverlaySheet({
                       </span>
                     </div>
                     <div className="inline-row">
-                      {updateState.status === 'ready'
-                        ? pb('立即切换', onReloadApp, 'apply-update-btn', false, true)
-                        : null}
-                      {pb(
-                        updateState.status === 'checking' ? '检查中…' : '检查更新',
-                        handleCheckUpdate,
-                        'check-update-btn',
-                        updateState.status === 'checking',
-                      )}
+                      {uSt === 'ready' ? pb('立即切换', onReloadApp, 'apply-update-btn', false, true) : null}
+                      {pb(uSt === 'checking' ? '检查中…' : '检查更新', handleCheckUpdate, 'check-update-btn', uSt === 'checking')}
                     </div>
                   </div>
                   {updateState.message ? (
                     <div
                       role="status"
-                      className={`sub-note${
-                        updateState.status === 'ready'
-                          ? ' span-heal'
-                          : updateState.status === 'error'
-                            ? ' span-damage'
-                            : ''
-                      }`}
+                      className={`sub-note${uSt === 'ready' ? ' span-heal' : uSt === 'error' ? ' span-damage' : ''}`}
                       style={{ marginTop: '4px' }}
                       data-testid="update-status-text"
                     >
                       {updateState.message}
-                      {updateState.status === 'ready' && (isCombatDisplayActive || state.activeCombat)
-                        ? '（当前战局已实时存盘）'
-                        : null}
+                      {uSt === 'ready' && (isCombatDisplayActive || state.activeCombat) ? '（当前战局已实时存盘）' : null}
                     </div>
                   ) : null}
                 </div>
-                {navEntries.map(([to, title, meta]) => (
+                {navEntries.map(([to, meta]) => (
                   <button
                     key={to}
                     type="button"
@@ -460,139 +388,172 @@ export function PureTextOverlaySheet({
                     data-testid={`more-open-${to}`}
                     onClick={() => onSelectOverlayTab(to)}
                   >
-                    <span className="more-nav-title">{title}</span>
+                    <span className="more-nav-title">{TAB_TITLES[to]}</span>
                     <span className="more-nav-meta">{meta}</span>
                   </button>
                 ))}
-                <div className="section-label">常用设置</div>
-                <div className="soft-card pref-seg-card">
-                  {(
+                {dv('section-label', '常用设置')}
+                {dv(
+                  'soft-card pref-seg-card',
+                  (
                     [
                       ['配色', THEME_OPTIONS, prefs.theme, (theme: ThemeId) => setPref({ theme }), 'pref-theme'],
                       ['字号', FONT_SIZE_OPTIONS, prefs.fontSizeBody, (fontSizeBody: BodyFontSizePx) => setPref({ fontSizeBody }), 'pref-fontsize'],
                       ['战斗速度', COMBAT_SPEED_OPTIONS, prefs.combatSpeed, (combatSpeed: CombatPlaybackSpeed) => setPref({ combatSpeed }), 'pref-speed'],
                     ] as const
-                  ).map(([lb, opts, cur, onSel, pfx]) => (
-                    <div key={pfx} className="pref-seg-row">
-                      <span className="sub-note">{lb}</span>
-                      {seg(opts as readonly { label: string; value: string | number }[], cur, onSel as (v: string | number) => void, pfx, lb)}
-                    </div>
-                  ))}
-                </div>
+                  ).map(([lb, opts, cur, onSel, pfx]) =>
+                    dv(
+                      'pref-seg-row',
+                      <>
+                        <span className="sub-note">{lb}</span>
+                        {seg(opts as readonly { label: string; value: string | number }[], cur, onSel as (v: string | number) => void, pfx, lb)}
+                      </>,
+                      undefined,
+                      pfx,
+                    ),
+                  ),
+                )}
               </>
             );
           })()}
         </div>
       ) : null}
 
-      {tab === 'help' ? (
-        <div data-testid="help-guide-body">
-          {HELP_GUIDE_ITEMS.map(([title, body]) => (
-            <div key={title} className="soft-card">
-              <div>
-                <strong>{title}</strong>
-              </div>
-              <div className="sub-note">{body}</div>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {tab === 'help'
+        ? dv(
+            '',
+            HELP_GUIDE_ITEMS.map(([title, body]) =>
+              dv(
+                'soft-card',
+                <>
+                  <div>
+                    <strong>{title}</strong>
+                  </div>
+                  {dv('sub-note', body)}
+                </>,
+                undefined,
+                title,
+              ),
+            ),
+            'help-guide-body',
+          )
+        : null}
 
       {tab === 'character' ? (
         (() => {
           const restVm = selectRestMenuPreview(state, registry);
           return (
             <div>
-              <div className="soft-card">
-                <div className="row-between">
-                  <strong>{charVm.name}</strong>
-                  <span className="sub-note nowrap">
-                    {charVm.sectName}
-                    {charVm.teacherName ? ` · 师从${charVm.teacherName}` : ''}
-                  </span>
-                </div>
-                <div className="sub-note" data-testid="char-age-line">
-                  {charVm.genderLabel} · {charVm.ageDisplayText} · {charVm.faceLabel} ·{' '}
-                  {formatShichen(state.virtualTimeSec)}
-                </div>
-                <div>
-                  境界{' '}
-                  <span className={`realm-tier-${realmIndexToTierGroup(charVm.realmIndex)}`}>
-                    {charVm.realmName}
-                  </span>{' '}
-                  <span className="sub-note" data-testid="char-realm-next">
-                    {charVm.nextRealmName
-                      ? charVm.realmScore !== undefined && charVm.nextRealmMinScore != null
-                        ? `· 下一阶 ${charVm.nextRealmName}（修为 ${charVm.realmScore}/${charVm.nextRealmMinScore}）`
-                        : `· 下一阶 ${charVm.nextRealmName}`
-                      : '· 最高境界'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="section-label">状态</div>
-              <div className="soft-card">
-                <div>
-                  气血 {charVm.hp} / {charVm.maxhp}
-                  {charVm.maxhp < charVm.fullHp ? (
+              {dv(
+                'soft-card',
+                <>
+                  {dv(
+                    'row-between',
                     <>
-                      {' '}
-                      <span className="span-damage">有内伤（满血上限 {charVm.fullHp}）</span>{' '}
-                      {restVm.heal.enabled ? (
-                        ib('运功疗伤', () => send({ type: 'HEAL_INJURY' }))
-                      ) : (
-                        <span className="dim-sm">（{restVm.heal.disabledReason}）</span>
-                      )}
-                    </>
-                  ) : null}
-                </div>
-                {charVm.maxfp > 0 || charVm.fullFp > 0 ? (
-                  <div>
-                    内力 {charVm.fp} / {charVm.maxfp}
-                    {state.player.fpPlus > 0 ? `（加力 +${state.player.fpPlus}）` : ''}
-                  </div>
-                ) : null}
-                <div className="dim-sm" data-testid="char-idle-rate-line">
-                  {formatIdleRateSummary(
-                    restVm.idleRates,
-                    registry.balance.clock.offline_cap_sec,
-                    registry.balance.clock.offline_advances_age,
+                      <strong>{charVm.name}</strong>
+                      <span className="sub-note nowrap">
+                        {charVm.sectName}
+                        {charVm.teacherName ? ` · 师从${charVm.teacherName}` : ''}
+                      </span>
+                    </>,
                   )}
-                </div>
-              </div>
-
-              <div className="section-label">角色属性</div>
-              <div className="soft-card">
-                <div className="row-wrap">
-                  {fmtStat('臂力', charVm.derived.str, charVm.innate.str)}
-                  <span className="dim-sm">·</span>
-                  {fmtStat('敏捷', charVm.derived.agi, charVm.innate.agi)}
-                </div>
-                <div className="row-wrap">
-                  {fmtStat('悟性', charVm.derived.int, charVm.innate.int)}
-                  <span className="dim-sm">·</span>
-                  {fmtStat('根骨', charVm.derived.bon, charVm.innate.bon)}
-                </div>
-                <div className="sub-note" data-testid="char-gear-bonus-line">
-                  装备加成：攻击 {charVm.derived.atk} · 防御 {charVm.derived.pdef}
-                  {(
-                    [
-                      ['命中', charVm.derived.hit],
-                      ['闪避', charVm.derived.eva],
-                    ] as const
-                  ).map(([lb, v]) => (v ? ` · ${lb} ${v > 0 ? `+${v}` : v}` : ''))}
-                </div>
-                <div className="sub-note" data-testid="char-morals-line">
-                  道德 {charVm.morals}（{charVm.moralsLabel}
-                  {charVm.moralsHint ? ` · ${charVm.moralsHint}` : ''}）
-                </div>
-                <div className="dim-sm">侠义分界：≥128正道悬赏 / &lt;128暗榜</div>
-                {charVm.sectPassives && charVm.sectPassives.length > 0 ? (
-                  <div className="span-heal dim-sm" data-testid="char-sect-passives">
-                    门派被动：{charVm.sectPassives.join(' · ')}
+                  {dv(
+                    'sub-note',
+                    `${charVm.genderLabel} · ${charVm.ageDisplayText} · ${charVm.faceLabel} · ${formatShichen(state.virtualTimeSec)}`,
+                    'char-age-line',
+                  )}
+                  <div>
+                    境界{' '}
+                    <span className={`realm-tier-${realmIndexToTierGroup(charVm.realmIndex)}`}>
+                      {charVm.realmName}
+                    </span>{' '}
+                    <span className="sub-note" data-testid="char-realm-next">
+                      {charVm.nextRealmName
+                        ? charVm.realmScore !== undefined && charVm.nextRealmMinScore != null
+                          ? `· 下一阶 ${charVm.nextRealmName}（修为 ${charVm.realmScore}/${charVm.nextRealmMinScore}）`
+                          : `· 下一阶 ${charVm.nextRealmName}`
+                        : '· 最高境界'}
+                    </span>
                   </div>
-                ) : null}
-              </div>
+                </>,
+              )}
+
+              {dv('section-label', '状态')}
+              {dv(
+                'soft-card',
+                <>
+                  <div>
+                    气血 {charVm.hp} / {charVm.maxhp}
+                    {charVm.maxhp < charVm.fullHp ? (
+                      <>
+                        {' '}
+                        <span className="span-damage">有内伤（满血上限 {charVm.fullHp}）</span>{' '}
+                        {restVm.heal.enabled ? (
+                          ib('运功疗伤', () => send({ type: 'HEAL_INJURY' }))
+                        ) : (
+                          <span className="dim-sm">（{restVm.heal.disabledReason}）</span>
+                        )}
+                      </>
+                    ) : null}
+                  </div>
+                  {charVm.maxfp > 0 || charVm.fullFp > 0 ? (
+                    <div>
+                      内力 {charVm.fp} / {charVm.maxfp}
+                      {state.player.fpPlus > 0 ? `（加力 +${state.player.fpPlus}）` : ''}
+                    </div>
+                  ) : null}
+                  {dv(
+                    'dim-sm',
+                    formatIdleRateSummary(
+                      restVm.idleRates,
+                      registry.balance.clock.offline_cap_sec,
+                      registry.balance.clock.offline_advances_age,
+                    ),
+                    'char-idle-rate-line',
+                  )}
+                </>,
+              )}
+
+              {dv('section-label', '角色属性')}
+              {dv(
+                'soft-card',
+                <>
+                  {dv(
+                    'row-wrap',
+                    <>
+                      {fmtStat('臂力', charVm.derived.str, charVm.innate.str)}
+                      <span className="dim-sm">·</span>
+                      {fmtStat('敏捷', charVm.derived.agi, charVm.innate.agi)}
+                    </>,
+                  )}
+                  {dv(
+                    'row-wrap',
+                    <>
+                      {fmtStat('悟性', charVm.derived.int, charVm.innate.int)}
+                      <span className="dim-sm">·</span>
+                      {fmtStat('根骨', charVm.derived.bon, charVm.innate.bon)}
+                    </>,
+                  )}
+                  {dv(
+                    'sub-note',
+                    `装备加成：攻击 ${charVm.derived.atk} · 防御 ${charVm.derived.pdef}${
+                      charVm.derived.hit ? ` · 命中 ${charVm.derived.hit > 0 ? `+${charVm.derived.hit}` : charVm.derived.hit}` : ''
+                    }${
+                      charVm.derived.eva ? ` · 闪避 ${charVm.derived.eva > 0 ? `+${charVm.derived.eva}` : charVm.derived.eva}` : ''
+                    }`,
+                    'char-gear-bonus-line',
+                  )}
+                  {dv(
+                    'sub-note',
+                    `道德 ${charVm.morals}（${charVm.moralsLabel}${charVm.moralsHint ? ` · ${charVm.moralsHint}` : ''}）`,
+                    'char-morals-line',
+                  )}
+                  {dv('dim-sm', '侠义分界：≥128正道悬赏 / <128暗榜')}
+                  {charVm.sectPassives && charVm.sectPassives.length > 0
+                    ? dv('span-heal dim-sm', `门派被动：${charVm.sectPassives.join(' · ')}`, 'char-sect-passives')
+                    : null}
+                </>,
+              )}
             </div>
           );
         })()
@@ -620,8 +581,8 @@ export function PureTextOverlaySheet({
                   ib(
                     `去向【${roomTeacher.name}】学武（可学 ${unlearnedOk} 门）→`,
                     () =>
-                      onOpenNpcSection
-                        ? onOpenNpcSection(roomTeacher.npcId, 'learn')
+                      s.openNpcFromDialogue
+                        ? s.openNpcFromDialogue(roomTeacher.npcId, 'learn')
                         : send({ type: 'INTERACT_NPC', npcId: roomTeacher.npcId }),
                     'skills-goto-teacher-btn',
                   )
@@ -669,12 +630,13 @@ export function PureTextOverlaySheet({
               ) : null;
 
             if (allSkills.length === 0) {
-              return (
-                <div className="dim-note">
-                  <div>尚未学会武功，可去武馆找师父学武。</div>
+              return dv(
+                'dim-note',
+                <>
+                  <div>尚未学武，可去武馆找师父。</div>
                   {teacherNode}
                   {injuryNote}
-                </div>
+                </>,
               );
             }
 
@@ -716,12 +678,10 @@ export function PureTextOverlaySheet({
                                   <div className="row-between">
                                     <span className="span-damage dim-sm" title={slotInfo.mismatchWarning}>
                                       {isW
-                                        ? derived.hasWeapon
-                                          ? '未生效：兵刃不配套'
-                                          : '未生效：缺配套兵刃'
+                                        ? `未生效：${derived.hasWeapon ? '兵刃不配套' : '缺配套兵刃'}`
                                         : slot === 'parry'
                                           ? '未配妥：暂按基本招架'
-                                          : '未生效：与槽位不配套'}
+                                          : '未生效：槽位不配套'}
                                     </span>
                                     {isW ? renderWeaponBtn(eqDef?.weapon_type, 'skill-slot') : null}
                                   </div>
@@ -745,7 +705,7 @@ export function PureTextOverlaySheet({
                     已学武功（{allSkills.length}）
                   </span>
                   {allSkills.some((s) => s.canPractice || s.canStudyPot || Boolean(s.teacherHint?.canLearnNow))
-                    ? seg(BATCH_GRANULARITY_OPTIONS, batchGranularity, onSetBatchGranularity, 'skills-batch', '练功方式', true, 'skills-batch-toggle')
+                    ? seg(BATCH_GRANULARITY_OPTIONS, batchGranularity, s.setBatchGranularity, 'skills-batch', '练功方式', true, 'skills-batch-toggle')
                     : null}
                 </div>
 
@@ -782,6 +742,19 @@ export function PureTextOverlaySheet({
                               进度 {sk.progress}/{sk.nextThreshold}
                             </span>
                           </div>
+
+                          {sk.actives?.length
+                            ? dv(
+                                'dim-sm',
+                                `绝招：${sk.actives
+                                  .map(
+                                    (a) =>
+                                      `${a.name}（${a.unlocked ? (a.fpCost ? `耗${a.fpCost}内` : '不耗内') : `${a.unlockLevel}级解锁`} · 装配即上场）`,
+                                  )
+                                  .join(' / ')}`,
+                                `skill-actives-line-${sk.skillId}`,
+                              )
+                            : null}
 
                           {!isEq || showParry ? (
                             <div className="row-wrap">
@@ -910,15 +883,8 @@ export function PureTextOverlaySheet({
             const equippedEntries = invVm.equippedEntries ?? [];
             const hasManuals = invVm.items.some((it) => (it.manualActions?.length ?? 0) > 0);
             const studyManual = (m: ManualStudyActionVM) => {
-              if (onStudyManualBatch) onStudyManualBatch(m.itemId, m.skillId);
-              else {
-                onDispatchCommand({
-                  type: 'STUDY_MANUAL',
-                  itemId: m.itemId,
-                  skillId: m.skillId,
-                  maxSteps: 20_000,
-                });
-              }
+              if (s.studyManualBatch) s.studyManualBatch(m.itemId, m.skillId);
+              else send({ type: 'STUDY_MANUAL', itemId: m.itemId, skillId: m.skillId, maxSteps: 20_000 });
             };
 
             return (
@@ -957,22 +923,22 @@ export function PureTextOverlaySheet({
                     ) : null}
                   </span>
                   {hasManuals
-                    ? seg(LEARN_GRANULARITY_OPTIONS, batchGranularity, onSetBatchGranularity, 'inventory-manual-granularity', '研读方式', true, 'inventory-manual-granularity-toggle')
+                    ? seg(LEARN_GRANULARITY_OPTIONS, batchGranularity, s.setBatchGranularity, 'inventory-manual-granularity', '研读方式', true, 'inventory-manual-granularity-toggle')
                     : null}
                 </div>
 
-                {invVm.items.length === 0 ? (
-                  <div className="dim-note">背包里空空如也。</div>
-                ) : (
+                {invVm.items.length === 0 ? dv('dim-note', '行囊空空。') : (
                   invVm.items.map((it) => {
                     const reasons = new Map<string, string[]>();
                     for (const m of it.manualActions ?? []) {
                       if (!m.canStudy && m.disabledReason) {
-                        const arr = reasons.get(m.disabledReason);
-                        if (arr) arr.push(`《${m.skillName}》`);
-                        else reasons.set(m.disabledReason, [`《${m.skillName}》`]);
+                        const arr = reasons.get(m.disabledReason) ?? [];
+                        arr.push(`《${m.skillName}》`);
+                        reasons.set(m.disabledReason, arr);
                       }
                     }
+                    const canEq = it.equippable && !it.equipped;
+                    const canDrop = it.droppable && !it.equipped;
                     return (
                       <div key={it.itemId} className="soft-card">
                         <div>
@@ -990,17 +956,13 @@ export function PureTextOverlaySheet({
                             ))}
                           </div>
                         ) : null}
-                        {it.equipStatsBrief ? <div className="dim-sm" data-testid={`equip-stats-${it.itemId}`}>属性：{it.equipStatsBrief}</div> : null}
-                        {it.effectBrief ? <div className="dim-sm" data-testid={`item-effect-${it.itemId}`}>效果：{it.effectBrief}</div> : null}
-                        <div className="sub-note">{it.desc}</div>
-                        {(it.equippable && !it.equipped) || it.usableOutOfCombat || (it.manualActions?.length ?? 0) > 0 || (it.droppable && !it.equipped) ? (
+                        {it.equipStatsBrief ? dv('dim-sm', `属性：${it.equipStatsBrief}`, `equip-stats-${it.itemId}`) : null}
+                        {it.effectBrief ? dv('dim-sm', `效果：${it.effectBrief}`, `item-effect-${it.itemId}`) : null}
+                        {dv('sub-note', it.desc)}
+                        {canEq || it.usableOutOfCombat || (it.manualActions?.length ?? 0) > 0 || canDrop ? (
                           <div className="row-wrap">
-                            {it.equippable && !it.equipped
-                              ? ib('穿戴', () => send({ type: 'EQUIP_ITEM', itemId: it.itemId }), `equip-item-${it.itemId}`)
-                              : null}
-                            {it.usableOutOfCombat
-                              ? ib('使用', () => send({ type: 'USE_ITEM', itemId: it.itemId }), `use-item-${it.itemId}`)
-                              : null}
+                            {canEq ? ib('穿戴', () => send({ type: 'EQUIP_ITEM', itemId: it.itemId }), `equip-item-${it.itemId}`) : null}
+                            {it.usableOutOfCombat ? ib('使用', () => send({ type: 'USE_ITEM', itemId: it.itemId }), `use-item-${it.itemId}`) : null}
                             {it.manualActions?.map((m) =>
                               ib(
                                 `研读《${m.skillName}》${m.currentLevel}/${m.maxLevel}`,
@@ -1011,9 +973,7 @@ export function PureTextOverlaySheet({
                                 `${it.itemId}_${m.skillId}`,
                               ),
                             )}
-                            {it.droppable && !it.equipped
-                              ? ib('丢弃', () => setPendingConfirm({ kind: 'drop', itemId: it.itemId, name: it.name }), `drop-item-${it.itemId}`, 'span-damage')
-                              : null}
+                            {canDrop ? ib('丢弃', () => setPendingConfirm({ kind: 'drop', itemId: it.itemId, name: it.name }), `drop-item-${it.itemId}`, 'span-damage') : null}
                           </div>
                         ) : null}
                         {[...reasons.entries()].map(([reason, names], idx) => (
@@ -1024,31 +984,21 @@ export function PureTextOverlaySheet({
                           </div>
                         ))}
                         {pendingConfirm?.kind === 'drop' && pendingConfirm.itemId === it.itemId
-                          ? directConfirm(
+                          ? confirmBox(
                               'drop-item-confirm',
                               `确认丢弃【${pendingConfirm.name}】×1？（闲置可去当铺换银两）`,
                               '保留物品',
                               '确认丢弃',
-                              () => setPendingConfirm(null),
-                              () => {
-                                const id = pendingConfirm.itemId;
-                                setPendingConfirm(null);
-                                send({ type: 'DROP_ITEM', itemId: id, count: 1 });
-                              },
+                              () => send({ type: 'DROP_ITEM', itemId: pendingConfirm.itemId, count: 1 }),
                             )
                           : null}
                         {pendingConfirm?.kind === 'xiaoyao' && pendingConfirm.manual.itemId === it.itemId
-                          ? directConfirm(
+                          ? confirmBox(
                               'study-manual-xiaoyao',
                               `未拜师即研读《${pendingConfirm.manual.skillName}》将自立「逍遥散人」（不再拜六派），确认研读？`,
                               '暂不研读',
                               '确认研读',
-                              () => setPendingConfirm(null),
-                              () => {
-                                const target = pendingConfirm.manual;
-                                setPendingConfirm(null);
-                                studyManual(target);
-                              },
+                              () => studyManual(pendingConfirm.manual),
                             )
                           : null}
                       </div>
@@ -1081,17 +1031,9 @@ export function PureTextOverlaySheet({
                 ['region', '当前区域'],
                 ['world', '江湖总览'],
               ] as const
-            ).map(([sc, lb]) => (
-              <button
-                key={sc}
-                type="button"
-                className={`chrome-action-btn${mapScope === sc ? ' is-active' : ''}`}
-                data-testid={`map-scope-${sc}`}
-                onClick={() => setMapScope(sc)}
-              >
-                {lb}
-              </button>
-            ))}
+            ).map(([sc, lb]) =>
+              cb(lb, () => setMapScope(sc), `map-scope-${sc}`, false, mapScope === sc, undefined, undefined, sc),
+            )}
           </div>
           {(() => {
             const quickRoom = selectRoomQuickSummary(state, registry);
@@ -1113,21 +1055,21 @@ export function PureTextOverlaySheet({
                         )}
                         <div className="section-label">相邻地点（{quickRoom.nodeName}）</div>
                         <div className="row-wrap">
-                          {quickRoom.exits.map((ex, idx) => (
-                            <button
-                              key={`${ex.dir}_${ex.targetNodeId}_${idx}`}
-                              type="button"
-                              disabled={!ex.enabled}
-                              className="chrome-action-btn compass-btn"
-                              data-testid={`map-exit-${ex.targetNodeId}`}
-                              onClick={() =>
-                                onDispatchCommand({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir })
-                              }
-                            >
-                              <span className="compass-dir-tag">{COMPASS_DIR_LABELS[ex.dir] ?? ex.dir}·</span>
-                              {ex.label}
-                            </button>
-                          ))}
+                          {quickRoom.exits.map((ex, idx) =>
+                            cb(
+                              <>
+                                <span className="compass-dir-tag">{COMPASS_DIR_LABELS[ex.dir] ?? ex.dir}·</span>
+                                {ex.label}
+                              </>,
+                              () => send({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir }),
+                              `map-exit-${ex.targetNodeId}`,
+                              !ex.enabled,
+                              false,
+                              'compass-btn',
+                              undefined,
+                              `${ex.dir}_${ex.targetNodeId}_${idx}`,
+                            ),
+                          )}
                         </div>
                       </>
                     );
@@ -1136,13 +1078,16 @@ export function PureTextOverlaySheet({
                   <div data-testid="world-region-list">
                     <div className="section-label">江湖区域</div>
                     {registry.regions.map((region) => {
-                      const sids = new Set(
-                        region.nodes
-                          .flatMap((n) => n.npcs)
-                          .map((id) => registry.getNpc(id)?.sect_id)
-                          .filter((s): s is string => Boolean(s && s !== registry.naming.unaffiliated_sect_id)),
-                      );
-                      const sects = registry.sectsMeta.filter((s) => sids.has(s.id)).map((s) => s.name);
+                      const sids = new Set<string>();
+                      let visited = 0;
+                      for (const n of region.nodes) {
+                        if (visitedSet.has(n.id)) visited += 1;
+                        for (const id of n.npcs) {
+                          const sid = registry.getNpc(id)?.sect_id;
+                          if (sid && sid !== registry.naming.unaffiliated_sect_id) sids.add(sid);
+                        }
+                      }
+                      const sects = registry.sectsMeta.filter((m) => sids.has(m.id)).map((m) => m.name);
                       return (
                         <div key={region.region_id} className="fly-anchor-row" data-testid={`world-region-${region.region_id}`}>
                           <div>
@@ -1150,10 +1095,10 @@ export function PureTextOverlaySheet({
                               <strong>{region.region_name}</strong>
                               {currentRegion?.region_id === region.region_id ? <span className="span-accent dim-sm"> · 当前在此</span> : null}
                             </div>
-                            {sects.length > 0 ? <div className="dim-sm">门派：{sects.join('、')}</div> : null}
+                            {sects.length > 0 ? dv('dim-sm', `门派：${sects.join('、')}`) : null}
                           </div>
                           <span className="meta-sm nowrap">
-                            已去过 {region.nodes.filter((n) => visitedSet.has(n.id)).length}/{region.nodes.length} 处
+                            已去过 {visited}/{region.nodes.length} 处
                           </span>
                         </div>
                       );
@@ -1173,7 +1118,7 @@ export function PureTextOverlaySheet({
                               {a.regionName ? <span className="dim-sm"> · {a.regionName}</span> : null}
                             </div>
                             <div className="dim-sm">
-                              {a.isCurrent ? '当前所在地点' : a.enabled ? reqNote : (a.disabledReason ?? reqNote)}
+                              {a.isCurrent ? '当前所在' : a.enabled ? reqNote : (a.disabledReason ?? reqNote)}
                             </div>
                           </div>
                           {pb(
@@ -1214,7 +1159,7 @@ export function PureTextOverlaySheet({
             return (
               <>
                 <div className="row-between">
-                  <span className="sub-note">已探索 {state.visitedNodeIds.length} 个地点</span>
+                  <span className="sub-note">已访 {state.visitedNodeIds.length} 处</span>
                   {knowsSixSteles ? (
                     <span className="meta-sm span-emphasis" data-testid="journal-steles-progress">
                       玄岳古碑 {steleCount} / 6
@@ -1234,23 +1179,19 @@ export function PureTextOverlaySheet({
                       出没地点：{bountyTargetRegion ? `${bountyTargetRegion}·` : ''}
                       {bounty.targetNodeName} ·{' '}
                       {bounty.status === 'completed'
-                        ? `已击败，速回【${bountyIssuerName}】处领赏`
-                        : '追缉进行中'}
+                        ? `已击败，回【${bountyIssuerName}】领赏`
+                        : '追缉中'}
                     </div>
                     <div className="dim-sm">
                       奖励：银两 {bounty.rewardGold} 两 · 实战经验 {bounty.rewardExp} · 潜能 {bounty.rewardPot}
                     </div>
                     {pendingConfirm?.kind === 'bounty'
-                      ? directConfirm(
+                      ? confirmBox(
                           'abandon-bounty',
-                          `确认放弃对【${bounty.targetName}】的悬赏？（${bounty.status === 'completed' ? '已击败待领赏，放弃将失去本次奖励！' : '无惩罚，可随时重新接榜'}）`,
+                          `确认放弃对【${bounty.targetName}】的悬赏？（${bounty.status === 'completed' ? '已击败，放弃将失奖励！' : '无惩罚，可重接'}）`,
                           '继续追缉',
                           '确认放弃',
-                          () => setPendingConfirm(null),
-                          () => {
-                            setPendingConfirm(null);
-                            send({ type: 'ABANDON_BOUNTY' });
-                          },
+                          () => send({ type: 'ABANDON_BOUNTY' }),
                         )
                       : null}
                   </div>
@@ -1261,7 +1202,7 @@ export function PureTextOverlaySheet({
                     <div className="section-label">已达成终局</div>
                     <div className="row-wrap">
                       {completedEndings.map((eid) =>
-                        pb(`重温 · ${selectEndingSummary(state, eid, registry).title}`, () => onOpenEnding?.(eid), `journal-ending-${eid}`, false, false, undefined, undefined, eid),
+                        pb(`重温 · ${selectEndingSummary(state, eid, registry).title}`, () => s.openEndingSummary?.(eid), `journal-ending-${eid}`, false, false, undefined, undefined, eid),
                       )}
                     </div>
                   </div>
@@ -1269,7 +1210,7 @@ export function PureTextOverlaySheet({
 
                 <div className="section-label">江湖传闻</div>
                 {state.rumors.length === 0 ? (
-                  <div className="dim-note">尚未听闻传闻，可查看景物或与镇民交谈。</div>
+                  <div className="dim-note">暂无传闻，可查景物或与镇民交谈。</div>
                 ) : (
                   <>
                     {activeRumors.length > 0 ? (
@@ -1277,7 +1218,7 @@ export function PureTextOverlaySheet({
                         {activeRumors.map((r) => <div key={r.id}>{r.text}</div>)}
                       </div>
                     ) : (
-                      <div className="dim-note">无进行中的江湖传闻。</div>
+                      <div className="dim-note">无进行中传闻。</div>
                     )}
                     {resolvedRumors.length > 0 ? (
                       <div>
@@ -1302,7 +1243,7 @@ export function PureTextOverlaySheet({
                     <div className="section-label">近期战报回放</div>
                     <div className="row-wrap">
                       {replays.map((rep) =>
-                        pb(`对阵${rep.enemyName}（${rep.rounds.length}合）`, () => onOpenReplay(rep.battleId), `journal-replay-${rep.battleId}`, false, false, undefined, undefined, rep.battleId),
+                        pb(`对阵${rep.enemyName}（${rep.rounds.length}合）`, () => s.openReplay(rep.battleId), `journal-replay-${rep.battleId}`, false, false, undefined, undefined, rep.battleId),
                       )}
                     </div>
                   </div>
@@ -1320,49 +1261,42 @@ export function PureTextOverlaySheet({
             const endingVm =
               activeEnding ??
               (fallbackId ? selectEndingSummary(state, fallbackId, registry) : null);
-            if (!endingVm) {
-              return <div className="dim-note">尚未触发终局卷轴。</div>;
-            }
+            if (!endingVm) return dv('dim-note', '暂无终局记录。');
             return (
               <>
-                <div className="ending-scroll-banner">
-                  <div className="ending-scroll-title" data-testid="ending-title">
-                    {endingVm.title}
-                  </div>
-                  <div className="sub-note" data-testid="ending-summary">
-                    {endingVm.summary}
-                  </div>
-                </div>
+                {dv(
+                  'ending-scroll-banner',
+                  <>
+                    {dv('ending-scroll-title', endingVm.title, 'ending-title')}
+                    {dv('sub-note', endingVm.summary, 'ending-summary')}
+                  </>,
+                )}
 
-                <div className="ending-epitaph-card">
-                  <div className="dim-sm">江湖评语</div>
-                  <div className="ending-epitaph-title" data-testid="ending-epitaph-title">
-                    【{endingVm.epitaphTitle}】
-                  </div>
-                  <div className="sub-note" data-testid="ending-epitaph-desc">
-                    {endingVm.epitaphDesc}
-                  </div>
-                </div>
+                {dv(
+                  'ending-epitaph-card',
+                  <>
+                    {dv('dim-sm', '江湖评语')}
+                    {dv('ending-epitaph-title', `【${endingVm.epitaphTitle}】`, 'ending-epitaph-title')}
+                    {dv('sub-note', endingVm.epitaphDesc, 'ending-epitaph-desc')}
+                  </>,
+                )}
 
-                <div className="section-label">一生履历</div>
-                <div className="soft-card">
-                  <div>
-                    <strong>{charVm.name}</strong> · {endingVm.ageDisplayText}
-                  </div>
-                  <div className="sub-note">
-                    武学境界：{endingVm.realmName} · 门派：{endingVm.sectName}
-                    {endingVm.teacherName ? `（师从${endingVm.teacherName}）` : ''}
-                  </div>
-                  <div className="sub-note">
-                    道德：{endingVm.morals}（{endingVm.moralsLabel}） · 实战经验：{charVm.exp}
-                  </div>
-                  {endingVm.customWeaponName ? (
-                    <div className="sub-note">本命神兵：{endingVm.customWeaponName}</div>
-                  ) : null}
-                  <div className="dim-sm">
-                    足迹：{endingVm.visitedCount} 处地点 · 完成悬赏：{endingVm.bountiesCompleted} 次
-                  </div>
-                </div>
+                {dv('section-label', '一生履历')}
+                {dv(
+                  'soft-card',
+                  <>
+                    <div>
+                      <strong>{charVm.name}</strong> · {endingVm.ageDisplayText}
+                    </div>
+                    {dv(
+                      'sub-note',
+                      `武学境界：${endingVm.realmName} · 门派：${endingVm.sectName}${endingVm.teacherName ? `（师从${endingVm.teacherName}）` : ''}`,
+                    )}
+                    {dv('sub-note', `道德：${endingVm.morals}（${endingVm.moralsLabel}） · 实战经验：${charVm.exp}`)}
+                    {endingVm.customWeaponName ? dv('sub-note', `本命神兵：${endingVm.customWeaponName}`) : null}
+                    {dv('dim-sm', `足迹：${endingVm.visitedCount} 处地点 · 完成悬赏：${endingVm.bountiesCompleted} 次`)}
+                  </>,
+                )}
 
                 <div className="ending-actions-row">
                   <button
@@ -1377,16 +1311,12 @@ export function PureTextOverlaySheet({
                 </div>
 
                 {pendingConfirm?.kind === 'restart'
-                  ? directConfirm(
+                  ? confirmBox(
                       'ending-restart-confirm',
-                      '返回创角开启新局？（当前进度已保存，随时可读档）',
+                      '返回创角开新局？（当前进度已存，随时可读档）',
                       '留在此局',
                       '确认重开',
-                      () => setPendingConfirm(null),
-                      () => {
-                        setPendingConfirm(null);
-                        onReturnToCreate();
-                      },
+                      s.returnToCreateScreen,
                     )
                   : null}
               </>
@@ -1400,14 +1330,15 @@ export function PureTextOverlaySheet({
           <div className="section-label">本地存档</div>
           {slotSummaries.map((slot) => {
             const isAuto = slot.slotId === 'auto';
+            const st = slot.status;
             return (
               <div key={slot.slotId} className="soft-card row-between">
                 <div>
                   <strong>{slot.slotLabel}</strong>
                   <div className="sub-note">
-                    {slot.status === 'empty' ? (
+                    {st === 'empty' ? (
                       <span className="dim-note">空</span>
-                    ) : slot.status === 'ok' ? (
+                    ) : st === 'ok' ? (
                       <span>
                         {slot.playerName} · {slot.locationName} · {slot.realmName}
                         {slot.recoveredFromBackup ? ' · 已自动修复' : ''}
@@ -1418,19 +1349,15 @@ export function PureTextOverlaySheet({
                   </div>
                 </div>
                 <div className="inline-row">
-                  {slot.status === 'ok'
-                    ? ib('读取', () => noticeOf(onLoadSlot(slot.slotId)), `load-slot-${slot.slotId}`)
-                    : null}
-                  {!isAuto && slot.status === 'empty'
-                    ? ib('保存', () => noticeOf(onSaveManualSlot(slot.slotId)), `save-slot-${slot.slotId}`)
-                    : null}
-                  {!isAuto && slot.status !== 'empty'
+                  {st === 'ok' ? ib('读取', () => noticeOf(s.loadFromSlot(slot.slotId)), `load-slot-${slot.slotId}`) : null}
+                  {!isAuto && st === 'empty' ? ib('保存', () => noticeOf(s.saveToManualSlot(slot.slotId)), `save-slot-${slot.slotId}`) : null}
+                  {!isAuto && st !== 'empty'
                     ? ib(
-                        slot.status === 'future_locked' ? '需更新后读取' : '覆盖',
+                        st === 'future_locked' ? '需更新后读取' : '覆盖',
                         () => setPendingConfirm({ kind: 'overwrite', slot }),
                         `overwrite-slot-${slot.slotId}`,
                         'span-damage',
-                        slot.status === 'future_locked',
+                        st === 'future_locked',
                       )
                     : null}
                 </div>
@@ -1439,20 +1366,15 @@ export function PureTextOverlaySheet({
           })}
 
           {pendingConfirm?.kind === 'overwrite'
-            ? directConfirm(
+            ? confirmBox(
                 'overwrite-slot',
-                `原${pendingConfirm.slot.slotLabel}进度将被永久覆盖，请核对新旧记录：`,
+                `原${pendingConfirm.slot.slotLabel}将被覆盖，请核对：`,
                 '保留原存档',
                 '确认覆盖',
-                () => setPendingConfirm(null),
-                () => {
-                  const targetId = pendingConfirm.slot.slotId;
-                  setPendingConfirm(null);
-                  noticeOf(onSaveManualSlot(targetId));
-                },
+                () => noticeOf(s.saveToManualSlot(pendingConfirm.slot.slotId)),
                 [
-                  `原存档：${pendingConfirm.slot.playerName ?? '未知'} · ${pendingConfirm.slot.realmName ?? ''}`,
-                  `新存档：${charVm.name} · ${charVm.realmName}`,
+                  `原：${pendingConfirm.slot.playerName ?? '未知'} · ${pendingConfirm.slot.realmName ?? ''}`,
+                  `新：${charVm.name} · ${charVm.realmName}`,
                 ],
               )
             : null}
@@ -1462,7 +1384,7 @@ export function PureTextOverlaySheet({
             {ib(
               '复制存档码',
               async () => {
-                const code = onExportWxm1();
+                const code = s.exportCurrentWxm1();
                 if (!code) return;
                 setExportedCode(code);
                 let copied = false;
@@ -1474,17 +1396,17 @@ export function PureTextOverlaySheet({
                 } catch {
                   /* ignore */
                 }
-                setLocalNotice(copied ? `已复制存档码（${code.length} 字）。` : `已生成存档码（${code.length} 字），请长按复制。`);
+                setLocalNotice(`已${copied ? '复制' : '生成'}存档码（${code.length} 字）${copied ? '。' : '，请长按复制。'}`);
               },
               'export-wxm1-btn',
             )}
             {ib(
               '导出存档文件',
               () => {
-                const json = onExportJson('manual_export');
+                const json = s.exportCurrentJson('manual_export');
                 if (json) {
                   triggerJsonDownload(`wuxia-${charVm.name}.json`, json);
-                  setLocalNotice('已保存存档文件。');
+                  setLocalNotice('已导出存档。');
                 }
               },
               'export-json-btn',
@@ -1526,18 +1448,18 @@ export function PureTextOverlaySheet({
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      noticeOf(onImportJson(await file.text()));
+                      noticeOf(s.importFromJson(await file.text()));
                       e.target.value = '';
                     }}
                   />
                 </label>
-                {ib('读取存档', () => noticeOf(onImportWxm1(pasteCodeInput)), 'wxm1-import-submit-btn')}
+                {ib('读取存档', () => noticeOf(s.importFromWxm1(pasteCodeInput)), 'wxm1-import-submit-btn')}
               </div>
             </div>
           ) : null}
 
           <div className="item-row">
-            {ib('返回首页（可开新档）', onReturnToCreate, 'return-create-screen-btn', 'sub-note')}
+            {ib('返回首页（可开新档）', s.returnToCreateScreen, 'return-create-screen-btn', 'sub-note')}
           </div>
         </div>
       ) : null}

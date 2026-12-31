@@ -312,8 +312,11 @@ export function acceptBountyInPlace(
     rawGold = Math.floor(rawGold * 1.15);
   }
   const rewardGold = clampInt(rawGold, 40, BOUNTY_GOLD_CAP);
-  const rewardExp = Math.max(50, Math.floor((80 + sqrtExp * 14) * scale));
-  const rewardPot = Math.max(35, Math.floor((50 + sqrtExp * 10) * scale));
+  const tierLv = Math.max(10, Math.cbrt(10 * Math.max(100, scaledExp)));
+  const tierLv2 = tierLv * tierLv;
+  const tierLv3 = tierLv2 * tierLv;
+  const rewardExp = Math.max(180, Math.floor((140 + 0.85 * tierLv2 + 0.0055 * tierLv3) * scale));
+  const rewardPot = Math.max(120, Math.floor((110 + 0.7 * tierLv2 + 0.0038 * tierLv3) * scale));
   const moralsDelta = track === 'righteous' ? 2 : -2;
 
   const seqRoll = nextInt(state.rngState, 100_000);

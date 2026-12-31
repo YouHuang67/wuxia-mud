@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import type React from 'react';
 import type { ThemeId } from '../platform/storage.js';
-import type { OverlayTab, QuickDrawerState } from '../store/gameStore.js';
+import type { GameStoreState, OverlayTab } from '../store/gameStore.js';
+import { cb } from './CyclingTextControl.js';
 
 const THEME_META_COLOR: Record<ThemeId, string> = {
   paper: '#F6F2E9',
@@ -26,24 +27,24 @@ const NAV_ITEMS: ReadonlyArray<readonly [OverlayTab | null, string, string]> = [
 ];
 
 export interface AppViewportShellProps {
-  theme: ThemeId;
+  s: GameStoreState;
   showBottomTabs: boolean;
   activeOverlay: OverlayTab | null;
-  quickDrawer: QuickDrawerState;
-  onSelectTab: (tab: OverlayTab | null) => void;
+  isPlaying: boolean;
   onCloseTopLayer: () => boolean;
   children: React.ReactNode;
 }
 
 export function AppViewportShell({
-  theme,
+  s,
   showBottomTabs,
   activeOverlay,
-  quickDrawer,
-  onSelectTab,
+  isPlaying,
   onCloseTopLayer,
   children,
 }: AppViewportShellProps): React.JSX.Element {
+  const theme = s.prefs.theme;
+  const hasOpenLayer = activeOverlay !== null || (isPlaying && s.quickDrawer !== null);
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const syncVh = () => {
@@ -65,7 +66,6 @@ export function AppViewportShell({
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_META_COLOR[theme]);
   }, [theme]);
 
-  const hasOpenLayer = activeOverlay !== null || quickDrawer !== null;
   useEffect(() => {
     if (typeof window === 'undefined' || !hasOpenLayer) return;
     try {
@@ -99,17 +99,17 @@ export function AppViewportShell({
         <nav className="bottom-tab-nav" aria-label="主视图页签" data-testid="bottom-tab-nav">
           {NAV_ITEMS.map(([key, label, testId]) => {
             const isActive = key === 'more' ? MORE_GROUP_TABS.has(activeOverlay) : activeOverlay === key;
-            return (
-              <button
-                key={testId}
-                type="button"
-                className={`chrome-action-btn${isActive ? ' is-active' : ''}`}
-                style={{ flex: '1 1 0' }}
-                data-testid={testId}
-                onClick={() => onSelectTab(key !== null && isActive && activeOverlay === key ? null : key)}
-              >
-                {label}
-              </button>
+            return cb(
+              label,
+              () => s.setActiveOverlay(key !== null && isActive && activeOverlay === key ? null : key),
+              testId,
+              false,
+              isActive,
+              undefined,
+              undefined,
+              testId,
+              undefined,
+              { flex: '1 1 0' },
             );
           })}
         </nav>

@@ -32,7 +32,7 @@ let watchedSw: ServiceWorkerContainer | null = null;
 let prevCtrl: ServiceWorker | null = null;
 let pendingReload = false;
 
-const isCap = () =>
+export const isCap = (): boolean =>
   Boolean(
     (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
   );

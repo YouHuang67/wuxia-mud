@@ -163,7 +163,7 @@ describe('v1.0.2 First-Principles & Occam-Razor Mobile UX', () => {
     expect(screen.queryByTestId('npc-learn-exp-banner')).not.toBeInTheDocument();
 
     // Part B: ALL teachable skills at lv 5 (all blocked by exp >= 12), exp = 11 -> banner shows!
-    // Advance clock 30s (expPerHour = 123 -> 123*30 = 3690 >= 3600 -> +1 exp => liveExp = 12)!
+    // Advance clock 8s (expPerHour = 492 -> 492*8 = 3936 >= 3600 -> +1 exp => liveExp = 12)!
     const wuDef = reg.getNpc('npc_wu_instructor')!;
     const allBlockedSt = cloneState(store.getState().committedState!);
     allBlockedSt.currentNodeId = 'anping_wuguan';
@@ -188,9 +188,9 @@ describe('v1.0.2 First-Principles & Occam-Razor Mobile UX', () => {
     expect(banner.textContent).toContain('约 +');
     expect(screen.getByTestId('npc-learn-pot-line').textContent).toContain('实战经验 11 · 潜能 100');
 
-    // Advance wall clock 30s and tick 1s read-only preview -> button unlocks with ZERO saveSlot writes!
+    // Advance wall clock 8s and tick 1s read-only preview -> button unlocks with ZERO saveSlot writes!
     saveSpy.mockClear();
-    nowSpy.mockReturnValue(t0 + 30_000);
+    nowSpy.mockReturnValue(t0 + 8_000);
     act(() => {
       vi.advanceTimersByTime(1050);
     });

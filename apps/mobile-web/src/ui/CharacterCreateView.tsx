@@ -8,6 +8,7 @@ import {
 import { useState } from 'react';
 import type React from 'react';
 import type { SaveSlotId, SlotSummary, UiPreferences } from '../platform/storage.js';
+import { cb } from './CyclingTextControl.js';
 
 export interface CharacterCreateViewProps {
   registry: ContentRegistry;
@@ -37,8 +38,7 @@ export function isSectCompatibleWithGender(
   lock: GenderId | null | undefined,
   gender: GenderCode,
 ): boolean {
-  if (!lock) return true;
-  return (lock === 'male' && gender === 0) || (lock === 'female' && gender === 1) || (lock === 'unknown' && gender === 2);
+  return !lock || lock === (['male', 'female', 'unknown'] as const)[gender];
 }
 
 export function CharacterCreateView({
@@ -84,7 +84,7 @@ export function CharacterCreateView({
   const handleStart = async (e: React.FormEvent) => {
     e.preventDefault();
     if (currentSum !== targetSum) {
-      setLocalMsg(`四维总和须为 ${targetSum}（当前 ${currentSum}）。`);
+      setLocalMsg(`属性和须为 ${targetSum}（当前 ${currentSum}）`);
       return;
     }
     await onStartNewGame({ name: name.trim() || '无名侠客', gender, innate, seed });
@@ -146,31 +146,21 @@ export function CharacterCreateView({
           </div>
 
           <div role="group" aria-label="性别选择" className="inline-row">
-            {(['男', '女', '隐'] as const).map((lb, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`chrome-action-btn${gender === idx ? ' is-active' : ''}`}
-                data-testid={`gender-btn-${idx}`}
-                onClick={() => setGender(idx as GenderCode)}
-              >
-                {lb}
-              </button>
-            ))}
+            {(['男', '女', '隐'] as const).map((lb, idx) =>
+              cb(lb, () => setGender(idx as GenderCode), `gender-btn-${idx}`, false, gender === idx, undefined, undefined, idx),
+            )}
           </div>
         </div>
 
         <div className="row-between dim-sm">
           <span>
             初始属性 {currentSum}/{targetSum}
-            {remaining > 0 ? `（余 ${remaining}）` : '（已满，先减再加）'}
+            {remaining > 0 ? `（余 ${remaining}）` : '（已满）'}
           </span>
           <div className="inline-row">
-            {PRESETS.map(([lb, str, agi, int, bon]) => (
-              <button key={lb} type="button" className="chrome-action-btn" onClick={() => setInnate({ str, agi, int, bon })}>
-                {lb}
-              </button>
-            ))}
+            {PRESETS.map(([lb, str, agi, int, bon]) =>
+              cb(lb, () => setInnate({ str, agi, int, bon }), undefined, false, false, undefined, undefined, lb),
+            )}
           </div>
         </div>
 
@@ -239,14 +229,7 @@ export function CharacterCreateView({
         </button>
 
         <div className="row-between dim-sm" style={{ marginTop: '4px' }}>
-          <button
-            type="button"
-            className="chrome-action-btn meta-sm"
-            data-testid="toggle-wxm1-entry-btn"
-            onClick={() => setShowCodeRestore((v) => !v)}
-          >
-            {showCodeRestore ? '收起导入' : '导入存档码'}
-          </button>
+          {cb(showCodeRestore ? '收起导入' : '导入存档码', () => setShowCodeRestore((v) => !v), 'toggle-wxm1-entry-btn', false, false, 'meta-sm')}
         </div>
       </form>
 

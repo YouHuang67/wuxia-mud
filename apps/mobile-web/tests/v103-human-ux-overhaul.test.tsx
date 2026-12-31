@@ -65,8 +65,8 @@ describe('v1.0.3 Wave 2 Full-Page Human-Clarity & Anti-Trap UI Overhaul', () => 
     const manualBtn = screen.getByTestId('study-manual-item_manual_shenfa_scroll-skill_xiaoyao_liufeng_step');
     expect(manualBtn).toBeDisabled();
 
-    // Advance 12s (369 pot/h => +1 live pending pot) & tick 1s heartbeat -> manual button unlocks live with ZERO (+1) double badge!
-    nowSpy.mockReturnValue(t0 + 12_000);
+    // Advance 4s (cubic curve => +1 live pending pot) & tick 1s heartbeat -> manual button unlocks live with ZERO (+1) double badge!
+    nowSpy.mockReturnValue(t0 + 4_000);
     act(() => {
       vi.advanceTimersByTime(1050);
     });
@@ -438,8 +438,12 @@ describe('v1.0.3 Wave 2 Full-Page Human-Clarity & Anti-Trap UI Overhaul', () => 
     expect(screen.getByTestId('combat-self-line').textContent).toContain('(加力15)');
     expect(screen.queryByTestId('combat-switch-btn')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('combat-specials-btn'));
-    expect(screen.getByTestId('combat-special-item-act_bagua_bafang').textContent).toContain('耗75内 / 停1合');
+    expect(screen.queryByTestId('combat-specials-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('combat-specials-row')).toBeInTheDocument();
+    const bafangBtn = screen.getByTestId('combat-special-item-act_bagua_bafang');
+    expect(bafangBtn.textContent).toContain('绝');
+    expect(bafangBtn.textContent).toContain('八方连斩');
+    expect(bafangBtn.textContent).toContain('75内·停1');
 
     fireEvent.click(screen.getByTestId('combat-items-btn'));
     expect(screen.getByTestId('combat-item-item_jinchuang_yao').textContent).toContain('疗内');

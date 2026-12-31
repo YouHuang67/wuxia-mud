@@ -11,6 +11,7 @@ import {
   getPendingUpdateResult,
   reloadForAppUpdate,
 } from '../src/platform/updateCheck.js';
+import type { GameStoreState } from '../src/store/gameStore.js';
 import { PureTextOverlaySheet } from '../src/ui/PureTextOverlaySheet.js';
 
 class MockEventTarget {
@@ -411,32 +412,35 @@ describe('PureTextOverlaySheet more tab version & update control', () => {
     setMockOnline(true);
 
     const reloadSpy = vi.fn();
-    const baseProps = {
-      tab: 'more' as const,
-      state,
+    const mockStore = {
       registry: reg,
       prefs: DEFAULT_UI_PREFERENCES,
       slotSummaries: [],
       batchGranularity: 'one_step' as const,
-      isCombatDisplayActive: false,
       combatReplays: [],
       selectedReplayBattleId: null,
+      activeEnding: null,
       noticeBanner: null,
       overlayFeedback: null,
-      onSelectOverlayTab: () => {},
-      onOpenReplay: () => {},
-      onClose: () => {},
-      onDispatchCommand: () => {},
-      onSetBatchGranularity: () => {},
-      onRunInstantBatch: () => {},
-      onUpdatePrefs: () => {},
-      onSaveManualSlot: async () => ({ ok: true, message: '' }),
-      onLoadSlot: async () => ({ ok: true, message: '' }),
-      onImportWxm1: async () => ({ ok: true, message: '' }),
-      onImportJson: async () => ({ ok: true, message: '' }),
-      onExportWxm1: () => null,
-      onExportJson: () => null,
-      onReturnToCreate: () => {},
+      setActiveOverlay: () => {},
+      openReplay: () => {},
+      dispatchCommand: () => {},
+      setBatchGranularity: () => {},
+      runInstantBatch: () => {},
+      updatePreferences: () => {},
+      saveToManualSlot: async () => ({ ok: true, message: '' }),
+      loadFromSlot: async () => ({ ok: true, message: '' }),
+      importFromWxm1: async () => ({ ok: true, message: '' }),
+      importFromJson: async () => ({ ok: true, message: '' }),
+      exportCurrentWxm1: () => null,
+      exportCurrentJson: () => null,
+      returnToCreateScreen: () => {},
+    } as unknown as GameStoreState;
+    const baseProps = {
+      s: mockStore,
+      tab: 'more' as const,
+      state,
+      isCombatDisplayActive: false,
       onReloadApp: reloadSpy,
     };
 

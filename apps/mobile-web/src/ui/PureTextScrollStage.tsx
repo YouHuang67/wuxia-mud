@@ -77,15 +77,8 @@ export function PureTextScrollStage({
       t.prog = true;
       el.scrollTop = el.scrollHeight;
       if (t.raf) cancelAnimationFrame?.(t.raf);
-      if (typeof requestAnimationFrame === 'function') {
-        t.raf = requestAnimationFrame(() => {
-          t.raf = 0;
-          t.prog = false;
-        });
-      } else {
-        t.raf = 0;
-        t.prog = false;
-      }
+      t.raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => { t.raf = 0; t.prog = false; }) : 0;
+      if (!t.raf) t.prog = false;
     } else {
       el.scrollTop = el.scrollHeight;
     }
@@ -221,42 +214,32 @@ export function PureTextScrollStage({
     const dlgFrame = selectDialogueTextFrame(committedState, registry);
     const npcSheet = dlgFrame && !dlgFrame.hasMoreLines ? selectNpcTextSheet(committedState, dlgFrame.npcId, registry) : null;
     if (npcSheet && !npcSheet.killed) {
+      const { name, teachableSkills, forge, bountyBoard, shop, actions } = npcSheet;
       dlgNpcId = npcSheet.npcId;
       const add = (sec: NpcDrawerFocusSection, label: string) => dialogueShortcuts.push([sec, label]);
-      if (npcSheet.teachableSkills.length > 0) {
-        const n = npcSheet.teachableSkills.filter((sk) => sk.canLearn).length;
+      if (teachableSkills.length > 0) {
+        const n = teachableSkills.filter((sk) => sk.canLearn).length;
         const pot = formatCompactNumber(committedState.player.potential);
         add(
           'learn',
           n > 0
-            ? `向【${npcSheet.name}】学武（可学 ${n} 门 · 潜能 ${pot}）`
-            : `查看【${npcSheet.name}】可授武功（${npcSheet.teachableSkills.length} 门 · 潜能 ${pot}）`,
+            ? `向【${name}】学武（可学 ${n} 门 · 潜能 ${pot}）`
+            : `查看【${name}】可授武功（${teachableSkills.length} 门 · 潜能 ${pot}）`,
         );
       }
-      if (npcSheet.forge) {
-        add(
-          'forge',
-          npcSheet.forge.pendingWeapon
-            ? '比对出炉神兵'
-            : npcSheet.forge.hasCustomWeapon
-              ? '重铸本命神兵'
-              : '铸造本命神兵',
-        );
+      if (forge) {
+        add('forge', forge.pendingWeapon ? '比对出炉神兵' : forge.hasCustomWeapon ? '重铸本命神兵' : '铸造本命神兵');
       }
-      if (npcSheet.bountyBoard) {
+      if (bountyBoard) {
         add(
           'bounty',
-          npcSheet.actions.some((a) => a.command.type === 'CLAIM_BOUNTY')
-            ? `向【${npcSheet.name}】领取悬赏奖励`
-            : `查看【${npcSheet.name}】${npcSheet.bountyBoard === 'evil' ? '暗榜' : '悬赏'}`,
+          actions.some((a) => a.command.type === 'CLAIM_BOUNTY')
+            ? `向【${name}】领取悬赏奖励`
+            : `查看【${name}】${bountyBoard === 'evil' ? '暗榜' : '悬赏'}`,
         );
       }
-      if (npcSheet.shop && npcSheet.shop.buyItems.length > 0) {
-        add('shop_buy', `查看【${npcSheet.name}】货架（${npcSheet.shop.buyItems.length} 件）`);
-      }
-      if (npcSheet.shop?.canPawnSell) {
-        add('shop_pawn', `去【${npcSheet.name}】处典当换银`);
-      }
+      if (shop && shop.buyItems.length > 0) add('shop_buy', `查看【${name}】货架（${shop.buyItems.length} 件）`);
+      if (shop?.canPawnSell) add('shop_pawn', `去【${name}】处典当换银`);
     }
   }
   const visibleDialogueShortcuts = dialogueShortcuts.slice(0, 2);

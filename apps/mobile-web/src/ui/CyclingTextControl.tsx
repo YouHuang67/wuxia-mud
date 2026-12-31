@@ -41,29 +41,33 @@ export function CyclingTextControl<T>({
   testId,
 }: CyclingTextControlProps<T>): React.JSX.Element {
   const cappedOptions = options.slice(0, MAX_CYCLING_STEPS);
-  const lpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dbTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingRef = useRef<{ value: T; index: number } | null>(null);
-  const onCommitRef = useRef(onCommitDebounced);
-  onCommitRef.current = onCommitDebounced;
-  const startRef = useRef<{ x: number; y: number } | null>(null);
-  const firedRef = useRef(false);
+  const stRef = useRef<{
+    lp: ReturnType<typeof setTimeout> | null;
+    db: ReturnType<typeof setTimeout> | null;
+    p: { value: T; index: number } | null;
+    xy: { x: number; y: number } | null;
+    fired: boolean;
+    cb: typeof onCommitDebounced;
+  }>({ lp: null, db: null, p: null, xy: null, fired: false, cb: onCommitDebounced });
+  stRef.current.cb = onCommitDebounced;
 
   const stopLp = () => {
-    if (lpTimer.current !== null) {
-      clearTimeout(lpTimer.current);
-      lpTimer.current = null;
+    const s = stRef.current;
+    if (s.lp !== null) {
+      clearTimeout(s.lp);
+      s.lp = null;
     }
   };
 
   useEffect(
     () => () => {
+      const s = stRef.current;
       stopLp();
-      if (dbTimer.current !== null) clearTimeout(dbTimer.current);
-      dbTimer.current = null;
-      const p = pendingRef.current;
-      pendingRef.current = null;
-      if (p) onCommitRef.current?.(p.value, p.index);
+      if (s.db !== null) clearTimeout(s.db);
+      s.db = null;
+      const p = s.p;
+      s.p = null;
+      if (p) s.cb?.(p.value, p.index);
     },
     [],
   );
@@ -75,20 +79,21 @@ export function CyclingTextControl<T>({
     const target = cappedOptions[idx];
     if (!target) return;
     onSelectImmediate(target.value, idx);
-    if (!onCommitRef.current) return;
-    pendingRef.current = { value: target.value, index: idx };
-    if (dbTimer.current !== null) clearTimeout(dbTimer.current);
-    dbTimer.current = setTimeout(() => {
-      const p = pendingRef.current;
-      pendingRef.current = null;
-      dbTimer.current = null;
-      if (p) onCommitRef.current?.(p.value, p.index);
+    const s = stRef.current;
+    if (!s.cb) return;
+    s.p = { value: target.value, index: idx };
+    if (s.db !== null) clearTimeout(s.db);
+    s.db = setTimeout(() => {
+      const p = s.p;
+      s.p = null;
+      s.db = null;
+      if (p) s.cb?.(p.value, p.index);
     }, debounceMs);
   };
 
   const endPtr = () => {
     stopLp();
-    startRef.current = null;
+    stRef.current.xy = null;
   };
 
   const displayLabel = currentOption ? currentOption.label : '-';
@@ -102,12 +107,13 @@ export function CyclingTextControl<T>({
       data-testid={testId}
       onPointerDown={(e) => {
         if (disabled || cappedOptions.length <= 1) return;
-        startRef.current = { x: e.clientX, y: e.clientY };
-        firedRef.current = false;
+        const s = stRef.current;
+        s.xy = { x: e.clientX, y: e.clientY };
+        s.fired = false;
         stopLp();
-        lpTimer.current = setTimeout(() => {
-          firedRef.current = true;
-          lpTimer.current = null;
+        s.lp = setTimeout(() => {
+          s.fired = true;
+          s.lp = null;
           try {
             navigator?.vibrate?.(10);
           } catch {
@@ -117,7 +123,8 @@ export function CyclingTextControl<T>({
         }, longPressMs);
       }}
       onPointerMove={(e) => {
-        if (startRef.current && lpTimer.current !== null && Math.hypot(e.clientX - startRef.current.x, e.clientY - startRef.current.y) > MOVE_CANCEL_THRESHOLD_PX) {
+        const s = stRef.current;
+        if (s.xy && s.lp !== null && Math.hypot(e.clientX - s.xy.x, e.clientY - s.xy.y) > MOVE_CANCEL_THRESHOLD_PX) {
           endPtr();
         }
       }}
@@ -125,18 +132,61 @@ export function CyclingTextControl<T>({
       onPointerCancel={endPtr}
       onPointerLeave={endPtr}
       onContextMenu={(e) => {
-        if (lpTimer.current !== null || firedRef.current) e.preventDefault();
+        if (stRef.current.lp !== null || stRef.current.fired) e.preventDefault();
       }}
       onClick={() => {
         if (disabled || cappedOptions.length === 0) return;
-        if (firedRef.current) {
-          firedRef.current = false;
+        if (stRef.current.fired) {
+          stRef.current.fired = false;
           return;
         }
         apply(cappedOptions.length === 1 ? 0 : (currentIdx + 1) % cappedOptions.length);
       }}
     >
       {cleanPrefix ? `${cleanPrefix}${displayLabel}` : displayLabel}
+    </button>
+  );
+}
+
+export function dv(
+  className: string,
+  children: React.ReactNode,
+  testId?: string,
+  key?: React.Key,
+  style?: React.CSSProperties,
+): React.JSX.Element {
+  return (
+    <div key={key} className={className} data-testid={testId} style={style}>
+      {children}
+    </div>
+  );
+}
+
+export function cb(
+  children: React.ReactNode,
+  onClick: () => void,
+  testId?: string,
+  disabled?: boolean,
+  active?: boolean,
+  className?: string,
+  ariaExpanded?: boolean,
+  key?: React.Key,
+  title?: string,
+  style?: React.CSSProperties,
+): React.JSX.Element {
+  return (
+    <button
+      key={key}
+      type="button"
+      disabled={disabled}
+      title={title}
+      style={style}
+      aria-expanded={ariaExpanded}
+      className={`chrome-action-btn${active ? ' is-active' : ''}${className ? ` ${className}` : ''}`}
+      data-testid={testId}
+      onClick={onClick}
+    >
+      {children}
     </button>
   );
 }
@@ -152,20 +202,7 @@ export function pb(
   key?: React.Key,
   style?: React.CSSProperties,
 ): React.JSX.Element {
-  return (
-    <button
-      key={key}
-      type="button"
-      disabled={disabled}
-      title={title}
-      style={style}
-      className={`chrome-action-btn is-pill${active ? ' is-active' : ''}${className ? ` ${className}` : ''}`}
-      data-testid={testId}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
+  return cb(children, onClick, testId, disabled, active, className ? `is-pill ${className}` : 'is-pill', undefined, key, title, style);
 }
 
 export function seg<T extends string | number>(

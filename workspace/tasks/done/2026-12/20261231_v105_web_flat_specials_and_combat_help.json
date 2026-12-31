@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "task_id": "20261231_v105_web_flat_specials_and_combat_help",
+  "rev": 4,
+  "title": "v105_web_flat_specials_and_combat_help",
+  "goal": "v1.0.5 Wave 2 zero-drawer flat combat specials row with [绝] tag (1-5 specials 2-col grid, deleting legacy combat_specials drawer & singleSpecial hack), modern zero-clutter combat topbar [说明] toggle + long-press drawer using native sp.desc & active-only controls, 1-line innate specials on Skills sect cards, keep code_gzip9 <= 183,200 B & capture 4 real 360x780 screenshots",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-31T09:15:49+08:00",
+  "updated_at": "2026-12-31T10:31:38+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "apps/mobile-web/coverage",
+    "docs/reviews/v1.0.5"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261231_v105_web_flat_specials_and_combat_help",
+  "progress": {
+    "step": "",
+    "next_action": "Parallel Dual-Model CR: cr-domain-v2 -> docs/reviews/v1.0.5/cr-domain-wave2.md; cr-engineering-v2 -> docs/reviews/v1.0.5/cr-engineering-wave2.md; both sign off to @coordinator",
+    "evidence": [
+      "typecheck/lint/test(40 files, 239 tests) PASS",
+      "cleanroom(148)/zero-graphics(5+94)/balance-check PASS",
+      "build:pwa + check:pwa-artifacts PASS: code_gzip9=183177 B (< 184320 B; js=178970B, css=4207B), world_gzip9=104735 B, sw_sri=6/6, zod_leaks=0",
+      "build:cap + check:pwa-artifacts(--cap) PASS + test:viewport VIEWPORT_SMOKE_OK (combatDeck21 headerHeight=92, row1SingleLine=true, row2SingleLine=true, minHeight=44)",
+      "4 real 360x780@2x paper-theme dist-pwa screenshots saved in worker artifact dir & coordinator v105-screenshots/",
+      "docs/reviews/v1.0.5/cr-domain-wave2.md",
+      "docs/reviews/v1.0.5/cr-engineering-wave2.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "ui-v105-dev",
+    "to": "cr-domain-v2,cr-engineering-v2",
+    "handed_off_at": "2026-12-31T10:19:13+08:00",
+    "summary": "v1.0.5 Wave 2 flat combat specials with 绝 tag, dynamic combat-help-drawer, Skills innate actives line; 10/10 WSL gates PASS (code_gzip9=183177 B <= 183200 B, 40 files/239 tests, VIEWPORT_SMOKE_OK); 4 real 360x780@2x screenshots captured",
+    "next_action": "Parallel Dual-Model CR: cr-domain-v2 -> docs/reviews/v1.0.5/cr-domain-wave2.md; cr-engineering-v2 -> docs/reviews/v1.0.5/cr-engineering-wave2.md; both sign off to @coordinator",
+    "evidence": [
+      "typecheck/lint/test(40 files, 239 tests) PASS",
+      "cleanroom(148)/zero-graphics(5+94)/balance-check PASS",
+      "build:pwa + check:pwa-artifacts PASS: code_gzip9=183177 B (< 184320 B; js=178970B, css=4207B), world_gzip9=104735 B, sw_sri=6/6, zod_leaks=0",
+      "build:cap + check:pwa-artifacts(--cap) PASS + test:viewport VIEWPORT_SMOKE_OK (combatDeck21 headerHeight=92, row1SingleLine=true, row2SingleLine=true, minHeight=44)",
+      "4 real 360x780@2x paper-theme dist-pwa screenshots saved in worker artifact dir & coordinator v105-screenshots/"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "8cdedf9ac584d00871a8a0171f61f7e7ec4d6ddb",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-31T10:31:38+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.5 Wave 2 zero-drawer flat combat specials grid with [绝] tag, modern combat topbar [说明] toggle + dynamic drawer using native sp.desc, Skills card innate specials line & code_gzip9=183177B<=183200B passed Dual-Model CR (cr-domain-v2 #697 + cr-engineering-v2 #698 PASS, P0=0 P1=0, 239/239 tests, VIEWPORT_SMOKE_OK, 4 real 360x780 screenshots)",
+    "evidence": [
+      "typecheck/lint/test(40 files, 239 tests) PASS",
+      "cleanroom(148)/zero-graphics(5+94)/balance-check PASS",
+      "build:pwa + check:pwa-artifacts PASS: code_gzip9=183177 B (< 184320 B; js=178970B, css=4207B), world_gzip9=104735 B, sw_sri=6/6, zod_leaks=0",
+      "build:cap + check:pwa-artifacts(--cap) PASS + test:viewport VIEWPORT_SMOKE_OK (combatDeck21 headerHeight=92, row1SingleLine=true, row2SingleLine=true, minHeight=44)",
+      "4 real 360x780@2x paper-theme dist-pwa screenshots saved in worker artifact dir & coordinator v105-screenshots/",
+      "docs/reviews/v1.0.5/cr-domain-wave2.md",
+      "docs/reviews/v1.0.5/cr-engineering-wave2.md"
+    ],
+    "artifacts": [],
+    "git_head": "8cdedf9ac584d00871a8a0171f61f7e7ec4d6ddb",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-31T09:15:49+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-31T09:19:21+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "ui-v105-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T10:19:13+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "ui-v105-dev",
+      "note": "handoff -> cr-domain-v2,cr-engineering-v2 (pending_review): v1.0.5 Wave 2 flat combat specials with 绝 tag, dynamic combat-help-drawer, Skills innate actives line; 10/10 WSL gates PASS (code_gzip9=183177 B <= 183200 B, 40 files/239 tests, VIEWPORT_SMOKE_OK); 4 real 360x780@2x screenshots captured"
+    },
+    {
+      "ts": "2026-12-31T10:31:38+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.5 Wave 2 zero-drawer flat combat specials grid with [绝] tag, modern combat topbar [说明] toggle + dynamic drawer using native sp.desc, Skills card innate specials line & code_gzip9=183177B<=183200B passed Dual-Model CR (cr-domain-v2 #697 + cr-engineering-v2 #698 PASS, P0=0 P1=0, 239/239 tests, VIEWPORT_SMOKE_OK, 4 real 360x780 screenshots)"
+    }
+  ],
+  "extensions": {}
+}

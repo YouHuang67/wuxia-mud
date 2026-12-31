@@ -509,6 +509,11 @@ export interface CombatTextDeckVM {
   specials: Array<{
     activeId: string;
     name: string;
+    skillName: string;
+    desc: string;
+    unlockLevel: number;
+    cooldownRounds: number;
+    cooldownLeft: number;
     costTag: ActionCostTag;
     fpCost?: number;
     selfStunRounds?: number;
@@ -578,6 +583,15 @@ export interface SkillTeacherHint {
   blockedReason?: string;
 }
 
+export interface SkillActiveSummaryItem {
+  id: string;
+  name: string;
+  fpCost: number;
+  cooldownRounds: number;
+  unlockLevel: number;
+  unlocked: boolean;
+}
+
 export interface SkillTextItem {
   skillId: string;
   name: string;
@@ -600,6 +614,7 @@ export interface SkillTextItem {
   studyPotBlockedReason?: string;
   hardBlockedReason?: string;
   teacherHint?: SkillTeacherHint;
+  actives?: SkillActiveSummaryItem[];
 }
 
 export interface ManualStudyActionVM {

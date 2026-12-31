@@ -14,7 +14,7 @@ import {
   type GameStoreState,
   type OverlayTab,
 } from '../store/gameStore.js';
-import { CyclingTextControl } from './CyclingTextControl.js';
+import { CyclingTextControl, cb } from './CyclingTextControl.js';
 
 export const COMBAT_SPEED_OPTIONS: ReadonlyArray<{ label: string; value: CombatPlaybackSpeed }> = [
   { label: '慢', value: 'beat' },
@@ -28,23 +28,31 @@ export function formatVitalPair(cur: number, max: number): string {
     : `${cur}/${max}`;
 }
 
-const STATUS_PRIORITY_TOKENS =
-  '停手,定身,缴械,中毒,残影,破防,护体,加攻,降攻,目眩,凝神,迟缓,身法,乏力,增力,滞步,疾行'.split(',');
-
-const STATUS_WORDS: Record<CombatStatusEntry['kind'], readonly [string, string]> = {
-  disarm: ['缴械', '缴械'],
-  phantom_dodge: ['残影', '残影'],
-  poison: ['中毒', '中毒'],
-  atk: ['加攻', '降攻'],
-  pdef: ['护体', '破防'],
-  hit: ['凝神', '目眩'],
-  eva: ['身法', '迟缓'],
-  str: ['增力', '乏力'],
-  agi: ['疾行', '滞步'],
+const STATUS_META: Record<CombatStatusEntry['kind'], readonly [string, string, string]> = {
+  disarm: ['缴械', '缴械', '兵器暂落，战后取回'],
+  poison: ['中毒', '中毒', '每合扣血'],
+  phantom_dodge: ['残影', '残影', '闪避大增'],
+  pdef: ['护体', '破防', '防御'],
+  atk: ['加攻', '降攻', '攻击'],
+  hit: ['凝神', '目眩', '命中'],
+  eva: ['身法', '迟缓', '闪避'],
+  str: ['增力', '乏力', '臂力'],
+  agi: ['疾行', '滞步', '敏捷'],
 };
 
+const STATUS_PRIORITY_TOKENS = [
+  '停手',
+  '定身',
+  ...Object.values(STATUS_META).flatMap(([a, b]) => (a === b ? [a] : a === '加攻' ? [a, b] : [b, a])),
+];
+
 export function mapStatusKindWord(st: CombatStatusEntry): string {
-  return STATUS_WORDS[st.kind][st.delta >= 0 ? 0 : 1];
+  return STATUS_META[st.kind][st.delta >= 0 ? 0 : 1];
+}
+
+export function describeCombatStatus(st: CombatStatusEntry): string {
+  const b = STATUS_META[st.kind][2];
+  return b.length > 2 ? b : `${b}${st.delta >= 0 ? '提升' : '降低'}`;
 }
 
 export function formatCompactStatusBadges(
@@ -107,6 +115,12 @@ export function PureTextStatusHeader({
     s.toggleQuickDrawer({ kind: 'cultivate' });
   };
   const toggleCombatReplay = () => (s.activeOverlay === 'replay' ? s.setActiveOverlay(null) : s.openReplay());
+  const isHelpDrawerOpen = activeOverlay === null && s.quickDrawer?.kind === 'combat_help';
+  const toggleCombatHelp = () => {
+    if (s.autoCombatActive) s.stopAutoCombat();
+    if (s.activeOverlay !== null) s.setActiveOverlay(null);
+    s.toggleQuickDrawer({ kind: 'combat_help' });
+  };
   const isRestDrawerOpen = activeOverlay === null && s.quickDrawer?.kind === 'cultivate';
   const p = state.player;
   const derived = derivePlayerStats(p, registry);
@@ -119,15 +133,15 @@ export function PureTextStatusHeader({
     const enemyName = enemyNpc?.name ?? combatMeta.enemyId;
     const enemyRealm = enemyNpc ? resolvePerceivedNpcRealm(p, enemyNpc, registry).displayLabel : '';
     const pf = presentedFrame;
-    const aHp = pf ? pf.actorHp : p.hp;
-    const aMaxHp = pf ? pf.actorMaxHp : p.maxhp;
-    const aFullHp = pf ? pf.actorFullHp : derived.fullHp;
-    const aFp = pf ? pf.actorFp : p.fp;
-    const aMaxFp = pf ? pf.actorMaxFp : p.maxfp;
-    const tHp = pf ? pf.targetHp : (ac?.enemyHp ?? 0);
-    const tMaxHp = pf ? pf.targetMaxHp : (ac?.enemyMaxHp ?? 1);
-    const tFullHp = pf ? pf.targetFullHp : (ac?.enemyFullHp ?? 1);
-    const tInjury = (pf ? pf.targetInjuryText : getEnemyExternalInjury(tHp, tFullHp, registry)).split('，')[0]!;
+    const aHp = pf?.actorHp ?? p.hp;
+    const aMaxHp = pf?.actorMaxHp ?? p.maxhp;
+    const aFullHp = pf?.actorFullHp ?? derived.fullHp;
+    const aFp = pf?.actorFp ?? p.fp;
+    const aMaxFp = pf?.actorMaxFp ?? p.maxfp;
+    const tHp = pf?.targetHp ?? ac?.enemyHp ?? 0;
+    const tMaxHp = pf?.targetMaxHp ?? ac?.enemyMaxHp ?? 1;
+    const tFullHp = pf?.targetFullHp ?? ac?.enemyFullHp ?? 1;
+    const tInjury = (pf?.targetInjuryText ?? getEnemyExternalInjury(tHp, tFullHp, registry)).split('，')[0]!;
     const selfStatusText = formatCompactStatusBadges(
       pf ? pf.activeStatusLabels : null,
       enemyName,
@@ -153,19 +167,14 @@ export function PureTextStatusHeader({
             {isPlayingBeats && presentedCombatMeta ? presentedCombatMeta.round : combatMeta.round} 合
           </div>
           <div className="header-combat-controls">
-            {isPlayingBeats ? (
-              <button type="button" className="chrome-action-btn" data-testid="combat-fast-forward-btn" onClick={s.fastForwardBeats}>
-                快进
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className={`chrome-action-btn${activeOverlay === 'replay' ? ' is-active' : ''}`}
-              data-testid="combat-replay-btn"
-              onClick={toggleCombatReplay}
-            >
-              {replayRoundCount > 0 ? `回放(${replayRoundCount})` : '回放'}
-            </button>
+            {isPlayingBeats ? cb('快进', s.fastForwardBeats, 'combat-fast-forward-btn') : null}
+            {cb(
+              replayRoundCount > 0 ? `回放(${replayRoundCount})` : '回放',
+              toggleCombatReplay,
+              'combat-replay-btn',
+              false,
+              activeOverlay === 'replay',
+            )}
             <CyclingTextControl
               prefixLabel="速度"
               options={COMBAT_SPEED_OPTIONS}
@@ -173,6 +182,9 @@ export function PureTextStatusHeader({
               testId="combat-speed-cycle"
               onSelectImmediate={(combatSpeed) => s.updatePreferences({ combatSpeed }, { debounceSave: true })}
             />
+            {ac?.phase === 'active'
+              ? cb('说明', toggleCombatHelp, 'combat-help-btn', false, isHelpDrawerOpen, undefined, isHelpDrawerOpen)
+              : null}
           </div>
         </div>
 
@@ -234,16 +246,9 @@ export function PureTextStatusHeader({
         <div className="header-combat-title" data-testid="header-location-line">
           {locationText}
         </div>
-        {activeOverlay !== 'ending' ? (
-          <button
-            type="button"
-            className="chrome-action-btn"
-            data-testid="header-leave-dialogue-btn"
-            onClick={() => s.dispatchCommand({ type: 'END_DIALOGUE' })}
-          >
-            暂离
-          </button>
-        ) : null}
+        {activeOverlay !== 'ending'
+          ? cb('暂离', () => s.dispatchCommand({ type: 'END_DIALOGUE' }), 'header-leave-dialogue-btn')
+          : null}
       </header>
     );
   }
