@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import type { StoreApi } from 'zustand';
 import { useStore } from 'zustand';
+import { probeAppUpdateInBackground, reloadForAppUpdate } from './platform/updateCheck.js';
 import type { GameStoreState } from './store/gameStore.js';
 import { AppViewportShell } from './ui/AppViewportShell.js';
 import { CharacterCreateView } from './ui/CharacterCreateView.js';
@@ -9,14 +10,17 @@ import { ContextQuickTextRow } from './ui/ContextQuickTextRow.js';
 import { PureTextOverlaySheet } from './ui/PureTextOverlaySheet.js';
 import { PureTextScrollStage } from './ui/PureTextScrollStage.js';
 import { PureTextStatusHeader } from './ui/PureTextStatusHeader.js';
+import { AppUpdateBanner } from './ui/VersionUpdateBar.js';
 
 export interface AppProps {
   store: StoreApi<GameStoreState>;
+  onReloadApp?: () => void;
 }
 
-export function App({ store }: AppProps): React.JSX.Element {
+export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
   const s = useStore(store);
   const [, setIdleTick] = useState(0);
+  const reloadingRef = useRef(false);
 
   useEffect(() => {
     if (!s.booted) {
@@ -48,12 +52,14 @@ export function App({ store }: AppProps): React.JSX.Element {
     const settle = () => {
       const cur = store.getState();
       if (cur.screen === 'playing' && cur.committedState !== null) cur.settleIdleNow();
+      void probeAppUpdateInBackground();
     };
     const pause = (reason: string) => {
       if (store.getState().autoCombatActive) store.getState().stopAutoCombat(reason);
     };
     const onVis = () => (document.visibilityState === 'visible' ? settle() : pause('后台暂停自动战斗。'));
     const onHide = () => pause('离页暂停自动战斗。');
+    void probeAppUpdateInBackground();
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('pageshow', settle);
     window.addEventListener('pagehide', onHide);
@@ -83,6 +89,13 @@ export function App({ store }: AppProps): React.JSX.Element {
     isPlaying && s.activeOverlay !== null && (!isCombatDisplayActive || s.activeOverlay === 'replay');
   const activeOverlay = showOverlay ? s.activeOverlay : null;
 
+  const handleSafeReload = () => {
+    if (reloadingRef.current) return;
+    reloadingRef.current = true;
+    const run = onReloadApp ?? reloadForAppUpdate;
+    void store.getState().flushPendingSaveNow().catch(() => {}).finally(run);
+  };
+
   return (
     <AppViewportShell
       s={s}
@@ -91,6 +104,7 @@ export function App({ store }: AppProps): React.JSX.Element {
       hasOpenLayer={activeOverlay !== null || (isPlaying && s.quickDrawer !== null)}
       onCloseTopLayer={handleCloseTopLayer}
     >
+      <AppUpdateBanner inCombat={isCombatDisplayActive} onReloadApp={handleSafeReload} />
       {!isPlaying ? (
         <CharacterCreateView
           registry={s.registry}
@@ -102,6 +116,7 @@ export function App({ store }: AppProps): React.JSX.Element {
           onLoadSlot={s.loadFromSlot}
           onImportWxm1={s.importFromWxm1}
           onDeleteSlot={s.deleteSlot}
+          onReloadApp={handleSafeReload}
         />
       ) : (
         <>
@@ -137,6 +152,7 @@ export function App({ store }: AppProps): React.JSX.Element {
               state={committed}
               isCombatDisplayActive={isCombatDisplayActive}
               liveIdlePreview={liveIdlePreview}
+              onReloadApp={handleSafeReload}
             />
           ) : (
             <ContextQuickTextRow s={s} state={committed} liveIdlePreview={liveIdlePreview} />

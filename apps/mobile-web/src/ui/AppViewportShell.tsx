@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type React from 'react';
 import type { ThemeId } from '../platform/storage.js';
 import type { GameStoreState, OverlayTab } from '../store/gameStore.js';
@@ -38,18 +38,27 @@ export function AppViewportShell({
   children,
 }: AppViewportShellProps): React.JSX.Element {
   const theme = s.prefs.theme;
+  const closeRef = useRef(onCloseTopLayer);
+  closeRef.current = onCloseTopLayer;
+
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     const syncVh = () => {
       const h = window.visualViewport?.height ?? window.innerHeight;
       if (h > 0) document.documentElement.style.setProperty('--app-vh', `${Math.round(h)}px`);
     };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && closeRef.current()) e.preventDefault(); };
+    const onPop = () => { closeRef.current(); };
     syncVh();
     window.addEventListener('resize', syncVh);
     window.visualViewport?.addEventListener('resize', syncVh);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('resize', syncVh);
       window.visualViewport?.removeEventListener('resize', syncVh);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('popstate', onPop);
     };
   }, []);
 
@@ -66,18 +75,6 @@ export function AppViewportShell({
       if (!cur?.wuxiaOverlayLayer) window.history.pushState({ wuxiaOverlayLayer: true }, '');
     } catch { /* ignore */ }
   }, [hasOpenLayer]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && onCloseTopLayer()) e.preventDefault(); };
-    const onPop = () => { onCloseTopLayer(); };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('popstate', onPop);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('popstate', onPop);
-    };
-  }, [onCloseTopLayer]);
 
   return (
     <div className="app-shell" data-theme={theme} data-testid="app-viewport-shell">

@@ -427,7 +427,7 @@ export function computeCombatGrowthSettlement(
     const overflowText = displaySkills.length > 3 ? `等${displaySkills.length}门` : '';
     const skPart =
       shownTokens.length > 0
-        ? ` · 武功进度（免耗潜能）：${shownTokens.join('、')}${overflowText}`
+        ? ` · 武功进度：${shownTokens.join('、')}${overflowText}`
         : '';
 
     if (tier === 'effort' || tier === 'glancing') {

@@ -2,7 +2,7 @@
 
 # Workspace Board — wuxia-mud
 
-**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 50
+**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 52
 
 ## Active Tasks
 
@@ -16,6 +16,8 @@ _None._
 
 | ID | Resolution | Sealed At | Outcome |
 |---|---|---|---|
+| `20261231_v107_release_and_verify` | done | 2026-12-31T16:33:52+08:00 | v1.0.7 passed Dual-Model Release CR (cr-domain-v2 #751 + pm-checker #752 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (43/254 tests, code_gzip9=183650B<=183750B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.7 and GitHub Pages deploy |
+| `20261231_v107_update_notice_and_basic_clarity` | done | 2026-12-31T16:20:40+08:00 | v1.0.7 Wave 1 proactive update prompt banner, post-reload updated confirmation, basic-skill half-power/cap clarity, removal of repetitive 免耗潜能 wording & Round 2 span-emphasis P1 fix passed Dual-Model CR (cr-domain-v2 #741 + cr-engineering-v2 Round 2 #746 PASS, P0=0 P1=0, 43/254 tests, code_gzip9=183650B<=183750B, VIEWPORT_SMOKE_OK) |
 | `20261231_v106_release_and_verify` | done | 2026-12-31T14:11:02+08:00 | v1.0.6 passed 3-Way Release CR (pm-v106-director #729 + cr-domain-v2 #730 + pm-checker #731 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (42/248 tests, code_gzip9=183491B<=183500B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.6 and GitHub Pages deploy |
 | `20261231_v106_web_entry_slots_and_special_ux` | done | 2026-12-31T13:58:53+08:00 | v1.0.6 Wave 2 frontend R1-R6 (clickable aria-disabled specials w/ inline guidance & 0/0 FP combat header, warm-paper single-special layout R2, 武功进度 wording R3, shared VersionUpdateBar R4, Continue-first entry Hub R5, 4-slot activeSlotId auto-save & per-slot wallIdle w/ R6-INV-1/2/3 & future_locked R6) + S1-S5 dedup (code_gzip9=183491B<=183500B) passed 3-way review (pm-v106-director #724 + cr-domain-v2 #725 + cr-engineering-v2 #726 PASS, P0=0 P1=0, 42/248 tests, VIEWPORT_SMOKE_OK, 6 real 360x780 screenshots) |
 | `20261231_v106_engine_special_guidance_and_progress_wording` | done | 2026-12-31T12:04:32+08:00 | v1.0.6 Wave 1 engine single-source R1 special guidance (内力fp/fpCost + 7-case actionable guidance + next-step hint) & R3 武功进度（免耗潜能） passed 3-way review (pm-v106-director #714 + cr-domain-v2 #715 + cr-engineering-v2 #716 PASS, P0=0 P1=0, 128/128 engine tests, BALANCE-GATE-OK, code_gzip9=183315B<=183350B) |
@@ -24,5 +26,3 @@ _None._
 | `20261231_v105_engine_exp_pacing_and_specials_vm` | done | 2026-12-31T09:15:49+08:00 | v1.0.5 Wave 1 Hero-Altar-aligned generous exp pacing (cubic idle/bounty, monotonic Patch M1-M3 combat growth, basic_force symmetry) & specials/actives readonly VM passed Dual-Model CR (cr-domain-v2 #688 + cr-engineering-v2 #689 PASS, P0=0 P1=0, 236/236 tests, BALANCE-GATE-OK) |
 | `20261231_v104_release_and_verify` | done | 2026-12-31T01:54:29+08:00 | v1.0.4 passed Dual-Model Release CR (cr-domain-v2 #665 + pm-checker #666 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (230/230 tests, code_gzip9=182669B<=182800B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.4 and GitHub Pages deploy |
 | `20261231_v104_web_minimal_skills_and_combat_ux` | done | 2026-12-31T01:40:40+08:00 | v1.0.4 Wave 2 minimalist 2-block Skills UI, 1-tap weapon equip, inline basic learn, Character/Bag dedup & combat growth UX passed Dual-Model CR (cr-domain-v2 #660 + cr-engineering-v2 #661 PASS, P0=0 P1=0, 230/230 tests, code_gzip9=182669B<=182800B, VIEWPORT_SMOKE_OK, 4 real 360x780 screenshots) |
-| `20261230_v104_engine_combat_growth_and_skills` | done | 2026-12-31T00:19:56+08:00 | v1.0.4 Wave 1 wuxia combat growth (spar/duel/loss/piercedHits/effort + used-skill proficiency & breakthrough w/ anti-spam spar_fam cooldown) & hard-cap-first skill blockers + teacherHint passed Dual-Model CR (cr-domain-v2 #652 + cr-engineering-v2 #653 PASS, P0=0 P1=0, 227/227 tests, BALANCE-GATE-OK) |
-| `20261230_v103_release_and_verify` | done | 2026-12-30T20:52:24+08:00 | v1.0.3 passed Dual-Model Release CR (cr-domain-v2 #628 + pm-checker #629 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (222/222 tests, code_gzip9=181591B<=182500B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.3 and GitHub Pages deploy |

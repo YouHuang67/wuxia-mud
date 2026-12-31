@@ -247,8 +247,8 @@ describe('v1.0.4 Wave 2 Minimalist 2-Block Skills, Character/Bag Dedup & Combat 
     expect(screen.getByTestId('more-version-card')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('more-open-help'));
     const helpText = screen.getByTestId('help-guide-body').textContent ?? '';
-    expect(helpText).toContain('基本功决定门派武功上限');
-    expect(helpText).toContain('亦长实战经验与武功进度（免耗潜能），越级破防感悟更深');
+    expect(helpText).toContain('向师父请教不卡基本功，自练与实战武功进度卡基本功，基本功按一半直接加成战力与血内上限');
+    expect(helpText).toContain('亦长实战经验与武功进度，越级破防感悟更深');
 
     // 4. NPC drawer retains 切磋(不掉血), shows spar growth hint, and combat Row 2 加力 uses unified is-pill style
     fireEvent.click(screen.getByTestId('tab-jianghu'));
@@ -257,7 +257,7 @@ describe('v1.0.4 Wave 2 Minimalist 2-Block Skills, Character/Bag Dedup & Combat 
     const sparBtn = screen.getAllByTestId('npc-action-START_COMBAT').find((el) => el.textContent === '切磋(不掉血)');
     expect(sparBtn).toBeDefined();
     expect(screen.getByTestId('npc-spar-growth-hint').textContent).toBe(
-      '切磋可获少量实战经验与武功进度（免耗潜能）；决斗恶徒奖励更丰厚',
+      '切磋可获少量实战经验与武功进度；决斗恶徒奖励更丰厚',
     );
 
     fireEvent.click(sparBtn!);

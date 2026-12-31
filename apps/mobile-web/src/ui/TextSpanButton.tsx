@@ -6,19 +6,20 @@ export function realmIndexToTierGroup(realmIndex?: number): number {
   return [5, 11, 19, 27, 35, 41, 46].findIndex((n) => idx <= n) + 1 || 8;
 }
 
-const SPAN_CLASS_MAP: Partial<Record<TextSpan['kind'], string>> = {
-  emphasis: 'span-emphasis',
-  accent: 'span-accent',
-  damage: 'span-damage',
-  heal: 'span-heal',
-  warning: 'span-warning',
-};
-
 const LINK_CLASS_MAP: Partial<Record<TextSpan['kind'], string>> = {
   inspect_link: 'span-inspect-link',
   warning: 'span-entity-link span-warning',
-  exit_link: 'span-exit-link',
+  exit_link: 's-ex',
 };
+
+export function onActivateKey(run: () => void): React.KeyboardEventHandler {
+  return (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      run();
+    }
+  };
+}
 
 export function renderTextSpan(
   span: TextSpan,
@@ -31,7 +32,9 @@ export function renderTextSpan(
     const cls =
       span.kind === 'realm_rank'
         ? `realm-tier-${realmIndexToTierGroup(span.meta?.realmTier)}`
-        : (SPAN_CLASS_MAP[span.kind] ?? 'span-plain');
+        : /^(?:emphasis|accent|damage|heal|warning)$/.test(span.kind)
+          ? `span-${span.kind}`
+          : 'span-plain';
     return <span key={key} className={cls}>{span.text}</span>;
   }
 
@@ -44,7 +47,7 @@ export function renderTextSpan(
         aria-disabled="true"
         data-voronoi-disabled="true"
         data-voronoi-id={voronoiId}
-        className="span-disabled-link"
+        className="s-ds"
         title={span.disabledReason}
         onClick={(e) => e.stopPropagation()}
       >
@@ -67,12 +70,7 @@ export function renderTextSpan(
         e.stopPropagation();
         run();
       }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          run();
-        }
-      }}
+      onKeyDown={onActivateKey(run)}
     >
       {span.text}
     </span>

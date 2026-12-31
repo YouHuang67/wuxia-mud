@@ -47,10 +47,10 @@ function declutterRoomHeaderSpans(
 }
 
 const KIND_CLASSES: Partial<Record<TextBlock['kind'], string>> = {
-  combat_turn: 'text-block is-combat-turn',
-  system_notice: 'text-block is-system-notice',
+  combat_turn: 'text-block i-ct',
+  system_notice: 'text-block i-sn',
   room_header: 'text-block is-room-header',
-  prompt_choices: 'text-block is-prompt-choices',
+  prompt_choices: 'text-block i-pc',
 };
 
 export function renderTextBlock(
@@ -71,7 +71,7 @@ export function renderTextBlock(
       data-block-id={block.id}
       data-block-kind={block.kind}
       data-age="0"
-      {...(fade !== undefined ? { 'data-fade': fade ? 'true' : 'false' } : {})}
+      data-fade={fade === undefined ? undefined : String(fade)}
     >
       {content}
     </div>
@@ -128,7 +128,7 @@ export function renderTextBlock(
     const { roomTitle, bodySpans } = declutterRoomHeaderSpans(block.spans, allow);
     return wrap(
       <>
-        {roomTitle && isStale ? <span className="room-title-line">{roomTitle}</span> : null}
+        {roomTitle && isStale ? <span className="rt-l">{roomTitle}</span> : null}
         {renderSpans(bodySpans, allow)}
       </>,
       textFade,

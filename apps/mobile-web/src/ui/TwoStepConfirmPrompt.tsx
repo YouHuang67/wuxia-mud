@@ -1,7 +1,7 @@
 import type { ConfirmSpec, GameCommand, TextSpan } from '@wuxia/engine';
 import { useEffect, useState } from 'react';
 import type React from 'react';
-import { dv, dvk, dvt } from './CyclingTextControl.js';
+import { bn, dv, dvk, dvt } from './CyclingTextControl.js';
 
 export interface DirectConfirmModeProps {
   mode: 'direct';
@@ -88,23 +88,13 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
       data-testid={`${prefix}-confirm-box`}
       onClick={(e) => stop(e)}
     >
-      <p className="confirm-warning-text">{spec.warningText}</p>
+      <p className="cf-msg">{spec.warningText}</p>
       {details && details.length > 0 ? dv('meta-sm gap-b', details.map((line, idx) => dvk('', idx, line))) : null}
       {dvt(
-        'confirm-actions-row',
+        'cf-row',
         `${prefix}-actions-row`,
-        <button type="button" className="confirm-cancel-btn" data-testid={`${prefix}-cancel-btn`} onClick={(e) => stop(e, onCancel)}>
-          {stripOuterBrackets(spec.cancelLabel)}
-        </button>,
-        <button
-          type="button"
-          className="confirm-danger-btn"
-          aria-disabled={locked ? 'true' : undefined}
-          data-testid={`${prefix}-accept-btn`}
-          onClick={(e) => stop(e, () => !locked && onAccept())}
-        >
-          {stripOuterBrackets(spec.confirmLabel)}
-        </button>,
+        bn('confirm-cancel-btn', stripOuterBrackets(spec.cancelLabel), (e) => stop(e, onCancel), `${prefix}-cancel-btn`),
+        bn('cf-ok', stripOuterBrackets(spec.confirmLabel), (e) => stop(e, () => !locked && onAccept()), `${prefix}-accept-btn`, { ad: locked }),
       )}
     </div>
   );
@@ -135,29 +125,23 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
         const label = stripOuterBrackets(span.text);
         if (span.disabledReason) {
           return (
-            <span key={idx} className="span-disabled-link" aria-disabled="true" data-voronoi-disabled="true" onClick={(e) => stop(e)}>
+            <span key={idx} className="s-ds" aria-disabled="true" data-voronoi-disabled="true" onClick={(e) => stop(e)}>
               {label}（{span.disabledReason}）
             </span>
           );
         }
         const isDanger = Boolean(span.confirmSpec);
-        return (
-          <button
-            key={idx}
-            type="button"
-            className={`chrome-action-btn is-pill${isDanger ? ' span-damage' : ''}`}
-            aria-disabled={locked ? 'true' : undefined}
-            data-testid={isDanger ? `${prefix}-trigger-danger` : `${prefix}-trigger-safe-${idx}`}
-            onClick={(e) =>
-              stop(e, () => {
-                if (locked || !span.command) return;
-                if (span.confirmSpec) setActiveConfirm({ spec: span.confirmSpec, command: span.command });
-                else props.onExecuteCommand(span.command);
-              })
-            }
-          >
-            {label}
-          </button>
+        return bn(
+          'ca-b is-pill',
+          label,
+          (e) =>
+            stop(e, () => {
+              if (locked || !span.command) return;
+              if (span.confirmSpec) setActiveConfirm({ spec: span.confirmSpec, command: span.command });
+              else props.onExecuteCommand(span.command);
+            }),
+          isDanger ? `${prefix}-trigger-danger` : `${prefix}-trigger-safe-${idx}`,
+          { k: idx, c: isDanger ? 'span-damage' : undefined, ad: locked },
         );
       })}
     </div>

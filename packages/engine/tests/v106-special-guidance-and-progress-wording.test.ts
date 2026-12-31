@@ -97,7 +97,7 @@ describe('v1.0.6 Wave 1 (R1): Special FP label, 7-case actionable rejection guid
     const reg = loadWorldRegistry();
 
     // Source-level regression guard across all packages/engine/src/*.ts
-    const bannedTokens = ['内力需', '内需', '熟练：'];
+    const bannedTokens = ['内力需', '内需', '熟练：', '免耗潜能', '免潜能'];
     const srcFiles = fs.readdirSync(ENGINE_SRC_DIR).filter((name) => name.endsWith('.ts'));
     for (const file of srcFiles) {
       const text = fs.readFileSync(path.join(ENGINE_SRC_DIR, file), 'utf8');
@@ -370,8 +370,8 @@ describe('v1.0.6 Wave 1 (R1): Special FP label, 7-case actionable rejection guid
   });
 });
 
-describe('v1.0.6 Wave 1 (R3): Plain 武功进度（免耗潜能） settlement wording across all tiers & SaveEnvelope v1 parity', () => {
-  it('unifies 武功进度（免耗潜能）： across effort, glancing, penetrated, spar_win, duel_win, breakthrough, cap, overflow, and 0-skill cases', () => {
+describe('v1.0.6 Wave 1 (R3) + v1.0.7: Plain 武功进度 settlement wording across all tiers & SaveEnvelope v1 parity', () => {
+  it('unifies 武功进度： across effort, glancing, penetrated, spar_win, duel_win, breakthrough, cap, overflow, and 0-skill cases', () => {
     const reg = loadWorldRegistry();
     const zhou = getRequiredNpc(reg, 'npc_wu_instructor');
     const han = getRequiredNpc(reg, 'npc_p2_bagua_han_qianren');
@@ -407,7 +407,8 @@ describe('v1.0.6 Wave 1 (R3): Plain 武功进度（免耗潜能） settlement wo
     );
     expect(rEffort.tier).toBe('effort');
     expect(rEffort.summaryText).toContain('未能破开护体，过招亦有体悟：实战经验 +');
-    expect(rEffort.summaryText).toContain(' · 武功进度（免耗潜能）：');
+    expect(rEffort.summaryText).toContain(' · 武功进度：');
+    expect(rEffort.summaryText).not.toContain('免耗潜能');
     expect(rEffort.summaryText).not.toContain('熟练：');
 
     // 2) glancing tier
@@ -430,7 +431,7 @@ describe('v1.0.6 Wave 1 (R3): Plain 武功进度（免耗潜能） settlement wo
     );
     expect(rGlance.tier).toBe('glancing');
     expect(rGlance.summaryText).toContain('过招擦伤未透甲，交手有所得：实战经验 +');
-    expect(rGlance.summaryText).toContain(' · 武功进度（免耗潜能）：');
+    expect(rGlance.summaryText).toContain(' · 武功进度：');
     expect(rGlance.summaryText).not.toContain('熟练：');
 
     // 3) penetrated tier with >3 skills overflow (等4门)
@@ -459,7 +460,7 @@ describe('v1.0.6 Wave 1 (R3): Plain 武功进度（免耗潜能） settlement wo
     expect(rPen.tier).toBe('penetrated');
     expect(rPen.skillGains.length).toBe(4);
     expect(rPen.summaryText).toContain('历练：实战经验 +');
-    expect(rPen.summaryText).toContain('（越级破防） · 武功进度（免耗潜能）：');
+    expect(rPen.summaryText).toContain('（越级破防） · 武功进度：');
     expect(rPen.summaryText).toContain('等4门');
     expect(rPen.summaryText).not.toContain('熟练：');
     expect(rPen.summaryText).not.toContain('））');
@@ -483,7 +484,7 @@ describe('v1.0.6 Wave 1 (R3): Plain 武功进度（免耗潜能） settlement wo
       reg,
     );
     expect(rSparWin.tier).toBe('spar_win');
-    expect(rSparWin.summaryText).toContain(' · 武功进度（免耗潜能）：');
+    expect(rSparWin.summaryText).toContain(' · 武功进度：');
     expect(rSparWin.summaryText).not.toContain('熟练：');
 
     const rDuelWin = computeCombatGrowthSettlement(
@@ -504,7 +505,7 @@ describe('v1.0.6 Wave 1 (R3): Plain 武功进度（免耗潜能） settlement wo
       reg,
     );
     expect(rDuelWin.tier).toBe('duel_win');
-    expect(rDuelWin.summaryText).toContain(' · 武功进度（免耗潜能）：');
+    expect(rDuelWin.summaryText).toContain(' · 武功进度：');
     expect(rDuelWin.summaryText).not.toContain('熟练：');
 
     // 5) Zero skill gains (high-level bullying weak foe) cleanly omits 武功进度 prefix

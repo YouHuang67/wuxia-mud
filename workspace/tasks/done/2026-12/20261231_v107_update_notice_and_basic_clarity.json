@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "task_id": "20261231_v107_update_notice_and_basic_clarity",
+  "rev": 6,
+  "title": "v107_update_notice_and_basic_clarity",
+  "goal": "v1.0.7 Wave 1 frontend update-prompt notice & basic-skill clarity improvements (strictly scoped to apps/mobile-web/{src,tests}, dist-pwa, dist-cap & docs/reviews/v1.0.7, keeping code_gzip9 < 184,320 B)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-31T15:01:22+08:00",
+  "updated_at": "2026-12-31T16:20:40+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests",
+    "apps/mobile-web/dist-pwa",
+    "apps/mobile-web/dist-cap",
+    "docs/reviews/v1.0.7"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261231_v107_update_notice_and_basic_clarity",
+  "progress": {
+    "step": "",
+    "next_action": "Round 2 CR verification of [V107-W1-E1-01] fix -> update docs/reviews/v1.0.7/cr-engineering-wave1.md and issue SIGN-OFF to coordinator",
+    "evidence": [
+      "docs/reviews/v1.0.7/cr-domain-wave1.md",
+      "docs/reviews/v1.0.7/cr-engineering-wave1.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "ui-v107-dev",
+    "to": "cr-engineering-v2",
+    "handed_off_at": "2026-12-31T16:10:36+08:00",
+    "summary": "Round 2 fix for P1 [V107-W1-E1-01]: restored .span-emphasis { font-weight: 600; } in tokens.css:265, updated 3 s-em call sites (ContextQuickTextRow.tsx:581, PureTextOverlaySheet.tsx:228,735) back to span-emphasis, added regression test verifying all 5 non-plain TextSpanButton span-kind classes exist in tokens.css. Re-ran all 10/10 WSL gates: 43 files / 254 tests PASS, code_gzip9=183650 B (<= 183750 B < 184320 B; CSS=4066 B, JS=179584 B), sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK.",
+    "next_action": "Round 2 CR verification of [V107-W1-E1-01] fix -> update docs/reviews/v1.0.7/cr-engineering-wave1.md and issue SIGN-OFF to coordinator",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "eb940d84f9e65e24ba0ff7bdf6bd31310d523370",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-31T16:20:40+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.7 Wave 1 proactive update prompt banner, post-reload updated confirmation, basic-skill half-power/cap clarity, removal of repetitive 免耗潜能 wording & Round 2 span-emphasis P1 fix passed Dual-Model CR (cr-domain-v2 #741 + cr-engineering-v2 Round 2 #746 PASS, P0=0 P1=0, 43/254 tests, code_gzip9=183650B<=183750B, VIEWPORT_SMOKE_OK)",
+    "evidence": [
+      "docs/reviews/v1.0.7/cr-domain-wave1.md",
+      "docs/reviews/v1.0.7/cr-engineering-wave1.md"
+    ],
+    "artifacts": [],
+    "git_head": "eb940d84f9e65e24ba0ff7bdf6bd31310d523370",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-31T15:01:22+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-31T15:02:58+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "ui-v107-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T15:53:24+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "ui-v107-dev",
+      "note": "handoff -> cr-domain-v2,cr-engineering-v2 (pending_review): v1.0.7 Wave 1 complete (#737 + #738): SW proactive update listener/probe + one-time post-update notice, 1-line AppUpdateBanner with safe save flush before reload and combat degradation, basic-skill header & help guide Hero's Altar clarity, and 0-hit removal of （免耗潜能） across 3 sources + synced tests. All 10 WSL gates PASS (43 files / 253 tests, code_gzip9=183641 B <= 183750 B < 184320 B, CSS=4060 B, JS=179581 B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK) and 2 real 360x780@2x screenshots verified."
+    },
+    {
+      "ts": "2026-12-31T16:04:20+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "ui-v107-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T16:10:36+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "ui-v107-dev",
+      "note": "handoff -> cr-engineering-v2 (pending_review): Round 2 fix for P1 [V107-W1-E1-01]: restored .span-emphasis { font-weight: 600; } in tokens.css:265, updated 3 s-em call sites (ContextQuickTextRow.tsx:581, PureTextOverlaySheet.tsx:228,735) back to span-emphasis, added regression test verifying all 5 non-plain TextSpanButton span-kind classes exist in tokens.css. Re-ran all 10/10 WSL gates: 43 files / 254 tests PASS, code_gzip9=183650 B (<= 183750 B < 184320 B; CSS=4066 B, JS=179584 B), sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK."
+    },
+    {
+      "ts": "2026-12-31T16:20:40+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.7 Wave 1 proactive update prompt banner, post-reload updated confirmation, basic-skill half-power/cap clarity, removal of repetitive 免耗潜能 wording & Round 2 span-emphasis P1 fix passed Dual-Model CR (cr-domain-v2 #741 + cr-engineering-v2 Round 2 #746 PASS, P0=0 P1=0, 43/254 tests, code_gzip9=183650B<=183750B, VIEWPORT_SMOKE_OK)"
+    }
+  ],
+  "extensions": {}
+}

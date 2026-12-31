@@ -44,8 +44,9 @@ import {
   BATCH_GRANULARITY_OPTIONS,
   COMPASS_DIR_LABELS,
   LEARN_GRANULARITY_OPTIONS,
+  WEAPON_TYPE_LABELS,
 } from './ContextQuickTextRow.js';
-import { bd, cb, dv, dvk, dvt, ib, pb, seg, sn, snt } from './CyclingTextControl.js';
+import { bd, bn, cb, dv, dvk, dvkt, dvt, ib, mkOpts, pb, seg, sn, snt } from './CyclingTextControl.js';
 import { COMBAT_SPEED_OPTIONS } from './PureTextStatusHeader.js';
 import { renderTextBlock } from './TextBlockView.js';
 import { realmIndexToTierGroup } from './TextSpanButton.js';
@@ -89,38 +90,16 @@ const SKILL_SLOTS: ReadonlyArray<readonly [SkillSlotKey, string]> = [
 
 const fcn = formatCompactNumber;
 
-const THEME_OPTIONS: ReadonlyArray<{ label: string; value: ThemeId }> = [
-  { label: '宣纸', value: 'paper' },
-  { label: '夜墨', value: 'night' },
-  { label: '古屏', value: 'terminal' },
-];
-
-const FONT_SIZE_OPTIONS: ReadonlyArray<{ label: string; value: BodyFontSizePx }> = [
-  { label: '小', value: 15 },
-  { label: '中', value: 17 },
-  { label: '大', value: 19 },
-  { label: '特大', value: 21 },
-];
+const THEME_OPTIONS = mkOpts<ThemeId>([['宣纸', 'paper'], ['夜墨', 'night'], ['古屏', 'terminal']]);
+const FONT_SIZE_OPTIONS = mkOpts<BodyFontSizePx>([['小', 15], ['中', 17], ['大', 19], ['特大', 21]]);
 
 const HELP_GUIDE_ITEMS: ReadonlyArray<readonly [string, string]> = [
-  ['一 · 怎么变强', '找师父学基本功（基本功决定门派武功上限），门派功可自练，经验定总上限；装内功打坐涨内力血限，可拜六派或读秘籍自立「逍遥散人」。'],
+  ['一 · 怎么变强', '向师父请教不卡基本功，自练与实战武功进度卡基本功，基本功按一半直接加成战力与血内上限；经验定总上限，装内功打坐涨内力血限，可拜六派或读秘籍自立「逍遥散人」。'],
   ['二 · 回血与疗伤', '血少为外伤，「休整」或吃药补回；上限降为内伤，吃金创药、住客栈或运功疗伤。'],
-  ['三 · 切磋与决斗', '「切磋」点到为止、战后回满，亦长实战经验与武功进度（免耗潜能），越级破防感悟更深；「决斗」分生死，胜恶徒赏更丰。'],
+  ['三 · 切磋与决斗', '「切磋」点到为止、战后回满，亦长实战经验与武功进度，越级破防感悟更深；「决斗」分生死，胜恶徒赏更丰。'],
 ];
 
-const SLOT_CAT_LABELS: Record<string, string> = {
-  knowledge: '学识',
-  force: '内功',
-  dodge: '轻功',
-  parry: '招架',
-  unarmed: '拳脚',
-};
-const WEAPON_CAT_LABELS: Record<string, string> = {
-  sword: '剑法',
-  blade: '刀法',
-  staff: '棍杖',
-  whip: '鞭法',
-};
+const SLOT_CAT_LABELS: Record<string, string> = Object.fromEntries([...SKILL_SLOTS, ['knowledge', '学识']]);
 
 function fmtStat(label: string, dVal: number, iVal: number) {
   return sn('nowrap', `${label} ${dVal}${dVal === iVal ? '' : `（基础${iVal}）`}`);
@@ -142,19 +121,21 @@ function fmtTeacherShort(h?: SkillTeacherHint, fb = '找师父学'): string {
 }
 
 function getSkillCategoryTag(def: SkillDef | undefined, slotCategory: string): string {
-  return slotCategory === 'weapon'
-    ? (WEAPON_CAT_LABELS[def?.weapon_type ?? ''] ?? '兵刃')
-    : (SLOT_CAT_LABELS[slotCategory] ?? '武学');
+  if (slotCategory === 'weapon') {
+    const w = def?.weapon_type ? WEAPON_TYPE_LABELS[def.weapon_type] : undefined;
+    return w ? (w.length > 1 ? w : `${w}法`) : '兵刃';
+  }
+  return SLOT_CAT_LABELS[slotCategory] ?? '武学';
 }
 
 type OverlayPendingConfirm =
   | null
-  | { kind: 'xiaoyao'; manual: ManualStudyActionVM }
-  | { kind: 'drop'; itemId: string; name: string }
-  | { kind: 'bounty' }
-  | { kind: 'restart' }
-  | { kind: 'overwrite'; slot: SlotSummary }
-  | { kind: 'delete'; slot: SlotSummary };
+  | readonly [0, ManualStudyActionVM]
+  | readonly [1, string, string]
+  | readonly [2]
+  | readonly [3]
+  | readonly [4, SlotSummary]
+  | readonly [5, SlotSummary];
 
 export function PureTextOverlaySheet({
   s,
@@ -224,6 +205,10 @@ export function PureTextOverlaySheet({
   };
   const setPref = (patch: Partial<UiPreferences>) => s.updatePreferences(patch, { debounceSave: true });
   const rb = (left: React.ReactNode, right: React.ReactNode) => dv('row-between', left, right);
+  const sl = (t: React.ReactNode) => dv('sc-l', t);
+  const sc = (...ch: React.ReactNode[]) => dv('soft-card', ...ch);
+  const dm = (...ch: React.ReactNode[]) => dv('dim-sm', ...ch);
+  const sb = (...ch: React.ReactNode[]) => dv('sub-note', ...ch);
 
   const equipItem = (itemId: string) => send({ type: 'EQUIP_ITEM', itemId });
   const equipSkill = (slot: SkillSlotKey, skillId: string | null) => send({ type: 'EQUIP_SKILL', slot, skillId });
@@ -235,12 +220,15 @@ export function PureTextOverlaySheet({
         'combat-replay-body',
         !targetReplay || targetReplay.rounds.length === 0
           ? dvt('dim-note', 'combat-replay-empty', isCombatDisplayActive ? '战局续接中，出招后记录。' : '暂无战报。')
-          : [...targetReplay.rounds].reverse().map((r) => (
-              <div key={`rep_${targetReplay.battleId}_r${r.round}`} className="soft-card" data-testid={`replay-round-${r.round}`}>
-                {dv('meta-sm span-emphasis gap-b', `── 第 ${r.round} 合${r.note ? `（${r.note}）` : ''} ──`)}
-                {r.blocks.map((blk) => renderTextBlock(blk, false, false, false, true, state, () => {}))}
-              </div>
-            )),
+          : [...targetReplay.rounds].reverse().map((r) =>
+              dvkt(
+                'soft-card',
+                `rep_${targetReplay.battleId}_r${r.round}`,
+                `replay-round-${r.round}`,
+                dv('meta-sm span-emphasis gap-b', `── 第 ${r.round} 合${r.note ? `（${r.note}）` : ''} ──`),
+                r.blocks.map((blk) => renderTextBlock(blk, false, false, false, true, state, () => {})),
+              ),
+            ),
       );
     }
 
@@ -260,15 +248,12 @@ export function PureTextOverlaySheet({
       return (
         <>
           <VersionUpdateBar cardTestId="more-version-card" inCombat={isCombatDisplayActive || Boolean(state.activeCombat)} onReloadApp={onReloadApp} />
-          {navEntries.map(([to, meta]) => (
-            <button key={to} type="button" className="more-nav-item" data-testid={`more-open-${to}`} onClick={() => onSelectOverlayTab(to)}>
-              {sn('more-nav-title', TAB_TITLES[to])}
-              {sn('more-nav-meta', meta)}
-            </button>
-          ))}
-          {dv('section-label', '常用设置')}
+          {navEntries.map(([to, meta]) =>
+            bn('more-nav-item', <>{sn('mr-tt', TAB_TITLES[to])}{sn('mr-mt', meta)}</>, () => onSelectOverlayTab(to), `more-open-${to}`, { k: to }),
+          )}
+          {sl('常用设置')}
           {dv(
-            'soft-card pref-seg-card',
+            'soft-card pf-cd',
             (
               [
                 ['配色', THEME_OPTIONS, prefs.theme, (theme: ThemeId) => setPref({ theme }), 'pref-theme'],
@@ -279,7 +264,7 @@ export function PureTextOverlaySheet({
               dvk('pref-seg-row', pfx, sn('sub-note', lb), seg(opts as readonly { label: string; value: string | number }[], cur, onSel as (v: string | number) => void, pfx, lb)),
             ),
           )}
-          {pb('切换角色（返回登录页）', () => void s.returnToCreateScreen(), 'more-switch-character-btn', { c: 'more-switch-btn' })}
+          {pb('切换角色（返回登录页）', () => void s.returnToCreateScreen(), 'more-switch-character-btn', { c: 'mr-sw' })}
         </>
       );
     }
@@ -296,8 +281,7 @@ export function PureTextOverlaySheet({
       const sg = (n: number | undefined, lb: string) => (n ? ` · ${lb} ${n > 0 ? `+${n}` : n}` : '');
       return (
         <>
-          {dv(
-            'soft-card',
+          {sc(
             rb(bd(c.name), sn('sub-note nowrap', `${c.sectName}${c.teacherName ? ` · 师从${c.teacherName}` : ''}`)),
             dvt('sub-note', 'char-age-line', `${c.genderLabel} · ${c.ageDisplayText} · ${c.faceLabel} · ${formatShichen(state.virtualTimeSec)}`),
             dv(
@@ -316,9 +300,8 @@ export function PureTextOverlaySheet({
               ),
             ),
           )}
-          {dv('section-label', '状态')}
-          {dv(
-            'soft-card',
+          {sl('状态')}
+          {sc(
             dv(
               '',
               `气血 ${c.hp} / ${c.maxhp}`,
@@ -335,14 +318,13 @@ export function PureTextOverlaySheet({
               : null,
             dvt('dim-sm', 'char-idle-rate-line', formatIdleRateSummary(restVm.idleRates, registry.balance.clock.offline_cap_sec, registry.balance.clock.offline_advances_age)),
           )}
-          {dv('section-label', '角色属性')}
-          {dv(
-            'soft-card',
+          {sl('角色属性')}
+          {sc(
             dv('row-wrap', fmtStat('臂力', d.str, inn.str), sn('dim-sm', '·'), fmtStat('敏捷', d.agi, inn.agi)),
             dv('row-wrap', fmtStat('悟性', d.int, inn.int), sn('dim-sm', '·'), fmtStat('根骨', d.bon, inn.bon)),
             dvt('sub-note', 'char-gear-bonus-line', `装备加成：攻击 ${d.atk} · 防御 ${d.pdef}${sg(d.hit, '命中')}${sg(d.eva, '闪避')}`),
             dvt('sub-note', 'char-morals-line', `道德 ${c.morals}（${c.moralsLabel}${c.moralsHint ? ` · ${c.moralsHint}` : ''}）`),
-            dv('dim-sm', '侠义：≥128正道悬赏 / <128暗榜'),
+            dm('侠义：≥128正道悬赏 / <128暗榜'),
             c.sectPassives?.length ? dvt('span-heal dim-sm', 'char-sect-passives', `门派被动：${c.sectPassives.join(' · ')}`) : null,
           )}
         </>
@@ -401,7 +383,8 @@ export function PureTextOverlaySheet({
       const injuryNote = p.maxhp < derived.fullHp ? dv('span-damage meta-sm', '身负内伤：吃金创药、客栈休息或运功疗伤。') : null;
       if (!allSkills.length) return dv('dim-note', dv('', '尚未学武，去武馆找师父。'), teacherNode, injuryNote);
 
-      const equippedSlotRows = SKILL_SLOTS.filter(([slot]) => Boolean(p.equippedSkills[slot]));
+      const eq = p.equippedSkills;
+      const equippedSlotRows = SKILL_SLOTS.filter(([slot]) => Boolean(eq[slot]));
       const parryCapableCount = sectSkills.filter((sk) => sk.slotCategory === 'weapon' || sk.slotCategory === 'unarmed').length;
 
       return (
@@ -410,41 +393,42 @@ export function PureTextOverlaySheet({
             dvt('soft-card sub-note', 'skills-basic-only-note', '当前均以基本功应敌；学门派武功或内功后可装配')
           ) : (
             <>
-              {rb(sn('section-label', '上场配招'), ib('自动配招', () => send({ type: 'AUTO_EQUIP_BEST' }), 'skills-auto-equip-btn'))}
+              {rb(sn('sc-l', '上场配招'), ib('自动配招', () => send({ type: 'AUTO_EQUIP_BEST' }), 'skills-auto-equip-btn'))}
               {equippedSlotRows.length > 0
                 ? dvt(
-                    'soft-card pref-seg-card',
+                    'soft-card pf-cd',
                     'equipped-skill-slots',
                     equippedSlotRows.map(([slot, label]) => {
-                      const eqId = p.equippedSkills[slot]!;
+                      const eqId = eq[slot]!;
                       const eqDef = registry.getSkill(eqId);
                       const slotInfo = derived.slots[slot];
                       const isW = slot === 'weapon' && slotInfo.degraded;
-                      return (
-                        <div key={slot} className="compact-list-row" data-testid={`skill-slot-row-${slot}`}>
-                          {dv(
-                            'shop-item-info',
-                            rb(dv('', sn('sub-note', `${label} `), bd(eqDef?.name ?? eqId), ` ${p.skills[eqId]?.level ?? 0}级`), ib('卸下', () => equipSkill(slot, null))),
-                            slotInfo.degraded
-                              ? rb(
-                                  <span className="span-damage dim-sm" title={slotInfo.mismatchWarning}>
-                                    {isW ? `未生效：${derived.hasWeapon ? '兵刃不配套' : '缺配套兵刃'}` : slot === 'parry' ? '未配妥：暂按基本招架' : '未生效：槽位不配套'}
-                                  </span>,
-                                  isW ? renderWeaponBtn(eqDef?.weapon_type, 'skill-slot') : null,
-                                )
-                              : null,
-                          )}
-                        </div>
+                      return dvkt(
+                        'cl-row',
+                        slot,
+                        `skill-slot-row-${slot}`,
+                        dv(
+                          'sh-inf',
+                          rb(dv('', sn('sub-note', `${label} `), bd(eqDef?.name ?? eqId), ` ${p.skills[eqId]?.level ?? 0}级`), ib('卸下', () => equipSkill(slot, null))),
+                          slotInfo.degraded
+                            ? rb(
+                                <span className="span-damage dim-sm" title={slotInfo.mismatchWarning}>
+                                  {isW ? `未生效：${derived.hasWeapon ? '兵刃不配套' : '缺配套兵刃'}` : slot === 'parry' ? '未配妥：暂按基本招架' : '未生效：槽位不配套'}
+                                </span>,
+                                isW ? renderWeaponBtn(eqDef?.weapon_type, 'skill-slot') : null,
+                              )
+                            : null,
+                        ),
                       );
                     }),
-                    equippedSlotRows.length < SKILL_SLOTS.length ? dvt('compact-list-row dim-sm', 'skills-empty-slots-summary', '其余槽位暂按基本功应敌') : null,
+                    equippedSlotRows.length < SKILL_SLOTS.length ? dvt('cl-row dim-sm', 'skills-empty-slots-summary', '其余槽位暂按基本功应敌') : null,
                   )
                 : null}
             </>
           )}
 
           {rb(
-            snt('section-label', 'skills-list-header', `已学武功（${allSkills.length}）`),
+            snt('sc-l', 'skills-list-header', `已学武功（${allSkills.length}）`),
             allSkills.some((sk) => sk.canPractice || sk.canStudyPot || Boolean(sk.teacherHint?.canLearnNow))
               ? seg(BATCH_GRANULARITY_OPTIONS, s.batchGranularity, s.setBatchGranularity, 'skills-batch', '练功方式', true, 'skills-batch-toggle')
               : null,
@@ -453,13 +437,13 @@ export function PureTextOverlaySheet({
 
           {sectSkills.length > 0 ? (
             <>
-              {dv('section-label', '门派武功')}
+              {sl('门派武功')}
               {sectSkills.map((sk) => {
                 const { skillId, name, level, progress, nextThreshold, slotCategory, teacherHint, hardBlockedReason } = sk;
                 const def = registry.getSkill(skillId);
                 const slot = slotCategory as SkillSlotKey;
-                const isEq = p.equippedSkills[slot] === skillId;
-                const isParry = p.equippedSkills.parry === skillId;
+                const isEq = eq[slot] === skillId;
+                const isParry = eq.parry === skillId;
                 const showParry = (slot === 'weapon' || slot === 'unarmed') && parryCapableCount >= 2 && !isParry;
                 const needW =
                   sk.allowPractice && !hardBlockedReason && !sk.canPractice && slot === 'weapon' && Boolean(sk.weaponType) && (!derived.hasWeapon || derived.weaponType !== sk.weaponType);
@@ -488,7 +472,7 @@ export function PureTextOverlaySheet({
                               () => {
                                 equipSkill(slot, skillId);
                                 const ok = slot === 'weapon' ? derived.hasWeapon && def?.weapon_type === derived.weaponType : slot === 'unarmed' && !derived.hasWeapon;
-                                const curP = p.equippedSkills.parry;
+                                const curP = eq.parry;
                                 if (ok && (!curP || (curP !== skillId && (registry.getSkill(curP)?.parry_requires_matching_attack || derived.slots.parry.degraded)))) {
                                   equipSkill('parry', skillId);
                                 }
@@ -519,7 +503,7 @@ export function PureTextOverlaySheet({
 
           {(
             [
-              ['基本功 · 定门派上限', basicSkills, 'skills-basic-group-card', 'basic-skill-row'],
+              ['基本功 · 半数加威力 · 定自练上限', basicSkills, 'skills-basic-group-card', 'basic-skill-row'],
               ['学识', knowledgeSkills, 'skills-knowledge-group-card', 'knowledge-skill-row'],
             ] as const
           ).map(([title, list, gid, rpfx]) =>
@@ -527,22 +511,25 @@ export function PureTextOverlaySheet({
               ? dvk(
                   '',
                   gid,
-                  dv('section-label', title),
+                  sl(title),
                   dvt(
-                    'soft-card pref-seg-card',
+                    'soft-card pf-cd',
                     gid,
-                    list.map((sk) => (
-                      <div key={sk.skillId} className="compact-list-row" data-testid={`${rpfx}-${sk.skillId}`}>
-                        {dv('shop-item-info', bd(sk.name), ` ${sk.level}级 `, sn('dim-sm nowrap', `· 进度 ${sk.progress}/${sk.nextThreshold}`))}
-                        {sk.hardBlockedReason ? (
-                          <span className="dim-sm nowrap" title={sk.hardBlockedReason}>{shortenSkillBlockReason(sk.hardBlockedReason)}</span>
-                        ) : sk.teacherHint?.canLearnNow ? (
+                    list.map((sk) =>
+                      dvkt(
+                        'cl-row',
+                        sk.skillId,
+                        `${rpfx}-${sk.skillId}`,
+                        dv('sh-inf', bd(sk.name), ` ${sk.level}级 `, sn('dim-sm nowrap', `· 进度 ${sk.progress}/${sk.nextThreshold}`)),
+                        sk.teacherHint?.canLearnNow && !sk.hardBlockedReason ? (
                           renderLearnBtn(sk)
                         ) : (
-                          <span className="dim-sm nowrap" title={sk.teacherHint?.blockedReason}>{fmtTeacherShort(sk.teacherHint)}</span>
-                        )}
-                      </div>
-                    )),
+                          <span className="dim-sm nowrap" title={sk.hardBlockedReason ?? sk.teacherHint?.blockedReason}>
+                            {sk.hardBlockedReason ? shortenSkillBlockReason(sk.hardBlockedReason) : fmtTeacherShort(sk.teacherHint)}
+                          </span>
+                        ),
+                      ),
+                    ),
                   ),
                 )
               : null,
@@ -553,77 +540,76 @@ export function PureTextOverlaySheet({
     }
 
     if (tab === 'inventory') {
-      const invVm = selectInventoryTextList(state, registry, liveOverrides);
-      const equippedEntries = invVm.equippedEntries ?? [];
-      const hasManuals = invVm.items.some((it) => (it.manualActions?.length ?? 0) > 0);
+      const { overflowStash, equippedEntries = [], items, usedSlots, capacity, keyCollectibles } = selectInventoryTextList(state, registry, liveOverrides);
+      const hasManuals = items.some((it) => (it.manualActions?.length ?? 0) > 0);
       const studyManual = (m: ManualStudyActionVM) => s.studyManualBatch(m.itemId, m.skillId);
 
       return (
         <>
-          {invVm.overflowStash.length > 0
+          {overflowStash.length > 0
             ? dvt(
                 'soft-card',
                 'inv-overflow-section',
-                rb(bd(`临时存放（${invVm.overflowStash.length}）`), ib('全部领回', () => send({ type: 'CLAIM_OVERFLOW' }))),
-                dv('sub-note', invVm.overflowStash.map((ov) => `${ov.name} ×${ov.quantity}`).join('、')),
+                rb(bd(`临时存放（${overflowStash.length}）`), ib('全部领回', () => send({ type: 'CLAIM_OVERFLOW' }))),
+                sb(overflowStash.map((ov) => `${ov.name} ×${ov.quantity}`).join('、')),
               )
             : null}
 
           {equippedEntries.length > 0 ? (
             <>
-              {dv('section-label', '已装备')}
+              {sl('已装备')}
               {dv('soft-card row-wrap', equippedEntries.map((eq) => pb(`${eq.label} · ${eq.name}（卸）`, () => equipItem(eq.itemId), undefined, { k: eq.slot })))}
             </>
           ) : null}
 
           {rb(
-            sn('section-label', `背包物品（${invVm.usedSlots} / ${invVm.capacity}）`, hasManuals ? snt('dim-sm', 'inventory-manual-pot-line', ` · 潜能 ${displayPot}`) : null),
+            sn('sc-l', `背包物品（${usedSlots} / ${capacity}）`, hasManuals ? snt('dim-sm', 'inventory-manual-pot-line', ` · 潜能 ${displayPot}`) : null),
             hasManuals ? seg(LEARN_GRANULARITY_OPTIONS, s.batchGranularity, s.setBatchGranularity, 'inventory-manual-granularity', '研读方式', true, 'inventory-manual-granularity-toggle') : null,
           )}
 
-          {invVm.items.length === 0
+          {items.length === 0
             ? dv('dim-note', '行囊空空。')
-            : invVm.items.map((it) => {
-                const { itemId, name, quantity, equipped, manualActions } = it;
+            : items.map((it) => {
+                const { itemId, name, quantity, equipped, manualActions, equipDiff, equipStatsBrief, effectBrief, desc, equippable, droppable, usableOutOfCombat } = it;
                 const reasons: Record<string, string[]> = {};
                 for (const m of manualActions ?? []) {
                   if (!m.canStudy && m.disabledReason) (reasons[m.disabledReason] ??= []).push(`《${m.skillName}》`);
                 }
-                const canEq = it.equippable && !equipped;
-                const canDrop = it.droppable && !equipped;
+                const canEq = equippable && !equipped;
+                const canDrop = droppable && !equipped;
                 return dvk(
                   'soft-card',
                   itemId,
                   dv('', bd(name), quantity > 1 ? ` ×${quantity}` : '', equipped ? sn('dim-sm', ' 已装备') : null),
-                  it.equipDiff?.length && !equipped
+                  equipDiff?.length && !equipped
                     ? dvt(
                         'meta-sm',
                         `equip-diff-${itemId}`,
                         '对比：',
-                        it.equipDiff.map((t, i) => (
+                        equipDiff.map((t, i) => (
                           <span key={i} className={/-\d/.test(t) ? 'span-damage' : /\+\d/.test(t) ? 'span-heal' : undefined}>
                             {i > 0 ? ' ' : ''}{t}
                           </span>
                         )),
                       )
                     : null,
-                  it.equipStatsBrief ? dvt('dim-sm', `equip-stats-${itemId}`, `属性：${it.equipStatsBrief}`) : null,
-                  it.effectBrief ? dvt('dim-sm', `item-effect-${itemId}`, `效果：${it.effectBrief}`) : null,
-                  dv('sub-note', it.desc),
-                  canEq || it.usableOutOfCombat || (manualActions?.length ?? 0) > 0 || canDrop
+                  equipStatsBrief ? dvt('dim-sm', `equip-stats-${itemId}`, `属性：${equipStatsBrief}`) : null,
+                  effectBrief ? dvt('dim-sm', `item-effect-${itemId}`, `效果：${effectBrief}`) : null,
+                  sb(desc),
+                  canEq || usableOutOfCombat || (manualActions?.length ?? 0) > 0 || canDrop
                     ? dv(
                         'row-wrap',
                         canEq ? ib('穿戴', () => equipItem(itemId), `equip-item-${itemId}`) : null,
-                        it.usableOutOfCombat ? ib('使用', () => send({ type: 'USE_ITEM', itemId }), `use-item-${itemId}`) : null,
+                        usableOutOfCombat ? ib('使用', () => send({ type: 'USE_ITEM', itemId }), `use-item-${itemId}`) : null,
                         manualActions?.map((m) =>
                           ib(
                             `研读《${m.skillName}》${m.currentLevel}/${m.maxLevel}`,
-                            () => (m.willJoinFreePractitioner ? setPendingConfirm({ kind: 'xiaoyao', manual: m }) : studyManual(m)),
+                            () => (m.willJoinFreePractitioner ? setPendingConfirm([0, m]) : studyManual(m)),
                             `study-manual-${itemId}-${m.skillId}`,
                             { d: !m.canStudy, k: `${itemId}_${m.skillId}` },
                           ),
                         ),
-                        canDrop ? ib('丢弃', () => setPendingConfirm({ kind: 'drop', itemId, name }), `drop-item-${itemId}`, { c: 'span-damage' }) : null,
+                        canDrop ? ib('丢弃', () => setPendingConfirm([1, itemId, name]), `drop-item-${itemId}`, { c: 'span-damage' }) : null,
                       )
                     : null,
                   Object.entries(reasons).map(([reason, names], idx) =>
@@ -633,23 +619,23 @@ export function PureTextOverlaySheet({
                       manualActions && names.length === manualActions.length && names.length > 1 ? `研读受阻：${reason}` : `研读${names.join('、')}：${reason}`,
                     ),
                   ),
-                  pendingConfirm?.kind === 'drop' && pendingConfirm.itemId === itemId
-                    ? confirmBox('drop-item-confirm', `丢弃【${pendingConfirm.name}】×1？（可去当铺换银）`, '保留', '确认丢弃', () => send({ type: 'DROP_ITEM', itemId: pendingConfirm.itemId, count: 1 }))
+                  pendingConfirm?.[0] === 1 && pendingConfirm[1] === itemId
+                    ? confirmBox('drop-item-confirm', `丢弃【${pendingConfirm[2]}】×1？（可去当铺换银）`, '保留', '确认丢弃', () => send({ type: 'DROP_ITEM', itemId: pendingConfirm[1], count: 1 }))
                     : null,
-                  pendingConfirm?.kind === 'xiaoyao' && pendingConfirm.manual.itemId === itemId
+                  pendingConfirm?.[0] === 0 && pendingConfirm[1].itemId === itemId
                     ? confirmBox(
                         'study-manual-xiaoyao',
-                        `未拜师研读《${pendingConfirm.manual.skillName}》将自立「逍遥散人」（不拜六派），确认？`,
+                        `未拜师研读《${pendingConfirm[1].skillName}》将自立「逍遥散人」（不拜六派），确认？`,
                         '取消',
                         '确认研读',
-                        () => studyManual(pendingConfirm.manual),
+                        () => studyManual(pendingConfirm[1]),
                       )
                     : null,
                 );
               })}
 
-          {invVm.keyCollectibles.length > 0
-            ? dvt('', 'inv-keys-section', dv('section-label', '重要信物'), invVm.keyCollectibles.map((k) => dvk('soft-card', k.itemId, bd(k.name), dv('sub-note', k.desc))))
+          {keyCollectibles.length > 0
+            ? dvt('', 'inv-keys-section', sl('重要信物'), keyCollectibles.map((k) => dvk('soft-card', k.itemId, bd(k.name), sb(k.desc))))
             : null}
         </>
       );
@@ -670,12 +656,12 @@ export function PureTextOverlaySheet({
           {mapBlock ? (
             <>
               {renderAsciiGrid(mapBlock.gridRows ?? [], mapBlock.asciiHeader ? stripOuterBrackets(mapBlock.asciiHeader) : undefined, '【当前】 ［已去过］', 'overlay-ascii-grid-box')}
-              {dv('section-label', `相邻地点（${quickRoom.nodeName}）`)}
+              {sl(`相邻地点（${quickRoom.nodeName}）`)}
               {dv(
                 'row-wrap',
                 quickRoom.exits.map((ex, idx) =>
                   cb(
-                    <>{sn('compass-dir-tag', `${COMPASS_DIR_LABELS[ex.dir] ?? ex.dir}·`)}{ex.label}</>,
+                    <>{sn('cp-d', `${COMPASS_DIR_LABELS[ex.dir] ?? ex.dir}·`)}{ex.label}</>,
                     () => send({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir }),
                     `map-exit-${ex.targetNodeId}`,
                     { d: !ex.enabled, c: 'compass-btn', k: `${ex.dir}_${ex.targetNodeId}_${idx}` },
@@ -687,7 +673,7 @@ export function PureTextOverlaySheet({
             dvt(
               '',
               'world-region-list',
-              dv('section-label', '江湖区域'),
+              sl('江湖区域'),
               registry.regions.map((region) => {
                 const sids = new Set<string>();
                 let visited = 0;
@@ -699,15 +685,16 @@ export function PureTextOverlaySheet({
                   }
                 }
                 const sects = registry.sectsMeta.filter((m) => sids.has(m.id)).map((m) => m.name);
-                return (
-                  <div key={region.region_id} className="fly-anchor-row" data-testid={`world-region-${region.region_id}`}>
-                    {dv(
-                      '',
-                      dv('', bd(region.region_name), currentRegion?.region_id === region.region_id ? sn('span-accent dim-sm', ' · 当前在此') : null),
-                      sects.length > 0 ? dv('dim-sm', `门派：${sects.join('、')}`) : null,
-                    )}
-                    {sn('meta-sm nowrap', `已去过 ${visited}/${region.nodes.length} 处`)}
-                  </div>
+                return dvkt(
+                  'fl-row',
+                  region.region_id,
+                  `world-region-${region.region_id}`,
+                  dv(
+                    '',
+                    dv('', bd(region.region_name), currentRegion?.region_id === region.region_id ? sn('span-accent dim-sm', ' · 当前在此') : null),
+                    sects.length > 0 ? dm(`门派：${sects.join('、')}`) : null,
+                  ),
+                  sn('meta-sm nowrap', `已去过 ${visited}/${region.nodes.length} 处`),
                 );
               }),
             )
@@ -716,13 +703,13 @@ export function PureTextOverlaySheet({
             ? dvt(
                 '',
                 'fly-anchor-list',
-                dv('section-label', `轻功速行（已去过 ${anchors.length} 处）`),
+                sl(`轻功速行（已去过 ${anchors.length} 处）`),
                 anchors.map((a) => {
                   const reqNote = `需轻功 ${a.minDodgeEffLv} 级 · 耗 ${a.fpCost} 内力`;
                   return dvk(
-                    'fly-anchor-row',
+                    'fl-row',
                     a.anchorId,
-                    dv('shop-item-info', dv('', bd(a.label), a.regionName ? sn('dim-sm', ` · ${a.regionName}`) : null), dv('dim-sm', a.isCurrent ? '当前所在' : a.enabled ? reqNote : (a.disabledReason ?? reqNote))),
+                    dv('sh-inf', dv('', bd(a.label), a.regionName ? sn('dim-sm', ` · ${a.regionName}`) : null), dm(a.isCurrent ? '当前所在' : a.enabled ? reqNote : (a.disabledReason ?? reqNote))),
                     pb(a.isCurrent ? '当前所在' : '前往', () => send({ type: 'FLY_TO_ANCHOR', anchorId: a.anchorId }), `fly-anchor-${a.anchorId}`, { d: !a.enabled }),
                   );
                 }),
@@ -752,11 +739,11 @@ export function PureTextOverlaySheet({
                 'journal-active-bounty-card',
                 rb(
                   bd(`${bounty.track === 'righteous' ? '官府通缉' : '暗榜悬赏'} · ${bounty.targetTitle} ${bounty.targetName}`),
-                  ib('放弃悬赏', () => setPendingConfirm({ kind: 'bounty' }), 'journal-abandon-bounty-btn', { c: 'span-damage meta-sm' }),
+                  ib('放弃悬赏', () => setPendingConfirm([2]), 'journal-abandon-bounty-btn', { c: 'span-damage meta-sm' }),
                 ),
-                dv('sub-note', `地点：${bountyTargetRegion ? `${bountyTargetRegion}·` : ''}${bounty.targetNodeName} · ${bounty.status === 'completed' ? `已击败，回【${bountyIssuerName}】领赏` : '追缉中'}`),
-                dv('dim-sm', `奖励：银两 ${bounty.rewardGold} 两 · 实战经验 ${bounty.rewardExp} · 潜能 ${bounty.rewardPot}`),
-                pendingConfirm?.kind === 'bounty'
+                sb(`地点：${bountyTargetRegion ? `${bountyTargetRegion}·` : ''}${bounty.targetNodeName} · ${bounty.status === 'completed' ? `已击败，回【${bountyIssuerName}】领赏` : '追缉中'}`),
+                dm(`奖励：银两 ${bounty.rewardGold} 两 · 实战经验 ${bounty.rewardExp} · 潜能 ${bounty.rewardPot}`),
+                pendingConfirm?.[0] === 2
                   ? confirmBox('abandon-bounty', `放弃【${bounty.targetName}】悬赏？（${bounty.status === 'completed' ? '将失奖励！' : '可重接'}）`, '继续', '确认放弃', () => send({ type: 'ABANDON_BOUNTY' }))
                   : null,
               )
@@ -765,11 +752,11 @@ export function PureTextOverlaySheet({
             ? dvt(
                 '',
                 'journal-endings-section',
-                dv('section-label', '已达成终局'),
+                sl('已达成终局'),
                 dv('row-wrap', completedEndings.map((eid) => pb(`重温 · ${selectEndingSummary(state, eid, registry).title}`, () => s.openEndingSummary(eid), `journal-ending-${eid}`, { k: eid }))),
               )
             : null}
-          {dv('section-label', '江湖传闻')}
+          {sl('江湖传闻')}
           {state.rumors.length === 0 ? (
             dv('dim-note', '暂无传闻。')
           ) : (
@@ -788,7 +775,7 @@ export function PureTextOverlaySheet({
             ? dvt(
                 '',
                 'journal-replays-section',
-                dv('section-label', '战报回放'),
+                sl('战报回放'),
                 dv('row-wrap', replays.map((rep) => pb(`对阵${rep.enemyName}（${rep.rounds.length}合）`, () => s.openReplay(rep.battleId), `journal-replay-${rep.battleId}`, { k: rep.battleId }))),
               )
             : null}
@@ -806,23 +793,22 @@ export function PureTextOverlaySheet({
           dv('dim-note', '暂无终局记录。')
         ) : (
           <>
-            {dv('ending-scroll-banner', dvt('ending-scroll-title', 'ending-title', evm.title), dvt('sub-note', 'ending-summary', evm.summary))}
-            {dv('ending-epitaph-card', dv('dim-sm', '江湖评语'), dvt('ending-epitaph-title', 'ending-epitaph-title', `【${evm.epitaphTitle}】`), dvt('sub-note', 'ending-epitaph-desc', evm.epitaphDesc))}
-            {dv('section-label', '一生履历')}
-            {dv(
-              'soft-card',
+            {dv('ed-bn', dvt('ed-tt', 'ending-title', evm.title), dvt('sub-note', 'ending-summary', evm.summary))}
+            {dv('ending-epitaph-card', dm('江湖评语'), dvt('ending-epitaph-title', 'ending-epitaph-title', `【${evm.epitaphTitle}】`), dvt('sub-note', 'ending-epitaph-desc', evm.epitaphDesc))}
+            {sl('一生履历')}
+            {sc(
               dv('', bd(charVm.name), ` · ${evm.ageDisplayText}`),
-              dv('sub-note', `境界：${evm.realmName} · 门派：${evm.sectName}${evm.teacherName ? `（师从${evm.teacherName}）` : ''}`),
-              dv('sub-note', `道德：${evm.morals}（${evm.moralsLabel}） · 实战经验：${charVm.exp}`),
-              evm.customWeaponName ? dv('sub-note', `本命神兵：${evm.customWeaponName}`) : null,
-              dv('dim-sm', `足迹：${evm.visitedCount} 处 · 悬赏：${evm.bountiesCompleted} 次`),
+              sb(`境界：${evm.realmName} · 门派：${evm.sectName}${evm.teacherName ? `（师从${evm.teacherName}）` : ''}`),
+              sb(`道德：${evm.morals}（${evm.moralsLabel}） · 实战经验：${charVm.exp}`),
+              evm.customWeaponName ? sb(`本命神兵：${evm.customWeaponName}`) : null,
+              dm(`足迹：${evm.visitedCount} 处 · 悬赏：${evm.bountiesCompleted} 次`),
             )}
             {dv(
-              'ending-actions-row',
-              <button type="button" className="primary-ink-btn" data-testid="ending-continue-btn" onClick={onClose}>继续游历江湖</button>,
-              pb('再开一局', () => setPendingConfirm({ kind: 'restart' }), 'ending-restart-btn'),
+              'ed-act',
+              bn('pi-b', '继续游历江湖', onClose, 'ending-continue-btn'),
+              pb('再开一局', () => setPendingConfirm([3]), 'ending-restart-btn'),
             )}
-            {pendingConfirm?.kind === 'restart'
+            {pendingConfirm?.[0] === 3
               ? confirmBox('ending-restart-confirm', '返回登录页开新局？（当前已存档）', '留下', '确认重开', () => void s.returnToCreateScreen())
               : null}
           </>
@@ -832,7 +818,7 @@ export function PureTextOverlaySheet({
 
     return (
       <>
-        {dv('section-label', '本地存档')}
+        {sl('本地存档')}
         {slotSummaries.map((slot) => {
           const { slotId, slotLabel, status: st } = slot;
           const isCurrent = s.activeSlotId === slotId;
@@ -840,40 +826,40 @@ export function PureTextOverlaySheet({
             'soft-card row-between',
             slotId,
             dv(
-              'shop-item-info',
+              'sh-inf',
               dv('', bd(slotLabel), isCurrent ? snt('span-heal dim-sm', `active-slot-badge-${slotId}`, ' 当前使用中') : null),
-              dv('sub-note', st === 'empty' ? sn('dim-note', '空') : st === 'ok' ? formatSlotSummaryLine(slot, true) : sn('span-damage', slot.warningMessage)),
+              sb(st === 'empty' ? sn('dim-note', '空') : st === 'ok' ? formatSlotSummaryLine(slot, true) : sn('span-damage', slot.warningMessage)),
             ),
             dv(
               'inline-row',
               st === 'ok' && !isCurrent ? ib('切换', () => noticeOf(s.loadFromSlot(slotId)), `load-slot-${slotId}`) : null,
               st === 'empty' || isCurrent ? ib('保存', () => noticeOf(s.saveToManualSlot(slotId)), `save-slot-${slotId}`) : null,
               st !== 'empty' && !isCurrent
-                ? ib(st === 'future_locked' ? '高版本' : '覆盖', () => setPendingConfirm({ kind: 'overwrite', slot }), `overwrite-slot-${slotId}`, { c: 'span-damage', d: st === 'future_locked' })
+                ? ib(st === 'future_locked' ? '高版本' : '覆盖', () => setPendingConfirm([4, slot]), `overwrite-slot-${slotId}`, { c: 'span-damage', d: st === 'future_locked' })
                 : null,
               st !== 'empty' && st !== 'future_locked'
-                ? ib('删除', () => setPendingConfirm({ kind: 'delete', slot }), `delete-slot-${slotId}`, { c: 'span-damage dim-sm' })
+                ? ib('删除', () => setPendingConfirm([5, slot]), `delete-slot-${slotId}`, { c: 'span-damage dim-sm' })
                 : null,
             ),
           );
         })}
 
-        {pendingConfirm?.kind === 'overwrite'
+        {pendingConfirm?.[0] === 4
           ? confirmBox(
               'overwrite-slot',
-              `覆盖${pendingConfirm.slot.slotLabel}，请核对：`,
+              `覆盖${pendingConfirm[1].slotLabel}，请核对：`,
               '取消',
               '确认覆盖',
-              () => noticeOf(s.saveToManualSlot(pendingConfirm.slot.slotId)),
-              [`原：${pendingConfirm.slot.playerName ?? '未知'} · ${pendingConfirm.slot.realmName ?? ''}`, `新：${charVm.name} · ${charVm.realmName}`],
+              () => noticeOf(s.saveToManualSlot(pendingConfirm[1].slotId)),
+              [`原：${pendingConfirm[1].playerName ?? '未知'} · ${pendingConfirm[1].realmName ?? ''}`, `新：${charVm.name} · ${charVm.realmName}`],
             )
           : null}
 
-        {pendingConfirm?.kind === 'delete'
-          ? confirmBox('delete-slot', formatSlotConfirmText('删除', pendingConfirm.slot), '取消', '确认删除', () => noticeOf(s.deleteSlot(pendingConfirm.slot.slotId)))
+        {pendingConfirm?.[0] === 5
+          ? confirmBox('delete-slot', formatSlotConfirmText('删除', pendingConfirm[1]), '取消', '确认删除', () => noticeOf(s.deleteSlot(pendingConfirm[1].slotId)))
           : null}
 
-        {dv('section-label', '跨设备备份')}
+        {sl('跨设备备份')}
         {dv(
           'row-wrap',
           ib(
@@ -902,7 +888,7 @@ export function PureTextOverlaySheet({
         )}
 
         {exportedCode ? (
-          <textarea readOnly rows={3} className="code-textarea" value={exportedCode} aria-label="已生成存档码" data-testid="wxm1-export-output" onFocus={(e) => e.currentTarget.select()} />
+          <textarea readOnly rows={3} className="cd-ta" value={exportedCode} aria-label="已生成存档码" data-testid="wxm1-export-output" onFocus={(e) => e.currentTarget.select()} />
         ) : null}
 
         {showImportPanel ? (

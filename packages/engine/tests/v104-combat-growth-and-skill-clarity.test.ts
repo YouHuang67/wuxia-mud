@@ -141,7 +141,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     expect(r1a.skillGains.find((g) => g.skillId === 'basic_sword')?.gain).toBe(1);
     expect(r1a.skillGains.find((g) => g.skillId === 'basic_dodge')?.gain).toBe(1);
     expect(r1a.summaryText).toContain('未能破开护体，过招亦有体悟：实战经验 +4');
-    expect(r1a.summaryText).toContain(' · 武功进度（免耗潜能）：');
+    expect(r1a.summaryText).toContain(' · 武功进度：');
     expect(r1a.summaryText).not.toContain('熟练：');
 
     // Scenario 1b: Lv1 newbie vs 周教头 (pierced 25 dmg, 3 rounds spar_loss) -> +40 exp, basic_sword breaks through to Lv2!
@@ -170,7 +170,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     expect(r1bSword?.newLevel).toBe(2);
     expect(r1b.skillGains.find((g) => g.skillId === 'basic_dodge')?.gain).toBe(5);
     expect(r1b.summaryText).toContain('越级破防');
-    expect(r1b.summaryText).toContain(' · 武功进度（免耗潜能）：');
+    expect(r1b.summaryText).toContain(' · 武功进度：');
     expect(r1b.summaryText).toContain('突破 2 级！');
     expect(r1b.summaryText).not.toContain('熟练：');
 
@@ -500,7 +500,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     expect(rGraze.penetrated).toBe(false);
     expect(rGraze.tier).toBe('glancing');
     expect(rGraze.summaryText).toContain('过招擦伤未透甲，交手有所得');
-    expect(rGraze.summaryText).toContain(' · 武功进度（免耗潜能）：');
+    expect(rGraze.summaryText).toContain(' · 武功进度：');
     expect(rGraze.summaryText).not.toContain('越级破防');
 
     const rPierced = computeCombatGrowthSettlement(
@@ -581,7 +581,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     expect(sBasicCap.player.skills['skill_qingfeng_sword']?.level).toBe(10);
     expect(sBasicCap.player.skills['skill_qingfeng_sword']?.progress).toBe(th10 - 1);
     expect(capRes.skillGains[0]?.capped).toBe(true);
-    expect(capRes.summaryText).toContain(' · 武功进度（免耗潜能）：');
+    expect(capRes.summaryText).toContain(' · 武功进度：');
     expect(capRes.summaryText).toContain('（已触上限）');
     expect(capRes.summaryText).not.toContain('熟练：');
 

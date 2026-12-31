@@ -11,8 +11,9 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react
 import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
 import type { NpcDrawerFocusSection, PostCombatReplayMeta } from '../store/gameStore.js';
-import { dv, dvt, sn } from './CyclingTextControl.js';
+import { bn, dv, dvt, sn } from './CyclingTextControl.js';
 import { renderTextBlock } from './TextBlockView.js';
+import { onActivateKey } from './TextSpanButton.js';
 import {
   extractVisibleClientRects,
   findVoronoiNearestTarget,
@@ -59,25 +60,25 @@ export function PureTextScrollStage({
 }: PureTextScrollStageProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const downPosRef = useRef<readonly [number, number] | null>(null);
-  const trackRef = useRef({ top: 0, sh: 0, ch: 0, prog: false, raf: 0, rev: false, hid: false, post: false });
-  trackRef.current.rev = isReviewing;
-  trackRef.current.hid = hidden;
+  const trackRef = useRef<[number, number, number, boolean, number, boolean, boolean, boolean]>([0, 0, 0, false, 0, false, false, false]);
+  trackRef.current[5] = isReviewing;
+  trackRef.current[6] = hidden;
 
   const syncTrack = (el: HTMLDivElement) => {
     const t = trackRef.current;
-    t.top = el.scrollTop;
-    t.sh = el.scrollHeight;
-    t.ch = el.clientHeight;
+    t[0] = el.scrollTop;
+    t[1] = el.scrollHeight;
+    t[2] = el.clientHeight;
   };
 
   const pinToBottom = useCallback((el: HTMLDivElement) => {
     const t = trackRef.current;
     if (el.scrollHeight > 0) {
-      t.prog = true;
+      t[3] = true;
       el.scrollTop = el.scrollHeight;
-      if (t.raf) cancelAnimationFrame?.(t.raf);
-      t.raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => { t.raf = 0; t.prog = false; }) : 0;
-      if (!t.raf) t.prog = false;
+      if (t[4]) cancelAnimationFrame?.(t[4]);
+      t[4] = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => { t[4] = 0; t[3] = false; }) : 0;
+      if (!t[4]) t[3] = false;
     } else {
       el.scrollTop = el.scrollHeight;
     }
@@ -88,9 +89,9 @@ export function PureTextScrollStage({
 
   useLayoutEffect(() => {
     const t = trackRef.current;
-    const forcePin = isPostCombatChoice && !t.post;
-    t.post = isPostCombatChoice;
-    if (forcePin && t.rev) onSetReviewing(false);
+    const forcePin = isPostCombatChoice && !t[7];
+    t[7] = isPostCombatChoice;
+    if (forcePin && t[5]) onSetReviewing(false);
     const el = containerRef.current;
     if (el && !hidden && (!isReviewing || forcePin)) pinToBottom(el);
   }, [blocks, beatProgress, isReviewing, hidden, isPostCombatChoice, onSetReviewing, pinToBottom]);
@@ -100,7 +101,7 @@ export function PureTextScrollStage({
     if (!el) return;
     const repin = () => {
       const t = trackRef.current;
-      if (!t.hid && !t.rev) pinToBottom(el);
+      if (!t[6] && !t[5]) pinToBottom(el);
     };
     const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(repin) : null;
     mo?.observe(el, { childList: true, subtree: true, characterData: true });
@@ -110,9 +111,9 @@ export function PureTextScrollStage({
       mo?.disconnect();
       ro?.disconnect();
       const t = trackRef.current;
-      if (t.raf) {
-        cancelAnimationFrame?.(t.raf);
-        t.raf = 0;
+      if (t[4]) {
+        cancelAnimationFrame?.(t[4]);
+        t[4] = 0;
       }
     };
   }, [pinToBottom]);
@@ -125,12 +126,12 @@ export function PureTextScrollStage({
     if (
       nextRev &&
       !isReviewing &&
-      el.scrollTop >= t.top - 2 &&
-      (t.prog || (t.sh > 0 && el.scrollHeight > t.sh) || (t.ch > 0 && el.clientHeight < t.ch))
+      el.scrollTop >= t[0] - 2 &&
+      (t[3] || (t[1] > 0 && el.scrollHeight > t[1]) || (t[2] > 0 && el.clientHeight < t[2]))
     ) {
       return pinToBottom(el);
     }
-    t.prog = false;
+    t[3] = false;
     syncTrack(el);
     if (nextRev !== isReviewing) onSetReviewing(nextRev);
   };
@@ -239,7 +240,7 @@ export function PureTextScrollStage({
           block.id === postCombatReplayMeta.afterBlockId &&
           onOpenReplay
             ? dv(
-                'text-block is-system-notice',
+                'text-block i-sn',
                 <span
                   role="button"
                   tabIndex={0}
@@ -251,12 +252,7 @@ export function PureTextScrollStage({
                     e.stopPropagation();
                     onOpenReplay(postCombatReplayMeta.battleId);
                   }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onOpenReplay(postCombatReplayMeta.battleId);
-                    }
-                  }}
+                  onKeyDown={onActivateKey(() => onOpenReplay(postCombatReplayMeta.battleId))}
                 >
                   回放本战（{postCombatReplayMeta.roundCount}合）
                 </span>,
@@ -269,41 +265,37 @@ export function PureTextScrollStage({
         ? dvt(
             'dialogue-service-bar',
             'dialogue-service-bar',
-            visibleDialogueShortcuts.map(([sec, label], idx) => (
-              <button
-                key={sec}
-                type="button"
-                className={`dialogue-service-btn${idx === 0 ? ' is-primary' : ''}`}
-                data-testid={`dialogue-shortcut-${sec}`}
-                onClick={(e) => {
+            visibleDialogueShortcuts.map(([sec, label], idx) =>
+              bn(
+                'dl-btn',
+                <>
+                  {sn('dialogue-service-label', label)}
+                  <span aria-hidden="true" className="dialogue-service-arrow">→</span>
+                </>,
+                (e) => {
                   e.stopPropagation();
                   onOpenNpcFromDialogue(dlgNpcId, sec);
-                }}
-              >
-                {sn('dialogue-service-label', label)}
-                <span aria-hidden="true" className="dialogue-service-arrow">
-                  →
-                </span>
-              </button>
-            )),
+                },
+                `dialogue-shortcut-${sec}`,
+                { k: sec, c: idx === 0 ? 'is-primary' : undefined },
+              ),
+            ),
           )
         : null}
 
       {isReviewing
         ? dv(
-            'back-to-present-bar',
-            <button
-              type="button"
-              className="back-to-present-btn"
-              data-testid="back-to-present-btn"
-              onClick={(e) => {
+            'bp-bar',
+            bn(
+              'back-to-present-btn',
+              '回到当下',
+              (e) => {
                 e.stopPropagation();
                 onSetReviewing(false);
                 if (containerRef.current) pinToBottom(containerRef.current);
-              }}
-            >
-              回到当下
-            </button>,
+              },
+              'back-to-present-btn',
+            ),
           )
         : null}
     </main>

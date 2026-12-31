@@ -8,7 +8,7 @@ import {
 import { useState } from 'react';
 import type React from 'react';
 import type { SaveSlotId, SlotSummary, UiPreferences } from '../platform/storage.js';
-import { bd, cb, dv, dvk, dvt, ib, pb, sn, snt } from './CyclingTextControl.js';
+import { bd, bn, cb, dv, dvk, dvt, ib, pb, sn, snt } from './CyclingTextControl.js';
 import { renderDirectConfirm } from './TwoStepConfirmPrompt.js';
 import { VersionUpdateBar, Wxm1ImportBox, formatSlotConfirmText, formatSlotSummaryLine } from './VersionUpdateBar.js';
 
@@ -40,7 +40,7 @@ const PRESETS: ReadonlyArray<readonly [string, number, number, number, number]> 
 ];
 
 type SlotAction = (sid?: SaveSlotId) => Promise<{ ok: boolean; message?: string } | void>;
-type PendingAct = null | { k: 'del'; slot: SlotSummary } | { k: 'ov'; run: SlotAction; sel: SlotSummary | null };
+type PendingAct = null | readonly [0, SlotSummary] | readonly [1, SlotAction, SlotSummary | null];
 
 export function isSectCompatibleWithGender(lock: GenderId | null | undefined, gender: GenderCode): boolean {
   return !lock || lock === (['male', 'female', 'unknown'] as const)[gender];
@@ -108,19 +108,16 @@ export function CharacterCreateView({
     setLocalMsg(null);
     if (!isFull) return void run().then(showErr);
     if (!slotSummaries.some((s) => s.status !== 'future_locked')) return setLocalMsg('高版本不可覆盖。');
-    setPending({ k: 'ov', run, sel: null });
+    setPending([1, run, null]);
   };
 
   const delBtn = (slot: SlotSummary) =>
     onDeleteSlot
-      ? ib('删除', () => { setLocalMsg(null); setPending({ k: 'del', slot }); }, `delete-slot-${slot.slotId}`, { c: 'span-damage dim-sm' })
+      ? ib('删除', () => { setLocalMsg(null); setPending([0, slot]); }, `delete-slot-${slot.slotId}`, { c: 'span-damage dim-sm' })
       : null;
 
-  const statBtn = (key: keyof InnateStats, lb: string, d: number, dis: boolean) => (
-    <button type="button" className="chrome-action-btn" disabled={dis} aria-label={`${d < 0 ? '减少' : '增加'}${lb}`} data-testid={`stat-${d < 0 ? 'dec' : 'inc'}-${key}`} onClick={() => adjustStat(key, d)}>
-      {d < 0 ? '−' : '+'}
-    </button>
-  );
+  const statBtn = (key: keyof InnateStats, lb: string, d: number, dis: boolean) =>
+    cb(d < 0 ? '−' : '+', () => adjustStat(key, d), `stat-${d < 0 ? 'dec' : 'inc'}-${key}`, { d: dis, al: `${d < 0 ? '减少' : '增加'}${lb}` });
 
   const okGen = (id: string) => isSectCompatibleWithGender(registry.getSectMeta(id)?.gender_lock, gender);
   const hints = !booted || showHub ? [] : selectSectAffinityHints(innate, registry);
@@ -131,8 +128,8 @@ export function CharacterCreateView({
   const slotHead = (slot: SlotSummary) => dv('', sn('dim-sm', `【${slot.slotLabel}】`), ' ', bd(slot.playerName));
   const impLabel = showCodeRestore ? '收起导入' : '导入存档码';
 
-  const isDel = pending?.k === 'del';
-  const confirmSlot = isDel ? pending.slot : pending?.k === 'ov' ? pending.sel : null;
+  const isDel = pending?.[0] === 0;
+  const confirmSlot = isDel ? pending[1] : pending?.[0] === 1 ? pending[2] : null;
   const actVerb = isDel ? '删除' : '覆盖';
   const confirmNode = confirmSlot
     ? renderDirectConfirm(
@@ -142,14 +139,14 @@ export function CharacterCreateView({
         () => {
           const act = pending;
           setPending(null);
-          if (act?.k === 'del') void onDeleteSlot?.(act.slot.slotId).then((r) => setLocalMsg(r.message));
-          else if (act?.sel) void act.run(act.sel.slotId).then(showErr);
+          if (act?.[0] === 0) void onDeleteSlot?.(act[1].slotId).then((r) => setLocalMsg(r.message));
+          else if (act?.[2]) void act[1](act[2].slotId).then(showErr);
         },
       )
     : null;
 
   const slotRow = (slot: SlotSummary, info: React.ReactNode, act: React.ReactNode) =>
-    dvk('compact-list-row', slot.slotId, dv('shop-item-info', info), act);
+    dvk('cl-row', slot.slotId, dv('sh-inf', info), act);
 
   return (
     <main
@@ -185,13 +182,11 @@ export function CharacterCreateView({
                 'entry-primary-save-card',
                 dv('row-between', slotHead(primary), delBtn(primary)),
                 dv('sub-note', formatSlotSummaryLine(primary)),
-                <button type="button" className="primary-ink-btn gap-t" data-testid={`resume-slot-${primary.slotId}`} onClick={() => loadSlot(primary.slotId)}>
-                  继续江湖
-                </button>,
+                bn('pi-b gap-t', '继续江湖', () => loadSlot(primary.slotId), `resume-slot-${primary.slotId}`),
               ),
               others.length > 0 || abnormalSaves.length > 0
                 ? dv(
-                    'soft-card pref-seg-card',
+                    'soft-card pf-cd',
                     others.map((slot) =>
                       slotRow(
                         slot,
@@ -208,7 +203,7 @@ export function CharacterCreateView({
                     ),
                   )
                 : null,
-              pending?.k === 'del' ? confirmNode : null,
+              pending?.[0] === 0 ? confirmNode : null,
               dv(
                 'combat-deck-row gap-b',
                 pb('+ 新建侠客', () => { setShowCodeRestore(false); reset(true); }, 'entry-new-character-btn'),
@@ -243,7 +238,7 @@ export function CharacterCreateView({
                 )}
 
                 {dv(
-                  'soft-card pref-seg-card',
+                  'soft-card pf-cd',
                   STAT_META.map(([key, lb, tag]) =>
                     dvk(
                       'stat-row',
@@ -264,7 +259,7 @@ export function CharacterCreateView({
                   gender !== 0 ? dvt('dim-sm', 'gender-sect-hint', '注：八卦门仅收男弟子，花间阁仅收女弟子') : null,
                 )}
 
-                <button type="submit" disabled={currentSum !== targetSum} className="primary-ink-btn" data-testid="start-game-btn">
+                <button type="submit" disabled={currentSum !== targetSum} className="pi-b" data-testid="start-game-btn">
                   踏入江湖
                 </button>
               </form>
@@ -282,7 +277,7 @@ export function CharacterCreateView({
             />
           ) : null}
 
-          {pending?.k === 'ov'
+          {pending?.[0] === 1
             ? dvt(
                 'soft-card',
                 'entry-overwrite-slot-picker',
@@ -293,9 +288,9 @@ export function CharacterCreateView({
                     const locked = slot.status === 'future_locked';
                     return pb(
                       locked ? `${slot.slotLabel}(高版本)` : `${slot.slotLabel}${slot.playerName ? `·${slot.playerName}` : ''}`,
-                      () => setPending({ ...pending, sel: slot }),
+                      () => setPending([1, pending[1], slot]),
                       `pick-overwrite-slot-${slot.slotId}`,
-                      { d: locked, a: pending.sel?.slotId === slot.slotId, k: slot.slotId },
+                      { d: locked, a: pending[2]?.slotId === slot.slotId, k: slot.slotId },
                     );
                   }),
                 ),

@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe('v1.0.6 Wave 2: R1~R6 Entry Slots, Multi-Character Isolation, Special Guidance & Progress Wording', () => {
-  it('R1 + R2 + R3: shows combat 内 0/0 only when specials exist, removes 内需, supports clickable aria-disabled guidance with 0 IDB writes + exits isReviewing, and shows 武功进度（免耗潜能）', async () => {
+  it('R1 + R2 + R3: shows combat 内 0/0 only when specials exist, removes 内需, supports clickable aria-disabled guidance with 0 IDB writes + exits isReviewing, and shows plain 武功进度', async () => {
     const reg = loadRegistry();
     const adapter = new WebPlatformAdapter(`test_v106_r123_${Date.now()}`);
     const store = createGameStore(adapter, reg);
@@ -158,13 +158,14 @@ describe('v1.0.6 Wave 2: R1~R6 Entry Slots, Multi-Character Isolation, Special G
     });
     expect(screen.getByTestId('combat-self-line').textContent).not.toContain('内 0/0');
 
-    // R3: Finish spar via attack + flee -> verify post-combat settlement uses 武功进度（免耗潜能）
+    // R3: Finish spar via attack + flee -> verify post-combat settlement uses plain 武功进度 without 熟练： or 免耗潜能
     act(() => {
       store.getState().dispatchCommand({ type: 'COMBAT_ATTACK' });
       store.getState().dispatchCommand({ type: 'COMBAT_FLEE' });
     });
     const postStage = screen.getByTestId('pure-text-scroll-stage').textContent ?? '';
     expect(postStage).not.toContain('熟练：');
+    expect(postStage).not.toContain('免耗潜能');
 
     store.getState().disposeTimers();
     await adapter.close();

@@ -20,6 +20,8 @@ export interface CheckUpdateOptions {
   version?: string;
 }
 
+export const LAST_SEEN_VERSION_STORAGE_KEY = 'wuxia_last_seen_ver_v1';
+
 function mk(status: UpdateCheckResult['status'], message: string): UpdateCheckResult {
   return { status, message };
 }
@@ -30,6 +32,9 @@ const ABORTED = mk('aborted', '');
 let watchedSw: ServiceWorkerContainer | null = null;
 let prevCtrl: ServiceWorker | null = null;
 let pendingReload = false;
+let lastProbeAt = -30_000;
+let bgCtrl: AbortController | null = null;
+const pendingListeners = new Set<() => void>();
 
 export function isCap(): boolean {
   return Boolean(
@@ -37,20 +42,43 @@ export function isCap(): boolean {
   );
 }
 
+const swOf = () => (typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined);
+const ev = (t: EventTarget | null | undefined, n: string, f: EventListener, on?: boolean) =>
+  (on ? t?.addEventListener : t?.removeEventListener)?.call(t, n, f);
+
+function setPending(): void {
+  if (pendingReload) return;
+  pendingReload = true;
+  bgCtrl?.abort();
+  bgCtrl = null;
+  for (const fn of [...pendingListeners]) fn();
+}
+
 function onSessionCtrlChange(): void {
   const next = watchedSw?.controller ?? null;
-  if (prevCtrl && next !== prevCtrl) pendingReload = true;
+  if (prevCtrl && next !== prevCtrl) setPending();
   prevCtrl = next;
 }
 
 export function ensureControllerWatcher(sw?: ServiceWorkerContainer): void {
-  const target = sw ?? (typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined);
+  const target = sw ?? swOf();
   if (target === watchedSw) return;
-  watchedSw?.removeEventListener?.('controllerchange', onSessionCtrlChange);
+  ev(watchedSw, 'controllerchange', onSessionCtrlChange);
+  bgCtrl?.abort();
+  bgCtrl = null;
   watchedSw = target ?? null;
   prevCtrl = target?.controller ?? null;
   pendingReload = false;
-  target?.addEventListener?.('controllerchange', onSessionCtrlChange);
+  lastProbeAt = -30_000;
+  ev(target, 'controllerchange', onSessionCtrlChange, true);
+}
+
+export function subscribePendingUpdate(listener: () => void): () => void {
+  ensureControllerWatcher();
+  pendingListeners.add(listener);
+  return () => {
+    pendingListeners.delete(listener);
+  };
 }
 
 export function getPendingUpdateResult(): UpdateCheckResult | null {
@@ -65,19 +93,40 @@ export function getAppVersion(): string {
   return typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.0.0';
 }
 
-export async function checkForAppUpdate(
+export function consumeJustUpdatedVersion(ver = getAppVersion()): string | null {
+  try {
+    const prev = localStorage.getItem(LAST_SEEN_VERSION_STORAGE_KEY);
+    if (ver && prev !== ver) localStorage.setItem(LAST_SEEN_VERSION_STORAGE_KEY, ver);
+    return prev && prev !== ver ? prev : null;
+  } catch {
+    return null;
+  }
+}
+
+async function runCheck(
   options: CheckUpdateOptions = {},
+  bg = false,
 ): Promise<UpdateCheckResult> {
-  const { signal, timeoutMs = 6000, version = getAppVersion() } = options;
+  let { signal } = options;
+  const { timeoutMs = 6000, version = getAppVersion() } = options;
   if (signal?.aborted) return ABORTED;
 
-  const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+  const sw = swOf();
   if (isCap() || typeof sw?.getRegistration !== 'function') {
     return mk('unsupported', '当前客户端暂不支持在线检查更新');
   }
   ensureControllerWatcher(sw);
   if (pendingReload) return READY;
   if (navigator.onLine === false) return mk('offline', '当前离线，联网后再检查更新');
+
+  if (bg) {
+    const now = Date.now();
+    if (now >= lastProbeAt && now - lastProbeAt < 30_000) return ABORTED;
+    lastProbeAt = now;
+    bgCtrl?.abort();
+    bgCtrl = new AbortController();
+    signal = bgCtrl.signal;
+  }
 
   let reg: ServiceWorkerRegistration | undefined;
   try {
@@ -87,7 +136,8 @@ export async function checkForAppUpdate(
   }
   if (signal?.aborted) return ABORTED;
   if (!reg) return mk('unregistered', '暂无法检查更新，直接刷新页面即可获取新版');
-  if (reg.waiting) return ((pendingReload = true), READY);
+  if (reg.waiting) return (setPending(), READY);
+  if (bg && !prevCtrl && !sw.controller && !reg.active) return ABORTED;
 
   return new Promise<UpdateCheckResult>((resolve) => {
     let done = false;
@@ -97,12 +147,12 @@ export async function checkForAppUpdate(
     const finish = (res: UpdateCheckResult) => {
       if (done) return;
       done = true;
-      if (res === READY) pendingReload = true;
+      if (res === READY) setPending();
       clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
-      sw.removeEventListener?.('controllerchange', onReady);
-      reg.removeEventListener?.('updatefound', onUpdateFound);
-      watched?.removeEventListener?.('statechange', onState);
+      ev(signal, 'abort', onAbort);
+      if (!bg) ev(sw, 'controllerchange', onReady);
+      ev(reg, 'updatefound', onUpdateFound);
+      ev(watched, 'statechange', onState);
       resolve(res);
     };
 
@@ -116,11 +166,11 @@ export async function checkForAppUpdate(
 
     const watch = (w: ServiceWorker | null | undefined) => {
       if (!w || w === watched) return;
-      watched?.removeEventListener?.('statechange', onState);
+      ev(watched, 'statechange', onState);
       watched = w;
       sawUpdate = true;
       onState();
-      if (!done) w.addEventListener?.('statechange', onState);
+      if (!done) ev(w, 'statechange', onState, true);
     };
 
     const onUpdateFound = () => {
@@ -129,10 +179,10 @@ export async function checkForAppUpdate(
       else watch(reg.installing);
     };
 
-    const timer = setTimeout(() => finish(ERR), timeoutMs);
-    signal?.addEventListener('abort', onAbort);
-    sw.addEventListener?.('controllerchange', onReady);
-    reg.addEventListener?.('updatefound', onUpdateFound);
+    const timer = bg ? undefined : setTimeout(() => finish(ERR), timeoutMs);
+    ev(signal, 'abort', onAbort, true);
+    if (!bg) ev(sw, 'controllerchange', onReady, true);
+    ev(reg, 'updatefound', onUpdateFound, true);
     watch(reg.installing);
     if (done) return;
 
@@ -141,13 +191,28 @@ export async function checkForAppUpdate(
       .then(() => {
         if (done) return;
         if (pendingReload || reg.waiting) finish(READY);
-        else if (reg.installing) watch(reg.installing);
-        else if (!sawUpdate) {
+        else if (reg.installing) {
+          watch(reg.installing);
+          if (bg) {
+            ev(reg, 'updatefound', onUpdateFound);
+            resolve(ABORTED);
+          }
+        } else if (bg) {
+          finish(ABORTED);
+        } else if (!sawUpdate) {
           finish(mk('latest', `当前已是最新版本（v${version}）；若刚发布不久，请过几分钟再试`));
         }
       })
       .catch(() => finish(ERR));
   });
+}
+
+export async function probeAppUpdateInBackground(): Promise<void> {
+  await runCheck({}, true);
+}
+
+export function checkForAppUpdate(options: CheckUpdateOptions = {}): Promise<UpdateCheckResult> {
+  return runCheck(options, false);
 }
 
 export function reloadForAppUpdate(loc?: { reload: () => void }): void {

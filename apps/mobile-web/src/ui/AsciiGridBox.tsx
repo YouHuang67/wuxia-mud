@@ -10,9 +10,9 @@ export function renderAsciiGrid(
   testId = 'ascii-grid-box',
 ): React.JSX.Element {
   return dvt(
-    'ascii-grid-wrap',
+    'ag-w',
     `${testId}-wrap`,
-    header ? dv('ascii-grid-header', header) : null,
+    header ? dv('ag-h', header) : null,
     <div className="ascii-grid-box" role="region" aria-label={header ?? '方位舆图'} data-testid={testId}>
       {gridRows.map((row, r) =>
         Array.from({ length: 14 }, (_, c) => {
@@ -29,6 +29,6 @@ export function renderAsciiGrid(
         }),
       )}
     </div>,
-    legend ? dv('ascii-grid-legend', legend) : null,
+    legend ? dv('ag-l', legend) : null,
   );
 }
