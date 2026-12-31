@@ -22,24 +22,24 @@ const NAV_ITEMS: ReadonlyArray<readonly [OverlayTab | null, string, string]> = [
 
 export interface AppViewportShellProps {
   s: GameStoreState;
-  showBottomTabs: boolean;
-  activeOverlay: OverlayTab | null;
-  hasOpenLayer: boolean;
-  onCloseTopLayer: () => boolean;
+  tabs: boolean;
+  ov: OverlayTab | null;
+  open: boolean;
+  onEsc: () => boolean;
   children: React.ReactNode;
 }
 
 export function AppViewportShell({
   s,
-  showBottomTabs,
-  activeOverlay,
-  hasOpenLayer,
-  onCloseTopLayer,
+  tabs,
+  ov,
+  open,
+  onEsc,
   children,
 }: AppViewportShellProps): React.JSX.Element {
   const theme = s.prefs.theme;
-  const closeRef = useRef(onCloseTopLayer);
-  closeRef.current = onCloseTopLayer;
+  const closeRef = useRef(onEsc);
+  closeRef.current = onEsc;
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -69,22 +69,23 @@ export function AppViewportShell({
   }, [theme]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !hasOpenLayer) return;
+    if (typeof window === 'undefined' || !open) return;
     try {
-      const cur = window.history.state as { wuxiaOverlayLayer?: boolean } | null;
-      if (!cur?.wuxiaOverlayLayer) window.history.pushState({ wuxiaOverlayLayer: true }, '');
+      if (!(window.history.state as { wuxiaOverlayLayer?: boolean } | null)?.wuxiaOverlayLayer) {
+        window.history.pushState({ wuxiaOverlayLayer: true }, '');
+      }
     } catch { /* ignore */ }
-  }, [hasOpenLayer]);
+  }, [open]);
 
   return (
-    <div className="app-shell" data-theme={theme} data-testid="app-viewport-shell">
+    <div className="ash" data-theme={theme} data-testid="app-viewport-shell">
       {children}
-      {showBottomTabs ? (
-        <nav className="bottom-tab-nav" aria-label="主视图页签" data-testid="bottom-tab-nav">
+      {tabs ? (
+        <nav className="btn" aria-label="主视图页签" data-testid="bottom-tab-nav">
           {NAV_ITEMS.map(([key, label, testId]) => {
             const isActive =
-              key === 'more' ? activeOverlay === 'more' || SUB_TABS_UNDER_MORE.has(activeOverlay) : activeOverlay === key;
-            return cb(label, () => s.setActiveOverlay(key !== null && isActive && activeOverlay === key ? null : key), testId, { a: isActive, k: testId });
+              key === 'more' ? ov === 'more' || SUB_TABS_UNDER_MORE.has(ov) : ov === key;
+            return cb(label, () => s.setActiveOverlay(key !== null && isActive && ov === key ? null : key), testId, { a: isActive, k: testId });
           })}
         </nav>
       ) : null}

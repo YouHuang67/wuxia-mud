@@ -83,17 +83,17 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
     details?: readonly string[],
   ) => (
     <div
-      className="two-step-confirm-box"
+      className="tsb"
       data-confirm-control="true"
       data-testid={`${prefix}-confirm-box`}
       onClick={(e) => stop(e)}
     >
       <p className="cf-msg">{spec.warningText}</p>
-      {details && details.length > 0 ? dv('meta-sm gap-b', details.map((line, idx) => dvk('', idx, line))) : null}
+      {details && details.length > 0 ? dv('ms gb', details.map((line, idx) => dvk('', idx, line))) : null}
       {dvt(
         'cf-row',
         `${prefix}-actions-row`,
-        bn('confirm-cancel-btn', stripOuterBrackets(spec.cancelLabel), (e) => stop(e, onCancel), `${prefix}-cancel-btn`),
+        bn('ccb', stripOuterBrackets(spec.cancelLabel), (e) => stop(e, onCancel), `${prefix}-cancel-btn`),
         bn('cf-ok', stripOuterBrackets(spec.confirmLabel), (e) => stop(e, () => !locked && onAccept()), `${prefix}-accept-btn`, { ad: locked }),
       )}
     </div>
@@ -115,7 +115,7 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
     <div
       data-confirm-control="true"
       data-testid={`${prefix}-initial`}
-      className="row-wrap"
+      className="rw"
       onClick={(e) => stop(e)}
     >
       {props.spans.map((span, idx) => {

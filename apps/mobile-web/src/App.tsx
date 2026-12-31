@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type React from 'react';
 import type { StoreApi } from 'zustand';
-import { useStore } from 'zustand';
-import { probeAppUpdateInBackground, reloadForAppUpdate } from './platform/updateCheck.js';
+import { ev, probeAppUpdateInBackground, reloadForAppUpdate } from './platform/updateCheck.js';
 import type { GameStoreState } from './store/gameStore.js';
 import { AppViewportShell } from './ui/AppViewportShell.js';
 import { CharacterCreateView } from './ui/CharacterCreateView.js';
 import { ContextQuickTextRow } from './ui/ContextQuickTextRow.js';
+import { fr } from './ui/CyclingTextControl.js';
 import { PureTextOverlaySheet } from './ui/PureTextOverlaySheet.js';
 import { PureTextScrollStage } from './ui/PureTextScrollStage.js';
 import { PureTextStatusHeader } from './ui/PureTextStatusHeader.js';
@@ -18,25 +18,21 @@ export interface AppProps {
 }
 
 export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
-  const s = useStore(store);
+  const s = useSyncExternalStore(store.subscribe, store.getState);
   const [, setIdleTick] = useState(0);
   const reloadingRef = useRef(false);
 
   useEffect(() => {
-    if (!s.booted) {
-      void s.boot();
-    }
+    if (!s.booted) void s.boot();
   }, [s]);
 
   const committed = s.committedState;
   const isPlaying = s.screen === 'playing' && committed !== null;
   const inDialogue = Boolean(isPlaying && committed.activeDialogue !== null);
   const isCombatDisplayActive =
-    isPlaying &&
-    (committed.activeCombat !== null || (s.isPlayingBeats && s.presentedCombatMeta !== null));
+    isPlaying && (committed.activeCombat !== null || (s.isPlayingBeats && s.pMeta !== null));
   const shouldPollLiveIdle = isPlaying && !isCombatDisplayActive && !inDialogue;
 
-  // Read-only 1s live idle preview heartbeat (0 step / 0 IDB write)
   useEffect(() => {
     if (!shouldPollLiveIdle) return;
     const timer = setInterval(() => {
@@ -46,7 +42,6 @@ export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
     return () => clearInterval(timer);
   }, [shouldPollLiveIdle]);
 
-  // Wall-clock idle settlement on foreground return + mandatory auto-combat pause on background/hide (#394)
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const settle = () => {
@@ -57,54 +52,42 @@ export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
     const pause = (reason: string) => {
       if (store.getState().autoCombatActive) store.getState().stopAutoCombat(reason);
     };
-    const onVis = () => (document.visibilityState === 'visible' ? settle() : pause('后台暂停自动战斗。'));
-    const onHide = () => pause('离页暂停自动战斗。');
+    const binds: ReadonlyArray<readonly [EventTarget, string, EventListener]> = [
+      [document, 'visibilitychange', () => (document.visibilityState === 'visible' ? settle() : pause('后台暂停自动战斗。'))],
+      [window, 'pageshow', settle],
+      [window, 'pagehide', () => pause('离页暂停自动战斗。')],
+    ];
     void probeAppUpdateInBackground();
-    document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('pageshow', settle);
-    window.addEventListener('pagehide', onHide);
-    return () => {
-      document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('pageshow', settle);
-      window.removeEventListener('pagehide', onHide);
-    };
+    const set = (on?: boolean) => binds.forEach(([t, n, f]) => ev(t, n, f, on));
+    set(true);
+    return () => set();
   }, [store]);
 
-  const handleCloseTopLayer = () => {
-    if (!isPlaying) return false;
-    if (s.activeOverlay !== null) {
-      s.setActiveOverlay(null);
-      return true;
-    }
-    if (s.quickDrawer !== null) {
-      s.toggleQuickDrawer(null);
-      return true;
-    }
-    return false;
-  };
-
-  const liveIdlePreview = shouldPollLiveIdle ? s.getPendingIdlePreview() : null;
-  // V11-E1-05: During combat, ONLY the read-only 'replay' overlay is permitted!
+  const idle = shouldPollLiveIdle ? s.getPendingIdlePreview() : null;
   const showOverlay =
     isPlaying && s.activeOverlay !== null && (!isCombatDisplayActive || s.activeOverlay === 'replay');
-  const activeOverlay = showOverlay ? s.activeOverlay : null;
+  const ov = showOverlay ? s.activeOverlay : null;
 
   const handleSafeReload = () => {
     if (reloadingRef.current) return;
     reloadingRef.current = true;
-    const run = onReloadApp ?? reloadForAppUpdate;
-    void store.getState().flushPendingSaveNow().catch(() => {}).finally(run);
+    void store.getState().flushPendingSaveNow().catch(() => {}).finally(onReloadApp ?? reloadForAppUpdate);
   };
 
   return (
     <AppViewportShell
       s={s}
-      showBottomTabs={isPlaying && !isCombatDisplayActive && !inDialogue}
-      activeOverlay={activeOverlay}
-      hasOpenLayer={activeOverlay !== null || (isPlaying && s.quickDrawer !== null)}
-      onCloseTopLayer={handleCloseTopLayer}
+      tabs={shouldPollLiveIdle}
+      ov={ov}
+      open={ov !== null || (isPlaying && s.quickDrawer !== null)}
+      onEsc={() => {
+        if (!isPlaying) return false;
+        if (s.activeOverlay !== null) return (s.setActiveOverlay(null), true);
+        if (s.quickDrawer !== null) return (s.toggleQuickDrawer(null), true);
+        return false;
+      }}
     >
-      <AppUpdateBanner inCombat={isCombatDisplayActive} onReloadApp={handleSafeReload} />
+      <AppUpdateBanner ic={isCombatDisplayActive} onRl={handleSafeReload} />
       {!isPlaying ? (
         <CharacterCreateView
           registry={s.registry}
@@ -118,46 +101,37 @@ export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
           onDeleteSlot={s.deleteSlot}
           onReloadApp={handleSafeReload}
         />
-      ) : (
-        <>
-          <PureTextStatusHeader
+      ) : fr(
+        <PureTextStatusHeader s={s} state={committed} ov={ov} idle={idle} />,
+        <PureTextScrollStage
+          blocks={s.blocks}
+          beatProgress={s.beatProgress}
+          isReviewing={s.isReviewing}
+          isPlayingBeats={s.isPlayingBeats}
+          isCombatDisplayActive={isCombatDisplayActive}
+          hidden={showOverlay}
+          committedState={committed}
+          registry={s.registry}
+          prefs={s.prefs}
+          postRep={s.postRep}
+          onSetReviewing={s.setReviewing}
+          onDispatchCommand={s.dispatchCommand}
+          onFastForwardBeats={s.fastForwardBeats}
+          onOpenReplay={s.openReplay}
+          onOpenNpcFromDialogue={s.openNpcFromDialogue}
+        />,
+        ov ? (
+          <PureTextOverlaySheet
             s={s}
+            tab={ov}
             state={committed}
-            activeOverlay={activeOverlay}
-            liveIdlePreview={liveIdlePreview}
-          />
-
-          <PureTextScrollStage
-            blocks={s.blocks}
-            beatProgress={s.beatProgress}
-            isReviewing={s.isReviewing}
-            isPlayingBeats={s.isPlayingBeats}
             isCombatDisplayActive={isCombatDisplayActive}
-            hidden={showOverlay}
-            committedState={committed}
-            registry={s.registry}
-            prefs={s.prefs}
-            postCombatReplayMeta={s.postCombatReplayMeta}
-            onSetReviewing={s.setReviewing}
-            onDispatchCommand={s.dispatchCommand}
-            onFastForwardBeats={s.fastForwardBeats}
-            onOpenReplay={s.openReplay}
-            onOpenNpcFromDialogue={s.openNpcFromDialogue}
+            idle={idle}
+            onReloadApp={handleSafeReload}
           />
-
-          {activeOverlay ? (
-            <PureTextOverlaySheet
-              s={s}
-              tab={activeOverlay}
-              state={committed}
-              isCombatDisplayActive={isCombatDisplayActive}
-              liveIdlePreview={liveIdlePreview}
-              onReloadApp={handleSafeReload}
-            />
-          ) : (
-            <ContextQuickTextRow s={s} state={committed} liveIdlePreview={liveIdlePreview} />
-          )}
-        </>
+        ) : (
+          <ContextQuickTextRow s={s} state={committed} idle={idle} />
+        ),
       )}
     </AppViewportShell>
   );

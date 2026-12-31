@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "task_id": "20261231_v108_engine_active_pot_incentive",
+  "rev": 4,
+  "title": "v108_engine_active_pot_incentive",
+  "goal": "v1.0.8 Wave 2 engine dynamic combat pot incentive (spar/duel active pot linkage + early bounty alignment) merged into v1.0.8 release (strictly scoped to combat.ts, bounty.ts, engine tests, optional 1-word sync in VersionUpdateBar.tsx & docs/reviews/v1.0.8)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-31T20:40:54+08:00",
+  "updated_at": "2026-12-31T21:26:32+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/engine/src/combat.ts",
+    "packages/engine/src/bounty.ts",
+    "packages/engine/tests",
+    "apps/mobile-web/src/ui/VersionUpdateBar.tsx",
+    "docs/reviews/v1.0.8"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261231_v108_engine_active_pot_incentive",
+  "progress": {
+    "step": "",
+    "next_action": "Concurrent independent CR by cr-domain-v2 (docs/reviews/v1.0.8/cr-domain-wave2.md) and cr-engineering-v2 (docs/reviews/v1.0.8/cr-engineering-wave2.md), then report PASS/FAIL to @coordinator.",
+    "evidence": [
+      "10/10 WSL gates PASS: typecheck 4/4, lint 0, -r test 45/261, balance-check 514 bouts 0 anomalies, cleanroom 0, zero-graphics 0, pwa+cap code_gzip9=184172B (<184320B) sw_sri=6/6 zod_leaks=0, test:viewport OK",
+      "docs/reviews/v1.0.8/cr-domain-wave2.md",
+      "docs/reviews/v1.0.8/cr-engineering-wave2.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "engine-v108-dev",
+    "to": "cr-domain-v2",
+    "handed_off_at": "2026-12-31T21:15:27+08:00",
+    "summary": "v1.0.8 Wave 2 active combat potGain settlement (0.65x duel_win floor max(cs.pot_reward,round(exp*0.65)), 0.45x spar/non-win post-familiarity), single-grant removal of grantDuelRewardsInPlace pot_reward, early bounty +18*tierLv alignment, 540-combo + anti-double-grant + Lv10..240 tests, 10/10 WSL gates green, code_gzip9=184172B (<184320B).",
+    "next_action": "Concurrent independent CR by cr-domain-v2 (docs/reviews/v1.0.8/cr-domain-wave2.md) and cr-engineering-v2 (docs/reviews/v1.0.8/cr-engineering-wave2.md), then report PASS/FAIL to @coordinator.",
+    "evidence": [
+      "10/10 WSL gates PASS: typecheck 4/4, lint 0, -r test 45/261, balance-check 514 bouts 0 anomalies, cleanroom 0, zero-graphics 0, pwa+cap code_gzip9=184172B (<184320B) sw_sri=6/6 zod_leaks=0, test:viewport OK"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "eacf7d42dbe0035c4580af84698a91209a478385",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-31T21:26:32+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.8 Wave 2 engine active combat pot incentive (spar/non-win 0.45x, duel_win max(pot_reward, 0.65x exp) single-exit no double-grant, early bounty pot +18*tierLv aligning Lv30..240 1h active = 5.68..11.47h idle) passed Dual-Model CR (cr-domain-v2 #786 + cr-engineering-v2 #787 PASS, P0=0 P1=0 P2=0, 45/261 tests, code_gzip9=184172B<184320B, VIEWPORT_SMOKE_OK)",
+    "evidence": [
+      "10/10 WSL gates PASS: typecheck 4/4, lint 0, -r test 45/261, balance-check 514 bouts 0 anomalies, cleanroom 0, zero-graphics 0, pwa+cap code_gzip9=184172B (<184320B) sw_sri=6/6 zod_leaks=0, test:viewport OK",
+      "docs/reviews/v1.0.8/cr-domain-wave2.md",
+      "docs/reviews/v1.0.8/cr-engineering-wave2.md"
+    ],
+    "artifacts": [],
+    "git_head": "eacf7d42dbe0035c4580af84698a91209a478385",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-31T20:40:54+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-31T20:43:00+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "engine-v108-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T21:15:27+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "engine-v108-dev",
+      "note": "handoff -> cr-domain-v2 (pending_review): v1.0.8 Wave 2 active combat potGain settlement (0.65x duel_win floor max(cs.pot_reward,round(exp*0.65)), 0.45x spar/non-win post-familiarity), single-grant removal of grantDuelRewardsInPlace pot_reward, early bounty +18*tierLv alignment, 540-combo + anti-double-grant + Lv10..240 tests, 10/10 WSL gates green, code_gzip9=184172B (<184320B)."
+    },
+    {
+      "ts": "2026-12-31T21:26:32+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.8 Wave 2 engine active combat pot incentive (spar/non-win 0.45x, duel_win max(pot_reward, 0.65x exp) single-exit no double-grant, early bounty pot +18*tierLv aligning Lv30..240 1h active = 5.68..11.47h idle) passed Dual-Model CR (cr-domain-v2 #786 + cr-engineering-v2 #787 PASS, P0=0 P1=0 P2=0, 45/261 tests, code_gzip9=184172B<184320B, VIEWPORT_SMOKE_OK)"
+    }
+  ],
+  "extensions": {}
+}

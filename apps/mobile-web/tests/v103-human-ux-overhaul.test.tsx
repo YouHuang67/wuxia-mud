@@ -435,7 +435,8 @@ describe('v1.0.3 Wave 2 Full-Page Human-Clarity & Anti-Trap UI Overhaul', () => 
       });
     });
     expect(screen.getByTestId('combat-speed-cycle')).toHaveTextContent('速度 极速');
-    expect(screen.getByTestId('combat-self-line').textContent).toContain('(加力15)');
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('(加力');
+    expect(screen.getByTestId('combat-fp-plus-cycle')).toBeInTheDocument();
     expect(screen.queryByTestId('combat-switch-btn')).not.toBeInTheDocument();
 
     expect(screen.queryByTestId('combat-specials-btn')).not.toBeInTheDocument();

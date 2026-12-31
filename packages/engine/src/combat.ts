@@ -106,6 +106,7 @@ export interface CombatGrowthSettlement {
   penetrated: boolean;
   sparFamiliar: boolean;
   expGain: number;
+  potGain: number;
   skillGains: CombatGrowthSkillGain[];
   summaryText: string;
   shallowSuffix: boolean;
@@ -315,6 +316,13 @@ export function computeCombatGrowthSettlement(
     expGain = Math.max(1, Math.round(expGain * SPAR_FAMILIARITY_EXP_MULT));
   }
 
+  const potGain =
+    tier === 'none' || expGain <= 0
+      ? 0
+      : outcome === 'duel_win'
+        ? Math.max(npc.combat_stats.pot_reward ?? 0, Math.round(expGain * 0.65))
+        : Math.round(expGain * 0.45);
+
   const skillGains: CombatGrowthSkillGain[] = [];
   if (quality > 0) {
     const postBattleExp = state.player.exp + expGain;
@@ -430,16 +438,17 @@ export function computeCombatGrowthSettlement(
         ? ` · 武功进度：${shownTokens.join('、')}${overflowText}`
         : '';
 
+    const potPart = potGain > 0 ? ` · 潜能 +${potGain}` : '';
     if (tier === 'effort' || tier === 'glancing') {
       const famTag = sparFamiliar ? '（切磋·招路渐熟）' : '';
       const lead = tier === 'glancing' ? '过招擦伤未透甲，交手有所得' : '未能破开护体，过招亦有体悟';
-      summaryText = `${lead}：实战经验 +${expGain}${famTag}${skPart}`;
+      summaryText = `${lead}：实战经验 +${expGain}${potPart}${famTag}${skPart}`;
     } else {
       const tagParts: string[] = [];
       if (tier === 'penetrated') tagParts.push(ratio >= 1 ? '越级破防' : '破防感悟');
       if (sparFamiliar) tagParts.push(tagParts.length === 0 ? '切磋·招路渐熟' : '招路渐熟');
       const tagStr = tagParts.length > 0 ? `（${tagParts.join('·')}）` : '';
-      summaryText = `历练：实战经验 +${expGain}${tagStr}${skPart}`;
+      summaryText = `历练：实战经验 +${expGain}${potPart}${tagStr}${skPart}`;
     }
   }
 
@@ -453,6 +462,7 @@ export function computeCombatGrowthSettlement(
     penetrated,
     sparFamiliar,
     expGain,
+    potGain,
     skillGains,
     summaryText,
     shallowSuffix,
@@ -487,6 +497,9 @@ export function applyCombatGrowthInPlace(
   if (settlement.expGain > 0) {
     state.player.exp += settlement.expGain;
   }
+  if (settlement.potGain > 0) {
+    state.player.potential += settlement.potGain;
+  }
 
   for (const sk of settlement.skillGains) {
     const learned = state.player.skills[sk.skillId];
@@ -503,7 +516,7 @@ export function applyCombatGrowthInPlace(
     state.cooldowns[`spar_fam_${npc.id}`] = state.virtualTimeSec + SPAR_FAMILIARITY_WINDOW_SEC;
   }
 
-  if (settlement.expGain > 0 || settlement.skillGains.length > 0) {
+  if (settlement.expGain > 0 || settlement.potGain > 0 || settlement.skillGains.length > 0) {
     syncPlayerDerivedCaps(state, reg);
   }
 
@@ -2137,10 +2150,6 @@ function grantDuelRewardsInPlace(
   override.defeatedCount = (override.defeatedCount ?? 0) + 1;
   state.npcOverrides[npc.id] = override;
 
-  if (cs.pot_reward && cs.pot_reward > 0) {
-    state.player.potential += cs.pot_reward;
-    summaries.push(`潜能 +${cs.pot_reward}`);
-  }
   if (cs.gold_drop && cs.gold_drop > 0) {
     state.player.gold += cs.gold_drop;
     summaries.push(`银两 +${cs.gold_drop}`);

@@ -391,13 +391,13 @@ describe('v0.1.2 6-Screen Minimalist UI, Single-Special Direct Row, 0-Pot Practi
     expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('归元吐纳功');
     expect(screen.getByTestId('char-idle-rate-line').textContent).toContain('离线不限时');
 
-    // 3) 更多 -> 玩法指南 (help sub-tab): 3 plain-language cards, 0 graphics, back-to-more works
+    // 3) 更多 -> 玩法指南 (help sub-tab): 6 classic wuxia cards, 0 graphics, back-to-more works
     fireEvent.click(screen.getByTestId('tab-more'));
     fireEvent.click(await screen.findByTestId('more-open-help'));
     const helpSheet = await screen.findByTestId('overlay-sheet-help');
-    expect(helpSheet.textContent).toContain('一 · 怎么变强');
-    expect(helpSheet.textContent).toContain('二 · 回血与疗伤');
-    expect(helpSheet.textContent).toContain('三 · 切磋与决斗');
+    expect(helpSheet.textContent).toContain('一 · 四维属性与资历');
+    expect(helpSheet.textContent).toContain('二 · 基本功与门派武学');
+    expect(helpSheet.textContent).toContain('五 · 战斗、疗伤与挂机');
     expect(screen.getByTestId('back-to-more-btn')).toBeInTheDocument();
     expect(container.querySelectorAll('svg, canvas, img')).toHaveLength(0);
 

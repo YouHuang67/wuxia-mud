@@ -131,8 +131,7 @@ function sanitizePreferences(raw: unknown): UiPreferences {
   const ext: Record<string, unknown> = isRec(raw['extensions']) ? { ...raw['extensions'] } : {};
   for (const [k, v] of Object.entries(raw)) {
     if (!(k in res)) ext[k] = v;
-    else if (k in PREF_ENUMS) { if (PREF_ENUMS[k]!.includes(v)) res[k] = v; }
-    else if (typeof res[k] === 'boolean' && typeof v === 'boolean') res[k] = v;
+    else if (PREF_ENUMS[k] ? PREF_ENUMS[k]!.includes(v) : typeof res[k] === 'boolean' && typeof v === 'boolean') res[k] = v;
   }
   res['extensions'] = ext;
   return res as unknown as UiPreferences;
@@ -149,11 +148,8 @@ export class FutureVersionProtectedError extends Error {
 }
 
 type Ctx = [string, Promise<IDBDatabase> | null, Set<Promise<unknown>>, boolean];
-const ctxMap = new WeakMap<WebPlatformAdapter, Ctx>();
-const ctxOf = (a: WebPlatformAdapter) => ctxMap.get(a)!;
 
-function trackOp<T>(a: WebPlatformAdapter, fn: (c: Ctx) => Promise<T>): Promise<T> {
-  const c = ctxOf(a);
+function trackOp<T>(c: Ctx, fn: (c: Ctx) => Promise<T>): Promise<T> {
   const p = fn(c);
   c[2].add(p);
   const done = () => c[2].delete(p);
@@ -224,14 +220,15 @@ function withSlotWrite(
 export class WebPlatformAdapter implements PlatformAdapter {
   readonly sync: SyncAdapter = noopSyncAdapter;
   readonly metaStorageKey: string;
+  private readonly c: Ctx;
 
   constructor(dbName = DB_NAME) {
-    ctxMap.set(this, [dbName, null, new Set(), false]);
+    this.c = [dbName, null, new Set(), false];
     this.metaStorageKey = dbName === DB_NAME ? 'wuxia_auto_meta_v1' : `wuxia_auto_meta_v1:${dbName}`;
   }
 
   async close(): Promise<void> {
-    const c = ctxOf(this);
+    const c = this.c;
     c[3] = true;
     while (c[2].size > 0) await Promise.allSettled([...c[2]]);
     if (c[1]) {
@@ -243,9 +240,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
   async initEnv(): Promise<void> {
     if (typeof window === 'undefined') return;
     try {
-      if (isCap() && 'serviceWorker' in navigator) {
-        await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
-      }
+      if (isCap() && 'serviceWorker' in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
     } catch { /* ignore */ }
     try {
       if (window.isSecureContext) await navigator.storage?.persist?.();
@@ -257,7 +252,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
     state: GameState,
     options: { contentHash: string; savedAtIso?: string; extensions?: Record<string, unknown> },
   ): Promise<string> {
-    return trackOp(this, async (c) => {
+    return trackOp(this.c, async (c) => {
       const nextJson = serializeSaveEnvelope(state, {
         slotId,
         contentHash: options.contentHash,
@@ -265,9 +260,9 @@ export class WebPlatformAdapter implements PlatformAdapter {
         ...(options.extensions ? { extensions: options.extensions } : {}),
       });
       if (!c[3]) {
-        await withSlotWrite(c, slotId, (pStore, bStore, pCur, pOk) => {
-          if (pOk) bStore.put(pCur, slotId);
-          pStore.put(nextJson, slotId);
+        await withSlotWrite(c, slotId, (p, b, cur, ok) => {
+          if (ok) b.put(cur, slotId);
+          p.put(nextJson, slotId);
         });
       }
       return nextJson;
@@ -275,27 +270,26 @@ export class WebPlatformAdapter implements PlatformAdapter {
   }
 
   deleteSlot(slotId: SaveSlotId): Promise<void> {
-    return trackOp(this, async (c) => {
+    return trackOp(this.c, async (c) => {
       if (!c[3]) await withSlotWrite(c, slotId, (p, b) => { p.delete(slotId); b.delete(slotId); });
     });
   }
 
   async writeRawSlotForTesting(slotId: SaveSlotId, rawJson: string, target: 'primary' | 'backup' = 'primary'): Promise<void> {
     const s = target === 'primary' ? STORE_SLOTS : STORE_SLOTS_BAK;
-    await runTx<void>(ctxOf(this), [s], 'readwrite', (tx, finish) => { tx.objectStore(s).put(rawJson, slotId); finish(); });
+    await runTx<void>(this.c, [s], 'readwrite', (tx, finish) => { tx.objectStore(s).put(rawJson, slotId); finish(); });
   }
 
   loadSlot(slotId: SaveSlotId): Promise<LoadSlotOutcome> {
-    return trackOp(this, async (c) => {
+    return trackOp(this.c, async (c) => {
       if (c[3]) return { status: 'empty' };
       const [pRaw, bRaw] = await runTx<[unknown, unknown]>(c, SLOT_STORES, 'readonly', (tx, finish) => {
-        const pReq = tx.objectStore(STORE_SLOTS).get(slotId);
-        const bReq = tx.objectStore(STORE_SLOTS_BAK).get(slotId);
-        bReq.onsuccess = () => finish([pReq.result, bReq.result]);
+        const p = tx.objectStore(STORE_SLOTS).get(slotId);
+        const b = tx.objectStore(STORE_SLOTS_BAK).get(slotId);
+        b.onsuccess = () => finish([p.result, b.result]);
       });
       const hasP = isStr(pRaw);
-      const hasB = isStr(bRaw);
-      if (!hasP && !hasB) return { status: 'empty' };
+      if (!hasP && !isStr(bRaw)) return { status: 'empty' };
       const tryBak = (reason: string): LoadSlotOutcome => {
         const r = deserializeSaveEnvelope(bRaw as string);
         return r.ok ? { status: 'ok', envelope: r.envelope, recoveredFromBackup: true, warningMessage: `主存档${reason}，已从备份恢复。` } : { status: 'error', error: r };
@@ -303,7 +297,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
       if (!hasP) return tryBak('缺失');
       const pRes = deserializeSaveEnvelope(pRaw);
       if (pRes.ok) return { status: 'ok', envelope: pRes.envelope, recoveredFromBackup: false };
-      if (pRes.code !== FUTURE_VER_CODE && hasB) {
+      if (pRes.code !== FUTURE_VER_CODE && isStr(bRaw)) {
         const bak = tryBak('异常');
         if (bak.status === 'ok') return bak;
       }
@@ -316,13 +310,10 @@ export class WebPlatformAdapter implements PlatformAdapter {
       ALL_SAVE_SLOT_IDS.map(async (slotId): Promise<SlotSummary> => {
         const base = { slotId, slotLabel: SLOT_DISPLAY_LABELS[slotId], recoveredFromBackup: false, savedAt: '' };
         const loaded = await this.loadSlot(slotId);
-        if (loaded.status === 'empty') return { ...base, status: 'empty' };
-        if (loaded.status === 'error') {
-          return {
-            ...base,
-            status: loaded.error.code === FUTURE_VER_CODE ? 'future_locked' : 'corrupt',
-            warningMessage: loaded.error.message,
-          };
+        if (loaded.status !== 'ok') {
+          return loaded.status === 'empty'
+            ? { ...base, status: 'empty' }
+            : { ...base, status: loaded.error.code === FUTURE_VER_CODE ? 'future_locked' : 'corrupt', warningMessage: loaded.error.message };
         }
         const st = reconcileStateWithRegistry(loaded.envelope.state, reg);
         const { name: playerName, sectName, realmName, age } = selectCharacterTextSheet(st, reg);
@@ -344,27 +335,21 @@ export class WebPlatformAdapter implements PlatformAdapter {
   }
 
   loadPreferences(): Promise<UiPreferences> {
-    return trackOp(this, async (c) => {
+    return trackOp(this.c, async (c) => {
       try {
         const raw = await runTx<unknown>(c, [STORE_PREFS], 'readonly', (tx, finish) => {
           const req = tx.objectStore(STORE_PREFS).get(PREFS_KEY);
           req.onsuccess = () => finish(req.result);
         });
-        if (typeof raw === 'string') return sanitizePreferences(JSON.parse(raw));
-        if (isRec(raw)) return sanitizePreferences(raw);
+        if (typeof raw === 'string' || isRec(raw)) return sanitizePreferences(typeof raw === 'string' ? JSON.parse(raw) : raw);
       } catch { /* ignore */ }
       return { ...DEFAULT_UI_PREFERENCES, extensions: {} };
     });
   }
 
   savePreferences(prefs: UiPreferences): Promise<void> {
-    return trackOp(this, async (c) => {
-      if (!c[3]) {
-        await runTx<void>(c, [STORE_PREFS], 'readwrite', (tx, finish) => {
-          tx.objectStore(STORE_PREFS).put(JSON.stringify(sanitizePreferences(prefs)), PREFS_KEY);
-          finish();
-        });
-      }
+    return trackOp(this.c, async (c) => {
+      if (!c[3]) await runTx<void>(c, [STORE_PREFS], 'readwrite', (tx, finish) => { tx.objectStore(STORE_PREFS).put(JSON.stringify(sanitizePreferences(prefs)), PREFS_KEY); finish(); });
     });
   }
 

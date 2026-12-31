@@ -316,7 +316,10 @@ export function acceptBountyInPlace(
   const tierLv2 = tierLv * tierLv;
   const tierLv3 = tierLv2 * tierLv;
   const rewardExp = Math.max(180, Math.floor((140 + 0.85 * tierLv2 + 0.0055 * tierLv3) * scale));
-  const rewardPot = Math.max(120, Math.floor((110 + 0.7 * tierLv2 + 0.0038 * tierLv3) * scale));
+  const rewardPot = Math.max(
+    120,
+    Math.floor((110 + 18 * tierLv + 0.7 * tierLv2 + 0.0038 * tierLv3) * scale),
+  );
   const moralsDelta = track === 'righteous' ? 2 : -2;
 
   const seqRoll = nextInt(state.rngState, 100_000);

@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "task_id": "20261231_v108_combat_status_hierarchy",
+  "rev": 4,
+  "title": "v108_combat_status_hierarchy",
+  "goal": "v1.0.8 Wave 2.5 combat visual hierarchy: elevate character HP/FP/status panel as prominent primary visual focus while keeping combat log concise and secondary, render-verify multi-state 360x780 screenshots & keep code_gzip9 < 184,320 B",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-31T21:36:03+08:00",
+  "updated_at": "2026-12-31T22:41:13+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+    "apps/mobile-web/src/ui/PureTextScrollStage.tsx",
+    "apps/mobile-web/src/ui/TextBlockView.tsx",
+    "apps/mobile-web/src/styles/tokens.css",
+    "apps/mobile-web/tests",
+    "docs/reviews/v1.0.8"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261231_v108_combat_status_hierarchy",
+  "progress": {
+    "step": "",
+    "next_action": "Dual concurrent CR by cr-domain-v2 & cr-engineering-v2 (inspect 3 screenshots via read_file, write cr-domain-wave25.md & cr-engineering-wave25.md, report PASS/FAIL to @coordinator)",
+    "evidence": [
+      "docs/reviews/v1.0.8/cr-domain-wave25.md",
+      "docs/reviews/v1.0.8/cr-engineering-wave25.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "ui-v108-combat-dev",
+    "to": "cr-domain-v2",
+    "handed_off_at": "2026-12-31T22:30:37+08:00",
+    "summary": "v1.0.8 Wave 2.5 combat visual hierarchy complete: prominent HP/FP/status cards + compact secondary log + 3-state 360x780 screenshots + full gates PASS (code_gzip9=184,294 B < 184,320 B)",
+    "next_action": "Dual concurrent CR by cr-domain-v2 & cr-engineering-v2 (inspect 3 screenshots via read_file, write cr-domain-wave25.md & cr-engineering-wave25.md, report PASS/FAIL to @coordinator)",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "eacf7d42dbe0035c4580af84698a91209a478385",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-31T22:41:13+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.8 Wave 2.5 combat visual hierarchy (elevated [我]/[敌] cards w/ 20x20 stamps, 18px HP/%, 10px 3-color HP bars, 6px FP bar, standalone high-contrast status pills, secondary 13px/1.48 compact combat log, 3-theme safe, code_gzip9=184294B<184320B) passed Dual-Model CR (cr-domain-v2 #795 + cr-engineering-v2 #797 PASS, P0=0 P1=0, 45/261 tests, VIEWPORT_SMOKE_OK, 3 real-state 360x780 screenshots)",
+    "evidence": [
+      "docs/reviews/v1.0.8/cr-domain-wave25.md",
+      "docs/reviews/v1.0.8/cr-engineering-wave25.md"
+    ],
+    "artifacts": [],
+    "git_head": "eacf7d42dbe0035c4580af84698a91209a478385",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-31T21:36:03+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created"
+    },
+    {
+      "ts": "2026-12-31T21:37:23+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "ui-v108-combat-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T22:30:37+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "ui-v108-combat-dev",
+      "note": "handoff -> cr-domain-v2 (pending_review): v1.0.8 Wave 2.5 combat visual hierarchy complete: prominent HP/FP/status cards + compact secondary log + 3-state 360x780 screenshots + full gates PASS (code_gzip9=184,294 B < 184,320 B)"
+    },
+    {
+      "ts": "2026-12-31T22:41:13+08:00",
+      "rev": 4,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.8 Wave 2.5 combat visual hierarchy (elevated [我]/[敌] cards w/ 20x20 stamps, 18px HP/%, 10px 3-color HP bars, 6px FP bar, standalone high-contrast status pills, secondary 13px/1.48 compact combat log, 3-theme safe, code_gzip9=184294B<184320B) passed Dual-Model CR (cr-domain-v2 #795 + cr-engineering-v2 #797 PASS, P0=0 P1=0, 45/261 tests, VIEWPORT_SMOKE_OK, 3 real-state 360x780 screenshots)"
+    }
+  ],
+  "extensions": {}
+}

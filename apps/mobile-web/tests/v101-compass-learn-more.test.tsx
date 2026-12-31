@@ -570,12 +570,12 @@ describe('v1.0.1 Dialogue-to-Service Bridge, 12-Dir Compass, Flat NPC Bar & Plai
     expect(moreSheet.textContent).not.toContain('重游地点');
     expect(moreSheet.textContent).not.toContain('熟路简景');
 
-    // Check 玩法指南 shows 3 plain-language cards
+    // Check 玩法指南 shows 6 classic wuxia guide cards
     fireEvent.click(screen.getByTestId('more-open-help'));
     const helpSheet = screen.getByTestId('overlay-sheet-help');
-    expect(helpSheet.querySelectorAll('.soft-card')).toHaveLength(3);
-    expect(helpSheet.textContent).toContain('怎么变强');
-    expect(helpSheet.textContent).toContain('回血与疗伤');
+    expect(helpSheet.querySelectorAll('.soft-card')).toHaveLength(6);
+    expect(helpSheet.textContent).toContain('四维属性与资历');
+    expect(helpSheet.textContent).toContain('外伤与内伤');
     expect(helpSheet.textContent).toContain('切磋与决斗');
 
     // Check 存档 no longer duplicates version card

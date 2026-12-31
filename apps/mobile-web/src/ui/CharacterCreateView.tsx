@@ -8,9 +8,9 @@ import {
 import { useState } from 'react';
 import type React from 'react';
 import type { SaveSlotId, SlotSummary, UiPreferences } from '../platform/storage.js';
-import { bd, bn, cb, dv, dvk, dvt, ib, pb, sn, snt } from './CyclingTextControl.js';
+import { bd, bn, cb, dm, dv, dvk, dvt, fr, ib, ir, pb, rb, sb, sn, snt } from './CyclingTextControl.js';
 import { renderDirectConfirm } from './TwoStepConfirmPrompt.js';
-import { VersionUpdateBar, Wxm1ImportBox, formatSlotConfirmText, formatSlotSummaryLine } from './VersionUpdateBar.js';
+import { VersionUpdateBar, WuxiaGuideBody, Wxm1ImportBox, formatSlotConfirmText, formatSlotSummaryLine } from './VersionUpdateBar.js';
 
 export interface CharacterCreateViewProps {
   registry: ContentRegistry;
@@ -63,12 +63,17 @@ export function CharacterCreateView({
   const [gender, setGender] = useState<GenderCode>(0);
   const [innate, setInnate] = useState<InnateStats>({ str: 20, agi: 20, int: 20, bon: 20 });
   const [creatingNew, setCreatingNew] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [showCodeRestore, setShowCodeRestore] = useState(false);
   const [localMsg, setLocalMsg] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAct>(null);
 
-  const titleHead = (sub: string) =>
-    dv('gap-b', dv('create-title', registry.naming.world_title), dv('meta-sm', `${registry.naming.starter_town.name} · ${sub}`));
+  const titleHead = (sub: string, withGuide = false) =>
+    dv(
+      'rb gb',
+      dv('', dv('ctt', registry.naming.world_title), dv('ms', `${registry.naming.starter_town.name} · ${sub}`)),
+      withGuide ? cb('玩法指南', () => setShowGuide(true), 'entry-guide-btn', { c: 'gd-b' }) : null,
+    );
 
   const validSaves: SlotSummary[] = [];
   const abnormalSaves: SlotSummary[] = [];
@@ -83,8 +88,8 @@ export function CharacterCreateView({
   const isFull = slotSummaries.length > 0 && !firstEmpty;
   const showHub = validSaves.length > 0 && !creatingNew;
 
-  const currentSum = innate.str + innate.agi + innate.int + innate.bon;
-  const remaining = targetSum - currentSum;
+  const sum = innate.str + innate.agi + innate.int + innate.bon;
+  const rem = targetSum - sum;
   const showErr = (r: { ok: boolean; message?: string } | void) => {
     if (r && !r.ok && r.message) setLocalMsg(r.message);
   };
@@ -113,7 +118,7 @@ export function CharacterCreateView({
 
   const delBtn = (slot: SlotSummary) =>
     onDeleteSlot
-      ? ib('删除', () => { setLocalMsg(null); setPending([0, slot]); }, `delete-slot-${slot.slotId}`, { c: 'span-damage dim-sm' })
+      ? ib('删除', () => { setLocalMsg(null); setPending([0, slot]); }, `delete-slot-${slot.slotId}`, { c: 'span-damage ds' })
       : null;
 
   const statBtn = (key: keyof InnateStats, lb: string, d: number, dis: boolean) =>
@@ -125,7 +130,7 @@ export function CharacterCreateView({
   const gateWarnings = hints.filter((h) => h.fit === 'mismatch' && registry.getSectMeta(h.sectId)?.hard_innate_gate && okGen(h.sectId));
 
   const [primary, ...others] = validSaves;
-  const slotHead = (slot: SlotSummary) => dv('', sn('dim-sm', `【${slot.slotLabel}】`), ' ', bd(slot.playerName));
+  const slotHead = (slot: SlotSummary) => dv('', sn('ds', `【${slot.slotLabel}】`), ' ', bd(slot.playerName));
   const impLabel = showCodeRestore ? '收起导入' : '导入存档码';
 
   const isDel = pending?.[0] === 0;
@@ -150,157 +155,145 @@ export function CharacterCreateView({
 
   return (
     <main
-      className="overlay-sheet create-main"
+      className="osh cm"
       style={{ ['--font-size-body' as string]: `${prefs.fontSizeBody}px` }}
       data-testid={booted ? 'character-create-view' : 'entry-booting-view'}
     >
-      {!booted ? (
-        <>
-          {titleHead('江湖初启')}
-          {dvt('dim-note', 'entry-booting-hint', '读取本地存档…')}
-        </>
-      ) : (
-        <>
-          {showHub && primary
-            ? titleHead(`本地存档 ${validSaves.length}/${slotSummaries.length || 4}`)
-            : validSaves.length > 0
-              ? dv(
-                  'row-between gap-b',
-                  dv('', dv('create-title', '新建侠客'), dvt('dim-sm', 'create-target-slot-hint', firstEmpty ? `存入【${firstEmpty.slotLabel}】` : '4 档已满，踏入时选档覆盖')),
-                  cb('← 返回选档', () => reset(false), 'back-to-slot-hub-btn'),
-                )
-              : titleHead('初涉江湖')}
-
-          {noticeBanner || localMsg ? dv('span-damage meta-sm gap-b', localMsg ?? noticeBanner) : null}
-
-          {showHub && primary ? (
-            dvt(
-              '',
-              'entry-save-hub',
-              dvt(
-                'soft-card',
-                'entry-primary-save-card',
-                dv('row-between', slotHead(primary), delBtn(primary)),
-                dv('sub-note', formatSlotSummaryLine(primary)),
-                bn('pi-b gap-t', '继续江湖', () => loadSlot(primary.slotId), `resume-slot-${primary.slotId}`),
-              ),
-              others.length > 0 || abnormalSaves.length > 0
-                ? dv(
-                    'soft-card pf-cd',
-                    others.map((slot) =>
-                      slotRow(
-                        slot,
-                        <>{slotHead(slot)}{dv('dim-sm', formatSlotSummaryLine(slot))}</>,
-                        dv('inline-row', pb('继续', () => loadSlot(slot.slotId), `resume-slot-${slot.slotId}`), delBtn(slot)),
-                      ),
+      {!booted
+        ? fr(titleHead('江湖初启'), dvt('dn', 'entry-booting-hint', '读取本地存档…'))
+        : showGuide
+          ? fr(dv('rb gb', dv('ctt', '玩法指南'), cb('← 返回', () => setShowGuide(false), 'entry-guide-back-btn')), <WuxiaGuideBody />)
+          : fr(
+              showHub && primary
+                ? titleHead(`本地存档 ${validSaves.length}/${slotSummaries.length || 4}`, true)
+                : validSaves.length > 0
+                  ? dv(
+                      'rb gb',
+                      dv('', dv('ctt', '新建侠客'), dvt('ds', 'create-target-slot-hint', firstEmpty ? `存入【${firstEmpty.slotLabel}】` : '4 档已满，踏入时选档覆盖')),
+                      ir(cb('指南', () => setShowGuide(true), 'entry-guide-btn', { c: 'gd-b' }), cb('← 返回选档', () => reset(false), 'back-to-slot-hub-btn')),
+                    )
+                  : titleHead('初涉江湖', true),
+              noticeBanner || localMsg ? dv('span-damage ms gb', localMsg ?? noticeBanner) : null,
+              showHub && primary
+                ? dvt(
+                    '',
+                    'entry-save-hub',
+                    dvt(
+                      'soft-card',
+                      'entry-primary-save-card',
+                      rb(slotHead(primary), delBtn(primary)),
+                      sb(formatSlotSummaryLine(primary)),
+                      bn('pi-b gt', '继续江湖', () => loadSlot(primary.slotId), `resume-slot-${primary.slotId}`),
                     ),
-                    abnormalSaves.map((slot) =>
-                      slotRow(
-                        slot,
-                        <>{bd(slot.slotLabel)}{dv('span-damage dim-sm', slot.warningMessage ?? '存档异常')}</>,
-                        slot.status === 'corrupt' ? delBtn(slot) : null,
-                      ),
+                    others.length > 0 || abnormalSaves.length > 0
+                      ? dv(
+                          'soft-card pf-cd',
+                          others.map((slot) =>
+                            slotRow(
+                              slot,
+                              fr(slotHead(slot), dm(formatSlotSummaryLine(slot))),
+                              ir(pb('继续', () => loadSlot(slot.slotId), `resume-slot-${slot.slotId}`), delBtn(slot)),
+                            ),
+                          ),
+                          abnormalSaves.map((slot) =>
+                            slotRow(
+                              slot,
+                              fr(bd(slot.slotLabel), dv('span-damage ds', slot.warningMessage ?? '存档异常')),
+                              slot.status === 'corrupt' ? delBtn(slot) : null,
+                            ),
+                          ),
+                        )
+                      : null,
+                    pending?.[0] === 0 ? confirmNode : null,
+                    dv(
+                      'cdr gb',
+                      pb('+ 新建侠客', () => { setShowCodeRestore(false); reset(true); }, 'entry-new-character-btn'),
+                      pb(impLabel, () => { setShowCodeRestore((v) => !v); setPending(null); }, 'toggle-wxm1-entry-btn'),
                     ),
                   )
-                : null,
-              pending?.[0] === 0 ? confirmNode : null,
-              dv(
-                'combat-deck-row gap-b',
-                pb('+ 新建侠客', () => { setShowCodeRestore(false); reset(true); }, 'entry-new-character-btn'),
-                pb(impLabel, () => { setShowCodeRestore((v) => !v); setPending(null); }, 'toggle-wxm1-entry-btn'),
-              ),
-            )
-          ) : (
-            <>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (currentSum !== targetSum) return setLocalMsg(`属性和须为 ${targetSum}（当前 ${currentSum}）`);
-                  runOrPick((sid) => onStartNewGame({ name: name.trim() || '无名侠客', gender, innate, seed: 20261228 }, sid));
-                }}
-              >
-                {dv(
-                  'row-between gap-b',
-                  dv(
-                    'inline-row',
-                    <label htmlFor="hero-name-input" className="sub-note">侠名</label>,
-                    <input id="hero-name-input" type="text" maxLength={12} value={name} onChange={(e) => setName(e.target.value)} data-testid="hero-name-input" className="name-input" />,
+                : fr(
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (sum !== targetSum) return setLocalMsg(`属性和须为 ${targetSum}（当前 ${sum}）`);
+                        runOrPick((sid) => onStartNewGame({ name: name.trim() || '无名侠客', gender, innate, seed: 20261228 }, sid));
+                      }}
+                    >
+                      {dv(
+                        'rb gb',
+                        ir(
+                          <label htmlFor="hero-name-input" className="sn">侠名</label>,
+                          <input id="hero-name-input" type="text" maxLength={12} value={name} onChange={(e) => setName(e.target.value)} data-testid="hero-name-input" className="ni" />,
+                        ),
+                        <div role="group" aria-label="性别选择" className="ir">
+                          {(['男', '女', '隐'] as const).map((lb, idx) => cb(lb, () => setGender(idx as GenderCode), `gender-btn-${idx}`, { a: gender === idx, k: idx }))}
+                        </div>,
+                      )}
+
+                      {dv(
+                        'rb ds',
+                        sn('', `初始属性 ${sum}/${targetSum}${rem > 0 ? `（余 ${rem}）` : '（已满）'}`),
+                        ir(PRESETS.map(([lb, str, agi, int, bon]) => cb(lb, () => setInnate({ str, agi, int, bon }), undefined, { k: lb }))),
+                      )}
+
+                      {dv(
+                        'soft-card pf-cd',
+                        STAT_META.map(([key, lb, tag]) =>
+                          dvk(
+                            'sr',
+                            key,
+                            dv('', bd(lb), ' ', sn('ds', tag)),
+                            ir(statBtn(key, lb, -1, innate[key] <= minStat), snt('snu', `stat-val-${key}`, innate[key]), statBtn(key, lb, 1, innate[key] >= maxStat || rem <= 0)),
+                          ),
+                        ),
+                      )}
+
+                      {dvt(
+                        'ms gb',
+                        'sect-affinity-section',
+                        idealHints.length > 0
+                          ? dvt('span-heal', 'sect-affinity-ideal', `推荐门派：${idealHints.map((h) => h.sectName).join('、')}`)
+                          : dvt('', 'sect-affinity-neutral', '均衡，各门派皆宜'),
+                        gateWarnings.map((w) => dvk('ds', w.sectId, snt('', `sect-gate-warn-${w.sectId}`, w.hint))),
+                        gender !== 0 ? dvt('ds', 'gender-sect-hint', '注：八卦门仅收男弟子，花间阁仅收女弟子') : null,
+                      )}
+
+                      <button type="submit" disabled={sum !== targetSum} className="pi-b" data-testid="start-game-btn">
+                        踏入江湖
+                      </button>
+                    </form>,
+                    dv('rb ds gt', cb(impLabel, () => setShowCodeRestore((v) => !v), 'toggle-wxm1-entry-btn', { c: 'ms' })),
                   ),
-                  <div role="group" aria-label="性别选择" className="inline-row">
-                    {(['男', '女', '隐'] as const).map((lb, idx) => cb(lb, () => setGender(idx as GenderCode), `gender-btn-${idx}`, { a: gender === idx, k: idx }))}
-                  </div>,
-                )}
-
-                {dv(
-                  'row-between dim-sm',
-                  sn('', `初始属性 ${currentSum}/${targetSum}${remaining > 0 ? `（余 ${remaining}）` : '（已满）'}`),
-                  dv('inline-row', PRESETS.map(([lb, str, agi, int, bon]) => cb(lb, () => setInnate({ str, agi, int, bon }), undefined, { k: lb }))),
-                )}
-
-                {dv(
-                  'soft-card pf-cd',
-                  STAT_META.map(([key, lb, tag]) =>
-                    dvk(
-                      'stat-row',
-                      key,
-                      dv('', bd(lb), ' ', sn('dim-sm', tag)),
-                      dv('inline-row', statBtn(key, lb, -1, innate[key] <= minStat), snt('stat-num', `stat-val-${key}`, innate[key]), statBtn(key, lb, 1, innate[key] >= maxStat || remaining <= 0)),
+              showCodeRestore ? (
+                <Wxm1ImportBox
+                  inId="create-wxm1-textarea"
+                  okId="create-wxm1-submit-btn"
+                  al="存档码输入框"
+                  onCode={(code) => (code.trim() ? runOrPick((sid) => onImportWxm1(code, sid)) : setLocalMsg('请粘贴存档码。'))}
+                />
+              ) : null,
+              pending?.[0] === 1
+                ? dvt(
+                    'soft-card',
+                    'entry-overwrite-slot-picker',
+                    rb(bd('4 档已满，请选覆盖档位'), cb('取消', () => setPending(null), 'cancel-overwrite-picker-btn', { c: 'ds' })),
+                    dv(
+                      'rw gt',
+                      slotSummaries.map((slot) => {
+                        const locked = slot.status === 'future_locked';
+                        return pb(
+                          locked ? `${slot.slotLabel}(高版本)` : `${slot.slotLabel}${slot.playerName ? `·${slot.playerName}` : ''}`,
+                          () => setPending([1, pending[1], slot]),
+                          `pick-overwrite-slot-${slot.slotId}`,
+                          { d: locked, a: pending[2]?.slotId === slot.slotId, k: slot.slotId },
+                        );
+                      }),
                     ),
-                  ),
-                )}
-
-                {dvt(
-                  'meta-sm gap-b',
-                  'sect-affinity-section',
-                  idealHints.length > 0
-                    ? dvt('span-heal', 'sect-affinity-ideal', `推荐门派：${idealHints.map((h) => h.sectName).join('、')}`)
-                    : dvt('', 'sect-affinity-neutral', '均衡，各门派皆宜'),
-                  gateWarnings.map((w) => dvk('dim-sm', w.sectId, snt('', `sect-gate-warn-${w.sectId}`, w.hint))),
-                  gender !== 0 ? dvt('dim-sm', 'gender-sect-hint', '注：八卦门仅收男弟子，花间阁仅收女弟子') : null,
-                )}
-
-                <button type="submit" disabled={currentSum !== targetSum} className="pi-b" data-testid="start-game-btn">
-                  踏入江湖
-                </button>
-              </form>
-
-              {dv('row-between dim-sm gap-t', cb(impLabel, () => setShowCodeRestore((v) => !v), 'toggle-wxm1-entry-btn', { c: 'meta-sm' }))}
-            </>
-          )}
-
-          {showCodeRestore ? (
-            <Wxm1ImportBox
-              inputTestId="create-wxm1-textarea"
-              submitTestId="create-wxm1-submit-btn"
-              ariaLabel="存档码输入框"
-              onImportCode={(code) => (code.trim() ? runOrPick((sid) => onImportWxm1(code, sid)) : setLocalMsg('请粘贴存档码。'))}
-            />
-          ) : null}
-
-          {pending?.[0] === 1
-            ? dvt(
-                'soft-card',
-                'entry-overwrite-slot-picker',
-                dv('row-between', bd('4 档已满，请选覆盖档位'), cb('取消', () => setPending(null), 'cancel-overwrite-picker-btn', { c: 'dim-sm' })),
-                dv(
-                  'row-wrap gap-t',
-                  slotSummaries.map((slot) => {
-                    const locked = slot.status === 'future_locked';
-                    return pb(
-                      locked ? `${slot.slotLabel}(高版本)` : `${slot.slotLabel}${slot.playerName ? `·${slot.playerName}` : ''}`,
-                      () => setPending([1, pending[1], slot]),
-                      `pick-overwrite-slot-${slot.slotId}`,
-                      { d: locked, a: pending[2]?.slotId === slot.slotId, k: slot.slotId },
-                    );
-                  }),
-                ),
-                confirmNode,
-              )
-            : null}
-
-          <VersionUpdateBar cardTestId="entry-version-card" onReloadApp={onReloadApp} />
-        </>
-      )}
+                    confirmNode,
+                  )
+                : null,
+              <VersionUpdateBar tid="entry-version-card" onRl={onReloadApp} />,
+            )}
     </main>
   );
 }

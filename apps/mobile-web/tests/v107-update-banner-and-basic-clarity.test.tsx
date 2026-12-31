@@ -457,7 +457,8 @@ describe('v1.0.7 Wave 1: Proactive SW update probe, banner, safe save flush & ba
     fireEvent.click(screen.getByTestId('tab-more'));
     fireEvent.click(screen.getByTestId('more-open-help'));
     const helpText = screen.getByTestId('help-guide-body').textContent ?? '';
-    expect(helpText).toContain('向师父请教不卡基本功，自练与实战武功进度卡基本功，基本功按一半直接加成战力与血内上限');
+    expect(helpText).toContain('最终威力 = 门派武功 + 对应基本功 ÷ 2');
+    expect(helpText).toContain('向师父请教不卡基本功');
     expect(helpText).not.toContain('基本功决定门派武功上限');
     expect(helpText).not.toContain('免耗潜能');
 

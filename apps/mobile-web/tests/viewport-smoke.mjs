@@ -838,7 +838,7 @@ async function main() {
     assert(settings21.scrollWidth <= 360 && settings21.headerFontPx === '14px' && settings21.sheetFontPx === '21px', `21px settings error: ${JSON.stringify(settings21)}`);
     assert(settings21.wxm1ValidPrefix && settings21.wxm1Length <= 3000, `Invalid WXM1: ${settings21.wxm1Length}`);
 
-    // 玩法指南 (3 plain-language cards at 21px)
+    // 玩法指南 (6 classic wuxia guide cards at 21px)
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
     await clickSelector(cdp, '[data-testid="more-open-help"]');
     await waitForSelector(cdp, '[data-testid="overlay-sheet-help"]');
@@ -851,7 +851,7 @@ async function main() {
         graphicCount: document.querySelectorAll('svg, canvas, img').length,
       };
     `);
-    assert(help21.scrollWidth <= 360 && help21.cardCount === 3 && help21.tabCount === 5 && help21.graphicCount === 0, `21px help error: ${JSON.stringify(help21)}`);
+    assert(help21.scrollWidth <= 360 && help21.cardCount === 6 && help21.tabCount === 5 && help21.graphicCount === 0, `21px help error: ${JSON.stringify(help21)}`);
 
     // 12-node map at 21px
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
@@ -884,8 +884,10 @@ async function main() {
 
     const combatDeck21 = await cdp.evalJson(`
       const header = document.querySelector('[data-testid="pure-text-status-header"]');
+      const stage = document.querySelector('[data-testid="pure-text-scroll-stage"]');
       const selfLine = document.querySelector('[data-testid="combat-self-line"]');
       const enemyLine = document.querySelector('[data-testid="combat-enemy-line"]');
+      const selfHpBar = document.querySelector('[data-testid="combat-self-hp-bar"]');
       const r1 = [...document.querySelectorAll('[data-testid="combat-deck-row-1"] button')];
       const r2 = [...document.querySelectorAll('[data-testid="combat-deck-row-2"] button')];
       const all = [...r1, ...r2];
@@ -894,6 +896,9 @@ async function main() {
         headerHeight: Math.round(header.getBoundingClientRect().height),
         selfWidth: selfLine ? Math.round(selfLine.getBoundingClientRect().width) : 0,
         enemyWidth: enemyLine ? Math.round(enemyLine.getBoundingClientRect().width) : 0,
+        hpBarHeight: selfHpBar ? Math.round(selfHpBar.getBoundingClientRect().height) : 0,
+        stageIsCombat: Boolean(stage && stage.classList.contains('is-combat')),
+        stageFontPx: stage ? getComputedStyle(stage).fontSize : '',
         minHeight: Math.round(Math.min(...all.map((b) => b.getBoundingClientRect().height))),
         row1SingleLine: new Set(r1.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1,
         row2SingleLine: r2.length === 0 || new Set(r2.map((b) => Math.round(b.getBoundingClientRect().top))).size === 1,
@@ -902,8 +907,12 @@ async function main() {
     `);
     assert(
       combatDeck21.scrollWidth <= 360 &&
-        combatDeck21.headerHeight >= 90 &&
-        combatDeck21.headerHeight <= 94 &&
+        combatDeck21.headerHeight >= 200 &&
+        combatDeck21.headerHeight <= 330 &&
+        combatDeck21.selfWidth === combatDeck21.enemyWidth &&
+        combatDeck21.hpBarHeight >= 9 &&
+        combatDeck21.stageIsCombat &&
+        combatDeck21.stageFontPx === '13px' &&
         combatDeck21.row1SingleLine &&
         combatDeck21.row2SingleLine &&
         combatDeck21.minHeight >= 44 &&

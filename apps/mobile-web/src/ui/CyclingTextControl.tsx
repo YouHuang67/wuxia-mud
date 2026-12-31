@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import type React from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
 
@@ -88,9 +88,6 @@ export function CyclingTextControl<T>({
     stRef.current[3] = null;
   };
 
-  const label = curOpt ? curOpt.label : '-';
-  const prefix = prefixLabel ? `${prefixLabel.replace(/[:：\s]+$/, '')} ` : '';
-
   return (
     <button
       type="button"
@@ -129,7 +126,7 @@ export function CyclingTextControl<T>({
         apply(capped.length === 1 ? 0 : (curIdx + 1) % capped.length);
       }}
     >
-      {prefix ? `${prefix}${label}` : label}
+      {`${prefixLabel ? `${prefixLabel.replace(/[:：\s]+$/, '')} ` : ''}${curOpt ? curOpt.label : '-'}`}
     </button>
   );
 }
@@ -172,6 +169,14 @@ export function snt(cls: string, tid: string, ...ch: React.ReactNode[]): React.J
 export function bd(...ch: React.ReactNode[]): React.JSX.Element {
   return mkEl('strong', '', undefined, undefined, ch);
 }
+export const rb = (...ch: React.ReactNode[]) => dv('rb', ...ch);
+export const ir = (...ch: React.ReactNode[]) => dv('ir', ...ch);
+export const rw = (...ch: React.ReactNode[]) => dv('rw', ...ch);
+export const sc = (...ch: React.ReactNode[]) => dv('soft-card', ...ch);
+export const sl = (...ch: React.ReactNode[]) => dv('sc-l', ...ch);
+export const dm = (...ch: React.ReactNode[]) => dv('ds', ...ch);
+export const sb = (...ch: React.ReactNode[]) => dv('sn', ...ch);
+export const fr = (...ch: React.ReactNode[]) => jsxs(Fragment, { children: ch });
 
 export interface BtnOpts {
   d?: boolean;
@@ -233,11 +238,11 @@ export function seg<T extends string | number>(
   groupTestId = `${itemTestIdPrefix}-group`,
 ): React.JSX.Element {
   return (
-    <div role="group" aria-label={ariaLabel} className={`seg-group${compact ? ' is-compact' : ''}`} data-testid={groupTestId}>
+    <div role="group" aria-label={ariaLabel} className={`sgg${compact ? ' is-compact' : ''}`} data-testid={groupTestId}>
       {options.map((opt) => {
         const active = opt.value === currentValue;
         const v = String(opt.value);
-        return bn('seg-btn', opt.label, () => { if (!active) onSelect(opt.value); }, `${itemTestIdPrefix}-${v}`, { k: v, a: active, p: active });
+        return bn('sgb', opt.label, () => { if (!active) onSelect(opt.value); }, `${itemTestIdPrefix}-${v}`, { k: v, a: active, p: active });
       })}
     </div>
   );

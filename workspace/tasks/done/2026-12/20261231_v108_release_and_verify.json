@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "task_id": "20261231_v108_release_and_verify",
+  "rev": 7,
+  "title": "v108_release_and_verify",
+  "goal": "v1.0.8 Wave 2 version bump to 1.0.8, CHANGELOG update, full 11-step WSL release gates (code_gzip9 <= 184,150 B, 6/6 SRI, 1.0.8 in dist-pwa/dist-cap JS, VIEWPORT_SMOKE_OK), v108-acceptance-report.md & Dual-Model Release CR handoff",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2026-12-31T20:40:02+08:00",
+  "updated_at": "2026-12-31T22:56:05+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "packages/engine/src/save.ts",
+    "packages/engine/tests",
+    "CHANGELOG.md",
+    "docs/reviews/v1.0.8"
+  ],
+  "run_dir": "workspace/runs/2026-12/20261231_v108_release_and_verify",
+  "progress": {
+    "step": "",
+    "next_action": "Independent Dual-Model Release Gate CR by pm-checker and cr-domain-v2, reporting PASS/FAIL to @coordinator",
+    "evidence": [
+      "docs/reviews/v1.0.8/v108-acceptance-report.md",
+      "docs/reviews/v1.0.8/cr-domain-v108-release.md",
+      "docs/reviews/v1.0.8/pm-v108-release-check.md",
+      "CHANGELOG.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "release-v101-mgr",
+    "to": "pm-checker,cr-domain-v2",
+    "handed_off_at": "2026-12-31T22:47:48+08:00",
+    "summary": "v1.0.8 Wave 3 unified freeze (Wave 1+2+2.5), version bump 1.0.8, CHANGELOG.md, all 11 WSL gates (45/261 PASS, 514 balance OK, code_gzip9=184294B<184320B, 6/6 SRI, 1.0.8 in dist-pwa/dist-cap JS, VIEWPORT_SMOKE_OK) & v108-acceptance-report.md ready for Dual-Model Release CR",
+    "next_action": "Independent Dual-Model Release Gate CR by pm-checker and cr-domain-v2, reporting PASS/FAIL to @coordinator",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "eacf7d42dbe0035c4580af84698a91209a478385",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2026-12-31T22:56:05+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "v1.0.8 unified release (Wave 1+2+2.5) passed Dual-Model Release CR (cr-domain-v2 #801 + pm-checker #802 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (45/261 tests, code_gzip9=184294B<184320B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.8 and GitHub Pages deploy",
+    "evidence": [
+      "docs/reviews/v1.0.8/v108-acceptance-report.md",
+      "docs/reviews/v1.0.8/cr-domain-v108-release.md",
+      "docs/reviews/v1.0.8/pm-v108-release-check.md",
+      "CHANGELOG.md"
+    ],
+    "artifacts": [],
+    "git_head": "eacf7d42dbe0035c4580af84698a91209a478385",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2026-12-31T20:40:02+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "release-v101-mgr",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2026-12-31T20:40:54+08:00",
+      "rev": 2,
+      "op": "release",
+      "actor": "release-v101-mgr",
+      "note": "released -> open"
+    },
+    {
+      "ts": "2026-12-31T21:26:32+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "release-v101-mgr",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T21:36:03+08:00",
+      "rev": 4,
+      "op": "release",
+      "actor": "release-v101-mgr",
+      "note": "released -> open"
+    },
+    {
+      "ts": "2026-12-31T22:41:13+08:00",
+      "rev": 5,
+      "op": "claim",
+      "actor": "release-v101-mgr",
+      "note": "claimed"
+    },
+    {
+      "ts": "2026-12-31T22:47:48+08:00",
+      "rev": 6,
+      "op": "handoff",
+      "actor": "release-v101-mgr",
+      "note": "handoff -> pm-checker,cr-domain-v2 (pending_review): v1.0.8 Wave 3 unified freeze (Wave 1+2+2.5), version bump 1.0.8, CHANGELOG.md, all 11 WSL gates (45/261 PASS, 514 balance OK, code_gzip9=184294B<184320B, 6/6 SRI, 1.0.8 in dist-pwa/dist-cap JS, VIEWPORT_SMOKE_OK) & v108-acceptance-report.md ready for Dual-Model Release CR"
+    },
+    {
+      "ts": "2026-12-31T22:56:05+08:00",
+      "rev": 7,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: v1.0.8 unified release (Wave 1+2+2.5) passed Dual-Model Release CR (cr-domain-v2 #801 + pm-checker #802 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (45/261 tests, code_gzip9=184294B<184320B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.8 and GitHub Pages deploy"
+    }
+  ],
+  "extensions": {}
+}

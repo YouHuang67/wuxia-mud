@@ -7,11 +7,11 @@ import {
   type GameState,
   type TextBlock,
 } from '@wuxia/engine';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
 import type { NpcDrawerFocusSection, PostCombatReplayMeta } from '../store/gameStore.js';
-import { bn, dv, dvt, sn } from './CyclingTextControl.js';
+import { bn, dv, dvt, fr, sn } from './CyclingTextControl.js';
 import { renderTextBlock } from './TextBlockView.js';
 import { onActivateKey } from './TextSpanButton.js';
 import {
@@ -31,7 +31,7 @@ export interface PureTextScrollStageProps {
   committedState: GameState | null;
   registry: ContentRegistry;
   prefs: UiPreferences;
-  postCombatReplayMeta?: PostCombatReplayMeta | null;
+  postRep?: PostCombatReplayMeta | null;
   onSetReviewing: (reviewing: boolean) => void;
   onDispatchCommand: (command: GameCommand) => void;
   onFastForwardBeats: () => void;
@@ -40,6 +40,20 @@ export interface PureTextScrollStageProps {
 }
 
 export const REVIEW_SCROLL_THRESHOLD_PX = 48;
+const V_SEL = '[data-voronoi-target="true"],[data-voronoi-disabled="true"]';
+type ScrollTrack = [number, number, number, boolean, number, boolean, boolean, boolean, readonly [number, number] | null];
+
+function pinEl(el: HTMLDivElement, t: ScrollTrack) {
+  el.scrollTop = el.scrollHeight;
+  if (el.scrollHeight > 0) {
+    if (t[4]) cancelAnimationFrame?.(t[4]);
+    t[4] = requestAnimationFrame?.(() => { t[4] = 0; t[3] = false; }) ?? 0;
+    t[3] = Boolean(t[4]);
+  }
+  t[0] = el.scrollTop;
+  t[1] = el.scrollHeight;
+  t[2] = el.clientHeight;
+}
 
 export function PureTextScrollStage({
   blocks,
@@ -47,11 +61,11 @@ export function PureTextScrollStage({
   isReviewing,
   isPlayingBeats,
   isCombatDisplayActive,
-  hidden = false,
+  hidden,
   committedState,
   registry,
   prefs,
-  postCombatReplayMeta = null,
+  postRep,
   onSetReviewing,
   onDispatchCommand,
   onFastForwardBeats,
@@ -59,122 +73,74 @@ export function PureTextScrollStage({
   onOpenNpcFromDialogue,
 }: PureTextScrollStageProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const downPosRef = useRef<readonly [number, number] | null>(null);
-  const trackRef = useRef<[number, number, number, boolean, number, boolean, boolean, boolean]>([0, 0, 0, false, 0, false, false, false]);
-  trackRef.current[5] = isReviewing;
-  trackRef.current[6] = hidden;
-
-  const syncTrack = (el: HTMLDivElement) => {
-    const t = trackRef.current;
-    t[0] = el.scrollTop;
-    t[1] = el.scrollHeight;
-    t[2] = el.clientHeight;
-  };
-
-  const pinToBottom = useCallback((el: HTMLDivElement) => {
-    const t = trackRef.current;
-    if (el.scrollHeight > 0) {
-      t[3] = true;
-      el.scrollTop = el.scrollHeight;
-      if (t[4]) cancelAnimationFrame?.(t[4]);
-      t[4] = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => { t[4] = 0; t[3] = false; }) : 0;
-      if (!t[4]) t[3] = false;
-    } else {
-      el.scrollTop = el.scrollHeight;
-    }
-    syncTrack(el);
-  }, []);
+  const t = useRef<ScrollTrack>([0, 0, 0, false, 0, false, false, false, null]).current;
+  t[5] = isReviewing;
+  t[6] = Boolean(hidden);
 
   const isPostCombatChoice = committedState?.activeCombat?.phase === 'post_combat_choice';
 
   useLayoutEffect(() => {
-    const t = trackRef.current;
     const forcePin = isPostCombatChoice && !t[7];
     t[7] = isPostCombatChoice;
     if (forcePin && t[5]) onSetReviewing(false);
     const el = containerRef.current;
-    if (el && !hidden && (!isReviewing || forcePin)) pinToBottom(el);
-  }, [blocks, beatProgress, isReviewing, hidden, isPostCombatChoice, onSetReviewing, pinToBottom]);
+    if (el && !hidden && (!isReviewing || forcePin)) pinEl(el, t);
+  }, [blocks, beatProgress, isReviewing, hidden, isPostCombatChoice, onSetReviewing, t]);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const repin = () => {
-      const t = trackRef.current;
-      if (!t[6] && !t[5]) pinToBottom(el);
-    };
-    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(repin) : null;
+    const repin = () => { if (!t[6] && !t[5]) pinEl(el, t); };
+    const mo = window.MutationObserver ? new MutationObserver(repin) : null;
     mo?.observe(el, { childList: true, subtree: true, characterData: true });
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(repin) : null;
+    const ro = window.ResizeObserver ? new ResizeObserver(repin) : null;
     ro?.observe(el);
     return () => {
       mo?.disconnect();
       ro?.disconnect();
-      const t = trackRef.current;
-      if (t[4]) {
-        cancelAnimationFrame?.(t[4]);
-        t[4] = 0;
-      }
+      if (t[4]) { cancelAnimationFrame?.(t[4]); t[4] = 0; }
     };
-  }, [pinToBottom]);
+  }, [t]);
 
   const handleScroll = () => {
     const el = containerRef.current;
     if (hidden || !el) return;
-    const t = trackRef.current;
-    const nextRev = el.scrollHeight - el.scrollTop - el.clientHeight > REVIEW_SCROLL_THRESHOLD_PX;
-    if (
-      nextRev &&
-      !isReviewing &&
-      el.scrollTop >= t[0] - 2 &&
-      (t[3] || (t[1] > 0 && el.scrollHeight > t[1]) || (t[2] > 0 && el.clientHeight < t[2]))
-    ) {
-      return pinToBottom(el);
-    }
+    const { scrollTop: st, scrollHeight: sh, clientHeight: ch } = el;
+    const nextRev = sh - st - ch > REVIEW_SCROLL_THRESHOLD_PX;
+    if (nextRev && !isReviewing && st >= t[0] - 2 && (t[3] || (t[1] > 0 && sh > t[1]) || (t[2] > 0 && ch < t[2]))) return pinEl(el, t);
     t[3] = false;
-    syncTrack(el);
+    t[0] = st;
+    t[1] = sh;
+    t[2] = ch;
     if (nextRev !== isReviewing) onSetReviewing(nextRev);
   };
 
   const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = containerRef.current;
     if (!el) return;
-    const targetEl = e.target instanceof Element ? e.target : null;
+    const targetEl = e.target;
     if (
-      targetEl &&
+      targetEl instanceof Element &&
       targetEl !== el &&
-      targetEl.closest(
-        'button,a,input,textarea,select,label,[data-voronoi-target="true"],[data-voronoi-disabled="true"],[aria-disabled="true"],[data-confirm-control="true"],.two-step-confirm-box',
-      )
-    ) {
-      return;
-    }
-    if (downPosRef.current) {
-      const [dx, dy] = downPosRef.current;
-      downPosRef.current = null;
+      targetEl.closest(`button,a,input,textarea,select,label,${V_SEL},[aria-disabled="true"],[data-confirm-control="true"],.tsb`)
+    ) return;
+    if (t[8]) {
+      const [dx, dy] = t[8];
+      t[8] = null;
       if (Math.hypot(e.clientX - dx, e.clientY - dy) > 12) return;
     }
-    if (typeof window !== 'undefined' && window.getSelection?.()?.toString().trim()) return;
+    if (window.getSelection?.()?.toString().trim()) return;
 
     const cRect = el.getBoundingClientRect();
     const candidates: VoronoiCandidate<HTMLElement>[] = [];
-    el.querySelectorAll<HTMLElement>('[data-voronoi-target="true"], [data-voronoi-disabled="true"]').forEach((node, i) => {
+    el.querySelectorAll<HTMLElement>(V_SEL).forEach((node, i) => {
       const rects = extractVisibleClientRects(node, cRect);
-      if (rects.length) {
-        candidates.push({
-          id: node.getAttribute('data-voronoi-id') ?? `v_${i}`,
-          payload: node,
-          rects,
-          disabled: node.getAttribute('aria-disabled') === 'true' || node.getAttribute('data-voronoi-disabled') === 'true',
-        });
-      }
+      const ga = (k: string) => node.getAttribute(k);
+      if (rects.length) candidates.push({ id: ga('data-voronoi-id') ?? `v_${i}`, payload: node, rects, disabled: ga('aria-disabled') === 'true' || ga('data-voronoi-disabled') === 'true' });
     });
 
     const hit = findVoronoiNearestTarget(e.clientX, e.clientY, candidates, VORONOI_MAX_RADIUS_PX);
-    if (hit) {
-      if (!hit.disabled) hit.payload.click();
-      return;
-    }
+    if (hit) { if (!hit.disabled) hit.payload.click(); return; }
     if (isPlayingBeats) return onFastForwardBeats();
     if (committedState?.activeDialogue && selectDialogueTextFrame(committedState, registry)?.hasMoreLines) {
       onDispatchCommand({ type: 'ADVANCE_DIALOGUE' });
@@ -183,43 +149,39 @@ export function PureTextScrollStage({
 
   let latestPromptIdx = -1;
   let latestRoomHeaderIdx = -1;
-  for (let i = blocks.length - 1; i >= 0 && (latestPromptIdx < 0 || latestRoomHeaderIdx < 0); i -= 1) {
-    if (latestPromptIdx < 0 && blocks[i]?.kind === 'prompt_choices') latestPromptIdx = i;
-    if (latestRoomHeaderIdx < 0 && blocks[i]?.kind === 'room_header') latestRoomHeaderIdx = i;
-  }
+  blocks.forEach((b, i) => {
+    if (b.kind === 'prompt_choices') latestPromptIdx = i;
+    if (b.kind === 'room_header') latestRoomHeaderIdx = i;
+  });
 
   let dlgNpcId = '';
   const dialogueShortcuts: Array<readonly [NpcDrawerFocusSection, string]> = [];
-  if (committedState?.activeDialogue && !isCombatDisplayActive && onOpenNpcFromDialogue) {
-    const dlgFrame = selectDialogueTextFrame(committedState, registry);
-    const npcSheet = dlgFrame && !dlgFrame.hasMoreLines ? selectNpcTextSheet(committedState, dlgFrame.npcId, registry) : null;
-    if (npcSheet && !npcSheet.killed) {
-      const { name, teachableSkills, forge, bountyBoard, shop, actions } = npcSheet;
-      dlgNpcId = npcSheet.npcId;
-      const add = (sec: NpcDrawerFocusSection, label: string) => dialogueShortcuts.push([sec, label]);
-      if (teachableSkills.length) {
-        const n = teachableSkills.filter((sk) => sk.canLearn).length;
-        const pot = formatCompactNumber(committedState.player.potential);
-        add('learn', `${n > 0 ? `向【${name}】学武（可学 ${n} 门` : `查看【${name}】可授武功（${teachableSkills.length} 门`} · 潜能 ${pot}）`);
-      }
-      if (forge) add('forge', forge.pendingWeapon ? '比对出炉神兵' : forge.hasCustomWeapon ? '重铸本命神兵' : '铸造本命神兵');
-      if (bountyBoard) add('bounty', actions.some((a) => a.command.type === 'CLAIM_BOUNTY') ? `向【${name}】领取悬赏奖励` : `查看【${name}】${bountyBoard === 'evil' ? '暗榜' : '悬赏'}`);
-      if (shop?.buyItems.length) add('shop_buy', `查看【${name}】货架（${shop.buyItems.length} 件）`);
-      if (shop?.canPawnSell) add('shop_pawn', `去【${name}】处典当换银`);
+  const df = committedState?.activeDialogue && !isCombatDisplayActive && onOpenNpcFromDialogue ? selectDialogueTextFrame(committedState, registry) : null;
+  const ns = df && !df.hasMoreLines ? selectNpcTextSheet(committedState!, df.npcId, registry) : null;
+  if (ns && !ns.killed) {
+    dlgNpcId = ns.npcId;
+    const nm = ns.name;
+    const add = (sec: NpcDrawerFocusSection, label: string) => dialogueShortcuts.push([sec, label]);
+    if (ns.teachableSkills.length) {
+      const n = ns.teachableSkills.filter((sk) => sk.canLearn).length;
+      add('learn', `${n ? `向【${nm}】学武（可学 ${n} 门` : `查看【${nm}】可授武功（${ns.teachableSkills.length} 门`} · 潜能 ${formatCompactNumber(committedState!.player.potential)}）`);
     }
+    if (ns.forge) add('forge', `${ns.forge.pendingWeapon ? '比对出炉' : ns.forge.hasCustomWeapon ? '重铸本命' : '铸造本命'}神兵`);
+    if (ns.bountyBoard) add('bounty', ns.actions.some((a) => a.command.type === 'CLAIM_BOUNTY') ? `向【${nm}】领取悬赏奖励` : `查看【${nm}】${ns.bountyBoard === 'evil' ? '暗榜' : '悬赏'}`);
+    if (ns.shop?.buyItems.length) add('shop_buy', `查看【${nm}】货架（${ns.shop.buyItems.length} 件）`);
+    if (ns.shop?.canPawnSell) add('shop_pawn', `去【${nm}】处典当换银`);
   }
-  const visibleDialogueShortcuts = dialogueShortcuts.slice(0, 2);
+
+  const rep = !isCombatDisplayActive && postRep?.rounds && onOpenReplay ? postRep : null;
 
   return (
     <main
       ref={containerRef}
-      className={`scroll-stage${isReviewing ? ' is-reviewing' : ''}`}
+      className={`sst${isReviewing ? ' is-reviewing' : ''}${isCombatDisplayActive ? ' is-combat' : ''}`}
       style={{ ['--font-size-body' as string]: `${prefs.fontSizeBody}px`, ...(hidden ? { display: 'none' } : {}) }}
       data-testid="pure-text-scroll-stage"
       onScroll={handleScroll}
-      onPointerDown={(e) => {
-        downPosRef.current = [e.clientX, e.clientY];
-      }}
+      onPointerDown={(e) => { t[8] = [e.clientX, e.clientY]; }}
       onClick={handleContainerClick}
     >
       {blocks.map((block, idx) => (
@@ -234,48 +196,35 @@ export function PureTextScrollStage({
             onDispatchCommand,
             beatProgress[block.id],
           )}
-          {!isCombatDisplayActive &&
-          postCombatReplayMeta &&
-          postCombatReplayMeta.roundCount > 0 &&
-          block.id === postCombatReplayMeta.afterBlockId &&
-          onOpenReplay
+          {rep && block.id === rep.afterId
             ? dv(
-                'text-block i-sn',
+                'tbk i-sn',
                 <span
                   role="button"
                   tabIndex={0}
                   data-voronoi-target="true"
-                  data-voronoi-id={`post_replay_${postCombatReplayMeta.battleId}`}
+                  data-voronoi-id={`post_replay_${rep.bid}`}
                   data-testid="post-combat-inline-replay-btn"
                   className="span-entity-link"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenReplay(postCombatReplayMeta.battleId);
-                  }}
-                  onKeyDown={onActivateKey(() => onOpenReplay(postCombatReplayMeta.battleId))}
+                  onClick={(e) => { e.stopPropagation(); onOpenReplay!(rep.bid); }}
+                  onKeyDown={onActivateKey(() => onOpenReplay!(rep.bid))}
                 >
-                  回放本战（{postCombatReplayMeta.roundCount}合）
+                  {`回放本战（${rep.rounds}合）`}
                 </span>,
               )
             : null}
         </Fragment>
       ))}
 
-      {visibleDialogueShortcuts.length > 0 && onOpenNpcFromDialogue
+      {dialogueShortcuts.length
         ? dvt(
+            'dsb',
             'dialogue-service-bar',
-            'dialogue-service-bar',
-            visibleDialogueShortcuts.map(([sec, label], idx) =>
+            dialogueShortcuts.slice(0, 2).map(([sec, label], idx) =>
               bn(
                 'dl-btn',
-                <>
-                  {sn('dialogue-service-label', label)}
-                  <span aria-hidden="true" className="dialogue-service-arrow">→</span>
-                </>,
-                (e) => {
-                  e.stopPropagation();
-                  onOpenNpcFromDialogue(dlgNpcId, sec);
-                },
+                fr(sn('dialogue-service-label', label), <span aria-hidden="true" className="dialogue-service-arrow">→</span>),
+                (e) => { e.stopPropagation(); onOpenNpcFromDialogue!(dlgNpcId, sec); },
                 `dialogue-shortcut-${sec}`,
                 { k: sec, c: idx === 0 ? 'is-primary' : undefined },
               ),
@@ -287,12 +236,12 @@ export function PureTextScrollStage({
         ? dv(
             'bp-bar',
             bn(
-              'back-to-present-btn',
+              'bpb',
               '回到当下',
               (e) => {
                 e.stopPropagation();
                 onSetReviewing(false);
-                if (containerRef.current) pinToBottom(containerRef.current);
+                if (containerRef.current) pinEl(containerRef.current, t);
               },
               'back-to-present-btn',
             ),

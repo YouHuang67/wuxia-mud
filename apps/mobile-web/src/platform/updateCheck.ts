@@ -43,8 +43,9 @@ export function isCap(): boolean {
 }
 
 const swOf = () => (typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined);
-const ev = (t: EventTarget | null | undefined, n: string, f: EventListener, on?: boolean) =>
+export const ev = (t: EventTarget | null | undefined, n: string, f: EventListener, on?: boolean): void => {
   (on ? t?.addEventListener : t?.removeEventListener)?.call(t, n, f);
+};
 
 function setPending(): void {
   if (pendingReload) return;
@@ -155,7 +156,6 @@ async function runCheck(
       ev(watched, 'statechange', onState);
       resolve(res);
     };
-
     const onAbort = () => finish(ABORTED);
     const onReady = () => finish(READY);
     const onState = () => {
@@ -163,7 +163,6 @@ async function runCheck(
       if (st === 'installed' || st === 'activated') finish(READY);
       else if (st === 'redundant') finish(ERR);
     };
-
     const watch = (w: ServiceWorker | null | undefined) => {
       if (!w || w === watched) return;
       ev(watched, 'statechange', onState);
@@ -172,13 +171,11 @@ async function runCheck(
       onState();
       if (!done) ev(w, 'statechange', onState, true);
     };
-
     const onUpdateFound = () => {
       sawUpdate = true;
       if (reg.waiting) finish(READY);
       else watch(reg.installing);
     };
-
     const timer = bg ? undefined : setTimeout(() => finish(ERR), timeoutMs);
     ev(signal, 'abort', onAbort, true);
     if (!bg) ev(sw, 'controllerchange', onReady, true);
@@ -193,15 +190,9 @@ async function runCheck(
         if (pendingReload || reg.waiting) finish(READY);
         else if (reg.installing) {
           watch(reg.installing);
-          if (bg) {
-            ev(reg, 'updatefound', onUpdateFound);
-            resolve(ABORTED);
-          }
-        } else if (bg) {
-          finish(ABORTED);
-        } else if (!sawUpdate) {
-          finish(mk('latest', `当前已是最新版本（v${version}）；若刚发布不久，请过几分钟再试`));
-        }
+          if (bg) { ev(reg, 'updatefound', onUpdateFound); resolve(ABORTED); }
+        } else if (bg) finish(ABORTED);
+        else if (!sawUpdate) finish(mk('latest', `当前已是最新版本（v${version}）；若刚发布不久，请过几分钟再试`));
       })
       .catch(() => finish(ERR));
   });

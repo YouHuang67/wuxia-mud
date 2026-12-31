@@ -13,7 +13,7 @@ export function renderAsciiGrid(
     'ag-w',
     `${testId}-wrap`,
     header ? dv('ag-h', header) : null,
-    <div className="ascii-grid-box" role="region" aria-label={header ?? '方位舆图'} data-testid={testId}>
+    <div className="agb" role="region" aria-label={header ?? '方位舆图'} data-testid={testId}>
       {gridRows.map((row, r) =>
         Array.from({ length: 14 }, (_, c) => {
           const ch = row[c] ?? FULLWIDTH_SPACE;

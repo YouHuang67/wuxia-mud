@@ -716,9 +716,9 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     const postRes = step(sDuel, { type: 'COMBAT_POST_CHOICE', decision: 'spare' }, reg);
     expect(postRes.accepted).toBe(true);
     expect(postRes.nextState.activeCombat).toBeNull();
-    // Single settled dynamic exp (76, NEVER double-counted!) + original pot_reward preserved
+    // Single settled dynamic exp (76, NEVER double-counted!) + unified potGain max(35, round(76*0.65)=49) = 49
     expect(postRes.nextState.player.exp - expBeforeDuel).toBe(76);
-    expect(postRes.nextState.player.potential).toBe(potBeforeDuel + 35);
+    expect(postRes.nextState.player.potential).toBe(potBeforeDuel + 49);
 
     // 3) 0-action immediate spar withdraw -> 0 exp, 0 skill, no familiarity cooldown set, shallow suffix shown
     let sQuit = makePlayerAtLevel(reg, 10, { seed: 10413 });

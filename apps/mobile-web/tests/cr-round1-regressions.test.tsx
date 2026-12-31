@@ -485,11 +485,12 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     });
     expect(screen.getByTestId('combat-self-line').textContent).not.toContain('停手');
 
-    // After finishing playback, pinned self line truthfully displays [停手1合]
+    // After finishing playback, pinned self line truthfully displays prominent 停手 1合 · 无法出招 pill
     act(() => {
       store.getState().fastForwardBeats();
     });
-    expect(screen.getByTestId('combat-self-line').textContent).toContain('[停手1合]');
+    expect(screen.getByTestId('combat-self-line').textContent).toContain('停手 1合');
+    expect(screen.getByTestId('combat-self-status-badges').textContent).toContain('无法出招');
 
     // Part B: Move to 北郊林道 and deliver finishing spar blow against 疤面恶徒 (85 HP)
     const finState = cloneState(rich);

@@ -13,8 +13,8 @@ const root = createRoot(rootEl);
 
 const showShell = (tid: string, body: React.ReactNode) =>
   root.render(
-    <div className="app-shell" data-theme="paper" data-testid={tid}>
-      <main className="overlay-sheet">{body}</main>
+    <div className="ash" data-theme="paper" data-testid={tid}>
+      <main className="osh">{body}</main>
     </div>,
   );
 
@@ -28,7 +28,7 @@ async function mountWorldApp(): Promise<void> {
       'world-error-screen',
       dv(
         'soft-card',
-        dv('span-damage gap-b', err instanceof Error ? err.message : '载入失败，请刷新重试。'),
+        dv('span-damage gb', err instanceof Error ? err.message : '载入失败，请刷新重试。'),
         bn('pi-b', '点此重试', () => void mountWorldApp(), 'world-retry-btn'),
       ),
     );
