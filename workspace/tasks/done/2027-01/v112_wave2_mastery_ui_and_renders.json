@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "task_id": "v112_wave2_mastery_ui_and_renders",
+  "rev": 5,
+  "title": "v112_wave2_mastery_ui_and_renders",
+  "goal": "Implement v1.1.2 Wave 2: cross-sect mastery minimal pure-text UI, idle masteryPotPct tag, extraFullFp preview, tests, and 3x 360x780@2x real renders",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T19:51:50+08:00",
+  "updated_at": "2027-01-01T20:37:10+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests"
+  ],
+  "run_dir": "workspace/runs/2027-01/v112_wave2_mastery_ui_and_renders",
+  "progress": {
+    "step": "",
+    "next_action": "Perform Wave 2 R2 incremental CR sign-off on PureTextOverlaySheet.tsx, v112-mastery-ui.test.tsx, and recaptured v112-1-character-mastery-paper.png.",
+    "evidence": [
+      "code_gzip9=183976 B (<=184050 B < 184320 B; JS 179692 B + CSS 4284 B), sw_sri=6/6, zod_leaks=0, CAP=5 files (sw_files=0)",
+      "pnpm -r test: 55/55 files, 336/336 tests PASS (content-schema 6/32, engine 25/182, cli-runner 3/7, mobile-web 21/115)",
+      "typecheck 4/4, lint & -r lint 0 errors, cleanroom 165/0, zero-graphics 5+96/0, test:viewport VIEWPORT_SMOKE_OK (0 console/page errors)",
+      "3x 360x780@2x real renders captured and visually verified (0 overflow, 0 +0, 0 orphan middot)",
+      "code_gzip9=183966 B (<=184050 B < 184320 B, -10 B vs R1; JS 179682 B + CSS 4284 B), world_gzip9=109726 B, sw_sri=6/6, zod_leaks=0, CAP=5 files (sw_files=0)",
+      "@wuxia/mobile-web typecheck/lint/test 21/21 files 115/115 tests PASS, root eslint 0 errors, cleanroom 165/0, zero-graphics 5+96/0, test:viewport VIEWPORT_SMOKE_OK",
+      "Recaptured v112-1-character-mastery-paper.png visually verified: 2x2 aligned stat rows (sameLine=true, bottom=619, 0 orphan middot, 0 overflow)",
+      "#1030 & #1038 Wave 2 R1/R2 implementation & 3x 360x780@2x renders (code_gzip9=183966B <= 184050B, 55/55 files 336/336 tests)",
+      "#1042 v111-cr-domain R2 SIGN-OFF: PASS (P0=0, P1=0; V112-W2-DOMAIN-P1-01 closed)",
+      "#1043 v111-pm-controller R2 PM-SIGN-OFF: PASS (P0=0, P1=0, P2=0)",
+      "#1044 v111-cr-eng R2 SIGN-OFF: PASS (P0=0, P1=0; V112-W2-ENG-P1-01 closed)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/tests/v111-skill-tier-ui-and-combat-deck.test.tsx",
+      "apps/mobile-web/tests/v112-mastery-ui.test.tsx",
+      "docs/reviews/v1.1.2/cr-domain-wave2-r1.md",
+      "docs/reviews/v1.1.2/cr-eng-wave2-r1.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v112-wave2-web-dev",
+    "to": "v111-cr-domain",
+    "handed_off_at": "2027-01-01T20:25:30+08:00",
+    "summary": "Wave 2 R2 fix closed V112-W2-DOMAIN-P1-01 / V112-W2-ENG-P1-01: removed orphan middot in 4-stat rows, styled secondary (基础N) with .ds for crisp 2x2 layout, added regression assertion in v112-mastery-ui.test.tsx, re-verified all WSL gates and recaptured v112-1 (code_gzip9=183966 B).",
+    "next_action": "Perform Wave 2 R2 incremental CR sign-off on PureTextOverlaySheet.tsx, v112-mastery-ui.test.tsx, and recaptured v112-1-character-mastery-paper.png.",
+    "evidence": [
+      "code_gzip9=183966 B (<=184050 B < 184320 B, -10 B vs R1; JS 179682 B + CSS 4284 B), world_gzip9=109726 B, sw_sri=6/6, zod_leaks=0, CAP=5 files (sw_files=0)",
+      "@wuxia/mobile-web typecheck/lint/test 21/21 files 115/115 tests PASS, root eslint 0 errors, cleanroom 165/0, zero-graphics 5+96/0, test:viewport VIEWPORT_SMOKE_OK",
+      "Recaptured v112-1-character-mastery-paper.png visually verified: 2x2 aligned stat rows (sameLine=true, bottom=619, 0 orphan middot, 0 overflow)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/tests/v111-skill-tier-ui-and-combat-deck.test.tsx",
+      "apps/mobile-web/tests/v112-mastery-ui.test.tsx"
+    ],
+    "open_questions": [],
+    "git_head": "131ea8639f781fa752b6ed25bf60934bf72395f9",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T20:37:10+08:00",
+    "sealed_by": "v112-release-mgr",
+    "resolution": "done",
+    "outcome": "v1.1.2 Wave 2 passed unanimous 3-way R2 CR (Domain #1042 PASS, PM #1043 PASS, Eng #1044 PASS; implementation #1030/#1038). Minimal pure-text cross-sect mastery UI (character 2x2 aligned stats + 1-2 lines mastery, skills 1-line summary + extraFullFp preview, rest idle masteryPotPct tag with zero orphan middot), 55/55 files 336/336 tests PASS, code_gzip9=183966B <= 184050B < 184320B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK, 3x 360x780@2x renders visually verified, anping-demo SHA-256 0 diff.",
+    "evidence": [
+      "code_gzip9=183976 B (<=184050 B < 184320 B; JS 179692 B + CSS 4284 B), sw_sri=6/6, zod_leaks=0, CAP=5 files (sw_files=0)",
+      "pnpm -r test: 55/55 files, 336/336 tests PASS (content-schema 6/32, engine 25/182, cli-runner 3/7, mobile-web 21/115)",
+      "typecheck 4/4, lint & -r lint 0 errors, cleanroom 165/0, zero-graphics 5+96/0, test:viewport VIEWPORT_SMOKE_OK (0 console/page errors)",
+      "3x 360x780@2x real renders captured and visually verified (0 overflow, 0 +0, 0 orphan middot)",
+      "code_gzip9=183966 B (<=184050 B < 184320 B, -10 B vs R1; JS 179682 B + CSS 4284 B), world_gzip9=109726 B, sw_sri=6/6, zod_leaks=0, CAP=5 files (sw_files=0)",
+      "@wuxia/mobile-web typecheck/lint/test 21/21 files 115/115 tests PASS, root eslint 0 errors, cleanroom 165/0, zero-graphics 5+96/0, test:viewport VIEWPORT_SMOKE_OK",
+      "Recaptured v112-1-character-mastery-paper.png visually verified: 2x2 aligned stat rows (sameLine=true, bottom=619, 0 orphan middot, 0 overflow)",
+      "#1030 & #1038 Wave 2 R1/R2 implementation & 3x 360x780@2x renders (code_gzip9=183966B <= 184050B, 55/55 files 336/336 tests)",
+      "#1042 v111-cr-domain R2 SIGN-OFF: PASS (P0=0, P1=0; V112-W2-DOMAIN-P1-01 closed)",
+      "#1043 v111-pm-controller R2 PM-SIGN-OFF: PASS (P0=0, P1=0, P2=0)",
+      "#1044 v111-cr-eng R2 SIGN-OFF: PASS (P0=0, P1=0; V112-W2-ENG-P1-01 closed)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/tests/v111-skill-tier-ui-and-combat-deck.test.tsx",
+      "apps/mobile-web/tests/v112-mastery-ui.test.tsx",
+      "docs/reviews/v1.1.2/cr-domain-wave2-r1.md",
+      "docs/reviews/v1.1.2/cr-eng-wave2-r1.md"
+    ],
+    "git_head": "131ea8639f781fa752b6ed25bf60934bf72395f9",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T19:51:50+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v112-wave2-web-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-01T20:07:19+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v112-wave2-web-dev",
+      "note": "handoff -> v111-cr-domain (pending_review): Completed v1.1.2 Wave 2 minimal pure-text cross-sect mastery UI (character 1-2 lines, skills 1 line, force extraFullFp preview, formatIdleRateSummary non-empty join), synced 2 v111 assertions, added v112-mastery-ui.test.tsx, captured and inspected 3x 360x780@2x renders, passed all WSL gates with code_gzip9=183976 B."
+    },
+    {
+      "ts": "2027-01-01T20:20:30+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "v112-wave2-web-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-01T20:25:30+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "v112-wave2-web-dev",
+      "note": "handoff -> v111-cr-domain (pending_review): Wave 2 R2 fix closed V112-W2-DOMAIN-P1-01 / V112-W2-ENG-P1-01: removed orphan middot in 4-stat rows, styled secondary (基础N) with .ds for crisp 2x2 layout, added regression assertion in v112-mastery-ui.test.tsx, re-verified all WSL gates and recaptured v112-1 (code_gzip9=183966 B)."
+    },
+    {
+      "ts": "2027-01-01T20:37:10+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "v112-release-mgr",
+      "note": "done: v1.1.2 Wave 2 passed unanimous 3-way R2 CR (Domain #1042 PASS, PM #1043 PASS, Eng #1044 PASS; implementation #1030/#1038). Minimal pure-text cross-sect mastery UI (character 2x2 aligned stats + 1-2 lines mastery, skills 1-line summary + extraFullFp preview, rest idle masteryPotPct tag with zero orphan middot), 55/55 files 336/336 tests PASS, code_gzip9=183966B <= 184050B < 184320B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK, 3x 360x780@2x renders visually verified, anping-demo SHA-256 0 diff."
+    }
+  ],
+  "extensions": {}
+}

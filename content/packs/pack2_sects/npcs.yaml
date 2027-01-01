@@ -18,14 +18,14 @@ npcs:
     spawn_condition: null
     dialogue_root: dlg_p2_lone_hero_chu
     teachable_skills:
-      - { skill_id: basic_force,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
-      - { skill_id: basic_unarmed, max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
-      - { skill_id: basic_sword,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
-      - { skill_id: basic_blade,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
-      - { skill_id: basic_staff,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
-      - { skill_id: basic_whip,    max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
-      - { skill_id: basic_dodge,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
-      - { skill_id: basic_parry,   max_level: 250, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_force,   max_level: 255, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_unarmed, max_level: 255, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_sword,   max_level: 255, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_blade,   max_level: 255, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_staff,   max_level: 255, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_whip,    max_level: 255, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_dodge,   max_level: 255, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
+      - { skill_id: basic_parry,   max_level: 255, condition: { type: stat, key: exp, op: ">=", value: 200000 } }
     drops: []
     combat_stats:
       age: 56
@@ -519,10 +519,10 @@ npcs:
       - { skill_id: basic_blade,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
       - { skill_id: basic_dodge,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
       - { skill_id: basic_parry,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
-      - { skill_id: skill_xuanzhen_liangyi_force,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
-      - { skill_id: skill_xuanzhen_liangyi_fist,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
-      - { skill_id: skill_xuanzhen_liangyi_sword,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
-      - { skill_id: skill_xuanzhen_tayun_step,     max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_liangyi_force,  max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_liangyi_fist,   max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_liangyi_sword,  max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
+      - { skill_id: skill_xuanzhen_tayun_step,     max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
       - { skill_id: skill_xuanzhen_qingshuang_blade, max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanzhen }, { type: teacher, op: "==", value: npc_p2_yuntai_xuanwei }] } }
     drops: []
     combat_stats:
@@ -894,10 +894,10 @@ npcs:
       - { skill_id: basic_blade,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
       - { skill_id: basic_dodge,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
       - { skill_id: basic_parry,               max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
-      - { skill_id: skill_bagua_dingyue_palm,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
-      - { skill_id: skill_bagua_kaishan_blade, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
-      - { skill_id: skill_bagua_tagang_step,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
-      - { skill_id: skill_bagua_zhenyue_force, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: skill_bagua_dingyue_palm,  max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: skill_bagua_kaishan_blade, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: skill_bagua_tagang_step,   max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
+      - { skill_id: skill_bagua_zhenyue_force, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_bagua }, { type: teacher, op: "==", value: npc_p2_bagua_yan_zidian }] } }
     drops: []
     combat_stats:
       age: 60
@@ -1272,10 +1272,10 @@ npcs:
       - { skill_id: basic_sword,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
       - { skill_id: basic_dodge,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
       - { skill_id: basic_parry,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
-      - { skill_id: skill_lingxue_shuofeng_claw, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
-      - { skill_id: skill_lingxue_hanmei_sword,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
-      - { skill_id: skill_lingxue_jinghong_step, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
-      - { skill_id: skill_lingxue_hanyu_force,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: skill_lingxue_shuofeng_claw, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: skill_lingxue_hanmei_sword,  max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: skill_lingxue_jinghong_step, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
+      - { skill_id: skill_lingxue_hanyu_force,   max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_lingxue }, { type: teacher, op: "==", value: npc_p2_lingxue_bai_chenshuang }] } }
     drops: []
     combat_stats:
       age: 54

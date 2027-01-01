@@ -1,7 +1,7 @@
 import type { ContentRegistry, NpcDef, WeaponType } from '@wuxia/content-schema';
 import { bfsReachableNodes } from './conditions.js';
 import { resolvePlayerItemDef } from './forge.js';
-import { clampInt } from './formulas.js';
+import { clampInt, computeCompositeRealmScore } from './formulas.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
 import type { ActiveBountyState, GameState, GearSlotKey } from './state-types.js';
 import {
@@ -53,8 +53,8 @@ export function buildBountyTargetNpc(
   const skillLevels: Record<string, number> = {};
   const equippedSkills: NpcDef['combat_stats']['equipped_skills'] = {};
 
-  // [W1A-E1-02] Zero hardcoded skill IDs: select non-basic unarmed & dodge from registry so effectiveLevel scales accurately across 8..300!
-  const targetEffLv = clampInt(bounty.scaledEffLv, 1, 300);
+  // [W1A-E1-02] Zero hardcoded skill IDs: select non-basic unarmed & dodge from registry so effectiveLevel scales accurately across 8..382!
+  const targetEffLv = clampInt(bounty.scaledEffLv, 1, 382);
   const pickSpecial = (cat: 'unarmed' | 'dodge', basicId?: string) =>
     reg.skills
       .filter((s) => !s.is_basic && s.slot_category === cat && (!s.required_basic || s.required_basic === basicId))
@@ -196,16 +196,9 @@ export function acceptBountyInPlace(
   ]);
   const visitedSet = new Set(state.visitedNodeIds);
   const otherNodes = reg.nodes.filter((n) => reachableNodeIds.has(n.id) && n.id !== curNode.id);
-  const allDangerNodes = otherNodes.filter((n) => n.safe_zone !== true);
-  const visitedDangerNodes = allDangerNodes.filter((n) => visitedSet.has(n.id));
-  const nodePool =
-    visitedDangerNodes.length > 0
-      ? visitedDangerNodes
-      : allDangerNodes.length > 0
-        ? allDangerNodes
-        : otherNodes.length > 0
-          ? otherNodes
-          : [curNode];
+  const allDanger = otherNodes.filter((n) => n.safe_zone !== true);
+  const visitedDanger = allDanger.filter((n) => visitedSet.has(n.id));
+  const nodePool = [visitedDanger, allDanger, otherNodes, [curNode]].find((a) => a.length > 0)!;
 
   const targetNode = rollPick(state, nodePool) ?? curNode;
   const namePool = track === 'righteous' ? RIGHTEOUS_TARGET_NAMES : EVIL_TARGET_NAMES;
@@ -216,14 +209,16 @@ export function acceptBountyInPlace(
 
   const baseExp = Math.max(100, state.player.exp);
   const scaledExp = Math.max(70, Math.floor(baseExp * scale));
-  const tierLv = Math.max(10, Math.cbrt(10 * Math.max(100, scaledExp)));
   const [bestAtkEff, bestDodgeEff, bestParryEff] = computeBestLearnedCombatEffLevels(state.player, d, reg);
+  const bestComp = computeCompositeRealmScore(bestAtkEff, bestDodgeEff, bestParryEff);
+  const expLv = Math.cbrt(10 * Math.max(100, scaledExp));
+  const tierLv = Math.max(10, expLv, bestComp * Math.cbrt(scale));
   const equippedAvgEffLv = Math.floor(
     (d.attackSlot.effectiveLevel + d.slots.dodge.effectiveLevel + d.slots.parry.effectiveLevel) / 3,
   );
   const learnedAvgEffLv = Math.floor((bestAtkEff + bestDodgeEff + bestParryEff) / 3);
   const avgEffLv = Math.max(12, equippedAvgEffLv, learnedAvgEffLv, Math.floor(tierLv * 0.9));
-  const scaledEffLv = clampInt(Math.floor(avgEffLv * scale), 8, 300);
+  const scaledEffLv = clampInt(Math.floor(avgEffLv * scale), 8, 382);
   const scaledHp = Math.max(60, Math.floor(Math.max(100, d.fullHp) * (0.72 + (scale - 0.7) * 0.75)));
 
   // Anti-strip floor: consider best owned gear per slot and exp-tier baseline so unequipping gear cannot cheese weak targets.
@@ -280,10 +275,8 @@ export function acceptBountyInPlace(
   const tierLv2 = tierLv * tierLv;
   const tierLv3 = tierLv2 * tierLv;
   const rewardExp = Math.max(180, Math.floor((140 + 0.85 * tierLv2 + 0.0055 * tierLv3) * scale));
-  const rewardPot = Math.max(
-    120,
-    Math.floor((110 + 18 * tierLv + 0.7 * tierLv2 + 0.0038 * tierLv3) * scale),
-  );
+  const rawPot = Math.floor((110 + 18 * tierLv + 0.7 * tierLv2 + 0.0038 * tierLv3) * scale);
+  const rewardPot = Math.max(120, Math.round(rawPot * (1 + d.mastery.activePotPct / 100)));
   const moralsDelta = track === 'righteous' ? 2 : -2;
 
   const seqVal = rollInt(state, 100_000);

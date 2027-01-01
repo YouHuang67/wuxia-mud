@@ -287,7 +287,8 @@ export function chooseBestCombatDecision(
   const eStun = c.enemyStunRounds;
   const fullHp = Math.max(1, d.fullHp);
   const maxHp = Math.max(1, p.maxhp);
-  const hpRatio = Math.min(p.hp / maxHp, p.hp / fullHp);
+  const hpRatioOf = (hp: number): number => Math.min(hp / maxHp, hp / fullHp);
+  const hpRatio = hpRatioOf(p.hp);
   const enemyHpRatio = c.enemyHp / Math.max(1, c.enemyFullHp);
   const missingHp = Math.max(0, p.maxhp - p.hp);
   const poisonDmg = playerEff.status.poisonDamagePerRound;
@@ -309,8 +310,7 @@ export function chooseBestCombatDecision(
 
   const unknownOrHigher =
     !perceivedEnemy.known || (perceivedEnemy.perceivedRealmIndex ?? 0) > d.realmIndex;
-  const killFactor = unknownOrHigher ? 0.65 : 0.85;
-  const kills = (dmg: number): boolean => Math.floor(dmg * killFactor) >= c.enemyHp;
+  const kills = (dmg: number): boolean => Math.floor(dmg * (unknownOrHigher ? 0.65 : 0.85)) >= c.enemyHp;
   const hasSt = (side: 'player' | 'enemy', kind: string, delta = 0): boolean =>
     hasActiveCombatStatus(c.activeStatuses, side, kind, delta);
 
@@ -333,6 +333,7 @@ export function chooseBestCombatDecision(
 
   const checkSurvival = (): AutoCombatDecision | null => {
     const pauseTail = '，已暂停自动战斗，请亲自';
+    const healFloor = (pct: number): boolean => inhaleRecover >= Math.floor(p.maxhp * pct);
     if (isDuel) {
       if (poisonDmg > 0 && (hpRatio < 0.5 || p.hp - poisonDmg <= d.fullHp * 0.3)) {
         return pause(`身中剧毒且气血偏低${pauseTail}服用解毒丹或回血！`);
@@ -344,7 +345,7 @@ export function chooseBestCombatDecision(
         }
       } else if (
         (!isBalanced && hpRatio < 0.7 && p.fp - inhaleCost >= fpReserve) ||
-        (isBalanced && eStun >= 1 && hpRatio < 0.65 && inhaleRecover >= Math.floor(p.maxhp * 0.15)) ||
+        (isBalanced && eStun >= 1 && hpRatio < 0.65 && healFloor(0.15)) ||
         hpRatio < (unknownOrHigher ? 0.55 : 0.5)
       ) {
         return { kind: 'inhale' };
@@ -354,8 +355,8 @@ export function chooseBestCombatDecision(
     return viableInhale &&
       ((!isBalanced && hpRatio < 0.6 && p.fp - inhaleCost >= minActiveCost) ||
         (isBalanced &&
-          ((eStun >= 1 && hpRatio < 0.5 && enemyHpRatio <= 0.85 && inhaleRecover >= Math.floor(p.maxhp * 0.15)) ||
-            (hpRatio < 0.35 && enemyHpRatio <= 0.75 && inhaleRecover >= Math.floor(p.maxhp * 0.18)))))
+          ((eStun >= 1 && hpRatio < 0.5 && enemyHpRatio <= 0.85 && healFloor(0.15)) ||
+            (hpRatio < 0.35 && enemyHpRatio <= 0.75 && healFloor(0.18)))))
       ? { kind: 'inhale' }
       : null;
   };
@@ -378,30 +379,32 @@ export function chooseBestCombatDecision(
     mods = atkMods,
   ): number => {
     if (hits <= 0) return 0;
-    const kfDamage = mods?.kf_damage ?? 0;
     const kfForce = mods?.kf_force ?? 0;
-    const dmg1 = Math.floor((0.75 * playerEff.atk * (100 + kfDamage)) / 100);
+    const dmg1 = Math.floor((0.75 * playerEff.atk * (100 + (mods?.kf_damage ?? 0))) / 100);
     let total = 0;
     let curFp = Math.max(0, fpBeforeHits);
     for (let h = 0; h < hits; h += 1) {
       const fpSpent = Math.min(curFp, Math.max(0, candFpPlus));
       const remFp = Math.max(0, curFp - fpSpent);
-      let d2: number;
-      if (fpSpent === 0) {
-        d2 = playerEff.str + Math.floor((playerEff.str * kfForce) / 100);
-      } else {
-        const fpAdd = calcFpAdd(fpSpent, remFp);
-        d2 = fpAdd <= 0 ? playerEff.str : Math.floor(((playerEff.str + fpAdd) * (100 + kfForce)) / 100);
-      }
+      const fpAdd = fpSpent > 0 ? calcFpAdd(fpSpent, remFp) : 0;
+      const d2 =
+        fpSpent === 0
+          ? playerEff.str + Math.floor((playerEff.str * kfForce) / 100)
+          : fpAdd <= 0
+            ? playerEff.str
+            : Math.floor(((playerEff.str + fpAdd) * (100 + kfForce)) / 100);
       total += Math.max(1, Math.floor((dmg1 + Math.floor(0.75 * d2)) * mult)) + flatBonus;
       curFp = remFp;
     }
     return total;
   };
-
+  const estMoveDmg = (sk: SkillDef, mv: SkillActiveMoveDef, hits: number): number => {
+    const fpAfter = Math.max(0, p.fp - mv.fp_cost);
+    return estimateDamage(evalFpFor(fpAfter, hits), fpAfter, hits, mv.damage_multiplier, mv.flat_damage_bonus, sk.combat_modifiers);
+  };
   const hpAfterSelfCost = (move: SkillActiveMoveDef): number => {
     const hpCost = move.self_hp_cost_pct ? Math.floor(d.fullHp * move.self_hp_cost_pct) : 0;
-    return p.hp - (hpCost > 0 ? Math.min(Math.max(0, p.hp - 1), hpCost) : 0);
+    return p.hp - (hpCost > 0 ? Math.min(Math.max(0, p.hp - 1), hpCost) : 0) - poisonDmg;
   };
 
   const baseNormalDmgEval = estimateDamage(evalFpFor(p.fp, 1), p.fp, 1, 1, 0);
@@ -416,22 +419,13 @@ export function chooseBestCombatDecision(
   if (!normalCanFinish) {
     let bestDmg = -1;
     for (const [skill, move, hits] of readyMoves) {
-      const hpAfter = hpAfterSelfCost(move) - poisonDmg;
-      if (hits <= 0 || hpAfter <= 0) continue;
-      if (isDuel && (move.self_hp_cost_pct ?? 0) > 0 && Math.min(hpAfter / maxHp, hpAfter / fullHp) <= 0.15) {
+      const hpAfter = hpAfterSelfCost(move);
+      if (hits <= 0 || hpAfter <= 0 || (isDuel && (move.self_hp_cost_pct ?? 0) > 0 && hpRatioOf(hpAfter) <= 0.15)) {
         continue;
       }
-      const fpAfter = Math.max(0, p.fp - move.fp_cost);
-      const dmgEval = estimateDamage(
-        evalFpFor(fpAfter, hits),
-        fpAfter,
-        hits,
-        move.damage_multiplier,
-        move.flat_damage_bonus,
-        skill.combat_modifiers,
-      );
+      const dmgEval = estMoveDmg(skill, move, hits);
       if (!kills(dmgEval)) continue;
-      const better =
+      if (
         !chosenMove ||
         ((move.self_stun_rounds === 0) !== (chosenMove.self_stun_rounds === 0)
           ? move.self_stun_rounds === 0
@@ -439,8 +433,8 @@ export function chooseBestCombatDecision(
             ? move.fp_cost < chosenMove.fp_cost
             : dmgEval !== bestDmg
               ? dmgEval > bestDmg
-              : move.id < chosenMove.id);
-      if (better) {
+              : move.id < chosenMove.id)
+      ) {
         chosenSkill = skill;
         chosenMove = move;
         chosenMoveHits = hits;
@@ -463,13 +457,10 @@ export function chooseBestCombatDecision(
         let weight = 0;
         for (const se of move.status_effects ?? []) {
           const isSelf = se.target === 'self';
-          if (!isSelf && se.kind === 'poison' && enemyHpRatio <= 0.3) continue;
-          if (hasSt(isSelf ? 'player' : 'enemy', se.kind, se.delta)) continue;
+          if ((!isSelf && se.kind === 'poison' && enemyHpRatio <= 0.3) || hasSt(isSelf ? 'player' : 'enemy', se.kind, se.delta)) continue;
           weight += isSelf
             ? se.kind === 'pdef' || se.kind === 'eva' || se.kind === 'phantom_dodge'
-              ? needDefNow
-                ? 300
-                : 120
+              ? needDefNow ? 300 : 120
               : 180
             : se.kind === 'pdef' || se.kind === 'disarm'
               ? 200
@@ -480,8 +471,7 @@ export function chooseBestCombatDecision(
           (weight > 0 &&
             weight === bestWeight &&
             chosenMove &&
-            (move.fp_cost < chosenMove.fp_cost ||
-              (move.fp_cost === chosenMove.fp_cost && move.id < chosenMove.id)))
+            (move.fp_cost < chosenMove.fp_cost || (move.fp_cost === chosenMove.fp_cost && move.id < chosenMove.id)))
         ) {
           bestWeight = weight;
           chosenSkill = skill;
@@ -504,40 +494,29 @@ export function chooseBestCombatDecision(
             eStun > 0 ||
             enemyHpRatio <= 0.3 ||
             (hpRatio >= 0.75 && c.round > 2) ||
-            !(move.status_effects ?? []).some(
-              (se) => !hasSt(se.target === 'self' ? 'player' : 'enemy', se.kind, se.delta),
-            )
+            !(move.status_effects ?? []).some((se) => !hasSt(se.target === 'self' ? 'player' : 'enemy', se.kind, se.delta))
           ) {
             continue;
           }
           score = unit * (hpRatio < 0.6 ? 1.45 : 1.15);
         } else {
-          if (isDuel && (move.self_hp_cost_pct ?? 0) > 0) {
-            const hpAfter = hpAfterSelfCost(move) - poisonDmg;
-            if (Math.min(hpAfter / maxHp, hpAfter / fullHp) <= 0.3) continue;
-          }
-          if (isDuel && hpRatio < 0.45 && !hasDefShield && move.self_stun_rounds > 0 && eStun < move.self_stun_rounds) {
+          if (
+            (isDuel && (move.self_hp_cost_pct ?? 0) > 0 && hpRatioOf(hpAfterSelfCost(move)) <= 0.3) ||
+            (isDuel && hpRatio < 0.45 && !hasDefShield && move.self_stun_rounds > 0 && eStun < move.self_stun_rounds)
+          ) {
             continue;
           }
-
-          const fpAfter = Math.max(0, p.fp - move.fp_cost);
-          const rawEst = estimateDamage(
-            evalFpFor(fpAfter, hits),
-            fpAfter,
-            hits,
-            move.damage_multiplier,
-            move.flat_damage_bonus,
-            skill.combat_modifiers,
-          );
           const injBonus =
             move.internal_injury_mode === 'guaranteed' ? 0.12 : move.internal_injury_mode === 'enhanced' ? 0.06 : 0;
           const effEstDmg =
-            rawEst *
+            estMoveDmg(skill, move, hits) *
             (1 + (move.ignore_pdef_pct ?? 0) * 0.45 + injBonus) *
             (1 + Math.max(-0.15, Math.min(0.25, (move.hit_bonus ?? 0) * 0.004)));
 
-          const grantsControl =
-            (move.target_stun_rounds ?? 0) > 0 && eStun === 0 && (c.enemyStunImmunityRounds ?? 0) === 0;
+          const tStun = move.target_stun_rounds ?? 0;
+          const fpDrain = move.fp_drain ?? 0;
+          const lsPct = move.lifesteal_pct ?? 0;
+          const grantsControl = tStun > 0 && eStun === 0 && (c.enemyStunImmunityRounds ?? 0) === 0;
           let stMask = 0;
           for (const se of move.status_effects ?? []) {
             if (se.target === 'self') {
@@ -552,17 +531,15 @@ export function chooseBestCombatDecision(
               stMask |= 8;
             }
           }
-          const usefulDrain = (move.fp_drain ?? 0) >= 60 && c.enemyFp >= 60;
-          const usefulLs = (move.lifesteal_pct ?? 0) > 0 && hpRatio < 0.85 && missingHp >= minUsefulHeal * 0.5;
-          const wastedUtility =
-            ((move.target_stun_rounds ?? 0) > 0 && !grantsControl) ||
-            ((move.fp_drain ?? 0) >= 60 && !usefulDrain);
+          const usefulDrain = fpDrain >= 60 && c.enemyFp >= 60;
+          const usefulLs = lsPct > 0 && hpRatio < 0.85 && missingHp >= minUsefulHeal * 0.5;
           if (
             !grantsControl &&
             !stMask &&
             !usefulDrain &&
             !usefulLs &&
-            (effEstDmg <= baseNormalDmgEval * 1.12 || (wastedUtility && hits * move.damage_multiplier < 1.5))
+            (effEstDmg <= baseNormalDmgEval * 1.12 ||
+              (((tStun > 0 && !grantsControl) || (fpDrain >= 60 && !usefulDrain)) && hits * move.damage_multiplier < 1.5))
           ) {
             continue;
           }
@@ -570,19 +547,17 @@ export function chooseBestCombatDecision(
           score =
             effEstDmg +
             unit *
-              ((grantsControl ? 0.9 + 0.45 * (move.target_stun_rounds ?? 0) : 0) +
+              ((grantsControl ? 0.9 + 0.45 * tStun : 0) +
                 (stMask & 1 ? 0.75 : 0) +
                 (stMask & 2 ? 0.65 : 0) +
                 (stMask & 4 ? 0.45 : 0) +
                 (stMask & 8 ? 0.35 : 0) +
                 (stMask & 16 ? 0.35 : 0) +
-                ((move.lifesteal_pct ?? 0) > 0 && hpRatio < 0.8 ? (0.85 - hpRatio) * 1.2 : 0) +
-                ((move.fp_drain ?? 0) >= 60 && c.enemyFp >= 80 && enemyHpRatio > 0.3 ? 0.35 : 0) +
+                (lsPct > 0 && hpRatio < 0.8 ? (0.85 - hpRatio) * 1.2 : 0) +
+                (fpDrain >= 60 && c.enemyFp >= 80 && enemyHpRatio > 0.3 ? 0.35 : 0) +
                 (eStun >= 1 && hits >= 2
                   ? 0.3
-                  : move.self_stun_rounds > 0 &&
-                      (grantsControl ? (move.target_stun_rounds ?? 0) : 0) < move.self_stun_rounds &&
-                      eStun === 0
+                  : move.self_stun_rounds > 0 && (grantsControl ? tStun : 0) < move.self_stun_rounds && eStun === 0
                     ? -0.28 * move.self_stun_rounds
                     : 0));
         }

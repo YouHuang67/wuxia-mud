@@ -271,10 +271,15 @@ export function formatIdleRateSummary(
   rates: IdleRateSnapshot,
   clock: { offline_cap_sec: number; offline_advances_age?: boolean },
 ): string {
-  const capTag = clock.offline_cap_sec > 0 ? `${Math.floor(clock.offline_cap_sec / 3600)}时封顶` : '离线不限时';
-  const ageTag = clock.offline_advances_age ? ' · 真时增岁，高境驻颜' : '';
-  const forceTag = rates.hasActiveSectForce && rates.activeForceName ? `${rates.activeForceName} +${rates.bonusPct}% · ` : '';
-  return `自动增长：实战经验 +${rates.expPerHour}/时 · 潜能 +${rates.potPerHour}/时（${forceTag}${capTag}${ageTag}）`;
+  const tags = [
+    rates.hasActiveSectForce && rates.activeForceName ? `${rates.activeForceName} +${rates.bonusPct}%` : '',
+    rates.masteryPotPct > 0 ? `博采+${rates.masteryPotPct}%` : '',
+    clock.offline_cap_sec > 0 ? `${Math.floor(clock.offline_cap_sec / 3600)}时封顶` : '离线不限时',
+    clock.offline_advances_age ? '真时增岁，高境驻颜' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return `自动增长：实战经验 +${rates.expPerHour}/时 · 潜能 +${rates.potPerHour}/时（${tags}）`;
 }
 
 const cleanNewSkills = (raw: unknown, skills?: GameState['player']['skills']): string[] =>

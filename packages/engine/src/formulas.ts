@@ -25,10 +25,17 @@ export function computeFullHp(maxfp: number, age: number, sectBonus = 0): number
   return Math.max(100, 100 + Math.floor(Math.max(0, maxfp) / 4) + ageTerm + Math.floor(sectBonus));
 }
 
-export function computeFullFp(fpKfLv: number, exp: number, age: number, baseBon: number): number {
+export function computeFullFp(
+  fpKfLv: number,
+  exp: number,
+  age: number,
+  baseBon: number,
+  masteryFpBonus = 0,
+): number {
   const ageTerm = (Math.min(Math.max(Math.floor(age), 14), 60) - 14) * Math.max(0, baseBon);
   const raw = Math.max(0, fpKfLv) * 10 + Math.floor(Math.max(0, exp) / 1000) + ageTerm;
-  return clampInt(raw, 0, MAX_ENERGY);
+  const bonus = fpKfLv > 0 ? Math.max(0, Math.floor(masteryFpBonus)) : 0;
+  return clampInt(raw + bonus, 0, MAX_ENERGY);
 }
 
 export const computeFullMp = computeFullFp;

@@ -144,7 +144,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     expect(r1a.summaryText).toContain(' · 武功进度：');
     expect(r1a.summaryText).not.toContain('熟练：');
 
-    // Scenario 1b: Lv1 newbie vs 周教头 (pierced 25 dmg, 3 rounds spar_loss) -> +40 exp, basic_sword breaks through to Lv2!
+    // Scenario 1b: Lv1 newbie vs 周教头 (pierced 25 dmg, 3 rounds spar_loss) -> +41 exp (v1.1.2 peerDuelExp +5*(tierLv-10)), basic_sword breaks through to Lv2!
     const r1b = computeCombatGrowthSettlement(
       s1a,
       zhou,
@@ -163,7 +163,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r1b.tier).toBe('penetrated');
-    expect(r1b.expGain).toBe(40);
+    expect(r1b.expGain).toBe(41);
     const r1bSword = r1b.skillGains.find((g) => g.skillId === 'basic_sword');
     expect(r1bSword?.gain).toBe(5);
     expect(r1bSword?.leveledUp).toBe(true);
@@ -194,7 +194,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r2.tier).toBe('penetrated');
-    expect(r2.expGain).toBe(60);
+    expect(r2.expGain).toBe(69);
     expect(r2.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain).toBe(15);
     expect(r2.skillGains.find((g) => g.skillId === 'basic_sword')?.gain).toBe(7);
     expect(r2.skillGains.find((g) => g.skillId === 'basic_parry')?.gain).toBe(5);
@@ -274,7 +274,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(r5.tier).toBe('penetrated');
-    expect(r5.expGain).toBe(449);
+    expect(r5.expGain).toBe(530);
     expect(r5.skillGains.find((g) => g.skillId === 'skill_bagua_kaishan_blade')?.gain).toBe(32);
     expect(r5.skillGains.find((g) => g.skillId === 'basic_blade')?.gain).toBe(14);
     expect(r5.skillGains.find((g) => g.skillId === 'skill_bagua_tagang_step')?.gain).toBe(14);
@@ -308,8 +308,8 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       zhou.combat_stats.full_hp,
       reg,
     );
-    expect(r6b.expGain).toBe(2463);
-    expect(r6a.expGain).toBe(Math.round(2463 * 0.55)); // 1355 under v1.0.5 0.55x spar factor
+    expect(r6b.expGain).toBe(2760);
+    expect(r6a.expGain).toBe(Math.round(2760 * 0.55)); // 1518 under 0.55x spar factor & v1.1.2 peerDuelExp
     expect(r6a.expGain).toBeLessThan(r6b.expGain);
     expect(r6a.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain).toBeGreaterThan(0);
 
@@ -427,11 +427,11 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(firstSpar.sparFamiliar).toBe(false);
-    expect(firstSpar.expGain).toBe(1355);
+    expect(firstSpar.expGain).toBe(1518);
     expect(firstSpar.summaryText).not.toContain('招路渐熟');
     expect(sFam.cooldowns?.['spar_fam_npc_wu_instructor']).toBe(1000 + SPAR_FAMILIARITY_WINDOW_SEC);
 
-    // Immediate repeat (within 180s) at identical baseline stats -> exact 0.55x exp, 0.60x skill, tagged ·招路渐熟
+    // Immediate repeat (within 180s) at identical baseline stats -> exact 0.70x exp, 0.75x skill (v1.1.2), tagged ·招路渐熟
     sFam.virtualTimeSec = 1030;
     sFam.player.exp = s6.player.exp;
     const secondSpar = computeCombatGrowthSettlement(
@@ -444,10 +444,10 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       reg,
     );
     expect(secondSpar.sparFamiliar).toBe(true);
-    expect(secondSpar.expGain).toBe(Math.max(1, Math.round(firstSpar.expGain * 0.55)));
+    expect(secondSpar.expGain).toBe(Math.max(1, Math.round(firstSpar.expGain * 0.7)));
     const firstSwordGain = firstSpar.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain ?? 0;
     const secondSwordGain = secondSpar.skillGains.find((g) => g.skillId === 'skill_qingfeng_sword')?.gain ?? 0;
-    expect(secondSwordGain).toBe(Math.floor(firstSwordGain * 0.6));
+    expect(secondSwordGain).toBe(Math.floor(firstSwordGain * 0.75));
     expect(secondSpar.summaryText).toContain('·招路渐熟');
 
     // Different NPC during周教头's familiarity window -> 100% fresh!

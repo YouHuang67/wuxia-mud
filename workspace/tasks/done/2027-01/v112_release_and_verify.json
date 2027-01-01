@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "task_id": "v112_release_and_verify",
+  "rev": 3,
+  "title": "v112_release_and_verify",
+  "goal": "v1.1.2 Wave 3 Stage A: decimal version bump 1.1.2, docs & acceptance report refresh, full 12-gate WSL verification and dual-model release CR preparation (no git commit/merge/tag/push before dual-CR PASS)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T20:37:11+08:00",
+  "updated_at": "2027-01-01T21:00:19+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "packages/engine/src/save.ts",
+    "packages/engine/tests/save.test.ts",
+    "packages/engine/tests/v020-auto-shop-age-reconcile.test.ts",
+    "packages/engine/tests/v100-full-hero-systems.test.ts",
+    "CHANGELOG.md",
+    "README.md",
+    "docs/DEVELOPMENT.md",
+    "docs/reviews/v1.1.2/v112-acceptance-report.md"
+  ],
+  "run_dir": "workspace/runs/2027-01/v112_release_and_verify",
+  "progress": {
+    "step": "",
+    "next_action": "Perform Wave 3 dual-model release CR (v111-cr-eng release engineering audit & v111-cr-domain docs/links/hygiene audit); wait for coordinator second authorization before sealing Wave 3 and git commit/merge/tag/push.",
+    "evidence": [
+      "Wave 2 sealed: 68/68 Sealed (0444, NOT_READONLY=0), ws.py doctor 0 errors 0 warnings",
+      "12/12 WSL gates PASS: content:lint, typecheck 4/4, lint 0 errors, -r test 55/55 336/336, balance 786/0/0, cleanroom 165/0, zero-graphics 5+96/0, build:pwa & build:cap, check:pwa-artifacts code_gzip9=183966B (<=184050B <184320B, +354B margin; world_gzip9=109726B; sw_sri=6/6; zod=0; CAP=5 files sw=0), GNU gzip9=183231B, test:viewport VIEWPORT_SMOKE_OK",
+      "Static & frozen checks PASS: dist-pwa & dist-cap index-DfpP0wik.js identical SHA-256=44B00329A41A682B1ED4A4A68715AFF0B730856FE7DA47FD63F26683596FD3E5 with 1.1.2 x2 / 1.1.1 x0 / forbidden terms=0; anping-demo SHA-256 frozen & pnpm-lock 0 diff; 13 W3 files 0 BOM/CRLF/Emoji; 18/18 report links verified",
+      "#1047 Wave 3 Stage A full 12-gate WSL run PASS (55/55 336/336, 786/0/0, code_gzip9=183966 B, sw_sri=6/6, VIEWPORT_SMOKE_OK)",
+      "#1050 v111-cr-domain release CR #2 SIGN-OFF: PASS (P0=0, P1=0; 4 docs hygiene & 18/18 links verified)",
+      "#1051 v111-cr-eng release CR #1 SIGN-OFF: PASS (P0=0, P1=0; version freeze, SHA-256 parity, 12 gates & /ws verified)"
+    ],
+    "artifacts": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/reviews/v1.1.2/v112-acceptance-report.md",
+      "packages/engine/src/save.ts",
+      "docs/reviews/v1.1.2/cr-domain-v112-release.md",
+      "docs/reviews/v1.1.2/cr-eng-v112-release.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v112-release-mgr",
+    "to": "v111-cr-eng",
+    "handed_off_at": "2027-01-01T20:47:22+08:00",
+    "summary": "v1.1.2 Wave 3 Stage A complete: sealed Wave 2 (68/68 0444), bumped 5x package.json + save.ts ENGINE_VERSION + 3x engine version tests to 1.1.2 (0 residual 1.1.1), refreshed CHANGELOG.md / README.md / docs/DEVELOPMENT.md and compiled v112-acceptance-report.md (all UTF-8 no-BOM LF 0-Emoji), passed all 12 WSL gates in single pipefail script (55/55 files 336/336 tests, 786/0/0 balance, code_gzip9=183966 B <= 184050 B, sw_sri=6/6, VIEWPORT_SMOKE_OK, dist-pwa/cap JS SHA-256 identical with 1.1.2 x2 / 1.1.1 x0, anping-demo & pnpm-lock 0 diff). Zero commit/merge/tag/push executed.",
+    "next_action": "Perform Wave 3 dual-model release CR (v111-cr-eng release engineering audit & v111-cr-domain docs/links/hygiene audit); wait for coordinator second authorization before sealing Wave 3 and git commit/merge/tag/push.",
+    "evidence": [
+      "Wave 2 sealed: 68/68 Sealed (0444, NOT_READONLY=0), ws.py doctor 0 errors 0 warnings",
+      "12/12 WSL gates PASS: content:lint, typecheck 4/4, lint 0 errors, -r test 55/55 336/336, balance 786/0/0, cleanroom 165/0, zero-graphics 5+96/0, build:pwa & build:cap, check:pwa-artifacts code_gzip9=183966B (<=184050B <184320B, +354B margin; world_gzip9=109726B; sw_sri=6/6; zod=0; CAP=5 files sw=0), GNU gzip9=183231B, test:viewport VIEWPORT_SMOKE_OK",
+      "Static & frozen checks PASS: dist-pwa & dist-cap index-DfpP0wik.js identical SHA-256=44B00329A41A682B1ED4A4A68715AFF0B730856FE7DA47FD63F26683596FD3E5 with 1.1.2 x2 / 1.1.1 x0 / forbidden terms=0; anping-demo SHA-256 frozen & pnpm-lock 0 diff; 13 W3 files 0 BOM/CRLF/Emoji; 18/18 report links verified"
+    ],
+    "artifacts": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/reviews/v1.1.2/v112-acceptance-report.md",
+      "packages/engine/src/save.ts"
+    ],
+    "open_questions": [],
+    "git_head": "131ea8639f781fa752b6ed25bf60934bf72395f9",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T21:00:19+08:00",
+    "sealed_by": "v112-release-mgr",
+    "resolution": "done",
+    "outcome": "v1.1.2 Wave 3 passed unanimous dual-model release CR (Domain #1050 PASS, Eng #1051 PASS; delivery #1047). Decimal version bump 1.1.2, docs & acceptance report refreshed, all 12 WSL gates PASS (55/55 files 336/336 tests, 786/0/0 balance, code_gzip9=183966 B <= 184050 B, sw_sri=6/6, VIEWPORT_SMOKE_OK, dist-pwa/cap JS SHA-256 identical with 1.1.2 x2 / 1.1.1 x0, anping-demo & pnpm-lock 0 diff). Ready for clean commit, ff-merge to main, tag v1.1.2, push, Actions monitoring, and live 6/6 SRI verification.",
+    "evidence": [
+      "Wave 2 sealed: 68/68 Sealed (0444, NOT_READONLY=0), ws.py doctor 0 errors 0 warnings",
+      "12/12 WSL gates PASS: content:lint, typecheck 4/4, lint 0 errors, -r test 55/55 336/336, balance 786/0/0, cleanroom 165/0, zero-graphics 5+96/0, build:pwa & build:cap, check:pwa-artifacts code_gzip9=183966B (<=184050B <184320B, +354B margin; world_gzip9=109726B; sw_sri=6/6; zod=0; CAP=5 files sw=0), GNU gzip9=183231B, test:viewport VIEWPORT_SMOKE_OK",
+      "Static & frozen checks PASS: dist-pwa & dist-cap index-DfpP0wik.js identical SHA-256=44B00329A41A682B1ED4A4A68715AFF0B730856FE7DA47FD63F26683596FD3E5 with 1.1.2 x2 / 1.1.1 x0 / forbidden terms=0; anping-demo SHA-256 frozen & pnpm-lock 0 diff; 13 W3 files 0 BOM/CRLF/Emoji; 18/18 report links verified",
+      "#1047 Wave 3 Stage A full 12-gate WSL run PASS (55/55 336/336, 786/0/0, code_gzip9=183966 B, sw_sri=6/6, VIEWPORT_SMOKE_OK)",
+      "#1050 v111-cr-domain release CR #2 SIGN-OFF: PASS (P0=0, P1=0; 4 docs hygiene & 18/18 links verified)",
+      "#1051 v111-cr-eng release CR #1 SIGN-OFF: PASS (P0=0, P1=0; version freeze, SHA-256 parity, 12 gates & /ws verified)"
+    ],
+    "artifacts": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/reviews/v1.1.2/v112-acceptance-report.md",
+      "packages/engine/src/save.ts",
+      "docs/reviews/v1.1.2/cr-domain-v112-release.md",
+      "docs/reviews/v1.1.2/cr-eng-v112-release.md"
+    ],
+    "git_head": "131ea8639f781fa752b6ed25bf60934bf72395f9",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T20:37:11+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v112-release-mgr",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-01T20:47:22+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v112-release-mgr",
+      "note": "handoff -> v111-cr-eng (pending_review): v1.1.2 Wave 3 Stage A complete: sealed Wave 2 (68/68 0444), bumped 5x package.json + save.ts ENGINE_VERSION + 3x engine version tests to 1.1.2 (0 residual 1.1.1), refreshed CHANGELOG.md / README.md / docs/DEVELOPMENT.md and compiled v112-acceptance-report.md (all UTF-8 no-BOM LF 0-Emoji), passed all 12 WSL gates in single pipefail script (55/55 files 336/336 tests, 786/0/0 balance, code_gzip9=183966 B <= 184050 B, sw_sri=6/6, VIEWPORT_SMOKE_OK, dist-pwa/cap JS SHA-256 identical with 1.1.2 x2 / 1.1.1 x0, anping-demo & pnpm-lock 0 diff). Zero commit/merge/tag/push executed."
+    },
+    {
+      "ts": "2027-01-01T21:00:19+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "v112-release-mgr",
+      "note": "done: v1.1.2 Wave 3 passed unanimous dual-model release CR (Domain #1050 PASS, Eng #1051 PASS; delivery #1047). Decimal version bump 1.1.2, docs & acceptance report refreshed, all 12 WSL gates PASS (55/55 files 336/336 tests, 786/0/0 balance, code_gzip9=183966 B <= 184050 B, sw_sri=6/6, VIEWPORT_SMOKE_OK, dist-pwa/cap JS SHA-256 identical with 1.1.2 x2 / 1.1.1 x0, anping-demo & pnpm-lock 0 diff). Ready for clean commit, ff-merge to main, tag v1.1.2, push, Actions monitoring, and live 6/6 SRI verification."
+    }
+  ],
+  "extensions": {}
+}

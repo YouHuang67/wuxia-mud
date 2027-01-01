@@ -1,5 +1,5 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
-import { clampInt } from './formulas.js';
+import { MAX_REALM_INDEX, clampInt, computeCompositeRealmScore } from './formulas.js';
 import type {
   GameEvent,
   IdleCarryTuple,
@@ -12,7 +12,13 @@ import type {
 } from './protocol-types.js';
 import type { GameState } from './state-types.js';
 import { createNoticeBlock, pushRecentLog, rejectOutcome } from './state-utils.js';
-import { applyFullHpGrowth, derivePlayerStats, isActiveSectForce, syncPlayerDerivedCaps } from './stats.js';
+import {
+  applyFullHpGrowth,
+  computeBestLearnedCombatEffLevels,
+  derivePlayerStats,
+  isActiveSectForce,
+  syncPlayerDerivedCaps,
+} from './stats.js';
 
 export const IDLE_DENOMINATOR = 3600;
 /**
@@ -112,14 +118,20 @@ export function formatIdleDurationZh(totalSec: number): string {
  */
 export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRateSnapshot {
   const d = derivePlayerStats(state.player, reg);
-  const r = d.realmIndex;
-  const r2 = r * r;
-  const r3 = r2 * r;
+  const [bestAtkEff, bestDodgeEff, bestParryEff] = computeBestLearnedCombatEffLevels(state.player, d, reg);
+  const effComp = Math.max(
+    d.compositeRealmScore,
+    computeCompositeRealmScore(bestAtkEff, bestDodgeEff, bestParryEff),
+  );
+  const rEff = effComp < 5 ? 0 : Math.min(51, effComp / 5);
+  const realmIndex = clampInt(Math.floor(effComp / 5), 0, MAX_REALM_INDEX);
+  const r2 = rEff * rEff;
+  const r3 = r2 * rEff;
   const paceScale = state.config.paceMode === 'fast' ? 1.0 : 0.6;
 
-  const basePotPerHour = 900 * (1 + 0.35 * r + 0.02 * r2 + 0.00025 * r3) * paceScale;
-  const baseExpPerHour = 480 * (1 + 0.45 * r + 0.032 * r2 + 0.00055 * r3) * paceScale;
-  const baseGoldPerHour = 36 * (1 + 0.3 * r) * paceScale;
+  const basePotPerHour = 900 * (1 + 0.35 * rEff + 0.02 * r2 + 0.00025 * r3) * paceScale;
+  const baseExpPerHour = 480 * (1 + 0.45 * rEff + 0.032 * r2 + 0.00055 * r3) * paceScale;
+  const baseGoldPerHour = 36 * (1 + 0.3 * rEff) * paceScale;
 
   const forceSlot = d.slots.force;
   const hasActiveSectForce = isActiveSectForce(forceSlot);
@@ -128,18 +140,26 @@ export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRa
   const forceEffectiveLevel = hasActiveSectForce ? forceSlot.effectiveLevel : 0;
 
   const forceMultiplier = hasActiveSectForce
-    ? 1 + Math.min(0.95, idleRateBonus + forceEffectiveLevel / 360)
+    ? 1 +
+      Math.min(
+        1.05,
+        idleRateBonus + Math.min(forceEffectiveLevel, 234) / 360 + Math.max(0, forceEffectiveLevel - 234) / 1480,
+      )
     : 1.0;
-  const intMultiplier = 1 + Math.min(0.2, Math.max(0, d.int - 14) * 0.004);
-  const totalMultiplier = Math.min(2.15, forceMultiplier * intMultiplier);
+  const calcIntMult = (iv: number): number =>
+    1 + Math.min(0.22, Math.max(0, iv - 14) * 0.004 + Math.max(0, iv - 26) * 0.0035);
+  const intMultiplier = calcIntMult(Math.max(0, d.int - d.mastery.int));
+  const totalMultiplier = Math.min(2.5, forceMultiplier * intMultiplier);
+  const masteryPotPct = d.mastery.idlePotPct;
+  const potMultiplier = Math.min(2.95, forceMultiplier * calcIntMult(d.int) * (1 + masteryPotPct / 100));
   const bonusPct = Math.round((totalMultiplier - 1) * 100);
 
-  const potPerHour = Math.round(basePotPerHour * totalMultiplier);
+  const potPerHour = Math.round(basePotPerHour * potMultiplier);
   const expPerHour = Math.round(baseExpPerHour * totalMultiplier);
   const goldPerHour = Math.round(baseGoldPerHour);
 
   return {
-    realmIndex: r,
+    realmIndex,
     paceScale,
     hasActiveSectForce,
     activeForceName,
@@ -149,6 +169,7 @@ export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRa
     intMultiplier,
     totalMultiplier,
     bonusPct,
+    masteryPotPct,
     basePotPerHour,
     baseExpPerHour,
     baseGoldPerHour,

@@ -440,8 +440,8 @@ describe('v1.0.5 Wave 1: Cubic Idle Curve, Monotonic Patch M1~M3 Combat Growth, 
       reg,
     );
     expect(famEffort.sparFamiliar).toBe(true);
-    expect(SPAR_FAMILIARITY_EXP_MULT).toBe(0.55);
-    expect(SPAR_FAMILIARITY_SKILL_MULT).toBe(0.6);
+    expect(SPAR_FAMILIARITY_EXP_MULT).toBe(0.7);
+    expect(SPAR_FAMILIARITY_SKILL_MULT).toBe(0.75);
     expect(famEffort.expGain).toBeGreaterThanOrEqual(30);
     expect(famEffort.summaryText).toContain('未能破开护体，过招亦有体悟：实战经验 +');
     expect(famEffort.summaryText).toContain('切磋·招路渐熟');

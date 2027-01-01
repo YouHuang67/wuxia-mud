@@ -572,10 +572,17 @@ export function applyEffectsInPlace(
         pushRecentLog(state, eff.text);
         break;
       }
-      case 'add_stat': {
+      case 'add_stat':
+      case 'set_stat': {
+        const isSet = eff.type === 'set_stat';
         const p = state.player;
         const d = derivePlayerStats(p, reg);
-        const delta = Math.trunc(eff.delta);
+        const val = isSet
+          ? eff.value_ref !== undefined
+            ? resolveMaxStatRef(state, eff.value_ref, reg)
+            : (eff.value ?? 0)
+          : Math.trunc(eff.delta);
+        const k = eff.key;
         const cap = reg.balance.character.max_energy_cap;
         const applyBounded = (
           prop: 'hp' | 'maxhp' | 'fp' | 'maxfp' | 'mp' | 'maxmp' | 'food' | 'water',
@@ -584,54 +591,59 @@ export function applyEffectsInPlace(
           notePrefix?: string,
         ): number => {
           const before = p[prop];
-          p[prop] = clampInt(before + delta, minV, maxV);
+          p[prop] = clampInt(isSet ? val : before + val, minV, maxV);
           const diff = p[prop] - before;
-          if (diff > 0 && notePrefix) {
+          if (!isSet && diff > 0 && notePrefix) {
             recoveryNotes.push(notePrefix === 'maxhp' ? `内伤好转（血上限 +${diff}）` : `${notePrefix} +${diff}`);
           }
           return diff;
         };
-        let actualDelta = delta;
-        const k = eff.key;
+        let actualDelta = val;
         if (k === 'hp') actualDelta = applyBounded('hp', 0, p.maxhp, '气血');
         else if (k === 'maxhp') {
           actualDelta = applyBounded('maxhp', 1, d.fullHp, 'maxhp');
           p.hp = Math.min(p.hp, p.maxhp);
         } else if (k === 'fp') {
-          actualDelta = applyBounded('fp', 0, delta > 0 ? Math.max(p.fp, p.maxfp) : Math.max(d.fullFp > 0 ? 10 : 0, p.maxfp * 2, p.maxfp), '内力');
-        } else if (k === 'maxfp') {
-          const oldFullHp = d.fullHp;
-          actualDelta = applyBounded('maxfp', 0, cap);
-          applyFullHpGrowth(state, oldFullHp, reg);
+          actualDelta = applyBounded(
+            'fp',
+            0,
+            isSet
+              ? Math.max(p.maxfp * 2, p.maxfp)
+              : val > 0
+                ? Math.max(p.fp, p.maxfp)
+                : Math.max(d.fullFp > 0 ? 10 : 0, p.maxfp * 2, p.maxfp),
+            '内力',
+          );
         } else if (k === 'mp') {
-          actualDelta = applyBounded('mp', 0, delta > 0 ? Math.max(p.mp, p.maxmp) : Math.max(d.fullMp > 0 ? 10 : 0, p.maxmp * 2, p.maxmp), '法力');
-        } else if (k === 'maxmp') actualDelta = applyBounded('maxmp', 0, cap);
-        else if (k === 'food') actualDelta = applyBounded('food', 0, d.maxFood, '饱食');
+          actualDelta = applyBounded(
+            'mp',
+            0,
+            isSet
+              ? Math.max(p.maxmp * 2, p.maxmp)
+              : val > 0
+                ? Math.max(p.mp, p.maxmp)
+                : Math.max(d.fullMp > 0 ? 10 : 0, p.maxmp * 2, p.maxmp),
+            '法力',
+          );
+        } else if (k === 'food') actualDelta = applyBounded('food', 0, d.maxFood, '饱食');
         else if (k === 'water') actualDelta = applyBounded('water', 0, d.maxWater, '饮水');
-        else if (k === 'exp') p.exp = Math.max(0, p.exp + delta);
-        else if (k === 'pot') p.potential = Math.max(0, p.potential + delta);
-        else if (k === 'gold') p.gold = Math.max(0, p.gold + delta);
-        else if (k === 'morals') p.morals = clampInt(p.morals + delta, 0, 255);
-        else if (k === 'luck') p.baseLuc = clampInt(p.baseLuc + delta, 0, reg.balance.character.luck_cap);
+        else if (!isSet) {
+          if (k === 'maxfp') {
+            const oldFullHp = d.fullHp;
+            actualDelta = applyBounded('maxfp', 0, cap);
+            applyFullHpGrowth(state, oldFullHp, reg);
+          } else if (k === 'maxmp') actualDelta = applyBounded('maxmp', 0, cap);
+          else if (k === 'exp') p.exp = Math.max(0, p.exp + val);
+          else if (k === 'pot') p.potential = Math.max(0, p.potential + val);
+          else if (k === 'gold') p.gold = Math.max(0, p.gold + val);
+          else if (k === 'morals') p.morals = clampInt(p.morals + val, 0, 255);
+          else if (k === 'luck') p.baseLuc = clampInt(p.baseLuc + val, 0, reg.balance.character.luck_cap);
+        }
         syncPlayerDerivedCaps(state, reg);
-        outEvents.push({ type: 'STAT_CHANGED', summary: `${k} ${actualDelta >= 0 ? '+' : ''}${actualDelta}` });
-        break;
-      }
-      case 'set_stat': {
-        const val = eff.value_ref !== undefined ? resolveMaxStatRef(state, eff.value_ref, reg) : (eff.value ?? 0);
-        const p = state.player;
-        const d = derivePlayerStats(p, reg);
-        const k = eff.key;
-        if (k === 'hp') p.hp = clampInt(val, 0, p.maxhp);
-        else if (k === 'maxhp') {
-          p.maxhp = clampInt(val, 1, d.fullHp);
-          p.hp = Math.min(p.hp, p.maxhp);
-        } else if (k === 'fp') p.fp = clampInt(val, 0, Math.max(p.maxfp * 2, p.maxfp));
-        else if (k === 'mp') p.mp = clampInt(val, 0, Math.max(p.maxmp * 2, p.maxmp));
-        else if (k === 'food') p.food = clampInt(val, 0, d.maxFood);
-        else if (k === 'water') p.water = clampInt(val, 0, d.maxWater);
-        syncPlayerDerivedCaps(state, reg);
-        outEvents.push({ type: 'STAT_CHANGED', summary: `${k} = ${val}` });
+        outEvents.push({
+          type: 'STAT_CHANGED',
+          summary: isSet ? `${k} = ${val}` : `${k} ${actualDelta >= 0 ? '+' : ''}${actualDelta}`,
+        });
         break;
       }
       case 'heal_pct': {

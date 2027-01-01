@@ -53,60 +53,16 @@ export const WEAPON_TYPE_LABELS_ZH = unpackMap(
 
 export const MAX_RECENT_LOGS = 50;
 
-function cloneRecord<T extends object>(o: Record<string, T>): Record<string, T> {
-  const out: Record<string, T> = {};
-  for (const [k, v] of Object.entries(o)) out[k] = { ...v };
-  return out;
+function deepClone<T>(v: T): T {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map(deepClone) as unknown as T;
+  const out: Record<string, unknown> = {};
+  for (const [k, val] of Object.entries(v)) out[k] = deepClone(val);
+  return out as T;
 }
 
 export function cloneState(state: GameState): GameState {
-  const ac = state.activeCombat;
-  const p = state.player;
-  return {
-    ...state,
-    rngState: [...state.rngState] as [number, number, number, number],
-    ...(state.cooldowns !== undefined ? { cooldowns: { ...state.cooldowns } } : {}),
-    visitedNodeIds: [...state.visitedNodeIds],
-    inspectedOnceIds: [...state.inspectedOnceIds],
-    player: {
-      ...p,
-      ...(p.customWeapon !== undefined ? { customWeapon: p.customWeapon ? { ...p.customWeapon } : null } : {}),
-      ...(p.pendingCustomWeapon !== undefined
-        ? { pendingCustomWeapon: p.pendingCustomWeapon ? { ...p.pendingCustomWeapon } : null }
-        : {}),
-      skills: cloneRecord(p.skills),
-      equippedSkills: { ...p.equippedSkills },
-      equippedGear: { ...p.equippedGear },
-    },
-    inventory: state.inventory.map((item) => ({ ...item })),
-    keyCollectibles: [...state.keyCollectibles],
-    overflowStash: state.overflowStash.map((item) => ({ ...item })),
-    npcOverrides: cloneRecord(state.npcOverrides),
-    flags: { ...state.flags },
-    vars: { ...state.vars },
-    rumors: state.rumors.map((r) => ({ ...r })),
-    recentLogs: [...state.recentLogs],
-    activeDialogue: state.activeDialogue ? { ...state.activeDialogue } : null,
-    activeCombat: ac
-      ? {
-          ...ac,
-          playerCooldowns: { ...ac.playerCooldowns },
-          ...(ac.enemyCooldowns !== undefined ? { enemyCooldowns: { ...ac.enemyCooldowns } } : {}),
-          ...(ac.activeStatuses !== undefined ? { activeStatuses: ac.activeStatuses.map((st) => ({ ...st })) } : {}),
-          ...(ac.preSpar ? { preSpar: { ...ac.preSpar } } : {}),
-          ...(ac.growthTrack !== undefined
-            ? { growthTrack: { ...ac.growthTrack, usedSkills: { ...ac.growthTrack.usedSkills } } }
-            : {}),
-        }
-      : null,
-    ...(state.activeBounty !== undefined
-      ? { activeBounty: state.activeBounty ? { ...state.activeBounty } : null }
-      : {}),
-    ...(state.completedEndings !== undefined ? { completedEndings: [...state.completedEndings] } : {}),
-    offlineSession: state.offlineSession ? { ...state.offlineSession } : null,
-    config: { ...state.config },
-    extensions: { ...state.extensions },
-  };
+  return deepClone(state);
 }
 
 export function allocateSeq(state: GameState): number {

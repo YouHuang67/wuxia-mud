@@ -365,10 +365,10 @@ npcs:
       - { skill_id: basic_whip,                  max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
       - { skill_id: basic_dodge,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
       - { skill_id: basic_parry,                 max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
-      - { skill_id: skill_huajian_zhemei_hand,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
-      - { skill_id: skill_huajian_liuxia_whip,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
-      - { skill_id: skill_huajian_jingdie_step,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
-      - { skill_id: skill_huajian_fanghua_force, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_zhemei_hand,   max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_liuxia_whip,   max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_jingdie_step,  max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
+      - { skill_id: skill_huajian_fanghua_force, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
       - { skill_id: skill_huajian_zhuyan_art,    max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_huajian }, { type: teacher, op: "==", value: npc_p3_huajian_li_qingyi }] } }
     drops: []
     combat_stats:
@@ -751,10 +751,10 @@ npcs:
       - { skill_id: basic_staff,                max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
       - { skill_id: basic_dodge,                max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
       - { skill_id: basic_parry,                max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
-      - { skill_id: skill_chilian_pozhen_fist,  max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
-      - { skill_id: skill_chilian_jifeng_staff, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
-      - { skill_id: skill_chilian_yunhe_step,   max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
-      - { skill_id: skill_chilian_huyuan_force, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_pozhen_fist,  max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_jifeng_staff, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_yunhe_step,   max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
+      - { skill_id: skill_chilian_huyuan_force, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
       - { skill_id: skill_chilian_xiayi_lore,   max_level: 200, condition: { all: [{ type: sect, op: "==", value: sect_chilian }, { type: teacher, op: "==", value: npc_p3_chilian_yu_canglan }] } }
     drops: []
     combat_stats:
@@ -1119,10 +1119,10 @@ npcs:
       - { skill_id: basic_blade,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
       - { skill_id: basic_dodge,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
       - { skill_id: basic_parry,                   max_level: 180, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
-      - { skill_id: skill_xuanying_wuding_fist,    max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
-      - { skill_id: skill_xuanying_duanchao_blade, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
-      - { skill_id: skill_xuanying_mizong_step,    max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
-      - { skill_id: skill_xuanying_cangming_force, max_level: 245, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: skill_xuanying_wuding_fist,    max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: skill_xuanying_duanchao_blade, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: skill_xuanying_mizong_step,    max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
+      - { skill_id: skill_xuanying_cangming_force, max_level: 255, condition: { all: [{ type: sect, op: "==", value: sect_xuanying }, { type: teacher, op: "==", value: npc_p3_xuanying_xie_wuying }] } }
     drops: []
     combat_stats:
       age: 52

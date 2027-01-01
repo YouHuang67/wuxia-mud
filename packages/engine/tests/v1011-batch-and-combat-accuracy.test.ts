@@ -258,7 +258,7 @@ describe('v1.0.11 Wave 1 — Batch Cultivation Accuracy, PRNG Parity, Speed & Ca
       { stopOnEncounter: true, stopOnBreakthrough: false },
       world,
     );
-    expect(res245.nextState.player.skills['skill_xuanzhen_liangyi_sword']?.level).toBe(245);
+    expect(res245.nextState.player.skills['skill_xuanzhen_liangyi_sword']?.level).toBe(255);
 
     // C) practice 0 -> 255 performance check (< 100ms, typically < 15ms)
     const s255 = createNewGame(
@@ -319,7 +319,7 @@ describe('v1.0.11 Wave 1 — Batch Cultivation Accuracy, PRNG Parity, Speed & Ca
     );
     const elapsedManMs = performance.now() - tMan0;
     expect(manFull.accepted).toBe(true);
-    expect(manFull.nextState.player.skills['skill_xiaoyao_pojun_fist']?.level).toBe(245);
+    expect(manFull.nextState.player.skills['skill_xiaoyao_pojun_fist']?.level).toBe(255);
     expect(elapsedManMs).toBeLessThan(100);
   });
 

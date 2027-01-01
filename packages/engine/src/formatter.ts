@@ -128,70 +128,66 @@ export function formatRoomHeaderBlock(
     ...parseInlineInspectableSpans(state, node, reg),
   ];
 
-  const expandNpcs = options.expand === 'npcs' || options.expand === 'all';
-  const expandExits = options.expand === 'exits' || options.expand === 'all';
-
-  // Present NPCs with crowded-room >4 folding (PT-D1-02)
-  if (visibleNpcs.length > 0) {
-    const sorted = [...visibleNpcs].sort(
-      (a, b) => npcPriorityScore(a, isNpcKilled(state, a.id)) - npcPriorityScore(b, isNpcKilled(state, b.id)),
-    );
-    const shown = expandNpcs ? sorted : sorted.slice(0, CROWD_FOLD_THRESHOLD);
-    const hiddenCount = sorted.length - shown.length;
-
-    spans.push({ kind: 'plain', text: '\n此处人物：' });
-    for (let i = 0; i < shown.length; i += 1) {
-      const npc = shown[i];
-      if (!npc) continue;
-      const killed = isNpcKilled(state, npc.id);
+  const appendFolded = <T>(
+    label: string,
+    list: readonly T[],
+    expanded: boolean,
+    moreText: (hidden: number) => string,
+    expandKey: 'npcs' | 'exits',
+    toSpan: (item: T) => TextSpan,
+  ): void => {
+    if (list.length === 0) return;
+    const shown = expanded ? list : list.slice(0, CROWD_FOLD_THRESHOLD);
+    const hidden = list.length - shown.length;
+    spans.push({ kind: 'plain', text: label });
+    shown.forEach((item, i) => {
       if (i > 0) spans.push({ kind: 'plain', text: '　' });
-      spans.push({
+      spans.push(toSpan(item));
+    });
+    if (hidden > 0) {
+      spans.push(
+        { kind: 'plain', text: '　' },
+        { kind: 'emphasis', text: moreText(hidden), command: { type: 'LOOK', expand: expandKey } },
+      );
+    }
+  };
+
+  // Present NPCs & visible exits with crowded-room >4 folding (PT-D1-02)
+  appendFolded(
+    '\n此处人物：',
+    [...visibleNpcs].sort(
+      (a, b) => npcPriorityScore(a, isNpcKilled(state, a.id)) - npcPriorityScore(b, isNpcKilled(state, b.id)),
+    ),
+    options.expand === 'npcs' || options.expand === 'all',
+    (n) => `［尚有 ${n} 位在场人物 ▾］`,
+    'npcs',
+    (npc) => {
+      const killed = isNpcKilled(state, npc.id);
+      return {
         kind: killed ? 'warning' : 'entity_link',
         text: killed ? `［${npc.name}·已倒地］` : `［${npc.name}］`,
         command: { type: 'INTERACT_NPC', npcId: npc.id },
-      });
-    }
-    if (hiddenCount > 0) {
-      spans.push({ kind: 'plain', text: '　' });
-      spans.push({
-        kind: 'emphasis',
-        text: `［尚有 ${hiddenCount} 位在场人物 ▾］`,
-        command: { type: 'LOOK', expand: 'npcs' },
-      });
-    }
-  }
-
-  // Visible exits with crowded-room >4 folding (PT-D1-02)
-  if (visibleExits.length > 0) {
-    const shownExits = expandExits ? visibleExits : visibleExits.slice(0, CROWD_FOLD_THRESHOLD);
-    const hiddenExits = visibleExits.length - shownExits.length;
-
-    spans.push({ kind: 'plain', text: '\n去向：' });
-    for (let i = 0; i < shownExits.length; i += 1) {
-      const ex = shownExits[i];
-      if (!ex) continue;
-      if (i > 0) spans.push({ kind: 'plain', text: '　' });
-      const enabled = evaluateCondition(state, ex.enable_condition, reg);
-      const disabledReason = enabled ? undefined : formatUnmetReason(state, ex.enable_condition, reg);
-      const exitSpan: TextSpan = {
+      };
+    },
+  );
+  appendFolded(
+    '\n去向：',
+    visibleExits,
+    options.expand === 'exits' || options.expand === 'all',
+    (n) => `［其余 ${n} 处出口 ▾］`,
+    'exits',
+    (ex) => {
+      const disabledReason = evaluateCondition(state, ex.enable_condition, reg)
+        ? undefined
+        : formatUnmetReason(state, ex.enable_condition, reg);
+      return {
         kind: 'exit_link',
         text: `［${ex.label}］`,
         command: { type: 'MOVE', targetNodeId: ex.target, dir: ex.dir },
+        ...(disabledReason ? { disabledReason } : {}),
       };
-      if (disabledReason) {
-        exitSpan.disabledReason = disabledReason;
-      }
-      spans.push(exitSpan);
-    }
-    if (hiddenExits > 0) {
-      spans.push({ kind: 'plain', text: '　' });
-      spans.push({
-        kind: 'emphasis',
-        text: `［其余 ${hiddenExits} 处出口 ▾］`,
-        command: { type: 'LOOK', expand: 'exits' },
-      });
-    }
-  }
+    },
+  );
 
   return createTextBlock(state, 'room_header', spans);
 }

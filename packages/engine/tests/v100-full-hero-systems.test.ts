@@ -172,7 +172,7 @@ function createV100TestBundle(): ContentBundle {
       id: 'skill_youth_face',
       name: '驻颜清心录',
       desc: '每十级增一点容貌。',
-      slot_category: 'force',
+      slot_category: 'knowledge',
       weapon_type: null,
       is_basic: false,
       required_basic: 'skill_basic_force',
@@ -186,7 +186,7 @@ function createV100TestBundle(): ContentBundle {
       id: 'skill_blood_sutra',
       name: '赤煞残经',
       desc: '普攻命中汲取气血。',
-      slot_category: 'force',
+      slot_category: 'knowledge',
       weapon_type: null,
       is_basic: false,
       required_basic: 'skill_basic_force',
@@ -875,7 +875,7 @@ describe('v1.0.0 Full Hero Altar 8 Core Systems', () => {
 
   it('9) SaveEnvelope v1 compatibility + 44-node / 30-rumor simulated full endgame WXM1 <= 3,000 chars with lossless rumor backfill ([ENG-V100-01])', () => {
     const reg = createV100Registry();
-    expect(ENGINE_VERSION).toBe('1.1.1');
+    expect(ENGINE_VERSION).toBe('1.1.2');
 
     // A) Legacy v0.1.2 / v0.2.0 save without ANY v1.0.0 optional fields loads cleanly
     const legacy = makeTestState(1017, reg);

@@ -175,10 +175,10 @@ describe('v1.1.1 Wave 2: 4-tier WCAG AA palette, single-char tags, static zero-j
     expect(qsText).toMatch(/装后：有效80 · 伤\+22 命\+8 劲\+12 闪\+4 架\+10 · 需持刀/);
     expect(qsText).not.toMatch(/有效80\([+-]\d+\)/);
 
-    // T1 force when maxfp=2000 > projFullFp=1900 (归元吐纳功): 内限1900(-400)（已修2000） · 满血可达1000(-75) · 挂机+15% (NO inversion!)
+    // T1 force when maxfp=2000 > projFullFp=1972 (includes +72 cross-sect mastery extraFullFp): 内限1972(-400)（已修2000） · 满血可达1027(-93) · 挂机+15% (NO inversion!)
     const guiyuanCard = cardByName('归元吐纳功');
     expect(guiyuanCard.textContent).toContain('[入门·内]');
-    expect(guiyuanCard.textContent).toContain('内限1900(-400)（已修2000）');
+    expect(guiyuanCard.textContent).toContain('内限1972(-400)（已修2000）');
     expect(guiyuanCard.textContent).toContain('挂机+15%');
     expect(guiyuanCard.textContent).not.toMatch(/满血可达\d+\(\+\d+\)/);
 
@@ -526,7 +526,8 @@ describe('v1.1.1 Wave 2: OPT-B1 ui_guide, consecutiveFreeAutoTurns >= 5, #937 �
     store.getState().updatePreferences({ combatSpeed: 'instant' });
 
     // T-CBT-02a: 玄影门 dual free specials (踏影留痕 + 迷烟障目) continuous spar 5 bouts -> 0 免合保护!
-    const stA = cloneState(store.getState().committedState!);
+    const baseState = cloneState(store.getState().committedState!);
+    const stA = cloneState(baseState);
     stA.currentNodeId = 'anping_wuguan';
     stA.player.exp = 500_000;
     stA.player.skills = {
@@ -569,12 +570,13 @@ describe('v1.1.1 Wave 2: OPT-B1 ui_guide, consecutiveFreeAutoTurns >= 5, #937 �
     expect(blockTextsA).not.toContain('免合保护');
 
     // T-CBT-02b: classic_free injured player (free inhale) + 3 free specials (凝掌成锋 + 迷烟障目 + 踏影留痕 = 4 consecutive free actions + main turn)
-    const stB = cloneState(store.getState().committedState!);
+    const stB = cloneState(baseState);
     stB.activeCombat = null;
     stB.config.combatFreeActionMode = 'classic_free';
     stB.currentNodeId = 'yuntai_hall';
+    stB.player.exp = 500_000;
     stB.player.skills = {
-      ...stB.player.skills,
+      ...stA.player.skills,
       basic_unarmed: { level: 120, progress: 0 },
       skill_bagua_zhuanbu_palm: { level: 120, progress: 0 },
     };
@@ -587,7 +589,9 @@ describe('v1.1.1 Wave 2: OPT-B1 ui_guide, consecutiveFreeAutoTurns >= 5, #937 �
       magic: null,
     };
     stB.player.equippedGear.weapon = null;
+    stB.player.maxfp = 2000;
     stB.player.fp = 1800;
+    syncPlayerDerivedCaps(stB, reg);
     stB.player.maxhp = stB.player.fullHp;
     stB.player.hp = Math.floor(stB.player.fullHp * 0.45);
     await importState(store, adapter, reg, stB, true);

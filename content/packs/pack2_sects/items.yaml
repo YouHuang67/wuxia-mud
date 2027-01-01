@@ -324,8 +324,8 @@ items:
     usable_out_of_combat: false
     consumable: false
     manual_skills:
-      - { skill_id: basic_dodge, max_level: 250, min_literacy: 30 }
-      - { skill_id: basic_parry, max_level: 250, min_literacy: 30 }
+      - { skill_id: basic_dodge, max_level: 255, min_literacy: 30 }
+      - { skill_id: basic_parry, max_level: 255, min_literacy: 30 }
       - { skill_id: skill_xiaoyao_liufeng_step, max_level: 220, min_literacy: 30 }
 
   - id: item_manual_pojun_fist
@@ -342,8 +342,8 @@ items:
     usable_out_of_combat: false
     consumable: false
     manual_skills:
-      - { skill_id: basic_unarmed, max_level: 250, min_literacy: 60 }
-      - { skill_id: skill_xiaoyao_pojun_fist, max_level: 245, min_literacy: 60 }
+      - { skill_id: basic_unarmed, max_level: 255, min_literacy: 60 }
+      - { skill_id: skill_xiaoyao_pojun_fist, max_level: 255, min_literacy: 60 }
 
   - id: item_manual_chisha_remnant
     name: 赤煞残经
@@ -364,7 +364,7 @@ items:
         min_literacy: 100
         condition: { type: stat, key: morals, op: "<", value: 128 }
       - skill_id: skill_xiaoyao_chisha_claw
-        max_level: 245
+        max_level: 255
         min_literacy: 100
         condition: { type: stat, key: morals, op: "<", value: 128 }
 

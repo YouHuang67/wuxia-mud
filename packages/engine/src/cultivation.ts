@@ -10,7 +10,7 @@ import {
 } from './formulas.js';
 import { nextIntInPlace } from './prng.js';
 import type { BatchStopReason, GameEvent, MeditateFpMode, TextBlock } from './protocol-types.js';
-import type { GameState } from './state-types.js';
+import type { GameState, PlayerState } from './state-types.js';
 import {
   WEAPON_TYPE_LABELS_ZH,
   createNoticeBlock,
@@ -61,6 +61,23 @@ const F_PRAC = 2;
 const F_AUTO = 4;
 const F_POT = 8;
 const F_MARK = 16;
+const F_CATCHUP = 32;
+
+function catchupFlag(
+  player: PlayerState,
+  skillDef: SkillDef,
+  oldLevel: number,
+  reg: ContentRegistry,
+): number {
+  const cat = skillDef.slot_category;
+  if (skillDef.is_basic || (cat !== 'force' && cat !== 'dodge' && cat !== 'unarmed' && cat !== 'weapon')) return 0;
+  for (const [sid, learned] of Object.entries(player.skills)) {
+    if (learned.level <= oldLevel) continue;
+    const other = reg.getSkill(sid);
+    if (other && !other.is_basic && other.slot_category === cat) return F_CATCHUP;
+  }
+  return 0;
+}
 
 type LevelStepPrep =
   | string
@@ -149,22 +166,20 @@ function runSkillHotLoopInPlace(
     let progress = oldProgress;
     let stepsInLevel = 0;
     const intBound = Math.max(1, intStat);
-    if ((flags & F_PRAC) !== 0) {
-      const intBase = Math.floor(intStat / 3) + 1;
-      do {
-        progress += Math.max(1, intBase + Math.floor(nextIntInPlace(rng, intBound) / 2));
-        stepsInLevel += 1;
-      } while (stepsInLevel < tickBudget && progress < threshold);
-    } else {
-      const intHalf = Math.floor(intStat / 2);
-      const lucBound = Math.max(1, Math.floor(luckStat / 5) + 1);
-      do {
-        const rInt = nextIntInPlace(rng, intBound);
-        const rLuc = nextIntInPlace(rng, lucBound);
-        progress += Math.max(1, Math.floor((intHalf + rInt) / 2) + rLuc);
-        stepsInLevel += 1;
-      } while (stepsInLevel < tickBudget && progress < threshold);
-    }
+    const isPrac = (flags & F_PRAC) !== 0;
+    const catchup = (flags & F_CATCHUP) !== 0;
+    const intBase = Math.floor(intStat / 3) + 1;
+    const intHalf = Math.floor(intStat / 2);
+    const lucBound = Math.max(1, Math.floor(luckStat / 5) + 1);
+    do {
+      const rInt = nextIntInPlace(rng, intBound);
+      const baseGain = Math.max(
+        1,
+        isPrac ? intBase + Math.floor(rInt / 2) : Math.floor((intHalf + rInt) / 2) + nextIntInPlace(rng, lucBound),
+      );
+      progress += catchup ? Math.floor((baseGain * 135) / 100) : baseGain;
+      stepsInLevel += 1;
+    } while (stepsInLevel < tickBudget && progress < threshold);
 
     state.rngState = rng;
     if (costPot) state.player.potential -= stepsInLevel;
@@ -471,7 +486,11 @@ function prepareLearnLevel(
   const derived = derivePlayerStats(state.player, reg);
   const tuitionNote = tuitionPaid > 0 ? `，付学费 ${tuitionPaid} 两` : '';
   const flags =
-    (existing ? 0 : F_NEW) | F_AUTO | F_POT | (tuitionCheck.shouldMarkTuitionLevel ? F_MARK : 0);
+    (existing ? 0 : F_NEW) |
+    F_AUTO |
+    F_POT |
+    (tuitionCheck.shouldMarkTuitionLevel ? F_MARK : 0) |
+    catchupFlag(state.player, skillDef, learned.level, reg);
   return [
     skillId,
     learned,
@@ -516,7 +535,7 @@ function preparePracticeLevel(
   return [
     skillId,
     learned,
-    F_PRAC | F_AUTO,
+    F_PRAC | F_AUTO | catchupFlag(state.player, skillDef, learned.level, reg),
     0,
     derived.int,
     derived.luck,
@@ -544,7 +563,7 @@ function prepareStudyPotLevel(
   return [
     skillId,
     learned,
-    F_POT,
+    F_POT | catchupFlag(state.player, skillDef, learned.level, reg),
     0,
     derived.int,
     derived.luck,
@@ -991,21 +1010,11 @@ export function autoRecoverInPlace(
     );
   }
 
-  const inhaleOnce = (): void => {
-    const [spent, rec] = computeInhaleOutcome(p.maxhp - p.hp, p.fp, fpKfLv);
-    p.fp = Math.max(0, p.fp - spent);
-    p.hp = Math.min(p.maxhp, p.hp + rec);
-    syncPlayerDerivedCaps(state, reg);
-  };
-
   const refillFp = (): boolean => meditateFpInPlace(state, reg, { mode: 'refill', silentLog: true }).accepted;
 
   // Boundaries 3, 4, 7: Tight inner-force recovery loop (heal injury -> inhale outer HP -> refill FP)
   for (let stepIdx = 0; stepIdx < MAX_RECOVER_STEPS; stepIdx += 1) {
-    const prevHp = p.hp;
-    const prevMaxHp = p.maxhp;
-    const prevFp = p.fp;
-    const prevTime = state.virtualTimeSec;
+    const [prevHp, prevMaxHp, prevFp, prevTime] = [p.hp, p.maxhp, p.fp, state.virtualTimeSec];
     const dCur = derivePlayerStats(p, reg);
     const [minMaxHp, meetsLvFp] = getHealInjuryGate(p, dCur.fullHp, fpKfLv, cfg);
     const canHealByForce = p.maxhp < dCur.fullHp && meetsLvFp && p.maxhp >= minMaxHp;
@@ -1015,28 +1024,19 @@ export function autoRecoverInPlace(
     } else if (canHealByForce && hasActiveSectForce && p.fp < p.maxfp && p.maxfp >= cfg.heal_min_fp) {
       if (!refillFp()) break;
     } else if (p.hp < p.maxhp && p.fp > 0) {
-      inhaleOnce();
+      const [spent, rec] = computeInhaleOutcome(p.maxhp - p.hp, p.fp, fpKfLv);
+      p.fp = Math.max(0, p.fp - spent);
+      p.hp = Math.min(p.maxhp, p.hp + rec);
+      syncPlayerDerivedCaps(state, reg);
     } else if (hasActiveSectForce && p.maxfp > 0 && p.fp < p.maxfp) {
       if (!refillFp()) break;
-    } else {
-      break;
-    }
+    } else break;
 
-    // Strict progress guard against zero-progress loop
-    if (
-      p.hp === prevHp &&
-      p.maxhp === prevMaxHp &&
-      p.fp === prevFp &&
-      state.virtualTimeSec === prevTime
-    ) {
-      break;
-    }
+    if (p.hp === prevHp && p.maxhp === prevMaxHp && p.fp === prevFp && state.virtualTimeSec === prevTime) break;
   }
 
   const dEnd = syncPlayerDerivedCaps(state, reg);
-  const didRecover = usedBedRest || p.hp > startHp || p.maxhp > startMaxHp || p.fp > startFp;
-
-  if (!didRecover) {
+  if (!usedBedRest && p.hp <= startHp && p.maxhp <= startMaxHp && p.fp <= startFp) {
     const [endMinMaxHp, endMeetsLvFp] = getHealInjuryGate(p, dEnd.fullHp, fpKfLv, cfg);
     const injured = p.maxhp < dEnd.fullHp;
     return rejectCult(
@@ -1055,21 +1055,12 @@ export function autoRecoverInPlace(
   }
 
   const elapsedSec = state.virtualTimeSec - startTimeSec;
-  const parts: string[] = [];
-  if (p.maxhp > startMaxHp) parts.push(`内伤好转（血上限 +${p.maxhp - startMaxHp}）`);
-  if (p.hp > startHp) parts.push(`气血 +${p.hp - startHp}`);
-  if (p.fp > startFp) {
-    parts.push(`内力 +${p.fp - startFp}`);
-  } else if (p.fp < startFp) {
-    parts.push(`耗内 ${startFp - p.fp}`);
-  }
-  const timeTag = elapsedSec > 0 ? `（耗时 ${formatIdleDurationZh(elapsedSec)}）` : '';
-  const caveat =
-    p.maxhp < dEnd.fullHp
-      ? `；尚有内伤（${p.maxhp}/${dEnd.fullHp}），可吃金创药或去客栈休息`
-      : '';
-  const prefix = usedBedRest ? '床榻恢复完毕' : '恢复完毕';
-  const summary = `${prefix}${timeTag}：${parts.join(' · ')}，现血 ${p.hp}/${p.maxhp} · 内 ${p.fp}/${p.maxfp}${caveat}。`;
+  const parts = [
+    ...(p.maxhp > startMaxHp ? [`内伤好转（血上限 +${p.maxhp - startMaxHp}）`] : []),
+    ...(p.hp > startHp ? [`气血 +${p.hp - startHp}`] : []),
+    ...(p.fp > startFp ? [`内力 +${p.fp - startFp}`] : p.fp < startFp ? [`耗内 ${startFp - p.fp}`] : []),
+  ];
+  const summary = `${usedBedRest ? '床榻恢复完毕' : '恢复完毕'}${elapsedSec > 0 ? `（耗时 ${formatIdleDurationZh(elapsedSec)}）` : ''}：${parts.join(' · ')}，现血 ${p.hp}/${p.maxhp} · 内 ${p.fp}/${p.maxfp}${p.maxhp < dEnd.fullHp ? `；尚有内伤（${p.maxhp}/${dEnd.fullHp}），可吃金创药或去客栈休息` : ''}。`;
 
   events.push({ type: 'STAT_CHANGED', summary: parts.join(' · ') || '恢复完毕' });
   return okHeal(state, p.hp >= dEnd.fullHp && p.maxhp >= dEnd.fullHp && p.fp >= p.maxfp, summary, events);
@@ -1158,7 +1149,7 @@ function prepareStudyManualLevel(
   return [
     entry.skill_id,
     learned,
-    (existing ? 0 : F_NEW) | F_AUTO | F_POT,
+    (existing ? 0 : F_NEW) | F_AUTO | F_POT | catchupFlag(state.player, skillDef, learned.level, reg),
     0,
     derived.int,
     derived.luck,

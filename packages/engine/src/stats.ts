@@ -21,8 +21,67 @@ import {
   computeMaxWater,
   computeRealmIndex,
 } from './formulas.js';
-import type { NpcThreatLevel } from './protocol-types.js';
+import type { NpcThreatLevel, SkillTier } from './protocol-types.js';
 import type { GameState, PlayerState, SkillSlotKey } from './state-types.js';
+
+export interface CrossSectMasterySummary {
+  excessCount: number;
+  bon: number;
+  agi: number;
+  str: number;
+  int: number;
+  extraFullHp: number;
+  extraFullFp: number;
+  idlePotPct: number;
+  activePotPct: number;
+}
+
+export function deriveSkillTier(def: SkillDef): SkillTier {
+  if (def.is_basic) return 0;
+  const cat = def.slot_category;
+  if (cat === 'knowledge') return 2;
+  const c = def.combat_modifiers;
+  const sum = c.kf_ap + c.kf_dp + c.kf_pp + c.kf_damage + c.kf_force;
+  if (cat === 'dodge') return sum >= 34 ? 3 : sum >= 20 ? 2 : 1;
+  if (cat === 'force') return sum < 30 ? 1 : sum >= 50 ? 3 : 2;
+  return sum >= 110 ? 3 : sum >= 70 ? 2 : 1;
+}
+
+const MASTERY_DECAY = [1, 0.75, 0.55, 0.4, 0.3, 0.2, 0.15, 0.1];
+const MASTERY_TIER_W = [0, 0.6, 0.85, 1];
+const MASTERY_CATS = 'force dodge unarmed weapon'.split(' ');
+
+export function computeCrossSectMastery(player: PlayerState, reg: ContentRegistry): CrossSectMasterySummary {
+  const buckets: number[][] = [[], [], [], []];
+  for (const [skillId, learned] of Object.entries(player.skills)) {
+    if (learned.level < 20) continue;
+    const def = reg.getSkill(skillId);
+    const idx = def && !def.is_basic ? MASTERY_CATS.indexOf(def.slot_category) : -1;
+    if (idx >= 0) buckets[idx]!.push(learned.level * MASTERY_TIER_W[deriveSkillTier(def!)]!);
+  }
+  let excessCount = 0;
+  const [sForce, sDodge, sUnarmed, sWeapon] = buckets.map((list) => {
+    if (list.length <= 1) return 0;
+    list.sort((a, b) => b - a);
+    excessCount += list.length - 1;
+    let sum = 0;
+    for (let k = 1; k < list.length; k += 1) sum += list[k]! * MASTERY_DECAY[Math.min(k - 1, 7)]!;
+    return sum;
+  }) as [number, number, number, number];
+  const sTotal = sForce + sDodge + sUnarmed + sWeapon;
+  const sat = (s: number, c: number, h = 240): number => (s <= 0 ? 0 : Math.floor((c * s) / (s + h)));
+  return {
+    excessCount,
+    bon: sat(sForce, 16),
+    agi: sat(sDodge, 16),
+    str: sat(sUnarmed, 16),
+    int: sat(sWeapon, 16),
+    extraFullHp: sat(sForce, 300),
+    extraFullFp: sat(sForce, 800),
+    idlePotPct: sat(sTotal, 30, 850),
+    activePotPct: sat(sTotal, 20, 850),
+  };
+}
 
 export interface EffectiveSlotSkill {
   slot: SkillSlotKey;
@@ -66,6 +125,7 @@ export interface PlayerDerivedStats {
   facePassiveBonus: number;
   passiveLifestealRatio: number;
   passiveSummaries: string[];
+  mastery: CrossSectMasterySummary;
 }
 
 export interface NpcCombatProfile {
@@ -262,6 +322,9 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     }
   }
 
+  const mastery = computeCrossSectMastery(player, reg);
+  sectHpBonus += mastery.extraFullHp;
+
   const equip = { atk: 0, pdef: 0, hit: 0, eva: 0, str: 0, agi: 0, int: 0, bon: 0, face: 0 };
   for (const itemId of Object.values(player.equippedGear)) {
     const es = itemId ? resolvePlayerItemDef(player, reg, itemId)?.equip_stats : undefined;
@@ -271,28 +334,31 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     }
   }
 
-  const str = computeDerivedStat(player.baseStr, 0, equip.str + passive.str, 0, cap);
-  const agi = computeDerivedStat(player.baseAgi, 0, equip.agi + passive.agi, 0, cap);
-  const intStat = computeDerivedStat(player.baseInt, 0, equip.int + passive.int, 0, cap);
-  const bon = computeDerivedStat(player.baseBon, 0, equip.bon + passive.bon, 0, cap);
-  const face = computeDerivedStat(player.baseFac, 0, equip.face + passive.face, 0, cap);
+  const ds = (base: number, k: keyof typeof passive): number =>
+    computeDerivedStat(base, 0, equip[k] + passive[k] + (k === 'face' ? 0 : mastery[k]), 0, cap);
+  const str = ds(player.baseStr, 'str');
+  const agi = ds(player.baseAgi, 'agi');
+  const intStat = ds(player.baseInt, 'int');
+  const bon = ds(player.baseBon, 'bon');
+  const face = ds(player.baseFac, 'face');
   const luck = clampInt(player.baseLuc + player.donateTimes, 0, luckCap);
 
   const weaponItem = getEquippedWeaponItem(player, reg);
   const weaponType = weaponItem?.weapon_type ?? null;
   const hasWeapon = weaponType !== null;
-
-  const unarmedSlot = resolveEffectiveSlotSkill(player, 'unarmed', reg, weaponType);
-  const weaponSlot = resolveEffectiveSlotSkill(player, 'weapon', reg, weaponType);
+  const sl = (slot: SkillSlotKey, atk?: SkillDef | null): EffectiveSlotSkill =>
+    resolveEffectiveSlotSkill(player, slot, reg, weaponType, atk);
+  const unarmedSlot = sl('unarmed');
+  const weaponSlot = sl('weapon');
   const attackSlot = hasWeapon ? weaponSlot : unarmedSlot;
 
   const slots: Record<SkillSlotKey, EffectiveSlotSkill> = {
     unarmed: unarmedSlot,
     weapon: weaponSlot,
-    dodge: resolveEffectiveSlotSkill(player, 'dodge', reg, weaponType),
-    force: resolveEffectiveSlotSkill(player, 'force', reg, weaponType),
-    parry: resolveEffectiveSlotSkill(player, 'parry', reg, weaponType, attackSlot.activeSkill),
-    magic: resolveEffectiveSlotSkill(player, 'magic', reg, weaponType),
+    dodge: sl('dodge'),
+    force: sl('force'),
+    parry: sl('parry', attackSlot.activeSkill),
+    magic: sl('magic'),
   };
   const compositeRealmScore = computeCompositeRealmScore(
     attackSlot.effectiveLevel,
@@ -304,7 +370,7 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
   const hitWeightIndex = computeHitWeightIndex(str, equip.atk, player.fpPlus);
 
   const fullHp = computeFullHp(player.maxfp, player.age, sectHpBonus);
-  const fullFp = computeFullFp(slots.force.effectiveLevel, player.exp, player.age, player.baseBon);
+  const fullFp = computeFullFp(slots.force.effectiveLevel, player.exp, player.age, player.baseBon, mastery.extraFullFp);
   const fullMp = computeFullMp(slots.magic.effectiveLevel, player.exp, player.age, player.baseBon);
   const maxFood = computeMaxFood(player.baseStr);
   const maxWater = computeMaxWater(player.baseStr);
@@ -344,6 +410,7 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     facePassiveBonus: passive.face,
     passiveLifestealRatio,
     passiveSummaries,
+    mastery,
   };
 }
 
@@ -576,21 +643,20 @@ export function resolvePerceivedNpcRealm(
 
   const div = reg.balance.combat.kf_power_divisor;
   const cs = npc.combat_stats;
-  const avgP = (a: number, dg: number, pa: number, agi: number, intV: number, strV: number, exp: number): number =>
-    (computeKfPower(a, agi, exp, div) + computeKfPower(dg, intV, exp, div) + computeKfPower(pa, strV, exp, div)) / 3;
-  const npcPower = avgP(profile.attackEffLv, profile.dodgeEffLv, profile.parryEffLv, cs.agi, cs.int, cs.str, cs.exp);
-  const currentAvgPower = avgP(
-    d.attackSlot.effectiveLevel,
-    d.slots.dodge.effectiveLevel,
-    d.slots.parry.effectiveLevel,
-    d.agi,
-    d.int,
-    d.str,
-    player.exp,
+  const avgP = (
+    a: number,
+    dg: number,
+    pa: number,
+    s: { agi: number; int: number; str: number },
+    exp: number,
+  ): number =>
+    (computeKfPower(a, s.agi, exp, div) + computeKfPower(dg, s.int, exp, div) + computeKfPower(pa, s.str, exp, div)) / 3;
+  const npcPower = avgP(profile.attackEffLv, profile.dodgeEffLv, profile.parryEffLv, cs, cs.exp);
+  const playerPower = Math.max(
+    1,
+    avgP(d.attackSlot.effectiveLevel, d.slots.dodge.effectiveLevel, d.slots.parry.effectiveLevel, d, player.exp),
+    avgP(bestAttackEff, bestDodgeEff, bestParryEff, d, player.exp),
   );
-  const insightAvgPower = avgP(bestAttackEff, bestDodgeEff, bestParryEff, d.agi, d.int, d.str, player.exp);
-
-  const playerPower = Math.max(1, currentAvgPower, insightAvgPower);
   const powerRatio = npcPower / playerPower;
   const hpRatio = cs.full_hp / Math.max(1, d.fullHp);
   const realmGap = profile.realmIndex - observerRealmIndex;

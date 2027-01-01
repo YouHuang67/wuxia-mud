@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "task_id": "20270101_v112_wave1_mastery_and_potential_engine",
+  "rev": 5,
+  "title": "v112_wave1_mastery_and_potential_engine",
+  "goal": "Implement v1.1.2 Wave 1: cross-sect mastery B1 engine, 6 high-tier wall removals A, 255 teaching extension, pure-equivalent size slimming, balance & PRNG regression tests",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T18:41:16+08:00",
+  "updated_at": "2027-01-01T20:01:26+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/engine/src",
+    "packages/engine/tests",
+    "content/packs/anping_town",
+    "content/packs/pack2_sects",
+    "content/packs/pack3_jianghu_finale",
+    "packages/content-schema/dist/wuxia-world.bundle.json",
+    "scripts/check-balance.mjs"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270101_v112_wave1_mastery_and_potential_engine",
+  "progress": {
+    "step": "",
+    "next_action": "v111-cr-domain and v111-cr-eng R2 fast re-verification and PASS sign-off.",
+    "evidence": [
+      "content:lint & content:build PASS; anping-demo SHA256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "typecheck & eslint PASS (0 errors)",
+      "content-schema + engine (25/25 files, 182/182 tests) + cli-runner 100% PASS; mobile-web 19/20 files (109/111) PASS with only 2 Wave-2-deferred assertions (#1013)",
+      "content:balance-check PASS (786 bouts, 0 draws, 0 anomalies, heavyPdef<=165); check:cleanroom & check:zero-graphics PASS (0 violations)",
+      "build:pwa & build:cap & check:pwa-artifacts --all PASS (code_gzip9=183,874 B < 184,320 B; world_gzip9=109,726 B; sw_sri=6/6; zod_leaks=0)",
+      "encoding hygiene: 0 BOM, 0 CRLF, 0 Emoji, 0 legacy forbidden terms",
+      "@wuxia/engine test PASS (25/25 files, 182/182 tests, incl. 2 new R2 assertions)",
+      "build:pwa & build:cap & check:pwa-artifacts --all PASS (code_gzip9=183,879 B <= 183,990 B < 184,320 B; JS=179,595 B + CSS=4,284 B; world_gzip9=109,726 B; sw_sri=6/6; zod_leaks=0)",
+      "encoding hygiene: 0 BOM, 0 CRLF, 0 Emoji on R2 touched files",
+      "#1014 & #1022 Wave 1 R1/R2 implementation & slimming (code_gzip9=183879B <= 183990B < 184320B, world_gzip9=109726B, sw_sri=6/6, zod_leaks=0, CAP=5)",
+      "#1020 PM PASS (786/0/0 balance incl. Gate-M5E P3/P5@255, content-schema 6/32 + engine 25/182 + cli-runner 3/7 PASS, anping-demo SHA-256 frozen)",
+      "#1026 v111-cr-domain R2 PASS (P0=0, P1=0; V112-W1-DOMAIN-P1-01 combat.ts:L966 closed)",
+      "#1027 v111-cr-eng R2 PASS (P0=0, P1=0; V112-W1-ENG-P1-01 & P2-01 closed)"
+    ],
+    "artifacts": [
+      "docs/reviews/v1.1.2/cr-domain-wave1-r1.md",
+      "docs/reviews/v1.1.2/cr-eng-wave1-r1.md",
+      "docs/plans/v1.1.2/v112-control-ledger.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v112-wave1-dev",
+    "to": "v111-cr-eng",
+    "handed_off_at": "2027-01-01T19:46:20+08:00",
+    "summary": "v1.1.2 Wave 1 R2 fix closed: (1) V112-W1-DOMAIN-P1-01 / ENG-P1-01 fixed packages/engine/src/combat.ts:L966 to emit '敌自定身' / '自身定身' (eliminating '自身自定身'); (2) V112-W1-ENG-P2-01 synced combat.ts:L174 JSDoc to 0.70x/0.75x and added 2 direct assertions in v112 test 4 (Lv250 rSk<0.5 anti-bullying levelScale guard + player self-stun log guard).",
+    "next_action": "v111-cr-domain and v111-cr-eng R2 fast re-verification and PASS sign-off.",
+    "evidence": [
+      "typecheck & eslint PASS (0 errors)",
+      "@wuxia/engine test PASS (25/25 files, 182/182 tests, incl. 2 new R2 assertions)",
+      "build:pwa & build:cap & check:pwa-artifacts --all PASS (code_gzip9=183,879 B <= 183,990 B < 184,320 B; JS=179,595 B + CSS=4,284 B; world_gzip9=109,726 B; sw_sri=6/6; zod_leaks=0)",
+      "encoding hygiene: 0 BOM, 0 CRLF, 0 Emoji on R2 touched files"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "131ea8639f781fa752b6ed25bf60934bf72395f9",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T20:01:26+08:00",
+    "sealed_by": "v111-pm-controller",
+    "resolution": "done",
+    "outcome": "v1.1.2 Wave 1 passed unanimous 3-way CR (PM #1020 PASS, Domain R2 #1026 PASS, Eng R2 #1027 PASS; #1014/#1022). Single-source B1 mastery, 6-wall A unblocking, Lv255 caps, -1200B equivalent slimming (code_gzip9=183879B <= 183990B), 786/0/0 balance, anping-demo SHA-256 0 diff.",
+    "evidence": [
+      "content:lint & content:build PASS; anping-demo SHA256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "typecheck & eslint PASS (0 errors)",
+      "content-schema + engine (25/25 files, 182/182 tests) + cli-runner 100% PASS; mobile-web 19/20 files (109/111) PASS with only 2 Wave-2-deferred assertions (#1013)",
+      "content:balance-check PASS (786 bouts, 0 draws, 0 anomalies, heavyPdef<=165); check:cleanroom & check:zero-graphics PASS (0 violations)",
+      "build:pwa & build:cap & check:pwa-artifacts --all PASS (code_gzip9=183,874 B < 184,320 B; world_gzip9=109,726 B; sw_sri=6/6; zod_leaks=0)",
+      "encoding hygiene: 0 BOM, 0 CRLF, 0 Emoji, 0 legacy forbidden terms",
+      "@wuxia/engine test PASS (25/25 files, 182/182 tests, incl. 2 new R2 assertions)",
+      "build:pwa & build:cap & check:pwa-artifacts --all PASS (code_gzip9=183,879 B <= 183,990 B < 184,320 B; JS=179,595 B + CSS=4,284 B; world_gzip9=109,726 B; sw_sri=6/6; zod_leaks=0)",
+      "encoding hygiene: 0 BOM, 0 CRLF, 0 Emoji on R2 touched files",
+      "#1014 & #1022 Wave 1 R1/R2 implementation & slimming (code_gzip9=183879B <= 183990B < 184320B, world_gzip9=109726B, sw_sri=6/6, zod_leaks=0, CAP=5)",
+      "#1020 PM PASS (786/0/0 balance incl. Gate-M5E P3/P5@255, content-schema 6/32 + engine 25/182 + cli-runner 3/7 PASS, anping-demo SHA-256 frozen)",
+      "#1026 v111-cr-domain R2 PASS (P0=0, P1=0; V112-W1-DOMAIN-P1-01 combat.ts:L966 closed)",
+      "#1027 v111-cr-eng R2 PASS (P0=0, P1=0; V112-W1-ENG-P1-01 & P2-01 closed)"
+    ],
+    "artifacts": [
+      "docs/reviews/v1.1.2/cr-domain-wave1-r1.md",
+      "docs/reviews/v1.1.2/cr-eng-wave1-r1.md",
+      "docs/plans/v1.1.2/v112-control-ledger.md"
+    ],
+    "git_head": "131ea8639f781fa752b6ed25bf60934bf72395f9",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T18:41:16+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v112-wave1-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-01T19:27:43+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v112-wave1-dev",
+      "note": "handoff -> v111-cr-eng (pending_review): v1.1.2 Wave 1 complete on feat/v1.1.2-cross-sect-mastery-and-potential: cross-sect mastery B1 (computeCrossSectMastery + hoisted deriveSkillTier + computeFullFp 5th arg), 6 high-tier progression walls A + spar familiarity 0.70/0.75 + anti-bullying levelScale guard (rSk>=0.5), Lv255 teaching/manual extensions + 1-line ui_guide, pure-equivalent slimming (-1,200 B gz9 -> code_gzip9=183,874 B <= 183,990 B, +446 B cushion under 184,320 B), Gate-M5E@Lv255 (786 bouts, 0 draws, 0 anomalies), and v112 comprehensive tests. Zero forbidden files touched; anping-demo SHA-256 frozen."
+    },
+    {
+      "ts": "2027-01-01T19:40:29+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "v112-wave1-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-01T19:46:20+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "v112-wave1-dev",
+      "note": "handoff -> v111-cr-eng (pending_review): v1.1.2 Wave 1 R2 fix closed: (1) V112-W1-DOMAIN-P1-01 / ENG-P1-01 fixed packages/engine/src/combat.ts:L966 to emit '敌自定身' / '自身定身' (eliminating '自身自定身'); (2) V112-W1-ENG-P2-01 synced combat.ts:L174 JSDoc to 0.70x/0.75x and added 2 direct assertions in v112 test 4 (Lv250 rSk<0.5 anti-bullying levelScale guard + player self-stun log guard)."
+    },
+    {
+      "ts": "2027-01-01T20:01:26+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "v111-pm-controller",
+      "note": "done: v1.1.2 Wave 1 passed unanimous 3-way CR (PM #1020 PASS, Domain R2 #1026 PASS, Eng R2 #1027 PASS; #1014/#1022). Single-source B1 mastery, 6-wall A unblocking, Lv255 caps, -1200B equivalent slimming (code_gzip9=183879B <= 183990B), 786/0/0 balance, anping-demo SHA-256 0 diff."
+    }
+  ],
+  "extensions": {}
+}

@@ -426,8 +426,8 @@ items:
     usable_out_of_combat: false
     consumable: false
     manual_skills:
-      - { skill_id: basic_force, max_level: 250, min_literacy: 80 }
-      - { skill_id: skill_xiaoyao_yangyuan_force, max_level: 245, min_literacy: 80 }
+      - { skill_id: basic_force, max_level: 255, min_literacy: 80 }
+      - { skill_id: skill_xiaoyao_yangyuan_force, max_level: 255, min_literacy: 80 }
 
   - id: item_manual_duanchao_manual
     name: 断潮刀诀
@@ -443,8 +443,8 @@ items:
     usable_out_of_combat: false
     consumable: false
     manual_skills:
-      - { skill_id: basic_blade, max_level: 250, min_literacy: 80 }
-      - { skill_id: skill_xiaoyao_jinglan_blade, max_level: 245, min_literacy: 80 }
+      - { skill_id: basic_blade, max_level: 255, min_literacy: 80 }
+      - { skill_id: skill_xiaoyao_jinglan_blade, max_level: 255, min_literacy: 80 }
 
   # ============================================================================
   # 12 件 Pack 3 关键信物（6 张六岭密图 + 6 块玄岳古碑，全含 dedup_key，0 占行囊）

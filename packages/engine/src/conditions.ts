@@ -18,20 +18,17 @@ export function compareValues(
   op: ComparisonOp,
   right: number | string,
 ): boolean {
-  switch (op) {
-    case '==':
-      return left === right;
-    case '!=':
-      return left !== right;
-    case '>=':
-      return left >= right;
-    case '<=':
-      return left <= right;
-    case '>':
-      return left > right;
-    case '<':
-      return left < right;
-  }
+  return op === '=='
+    ? left === right
+    : op === '!='
+      ? left !== right
+      : op === '>='
+        ? left >= right
+        : op === '<='
+          ? left <= right
+          : op === '>'
+            ? left > right
+            : left < right;
 }
 
 export function readStatValue(state: GameState, key: StatKey, reg: ContentRegistry): number {
@@ -227,17 +224,14 @@ export function explainConditions(
   }
   if ('any' in cond) {
     const met = evaluateCondition(state, cond, reg);
-    const teacherConds: Array<Extract<ConditionExpr, { type: 'teacher' }>> = [];
-    for (const c of cond.any) {
-      if ('type' in c && c.type === 'teacher' && c.op === '==' && c.value !== 'none') {
-        teacherConds.push(c);
-      } else {
-        teacherConds.length = 0;
-        break;
-      }
-    }
-    if (cond.any.length > 0 && teacherConds.length === cond.any.length) {
-      const names = teacherConds.map((c) => `【${reg.getNpc(c.value)?.name ?? c.value}】`);
+    if (
+      cond.any.length > 0 &&
+      cond.any.every((c) => 'type' in c && c.type === 'teacher' && c.op === '==' && c.value !== 'none')
+    ) {
+      const names = cond.any.map((c) => {
+        const id = (c as Extract<ConditionExpr, { type: 'teacher' }>).value;
+        return `【${reg.getNpc(id)?.name ?? id}】`;
+      });
       return [{ met, label: `需拜${names.join('或')}为师` }];
     }
     const subLabels = cond.any.flatMap((c) => explainConditions(state, c, reg)).map((e) => e.label);

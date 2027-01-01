@@ -88,7 +88,7 @@ const MOD_KEYS = unpackPairs('kf_damage:伤 kf_ap:命 kf_force:劲 kf_dp:闪 kf_
 const STAT_ZH = unpackMap('str:臂力 agi:敏捷 int:悟性 bon:根骨 face:容貌');
 
 function fmtStat(label: string, dVal: number, iVal: number) {
-  return sn('nowrap', `${label} ${dVal}${dVal === iVal ? '' : `（基础${iVal}）`}`);
+  return sn('nowrap', `${label} ${dVal}`, dVal === iVal ? null : sn('ds', `（基础${iVal}）`));
 }
 
 function shortenSkillBlockReason(r: string): string {
@@ -300,12 +300,15 @@ export function PureTextOverlaySheet({
         sl('角色属性'),
         sc(
           ...([['str', 'agi'], ['int', 'bon']] as const).map(([a, b]) =>
-            rw(fmtStat(STAT_ZH[a]!, d[a], inn[a]), sn('ds', '·'), fmtStat(STAT_ZH[b]!, d[b], inn[b])),
+            rw(fmtStat(STAT_ZH[a]!, d[a], inn[a]), fmtStat(STAT_ZH[b]!, d[b], inn[b])),
           ),
           dvt('sn', 'char-gear-bonus-line', `装备加成：攻击 ${d.atk} · 防御 ${d.pdef}${sg(d.hit, '命中')}${sg(d.eva, '闪避')}`),
           dvt('sn', 'char-morals-line', `道德 ${charVm.morals}（${charVm.moralsLabel}${charVm.moralsHint ? ` · ${charVm.moralsHint}` : ''}）`),
           dm('侠义：≥128正道悬赏 / <128暗榜'),
           charVm.sectPassives?.length ? dvt('span-heal ds', 'char-sect-passives', `门派被动：${charVm.sectPassives.join(' · ')}`) : null,
+          charVm.masteryLines?.length
+            ? dvt('span-heal ds', 'char-mastery-lines', charVm.masteryLines.map((ln, i) => dvk('', i, ln)))
+            : null,
         ),
       );
     }
@@ -421,6 +424,7 @@ export function PureTextOverlaySheet({
             ? seg(BATCH_GRANULARITY_OPTIONS, batchGranularity, setBatchGranularity, 'skills-batch', '练功方式', true, 'skills-batch-toggle')
             : null,
         ),
+        charVm.masterySkillLine ? dvt('soft-card ds', 'skills-mastery-summary', charVm.masterySkillLine) : null,
         teacherNode,
         sectSkills.length > 0
           ? fr(
@@ -441,7 +445,7 @@ export function PureTextOverlaySheet({
                 const wMiss = slot === 'weapon' && (!derived.hasWeapon || def?.weapon_type !== derived.weaponType);
                 let pv: React.ReactNode[];
                 if (slot === 'force') {
-                  const pFp = computeFullFp(sk.effectiveLevel, p.exp, p.age, p.baseBon);
+                  const pFp = computeFullFp(sk.effectiveLevel, p.exp, p.age, p.baseBon, derived.mastery.extraFullFp);
                   const pHp = computeFullHp(Math.max(p.maxfp, pFp), p.age, derived.sectHpBonus);
                   const idlePct = Math.round((def?.idle_rate_bonus ?? 0) * 100);
                   const capped = p.maxfp > 0 && pFp <= p.maxfp;

@@ -355,6 +355,10 @@ describe('v1.0.9: Sect Graduation by Sparring Master, Same-Sect Promotion & Cros
     s.player.skills['skill_xuanzhen_liangyi_force'] = { level: 120, progress: 0 };
     s.player.skills['skill_xuanzhen_liangyi_sword'] = { level: 120, progress: 0 };
     s.player.skills['skill_xuanzhen_tayun_step'] = { level: 80, progress: 0 };
+    const dXuan = derivePlayerStats(s.player, reg);
+    s.player.fullHp = dXuan.fullHp;
+    s.player.maxhp = dXuan.fullHp;
+    s.player.hp = dXuan.fullHp;
     s.npcOverrides['npc_p2_yuntai_traitor'] = { defeatedCount: 1 };
     s = talkAndChoose(s, 'npc_p2_yuntai_heting', 'report_xuanzhen_trial', reg).nextState;
     s = defeatNpcInCombat(s, 'npc_p2_yuntai_songfeng', 'spar', reg).nextState;

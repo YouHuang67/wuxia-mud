@@ -37,23 +37,16 @@ export function computeEndingEpitaph(
     if (ov.killed) killedCount += 1;
   }
 
-  const rawBounties = state.vars[BOUNTY_COMPLETED_VAR_KEY];
-  const bountiesCompleted = typeof rawBounties === 'number' ? rawBounties : 0;
-  const rawRighteous = state.vars[BOUNTY_RIGHTEOUS_COMPLETED_VAR_KEY];
-  const rawEvil = state.vars[BOUNTY_EVIL_COMPLETED_VAR_KEY];
-  const hasTrackCounters = typeof rawRighteous === 'number' || typeof rawEvil === 'number';
-  const righteousBounties =
-    typeof rawRighteous === 'number'
-      ? rawRighteous
-      : !hasTrackCounters && p.morals >= righteousThreshold
-        ? bountiesCompleted
-        : 0;
-  const evilBounties =
-    typeof rawEvil === 'number'
-      ? rawEvil
-      : !hasTrackCounters && p.morals < righteousThreshold
-        ? bountiesCompleted
-        : 0;
+  const numVar = (k: string): number | undefined => {
+    const v = state.vars[k];
+    return typeof v === 'number' ? v : undefined;
+  };
+  const bountiesCompleted = numVar(BOUNTY_COMPLETED_VAR_KEY) ?? 0;
+  const rawRighteous = numVar(BOUNTY_RIGHTEOUS_COMPLETED_VAR_KEY);
+  const rawEvil = numVar(BOUNTY_EVIL_COMPLETED_VAR_KEY);
+  const hasTrack = rawRighteous !== undefined || rawEvil !== undefined;
+  const righteousBounties = rawRighteous ?? (!hasTrack && p.morals >= righteousThreshold ? bountiesCompleted : 0);
+  const evilBounties = rawEvil ?? (!hasTrack && p.morals < righteousThreshold ? bountiesCompleted : 0);
 
   let literacyLv = 0;
   for (const [skillId, learned] of Object.entries(p.skills)) {

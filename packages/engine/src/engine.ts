@@ -203,15 +203,6 @@ function rejectStep(state: GameState, reason: string): EngineStepResult {
   };
 }
 
-function wrapActionOutcome(
-  next: GameState,
-  res: { accepted: boolean; rejectReason?: string; events: GameEvent[]; textBlocks: TextBlock[] },
-  fallbackReason: string,
-): EngineStepResult {
-  if (!res.accepted) return rejectStep(next, res.rejectReason ?? fallbackReason);
-  return { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true };
-}
-
 function enterNodeAndEmit(
   state: GameState,
   targetNodeId: string,
@@ -306,10 +297,8 @@ export function step(
     }
     return [dlg, dlgNode] as const;
   };
-  const wrap = (
-    res: { accepted: boolean; rejectReason?: string; events: GameEvent[]; textBlocks: TextBlock[] },
-    fb: string,
-  ): EngineStepResult => wrapActionOutcome(next, res, fb);
+  const wrap = (res: { accepted: boolean; rejectReason?: string; events: GameEvent[]; textBlocks: TextBlock[] }): EngineStepResult =>
+    res.accepted ? { nextState: next, events: res.events, textBlocks: res.textBlocks, accepted: true } : rej(res.rejectReason ?? '操作无法执行。');
 
   switch (command.type) {
     case 'LOOK': {
@@ -457,35 +446,34 @@ export function step(
       return ok();
 
     case 'START_COMBAT':
-      if (!findVisibleNpc(command.npcId)) return rej('此处并无此对手。');
-      return wrap(startCombatInPlace(next, command.npcId, command.mode, reg), '无法开战。');
+      return findVisibleNpc(command.npcId) ? wrap(startCombatInPlace(next, command.npcId, command.mode, reg)) : rej('此处并无此对手。');
 
     case 'COMBAT_ATTACK':
-      return wrap(resolveCombatAttackInPlace(next, reg), '无法普攻。');
+      return wrap(resolveCombatAttackInPlace(next, reg));
 
     case 'COMBAT_SPECIAL':
-      return wrap(resolveCombatSpecialInPlace(next, command.activeId, reg), '无法施展绝招。');
+      return wrap(resolveCombatSpecialInPlace(next, command.activeId, reg));
 
     case 'COMBAT_INHALE':
-      return wrap(resolveCombatInhaleInPlace(next, reg), '无法吸气。');
+      return wrap(resolveCombatInhaleInPlace(next, reg));
 
     case 'COMBAT_USE_ITEM':
-      return wrap(resolveCombatUseItemInPlace(next, command.itemId, reg), '战中无法使用该物。');
+      return wrap(resolveCombatUseItemInPlace(next, command.itemId, reg));
 
     case 'COMBAT_SWITCH_SKILL':
-      return wrap(resolveCombatSwitchSkillInPlace(next, command.slot, command.skillId, reg), '战中调招失败。');
+      return wrap(resolveCombatSwitchSkillInPlace(next, command.slot, command.skillId, reg));
 
     case 'COMBAT_FLEE':
-      return wrap(resolveCombatFleeInPlace(next, reg), '无法逃跑。');
+      return wrap(resolveCombatFleeInPlace(next, reg));
 
     case 'COMBAT_POST_CHOICE':
-      return wrap(resolveCombatPostChoiceInPlace(next, command.decision, reg), '战后决断失败。');
+      return wrap(resolveCombatPostChoiceInPlace(next, command.decision, reg));
 
     case 'COMBAT_AUTO_TURN':
-      return wrap(resolveCombatAutoTurnInPlace(next, reg), '已暂停自动战斗。');
+      return wrap(resolveCombatAutoTurnInPlace(next, reg));
 
     case 'AUTO_EQUIP_BEST':
-      return wrap(applyAutoEquipBestInPlace(next, reg), '无法自动配招。');
+      return wrap(applyAutoEquipBestInPlace(next, reg));
 
     case 'BUY_ITEM':
     case 'SELL_ITEM': {
@@ -562,33 +550,31 @@ export function step(
     }
 
     case 'LEARN_SKILL':
-      return wrap(learnSkillInPlace(next, command.npcId, command.skillId, reg), '无法请教。');
+      return wrap(learnSkillInPlace(next, command.npcId, command.skillId, reg));
 
     case 'PRACTICE_SKILL':
-      return wrap(practiceSkillInPlace(next, command.skillId, reg), '无法练功。');
+      return wrap(practiceSkillInPlace(next, command.skillId, reg));
 
     case 'STUDY_POT_SKILL':
-      return wrap(studyPotSkillCommandInPlace(next, command.skillId, command.maxSteps, reg), '无法耗潜能练该武学。');
+      return wrap(studyPotSkillCommandInPlace(next, command.skillId, command.maxSteps, reg));
 
     case 'MEDITATE_FP':
-      return wrap(meditateFpInPlace(next, reg, command.mode ? { mode: command.mode } : undefined), '无法打坐。');
+      return wrap(meditateFpInPlace(next, reg, command.mode ? { mode: command.mode } : undefined));
 
     case 'MEDITATE_MP':
-      return wrap(meditateMpInPlace(next, reg), '无法冥思。');
+      return wrap(meditateMpInPlace(next, reg));
 
     case 'AUTO_RECOVER':
-      return wrap(autoRecoverInPlace(next, reg), '当前无需调息。');
+      return wrap(autoRecoverInPlace(next, reg));
 
     case 'RECOVER_HP':
-      return wrap(recoverHpOutOfCombatInPlace(next, reg), '无法吸气补血。');
+      return wrap(recoverHpOutOfCombatInPlace(next, reg));
 
     case 'HEAL_INJURY':
-      return wrap(healInjuryInPlace(next, reg), '无法疗伤。');
+      return wrap(healInjuryInPlace(next, reg));
 
     case 'EQUIP_SKILL': {
-      if (next.activeCombat) {
-        return wrap(resolveCombatSwitchSkillInPlace(next, command.slot, command.skillId, reg), '调招失败。');
-      }
+      if (next.activeCombat) return wrap(resolveCombatSwitchSkillInPlace(next, command.slot, command.skillId, reg));
       const eqRes = applySkillSlotEquipInPlace(next, command.slot, command.skillId, reg, false);
       if (typeof eqRes === 'string') return rej(eqRes);
       notice(`已将${eqRes[0]}槽调整为 ${eqRes[1]}。`);
@@ -606,9 +592,7 @@ export function step(
     }
 
     case 'USE_ITEM': {
-      if (next.activeCombat) {
-        return wrap(resolveCombatUseItemInPlace(next, command.itemId, reg), '战中无法使用该物。');
-      }
+      if (next.activeCombat) return wrap(resolveCombatUseItemInPlace(next, command.itemId, reg));
       const used = consumeUsableItemInPlace(next, command.itemId, false, reg, events);
       if (typeof used === 'string') return rej(used);
       const [item, outcome] = used;
@@ -632,17 +616,23 @@ export function step(
     case 'REST_AT_INN': {
       const d = derivePlayerStats(next.player, reg);
       const [spot, code, cdRem] = checkRestSpotState(next, d.fullHp, reg);
-      if (code === 1) return rej('战斗中无法休息。');
-      if (code === 2 || !spot) return rej('此处没有床榻或客栈可供休息，请前往客栈或自家小院。');
-      if (code === 3) return rej('你气血和内力均已全满，无需休息。');
-      if (code === 4) return rej('外伤与内力均已回满，床榻小憩无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。');
-      if (code === 5) return rej(`你刚刚休息过，还需等待 ${cdRem} 秒后才能再休息。`);
+      if (code || !spot) {
+        return rej(
+          [
+            '战斗中无法休息。',
+            '此处没有床榻或客栈可供休息，请前往客栈或自家小院。',
+            '你气血和内力均已全满，无需休息。',
+            '外伤与内力均已回满，床榻小憩无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。',
+            `你刚刚休息过，还需等待 ${cdRem} 秒后才能再休息。`,
+          ][(code || 2) - 1]!,
+        );
+      }
       notice(executeRestAtSpotInPlace(next, spot, reg, events).narrations.join('\n') || '休息完毕。', 'heal');
       return ok();
     }
 
     case 'RESOLVE_IDLE':
-      return wrap(resolveWallIdleInPlace(next, command, reg), '挂机结算失败。');
+      return wrap(resolveWallIdleInPlace(next, command, reg));
 
     case 'SHOW_MAP':
       textBlocks.push(formatAsciiMapBlock(next, reg, command.scope));
@@ -680,33 +670,24 @@ export function step(
     }
 
     case 'STUDY_MANUAL':
-      return wrap(
-        studyManualCommandInPlace(next, command.itemId, command.skillId, command.maxSteps, reg, command.mode),
-        '无法研读该秘籍。',
-      );
+      return wrap(studyManualCommandInPlace(next, command.itemId, command.skillId, command.maxSteps, reg, command.mode));
 
     case 'ACCEPT_BOUNTY':
-      return wrap(acceptBountyInPlace(next, command.npcId, reg), '无法接取悬赏。');
+      return wrap(acceptBountyInPlace(next, command.npcId, reg));
 
     case 'ABANDON_BOUNTY':
-      return wrap(abandonBountyInPlace(next), '无法放弃悬赏。');
+      return wrap(abandonBountyInPlace(next));
 
     case 'CLAIM_BOUNTY':
-      return wrap(claimBountyInPlace(next, command.npcId, reg), '无法交付领赏。');
+      return wrap(claimBountyInPlace(next, command.npcId, reg));
 
     case 'FORGE_CUSTOM_WEAPON':
-      return wrap(
-        forgeCustomWeaponInPlace(next, command.npcId, command.weaponType, command.baseName, reg, syncPlayerDerivedCaps),
-        '铸剑失败。',
-      );
+      return wrap(forgeCustomWeaponInPlace(next, command.npcId, command.weaponType, command.baseName, reg, syncPlayerDerivedCaps));
 
     case 'REFORGE_CUSTOM_WEAPON':
-      return wrap(
-        reforgeCustomWeaponInPlace(next, command.npcId, command.weaponType, command.baseName, reg),
-        '重铸失败。',
-      );
+      return wrap(reforgeCustomWeaponInPlace(next, command.npcId, command.weaponType, command.baseName, reg));
 
     case 'RESOLVE_REFORGE':
-      return wrap(resolveReforgeInPlace(next, command.decision, reg, syncPlayerDerivedCaps), '重铸选择失败。');
+      return wrap(resolveReforgeInPlace(next, command.decision, reg, syncPlayerDerivedCaps));
   }
 }

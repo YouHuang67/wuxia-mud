@@ -2,9 +2,10 @@
 
 零图形纯文字传统武侠冒险与养成 RPG（底层致敬《白金英雄坛说》经典硬核武学数值与沙盒框架），面向手机单手竖屏纯离线即开即玩，同时支持 Node 终端 CLI 试玩与确定性剧本/平衡回归。
 
-- **当前正式版本**：`v1.1.1`（技能四档品阶色阶与防跳静态排序 + `26 -> 52` 招正统绝招扩展 + 6 阶段智能自动战斗与 `RISK-CBT-01..08` 复杂战斗防护；全仓 `53/53` 文件 `324/324` 用例 + `690` 场平衡门禁 + `code_gzip9 = 183,791 B`）
+- **当前正式版本**：`v1.1.2`（「博采众长」跨门派未装备武功底蕴与同系 `+35%` 追赶 + 轻爽拆除 6 堵高阶断层墙与 `Lv 255` 授武延展 + 极简纯文本底蕴 UI 与引擎纯等价瘦身；全仓 `55/55` 文件 `336/336` 用例 + `786` 场平衡门禁 + `code_gzip9 = 183,966 B`）
 - **线上游玩地址（PWA 离线缓存）**：<https://youhuang67.github.io/wuxia-mud/>
 - **开发者与 Agent 60 秒接手手册**：[`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)
+- **`v1.1.2` 冻结设计规格书（已实装交付）**：[`docs/plans/v1.1.2/v112-design-spec.md`](docs/plans/v1.1.2/v112-design-spec.md)
 - **`v1.1.1` 冻结设计规格书（已实装交付）**：[`docs/plans/v1.1.1/v111-design-spec.md`](docs/plans/v1.1.1/v111-design-spec.md)
 - **`v1.0.9` 出师与跨派改投规格书（已实装交付）**：[`docs/plans/v109-sect-graduation-and-transfer-spec.md`](docs/plans/v109-sect-graduation-and-transfer-spec.md)
 
@@ -12,7 +13,7 @@
 
 - **纯正传统武侠与绝对零图形（Typography-as-UI）**：严守金庸/古龙传统武侠审美（零仙侠修真魔法、零饥渴生存琐碎负担）；无 SVG/Canvas 地图、无图形坐标、无立绘、无图标库、无 Emoji、无图形进度条；一切交互统一为结构化纯文本语义流（`TextBlock[]` / `TextSpan[]`）。
 - **纯本地离线优先（零账号、四槽存档与密令换机）**：无注册/登录/在线后端；采用 Web IndexedDB 主备双缓冲四槽存档（3 个手动独立角色槽 + 自动存档槽）+ 完整 `.json` 导入导出 + `<= 3,000` 字符 `WXM1` 压缩校验存档码跨设备自由迁移，`SaveEnvelope v1` 旧档 100% 向后兼容。
-- **确定性内核与全量门禁护航**：完整江湖包 `wuxia-world`（44 节点 / 59 NPC / 49 门武学 / 52 招绝招 / 82 件物品 / 59 段对话 / 六大门派与逍遥散人 / 5 大终局 / 已学武学上限 50 门），由 `53` 个测试文件（`324` 项单测）+ `690` 场确定性武学平衡对局（含 `Gate-M5E` 跨派满配宗师 `96` 场与 `Gate-M6A` 8 流派智能自动战斗 `80` 场）+ `180 KiB` 前端代码 gzip 硬门禁（实测 `183,791 B`）联合守护。
+- **确定性内核与全量门禁护航**：完整江湖包 `wuxia-world`（44 节点 / 59 NPC / 49 门武学 / 52 招绝招 / 82 件物品 / 59 段对话 / 六大门派与逍遥散人 / 5 大终局 / 已学武学上限 50 门），由 `55` 个测试文件（`336` 项单测）+ `786` 场确定性武学平衡对局（含 `Gate-M5E` 跨派满配宗师及 `P3/P5@Lv255` `192` 场与 `Gate-M6A` 8 流派智能自动战斗 `80` 场）+ `180 KiB` 前端代码 gzip 硬门禁（实测 `183,966 B`）联合守护。
 - **严格洁净室原创致敬**：`refs/` 仅作离线只读机制研究参考，彻底列入 `.gitignore` 与 `tsconfig` `exclude`，严禁从外部参考仓复制或脚本导出代码、数据或文案。
 
 ## 仓库结构
@@ -28,9 +29,9 @@ wuxia-mud/
 ├── content/
 │   ├── core/              # 洁净室定名表、50 档武学评价、平衡常量、基础武学与通用物品
 │   └── packs/             # 正交内容分包：anping_demo（冻结基线）+ pack1_anping_full + pack2_sects + pack3_jianghu_finale
-├── scripts/               # WSL 单轨封装（wsl-pnpm.sh）、690 场平衡校验、PWA 包体/洁净室/零图形守卫脚本
+├── scripts/               # WSL 单轨封装（wsl-pnpm.sh）、786 场平衡校验、PWA 包体/洁净室/零图形守卫脚本
 ├── docs/                  # DEVELOPMENT.md 接手手册、plans/ 版本规格书、research/ 调研与 reviews/ 独立 CR 报告
-└── workspace/             # /ws 单项目隔离任务板（JSON 单真相源，v1.1.1 封版后达 66/66 已封存，严禁手改 BOARD.md）
+└── workspace/             # /ws 单项目隔离任务板（JSON 单真相源，v1.1.2 封版后达 69/69 已封存，严禁手改 BOARD.md）
 ```
 
 ## 工具链单轨纪律
@@ -46,12 +47,12 @@ wuxia-mud/
 ## 常用验证与构建命令（Windows PowerShell 入口）
 
 ```powershell
-# 1. 内容校验、编译与 690 场确定性数值平衡门禁（修改 content/ 后须先运行 content:build）
+# 1. 内容校验、编译与 786 场确定性数值平衡门禁（修改 content/ 后须先运行 content:build）
 wsl -d Ubuntu-24.04 -- bash /mnt/d/projects/wuxia-mud/scripts/wsl-pnpm.sh content:lint
 wsl -d Ubuntu-24.04 -- bash /mnt/d/projects/wuxia-mud/scripts/wsl-pnpm.sh content:build
 wsl -d Ubuntu-24.04 -- bash /mnt/d/projects/wuxia-mud/scripts/wsl-pnpm.sh content:balance-check
 
-# 2. 类型检查、ESLint 边界守卫与全量单元测试（53 files / 324 tests）
+# 2. 类型检查、ESLint 边界守卫与全量单元测试（55 files / 336 tests）
 wsl -d Ubuntu-24.04 -- bash /mnt/d/projects/wuxia-mud/scripts/wsl-pnpm.sh typecheck
 wsl -d Ubuntu-24.04 -- bash /mnt/d/projects/wuxia-mud/scripts/wsl-pnpm.sh lint
 wsl -d Ubuntu-24.04 -- bash /mnt/d/projects/wuxia-mud/scripts/wsl-pnpm.sh test

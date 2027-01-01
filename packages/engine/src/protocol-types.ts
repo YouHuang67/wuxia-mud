@@ -102,6 +102,7 @@ export interface IdleRateSnapshot {
   intMultiplier: number;
   totalMultiplier: number;
   bonusPct: number;
+  masteryPotPct: number;
   basePotPerHour: number;
   baseExpPerHour: number;
   baseGoldPerHour: number;
@@ -547,6 +548,8 @@ export interface CharacterTextSheetVM {
   teacherId?: string | null;
   teacherName?: string | null;
   sectPassives?: string[];
+  masteryLines?: string[];
+  masterySkillLine?: string;
   moralsHint?: string;
   morals: number;
   moralsLabel: string;

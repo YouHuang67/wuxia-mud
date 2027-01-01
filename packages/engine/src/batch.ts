@@ -533,12 +533,6 @@ export function stepBatch(
           stopNotice = capNotice();
           break;
         }
-        const postCheck = checkStopPolicyBeforeTick(workState, stopPolicy, reg);
-        if (postCheck) {
-          stoppedBy = postCheck.stop;
-          stopNotice = postCheck.notice;
-          break;
-        }
       }
     }
   }

@@ -534,6 +534,9 @@ function main() {
     `[Gate-M4 Closed-Form] heavyPdef=${heavyDerived.pdef}, lightPdef=${lightDerived.pdef}, bossMeanHit=${strikeVsHeavy.meanHit.toFixed(1)}, bossMaxHit=${strikeVsHeavy.maxHit.toFixed(1)}, rhoHeavy=${rhoHeavy.toFixed(3)}, rhoLight=${rhoLight.toFixed(3)}, buffedPdef=${buffedPdef} <= ${maxHitCap.toFixed(1)}, meanInj/fullHp=${(injPct * 100).toFixed(2)}%`,
   );
 
+  if (heavyDerived.pdef > 165) {
+    failures.push(`Gate-M2 heavy armor pdef cap exceeded: ${heavyDerived.pdef} > 165`);
+  }
   if (rhoHeavy < 0.48 || rhoHeavy > 0.92) {
     failures.push(`Gate-M4 rhoHeavy out of [0.48, 0.92]: got ${rhoHeavy.toFixed(3)}`);
   }
@@ -1053,9 +1056,95 @@ function main() {
       customWeaponAtk: 135,
       armorTier: 'heavy',
     },
+    {
+      label: 'v1.1.2 P3三派宗师(18余功·Lv245)',
+      sectId: 'sect_lingxue',
+      innate: { str: 18, agi: 24, int: 18, bon: 20 },
+      basicWeapon: 'basic_sword',
+      weaponSkill: 'skill_lingxue_hanmei_sword',
+      unarmedSkill: 'skill_lingxue_shuofeng_claw',
+      dodgeSkill: 'skill_lingxue_jinghong_step',
+      forceSkill: 'skill_lingxue_hanyu_force',
+      extraSkills: [
+        { id: 'skill_guiyuan_force', level: 60 },
+        { id: 'skill_qingfeng_sword', level: 60 },
+        { id: 'skill_wuguan_changquan', level: 60 },
+        { id: 'skill_wuguan_yanhui_step', level: 60 },
+        { id: 'skill_lingxue_chuxue_sword', level: 160 },
+        { id: 'skill_xuanzhen_liangyi_force', level: 245 },
+        { id: 'skill_xuanzhen_liangyi_fist', level: 245 },
+        { id: 'skill_xuanzhen_liangyi_sword', level: 245 },
+        { id: 'skill_xuanzhen_tayun_step', level: 245 },
+        { id: 'skill_xuanzhen_qingshuang_blade', level: 180 },
+        { id: 'skill_bagua_zhenyue_force', level: 245 },
+        { id: 'skill_bagua_dingyue_palm', level: 245 },
+        { id: 'skill_bagua_kaishan_blade', level: 245 },
+        { id: 'skill_bagua_tagang_step', level: 245 },
+        { id: 'skill_xiaoyao_yangyuan_force', level: 245 },
+        { id: 'skill_xiaoyao_pojun_fist', level: 245 },
+        { id: 'skill_xiaoyao_jinglan_blade', level: 245 },
+        { id: 'skill_xiaoyao_liufeng_step', level: 220 },
+      ],
+      keyItems: ['key_p2_hanmei_jade_slip'],
+      weaponType: 'sword',
+      customWeaponAtk: 135,
+      armorTier: 'heavy',
+    },
+    {
+      label: 'v1.1.2 P5五派32门满修@Lv255(含双被动)',
+      sectId: 'sect_lingxue',
+      gender: 0,
+      innate: { str: 18, agi: 24, int: 18, bon: 20 },
+      exp: 1_700_000,
+      basicLv: 255,
+      specLv: 255,
+      maxfp: 6400,
+      fpPlus: 120,
+      basicWeapon: 'basic_sword',
+      weaponSkill: 'skill_lingxue_hanmei_sword',
+      unarmedSkill: 'skill_lingxue_shuofeng_claw',
+      dodgeSkill: 'skill_lingxue_jinghong_step',
+      forceSkill: 'skill_lingxue_hanyu_force',
+      extraSkills: [
+        { id: 'skill_guiyuan_force', level: 60 },
+        { id: 'skill_qingfeng_sword', level: 60 },
+        { id: 'skill_wuguan_changquan', level: 60 },
+        { id: 'skill_wuguan_yanhui_step', level: 60 },
+        { id: 'skill_lingxue_chuxue_sword', level: 160 },
+        { id: 'skill_xuanzhen_liangyi_force', level: 255 },
+        { id: 'skill_xuanzhen_liangyi_fist', level: 255 },
+        { id: 'skill_xuanzhen_liangyi_sword', level: 255 },
+        { id: 'skill_xuanzhen_tayun_step', level: 255 },
+        { id: 'skill_xuanzhen_qingshuang_blade', level: 180 },
+        { id: 'skill_bagua_zhenyue_force', level: 255 },
+        { id: 'skill_bagua_zhuanbu_palm', level: 180 },
+        { id: 'skill_bagua_dingyue_palm', level: 255 },
+        { id: 'skill_bagua_kaishan_blade', level: 255 },
+        { id: 'skill_bagua_tagang_step', level: 255 },
+        { id: 'skill_chilian_huyuan_force', level: 255 },
+        { id: 'skill_chilian_pozhen_fist', level: 255 },
+        { id: 'skill_chilian_jifeng_staff', level: 255 },
+        { id: 'skill_chilian_yunhe_step', level: 255 },
+        { id: 'skill_xuanying_cangming_force', level: 255 },
+        { id: 'skill_xuanying_wuding_fist', level: 255 },
+        { id: 'skill_xuanying_duanchao_blade', level: 255 },
+        { id: 'skill_xuanying_mizong_step', level: 255 },
+        { id: 'skill_xiaoyao_yangyuan_force', level: 255 },
+        { id: 'skill_xiaoyao_pojun_fist', level: 255 },
+        { id: 'skill_xiaoyao_chisha_claw', level: 255 },
+        { id: 'skill_xiaoyao_jinglan_blade', level: 255 },
+        { id: 'skill_xiaoyao_liufeng_step', level: 220 },
+        { id: 'skill_chilian_xiayi_lore', level: 200 },
+        { id: 'skill_xiaoyao_shixue_jin', level: 150 },
+      ],
+      keyItems: ['key_p2_hanmei_jade_slip'],
+      weaponType: 'sword',
+      customWeaponAtk: 135,
+      armorTier: 'heavy',
+    },
   ];
 
-  console.log('[Gate-M5E v1.0.9 Cross-Sect Maxed Grandmaster Regression (2 Builds vs 6 Masters + 2 Guixu Bosses)]');
+  console.log('[Gate-M5E v1.0.9/v1.1.2 Cross-Sect Maxed Grandmaster Regression (4 Builds incl. P3 & P5@Lv255 vs 6 Masters + 2 Guixu Bosses)]');
   for (let cIdx = 0; cIdx < crossSectGrandmasters.length; cIdx += 1) {
     const csCfg = crossSectGrandmasters[cIdx];
 

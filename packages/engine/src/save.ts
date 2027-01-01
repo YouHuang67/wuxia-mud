@@ -11,10 +11,10 @@ import {
 } from './hash.js';
 import type { GameState, GearSlotKey, SaveEnvelope, SkillSlotKey } from './state-types.js';
 import { GEAR_SLOT_LABELS_ZH, SKILL_SLOT_LABELS_ZH, cloneState, markNodeVisited } from './state-utils.js';
-import { syncPlayerDerivedCaps } from './stats.js';
+import { applyFullHpGrowth, syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.1.1';
+export const ENGINE_VERSION = '1.1.2';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -502,65 +502,48 @@ export function decodeSaveCode(
   rawCode: string,
   migrations: Record<number, SaveMigrationFn> = DEFAULT_MIGRATIONS,
 ): SaveLoadResult {
-  if (typeof rawCode !== 'string' || rawCode.length > MAX_RAW_WXM1_INPUT_LENGTH) {
-    return failSave(
-      'INVALID_CODE_FORMAT',
-      `存档码过长（最多 ${MAX_RAW_WXM1_INPUT_LENGTH} 字），请确认没有多粘贴其它内容。`,
-    );
+  const badFmt = (m: string) => failSave('INVALID_CODE_FORMAT', m);
+  if (!isStr(rawCode) || rawCode.length > MAX_RAW_WXM1_INPUT_LENGTH) {
+    return badFmt(`存档码过长（最多 ${MAX_RAW_WXM1_INPUT_LENGTH} 字），请确认没有多粘贴其它内容。`);
   }
-
-  const trimmed = rawCode.trim();
-  const parts = trimmed.split('.');
+  const parts = rawCode.trim().split('.');
   if (parts.length !== 3 || parts[0] !== WXM1_PREFIX) {
-    return failSave('INVALID_CODE_FORMAT', '存档码格式有误，请确认以 WXM1. 开头并完整粘贴。');
+    return badFmt('存档码格式有误，请确认以 WXM1. 开头并完整粘贴。');
   }
-
   const encoded = parts[1] ?? '';
   const expectedCrc = (parts[2] ?? '').toLowerCase();
   if (!encoded || !/^[0-9a-f]{8}$/.test(expectedCrc)) {
-    return failSave('INVALID_CODE_FORMAT', '存档码不完整，可能被截断，请重新完整复制。');
+    return badFmt('存档码不完整，可能被截断，请重新完整复制。');
   }
-
   let compressed: Uint8Array;
   try {
     compressed = base64UrlToBytes(encoded);
   } catch {
-    return failSave('INVALID_CODE_FORMAT', '存档码粘贴有误或包含多余字符，请重新复制。');
+    return badFmt('存档码粘贴有误或包含多余字符，请重新复制。');
   }
-
-  const actualCrc = crc32Hex(compressed);
-  if (actualCrc !== expectedCrc) {
+  if (crc32Hex(compressed) !== expectedCrc) {
     return failSave('CODE_CHECKSUM_MISMATCH', '存档码内容有误或已被改动，请确认完整复制后再试。');
   }
-
   const rawBytes = inflateBounded(compressed, MAX_WXM1_DECOMPRESSED_BYTES);
-  if (!rawBytes) {
-    return failSave('DECOMPRESS_FAILED', '存档码内容损坏或数据异常，无法还原。');
-  }
-
+  if (!rawBytes) return failSave('DECOMPRESS_FAILED', '存档码内容损坏或数据异常，无法还原。');
   let jsonText: string;
   try {
     jsonText = utf8BytesToString(rawBytes);
   } catch {
     return failSave('DECOMPRESS_FAILED', '存档码内容损坏，无法读取。');
   }
-
   let payload: unknown;
   try {
     payload = JSON.parse(jsonText);
   } catch {
     return failSave('INVALID_JSON', '存档码内容损坏，无法读取。');
   }
-
-  if (!isPlainObject(payload)) {
-    return failSave('INVALID_ENVELOPE', '存档码格式无效，无法读取。');
-  }
+  if (!isPlainObject(payload)) return failSave('INVALID_ENVELOPE', '存档码格式无效，无法读取。');
   const ver = payload['v'];
   const rawState = payload['s'];
   if (typeof ver !== 'number' || !Number.isInteger(ver) || !isPlainObject(rawState)) {
     return failSave('INVALID_ENVELOPE', '存档码缺少版本或进度数据，无法读取。');
   }
-
   return finishEnvelopeLoad(
     {
       schema_version: ver,
@@ -602,79 +585,53 @@ export function reconcileStateWithRegistry(
     next.currentNodeId = starterNodeId;
     next.previousNodeId = null;
   }
-  if (!reg.getNode(next.homeNodeId)) {
-    next.homeNodeId = respawnNodeId;
-  }
-  if (next.previousNodeId !== null && !reg.getNode(next.previousNodeId)) {
-    next.previousNodeId = null;
-  }
+  if (!reg.getNode(next.homeNodeId)) next.homeNodeId = respawnNodeId;
+  if (next.previousNodeId !== null && !reg.getNode(next.previousNodeId)) next.previousNodeId = null;
   next.visitedNodeIds = next.visitedNodeIds.filter((id) => reg.getNode(id) !== undefined);
   markNodeVisited(next, next.currentNodeId);
 
-  const validActionIds = new Set(
-    reg.nodes.flatMap((n) => n.inline_inspectables.map((ins) => ins.action_id)),
-  );
+  const validActionIds = new Set(reg.nodes.flatMap((n) => n.inline_inspectables.map((ins) => ins.action_id)));
   next.inspectedOnceIds = next.inspectedOnceIds.filter((aid) => validActionIds.has(aid));
 
   // Facet 2: Active dialogue (clears if dialogue/node missing OR speaker NPC moved out of current node!)
   if (next.activeDialogue !== null) {
-    const curNode = reg.getNode(next.currentNodeId);
-    const dlg = reg.getDialogue(next.activeDialogue.dialogueId);
-    const npc = reg.getNpc(next.activeDialogue.npcId);
-    const npcPresentHere = Boolean(curNode && curNode.npcs.includes(next.activeDialogue.npcId));
-    if (!dlg || !dlg.nodes[next.activeDialogue.nodeId] || !npc || !npcPresentHere) {
+    const { dialogueId, npcId, nodeId } = next.activeDialogue;
+    if (
+      !reg.getDialogue(dialogueId)?.nodes[nodeId] ||
+      !reg.getNpc(npcId) ||
+      !reg.getNode(next.currentNodeId)?.npcs.includes(npcId)
+    ) {
       next.activeDialogue = null;
     }
   }
 
-  // [ENG-V100-01] Losslessly backfill static rumor texts stripped by WXM1 encodeSaveCode
   for (const r of next.rumors) {
-    if (!r.text) {
-      const staticText = reg.rumorTextById.get(r.id);
-      if (staticText !== undefined) {
-        r.text = staticText;
-      }
-    }
+    if (!r.text) r.text = reg.rumorTextById.get(r.id) ?? r.text;
   }
-
-  // Validate activeBounty against current registry (clear if target node or issuer NPC removed)
-  if (next.activeBounty) {
-    if (
-      !reg.getNode(next.activeBounty.targetNodeId) ||
-      !reg.getNpc(next.activeBounty.issuerNpcId)
-    ) {
-      next.activeBounty = null;
-    }
+  if (next.activeBounty && (!reg.getNode(next.activeBounty.targetNodeId) || !reg.getNpc(next.activeBounty.issuerNpcId))) {
+    next.activeBounty = null;
   }
 
   const pruneKeys = (obj: Record<string, unknown> | undefined, keep: (k: string) => unknown): void => {
     if (!obj) return;
-    for (const k of Object.keys(obj)) {
-      if (!keep(k)) delete obj[k];
-    }
+    for (const k of Object.keys(obj)) if (!keep(k)) delete obj[k];
   };
 
-  // Facet 3: Active combat (preserve dynamic bounty combat targets as well as static NPCs)
+  // Facet 3: Active combat
   if (next.activeCombat !== null) {
-    const isBountyEnemy =
-      next.activeBounty != null && next.activeBounty.enemyId === next.activeCombat.enemyId;
-    if (!isBountyEnemy && !reg.getNpc(next.activeCombat.enemyId)) {
+    const ac = next.activeCombat;
+    if (next.activeBounty?.enemyId !== ac.enemyId && !reg.getNpc(ac.enemyId)) {
       next.activeCombat = null;
     } else {
-      pruneKeys(next.activeCombat.playerCooldowns, (id) => reg.getActiveMove(id));
-      pruneKeys(next.activeCombat.enemyCooldowns, (id) => reg.getActiveMove(id));
-      pruneKeys(next.activeCombat.growthTrack?.usedSkills, (id) => reg.getSkill(id));
+      pruneKeys(ac.playerCooldowns, (id) => reg.getActiveMove(id));
+      pruneKeys(ac.enemyCooldowns, (id) => reg.getActiveMove(id));
+      pruneKeys(ac.growthTrack?.usedSkills, (id) => reg.getSkill(id));
     }
   }
 
   // Facet 4: Legacy offline session
-  if (next.offlineSession !== null) {
-    if (
-      next.offlineSession.kind === 'practice' &&
-      (!next.offlineSession.skillId || !reg.getSkill(next.offlineSession.skillId))
-    ) {
-      next.offlineSession = null;
-    }
+  if (next.offlineSession?.kind === 'practice' && (!next.offlineSession.skillId || !reg.getSkill(next.offlineSession.skillId))) {
+    next.offlineSession = null;
   }
 
   // Facet 5: Skills, equipped skills, inventory, keyCollectibles, overflowStash, equippedGear, sect, teacher, customWeapon
@@ -704,6 +661,10 @@ export function reconcileStateWithRegistry(
   if (p.sectId !== null && p.sectId !== reg.naming.unaffiliated_sect_id && !reg.getSectMeta(p.sectId)) p.sectId = null;
   if (p.teacherId && !reg.getNpc(p.teacherId)) p.teacherId = null;
 
+  const oldFullHp = next.player.fullHp;
+  if (oldFullHp > 0 && next.activeCombat === null) {
+    applyFullHpGrowth(next, oldFullHp, reg);
+  }
   syncPlayerDerivedCaps(next, reg);
   if (p.hp <= 0) p.hp = 1;
   return next;
