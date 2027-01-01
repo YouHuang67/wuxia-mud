@@ -57,26 +57,15 @@ export function isItemPawnable(
   state: GameState,
   itemDef: ItemDef,
 ): { ok: boolean; availableQty: number; equippedCount: number; reason?: string } {
+  const deny = (reason: string, equippedCount = 0) => ({ ok: false, availableQty: 0, equippedCount, reason });
   if (itemDef.key_item || !itemDef.sellable || itemDef.price <= 0) {
-    return {
-      ok: false,
-      availableQty: 0,
-      equippedCount: 0,
-      reason: `【${itemDef.name}】属于贵重信物或不可收购物品，无法典当。`,
-    };
+    return deny(`【${itemDef.name}】属于贵重信物或不可收购物品，无法典当。`);
   }
   let equippedCount = 0;
-  for (const eqId of Object.values(state.player.equippedGear)) {
-    if (eqId === itemDef.id) equippedCount += 1;
-  }
+  for (const eqId of Object.values(state.player.equippedGear)) if (eqId === itemDef.id) equippedCount += 1;
   const availableQty = Math.max(0, countItemInInventory(state, itemDef.id) - equippedCount);
   if (equippedCount > 0 && availableQty <= 0) {
-    return {
-      ok: false,
-      availableQty: 0,
-      equippedCount,
-      reason: `【${itemDef.name}】正在装备中，请先卸下后再典当。`,
-    };
+    return deny(`【${itemDef.name}】正在装备中，请先卸下后再典当。`, equippedCount);
   }
   return { ok: true, availableQty, equippedCount };
 }
@@ -111,7 +100,6 @@ export function giveItemInPlace(
     return { added: 0, toOverflow: 0, keyCollected: false, deduplicated: false };
   }
 
-  // Key items go directly to keyCollectibles (never consume 20-slot inventory) with dedup_key guard.
   if (itemDef.key_item) {
     if (
       state.keyCollectibles.some(
@@ -148,15 +136,11 @@ export function giveItemInPlace(
     remaining -= put;
   }
 
-  // Overflow protection: excess items are preserved in overflowStash, never silently dropped.
   let toOverflow = 0;
   if (remaining > 0) {
     const existingOverflow = state.overflowStash.find((e) => e.itemId === itemId);
-    if (existingOverflow && itemDef.stackable) {
-      existingOverflow.quantity += remaining;
-    } else {
-      state.overflowStash.push({ itemId, quantity: remaining });
-    }
+    if (existingOverflow && itemDef.stackable) existingOverflow.quantity += remaining;
+    else state.overflowStash.push({ itemId, quantity: remaining });
     toOverflow = remaining;
   }
 
@@ -230,22 +214,15 @@ export function equipItemInPlace(
   let autoSkillSuffix = '';
   const eqSk = state.player.equippedSkills;
   if (slot === 'weapon' && itemDef.weapon_type && eqSk.weapon === null) {
-    let matchedId: string | undefined;
-    let matchedDef: SkillDef | undefined;
-    let matchCount = 0;
-    for (const [id, learned] of Object.entries(state.player.skills)) {
-      if (learned.level < 1) continue;
-      const sk = reg.getSkill(id);
-      if (sk && !sk.is_basic && sk.slot_category === 'weapon' && sk.weapon_type === itemDef.weapon_type) {
-        matchedId = id;
-        matchedDef = sk;
-        matchCount += 1;
-      }
-    }
-    if (matchCount === 1 && matchedId && matchedDef) {
-      eqSk.weapon = matchedId;
-      if (eqSk.parry === null && isSkillAllowedInSlot(matchedDef, 'parry')) eqSk.parry = matchedId;
-      autoSkillSuffix = `，并自动装配【${matchedDef.name}】`;
+    const matched = Object.entries(state.player.skills)
+      .filter(([, lv]) => lv.level >= 1)
+      .map(([id]) => reg.getSkill(id))
+      .filter((sk): sk is SkillDef => Boolean(sk && !sk.is_basic && sk.slot_category === 'weapon' && sk.weapon_type === itemDef.weapon_type));
+    if (matched.length === 1) {
+      const m = matched[0]!;
+      eqSk.weapon = m.id;
+      if (eqSk.parry === null && isSkillAllowedInSlot(m, 'parry')) eqSk.parry = m.id;
+      autoSkillSuffix = `，并自动装配【${m.name}】`;
     }
   }
 
@@ -300,6 +277,50 @@ function matchesClearStatusTarget(
   return isNeg;
 }
 
+function readStatEffectVal(
+  state: GameState,
+  eff: Extract<EffectExpr, { type: 'add_stat' | 'set_stat' }>,
+  reg: ContentRegistry,
+): number {
+  return eff.type === 'set_stat'
+    ? eff.value_ref !== undefined
+      ? readStatValue(state, eff.value_ref, reg)
+      : (eff.value ?? 0)
+    : Math.trunc(eff.delta);
+}
+
+type VitalKey = 'hp' | 'maxhp' | 'fp' | 'maxfp' | 'mp' | 'maxmp' | 'food' | 'water';
+type TargetKind = 'hp' | 'fp' | 'mp' | 'food' | 'water';
+
+function resolveVitalSpec(
+  k: string,
+  isSet: boolean,
+  val: number,
+  s: Record<VitalKey, number>,
+  d: ReturnType<typeof derivePlayerStats>,
+  cap: number,
+  forSim: boolean,
+): [VitalKey, number, number, TargetKind, string] | null {
+  const eMax = (cur: number, max: number, full: number, isMp: boolean): number =>
+    forSim
+      ? isMp || isSet
+        ? max
+        : Math.max(cur, max)
+      : isSet
+        ? Math.max(max * 2, max)
+        : val > 0
+          ? Math.max(cur, max)
+          : Math.max(full > 0 ? 10 : 0, max * 2, max);
+  if (k === 'hp') return ['hp', 0, s.maxhp, 'hp', '气血'];
+  if (k === 'maxhp') return ['maxhp', 1, d.fullHp, 'hp', '内伤平复'];
+  if (k === 'fp') return ['fp', 0, eMax(s.fp, s.maxfp, d.fullFp, false), 'fp', '内力'];
+  if (k === 'mp') return ['mp', 0, eMax(s.mp, s.maxmp, d.fullMp, true), 'mp', '法力'];
+  if (k === 'food') return ['food', 0, d.maxFood, 'food', '饱食'];
+  if (k === 'water') return ['water', 0, d.maxWater, 'water', '饮水'];
+  if (!isSet && (k === 'maxfp' || k === 'maxmp')) return [k, 0, cap, k === 'maxfp' ? 'fp' : 'mp', ''];
+  return null;
+}
+
 /**
  * AUD-14: Sequentially simulates stat/recovery effects on a lightweight resource snapshot
  * so consumables are NEVER wasted when all target attributes are already full.
@@ -311,17 +332,13 @@ export function checkItemUseEffectiveness(
   reg: ContentRegistry,
 ): ItemUseEffectivenessResult {
   const effects = item.use_effects;
-  if (!effects || effects.length === 0) {
-    return { effective: true };
-  }
+  if (!effects?.length) return { effective: true };
 
   const p = state.player;
   const d = derivePlayerStats(p, reg);
   const energyCap = reg.balance.character.max_energy_cap;
   const { hp, maxhp, fp, maxfp, mp, maxmp, food, water } = p;
-  const sim = { hp, maxhp, fp, maxfp, mp, maxmp, food, water };
-  type SimKey = keyof typeof sim;
-  type TargetKind = 'hp' | 'fp' | 'mp' | 'food' | 'water';
+  const sim: Record<VitalKey, number> = { hp, maxhp, fp, maxfp, mp, maxmp, food, water };
 
   let hasRecoveryEffect = false;
   let hasClearStatusEffect = false;
@@ -330,7 +347,7 @@ export function checkItemUseEffectiveness(
   const targetKinds = new Set<TargetKind>();
 
   const applySim = (
-    key: SimKey,
+    key: VitalKey,
     targetVal: number,
     minV: number,
     maxV: number,
@@ -365,43 +382,17 @@ export function checkItemUseEffectiveness(
 
     if (eff.type === 'heal_pct') {
       const amount = Math.max(1, Math.floor(d.fullHp * eff.pct_of_full_hp));
-      if (eff.target === 'maxhp') {
-        applySim('maxhp', sim.maxhp + amount, 1, d.fullHp, 'hp');
-      } else {
-        applySim('hp', sim.hp + amount, 0, sim.maxhp, 'hp');
-      }
+      if (eff.target === 'maxhp') applySim('maxhp', sim.maxhp + amount, 1, d.fullHp, 'hp');
+      else applySim('hp', sim.hp + amount, 0, sim.maxhp, 'hp');
       continue;
     }
 
     if (eff.type === 'add_stat' || eff.type === 'set_stat') {
       const isSet = eff.type === 'set_stat';
       if (isSet) hasRecoveryEffect = true;
-      const rawVal = isSet
-        ? eff.value_ref !== undefined
-          ? readStatValue(state, eff.value_ref, reg)
-          : (eff.value ?? 0)
-        : Math.trunc(eff.delta);
+      const rawVal = readStatEffectVal(state, eff, reg);
       if (!isSet && rawVal <= 0) return { effective: true };
-
-      const k = eff.key;
-      const spec: [SimKey, number, number, TargetKind] | null =
-        k === 'hp'
-          ? ['hp', 0, sim.maxhp, 'hp']
-          : k === 'maxhp'
-            ? ['maxhp', 1, d.fullHp, 'hp']
-            : k === 'fp'
-              ? ['fp', 0, isSet ? sim.maxfp : Math.max(sim.fp, sim.maxfp), 'fp']
-              : k === 'mp'
-                ? ['mp', 0, sim.maxmp, 'mp']
-                : k === 'food'
-                  ? ['food', 0, d.maxFood, 'food']
-                  : k === 'water'
-                    ? ['water', 0, d.maxWater, 'water']
-                    : !isSet && k === 'maxfp'
-                      ? ['maxfp', 0, energyCap, 'fp']
-                      : !isSet && k === 'maxmp'
-                        ? ['maxmp', 0, energyCap, 'mp']
-                        : null;
+      const spec = resolveVitalSpec(eff.key, isSet, rawVal, sim, d, energyCap, true);
       if (!spec) {
         if (!isSet) return { effective: true };
         continue;
@@ -417,25 +408,18 @@ export function checkItemUseEffectiveness(
     return { effective: true };
   }
   const deny = (reason: string): ItemUseEffectivenessResult => ({ effective: false, reason });
-  if (hasClearStatusEffect && !hasRecoveryEffect) {
-    return deny(`当前并未中毒或受负面状态影响，无需使用【${item.name}】。`);
-  }
+  const noUse = (s: string, verb = '使用') => deny(`${s}，无需${verb}【${item.name}】。`);
+  if (hasClearStatusEffect && !hasRecoveryEffect) return noUse('当前并未中毒或受负面状态影响');
   if (targetKinds.size === 1) {
-    if (targetKinds.has('food')) return deny(`当前饱食已满，无需再食用【${item.name}】。`);
-    if (targetKinds.has('water')) return deny(`当前饮水已满，无需再饮用【${item.name}】。`);
+    if (targetKinds.has('food')) return noUse('当前饱食已满', '再食用');
+    if (targetKinds.has('water')) return noUse('当前饮水已满', '再饮用');
     if (targetKinds.has('fp')) {
-      return deny(
-        p.maxfp === 0
-          ? '你当前内力上限为 0，请先学并装配门派内功，再去安全区「打坐修内」。'
-          : `当前内力已满（${p.fp}/${p.maxfp}），无需使用【${item.name}】。`,
-      );
+      return p.maxfp === 0
+        ? deny('你当前内力上限为 0，请先学并装配门派内功，再去安全区「打坐修内」。')
+        : noUse(`当前内力已满（${p.fp}/${p.maxfp}）`);
     }
   }
-  return deny(
-    targetKinds.has('hp')
-      ? `当前气血与内伤均已充盈，无需使用【${item.name}】。`
-      : `当前状态已满，无需使用【${item.name}】。`,
-  );
+  return noUse(targetKinds.has('hp') ? '当前气血与内伤均已充盈' : '当前状态已满');
 }
 
 export const REST_DURATION_SEC = 300;
@@ -570,44 +554,20 @@ export function applyEffectsInPlace(
         const isSet = eff.type === 'set_stat';
         const p = state.player;
         const d = derivePlayerStats(p, reg);
-        const val = isSet
-          ? eff.value_ref !== undefined
-            ? readStatValue(state, eff.value_ref, reg)
-            : (eff.value ?? 0)
-          : Math.trunc(eff.delta);
+        const val = readStatEffectVal(state, eff, reg);
         const k = eff.key;
-        const cap = reg.balance.character.max_energy_cap;
-        const applyBounded = (
-          prop: 'hp' | 'maxhp' | 'fp' | 'maxfp' | 'mp' | 'maxmp' | 'food' | 'water',
-          minV: number,
-          maxV: number,
-          notePrefix?: string,
-        ): number => {
+        const spec = resolveVitalSpec(k, isSet, val, p, d, reg.balance.character.max_energy_cap, false);
+        let actualDelta = val;
+        if (spec) {
+          const [prop, minV, maxV, , note] = spec;
           const before = p[prop];
           p[prop] = clampInt(isSet ? val : before + val, minV, maxV);
-          const diff = p[prop] - before;
-          if (!isSet && diff > 0 && notePrefix) {
-            recoveryNotes.push(notePrefix === 'maxhp' ? `内伤好转（血上限 +${diff}）` : `${notePrefix} +${diff}`);
-          }
-          return diff;
-        };
-        const energyMax = (cur: number, max: number, full: number): number =>
-          isSet ? Math.max(max * 2, max) : val > 0 ? Math.max(cur, max) : Math.max(full > 0 ? 10 : 0, max * 2, max);
-        let actualDelta = val;
-        if (k === 'hp') actualDelta = applyBounded('hp', 0, p.maxhp, '气血');
-        else if (k === 'maxhp') {
-          actualDelta = applyBounded('maxhp', 1, d.fullHp, 'maxhp');
-          p.hp = Math.min(p.hp, p.maxhp);
-        } else if (k === 'fp') actualDelta = applyBounded('fp', 0, energyMax(p.fp, p.maxfp, d.fullFp), '内力');
-        else if (k === 'mp') actualDelta = applyBounded('mp', 0, energyMax(p.mp, p.maxmp, d.fullMp), '法力'); else if (k === 'food') actualDelta = applyBounded('food', 0, d.maxFood, '饱食');
-        else if (k === 'water') actualDelta = applyBounded('water', 0, d.maxWater, '饮水');
-        else if (!isSet) {
-          if (k === 'maxfp') {
-            const oldFullHp = d.fullHp;
-            actualDelta = applyBounded('maxfp', 0, cap);
-            applyFullHpGrowth(state, oldFullHp, reg);
-          } else if (k === 'maxmp') actualDelta = applyBounded('maxmp', 0, cap);
-          else if (k === 'exp') p.exp = Math.max(0, p.exp + val);
+          actualDelta = p[prop] - before;
+          if (!isSet && actualDelta > 0 && note) recoveryNotes.push(`${note} +${actualDelta}`);
+          if (prop === 'maxhp') p.hp = Math.min(p.hp, p.maxhp);
+          if (prop === 'maxfp') applyFullHpGrowth(state, d.fullHp, reg);
+        } else if (!isSet) {
+          if (k === 'exp') p.exp = Math.max(0, p.exp + val);
           else if (k === 'pot') p.potential = Math.max(0, p.potential + val);
           else if (k === 'gold') p.gold = Math.max(0, p.gold + val);
           else if (k === 'morals') p.morals = clampInt(p.morals + val, 0, 255);
@@ -623,13 +583,12 @@ export function applyEffectsInPlace(
       case 'heal_pct': {
         const p = state.player;
         const d = derivePlayerStats(p, reg);
-        const amount = Math.max(1, Math.floor(d.fullHp * eff.pct_of_full_hp));
         const isMax = eff.target === 'maxhp';
-        const before = isMax ? p.maxhp : p.hp;
-        if (isMax) p.maxhp = Math.min(d.fullHp, p.maxhp + amount);
-        else p.hp = Math.min(p.maxhp, p.hp + amount);
-        const actual = (isMax ? p.maxhp : p.hp) - before;
-        if (actual > 0) recoveryNotes.push(isMax ? `内伤好转（血上限 +${actual}）` : `气血 +${actual}`);
+        const key = isMax ? 'maxhp' : 'hp';
+        const before = p[key];
+        p[key] = Math.min(isMax ? d.fullHp : p.maxhp, before + Math.max(1, Math.floor(d.fullHp * eff.pct_of_full_hp)));
+        const actual = p[key] - before;
+        if (actual > 0) recoveryNotes.push(`${isMax ? '内伤平复' : '气血'} +${actual}`);
         outEvents.push({ type: 'STAT_CHANGED', summary: `${eff.target} +${actual}` });
         break;
       }
@@ -637,21 +596,17 @@ export function applyEffectsInPlace(
         const cnt = eff.count ?? 1;
         const res = giveItemInPlace(state, eff.item_id, cnt, reg);
         const itemName = reg.getItem(eff.item_id)?.name ?? eff.item_id;
+        const tot = res.added + res.toOverflow;
         if (res.keyCollected) {
           narrations.push(`获得关键信物【${itemName}】，已收入信物匣。`);
           outEvents.push({ type: 'ITEM_CHANGED', itemId: eff.item_id, delta: 1 });
-        } else if (res.added > 0 || res.toOverflow > 0) {
+        } else if (tot > 0) {
           narrations.push(
             res.toOverflow > 0
               ? `获得【${itemName}】×${cnt}（背包已满，其中 ${res.toOverflow} 件转入临时存放）。`
               : `获得【${itemName}】×${res.added}。`,
           );
-          outEvents.push({
-            type: 'ITEM_CHANGED',
-            itemId: eff.item_id,
-            delta: res.added + res.toOverflow,
-            toOverflow: res.toOverflow > 0,
-          });
+          outEvents.push({ type: 'ITEM_CHANGED', itemId: eff.item_id, delta: tot, toOverflow: res.toOverflow > 0 });
         }
         break;
       }
@@ -662,20 +617,15 @@ export function applyEffectsInPlace(
         }
         break;
       }
-      case 'set_flag': {
+      case 'set_flag':
         state.flags[eff.key] = eff.value;
         break;
-      }
-      case 'add_var': {
-        const cur = state.vars[eff.key];
-        const base = typeof cur === 'number' ? cur : 0;
-        state.vars[eff.key] = base + eff.delta;
+      case 'add_var':
+        state.vars[eff.key] = (typeof state.vars[eff.key] === 'number' ? (state.vars[eff.key] as number) : 0) + eff.delta;
         break;
-      }
-      case 'set_var': {
+      case 'set_var':
         state.vars[eff.key] = eff.value;
         break;
-      }
       case 'learn_skill': {
         const skillDef = reg.getSkill(eff.skill_id);
         if (!skillDef) break;
@@ -715,20 +665,13 @@ export function applyEffectsInPlace(
         break;
       }
       case 'random_branch': {
-        if (depth >= MAX_EFFECT_BRANCH_DEPTH || eff.branches.length === 0) break;
+        if (depth >= MAX_EFFECT_BRANCH_DEPTH || !eff.branches.length) break;
         const valid = eff.branches.filter((b) => Number.isFinite(b.weight) && b.weight > 0);
         const totalWeight = valid.reduce((s, b) => s + b.weight, 0);
         if (totalWeight <= 0) break;
         const targetWeight = rollFloat(state) * totalWeight;
         let acc = 0;
-        let chosen = eff.branches[eff.branches.length - 1];
-        for (const b of valid) {
-          acc += b.weight;
-          if (targetWeight < acc) {
-            chosen = b;
-            break;
-          }
-        }
+        const chosen = valid.find((b) => targetWeight < (acc += b.weight)) ?? eff.branches[eff.branches.length - 1];
         if (chosen) {
           const sub = applyEffectsInPlace(state, chosen.effects, reg, outEvents, depth + 1);
           narrations.push(...sub.narrations);
@@ -819,21 +762,20 @@ export function applyEffectsInPlace(
         const endings = (state.completedEndings ??= []);
         const isFirstClear = !endings.includes(eff.ending_id);
         if (isFirstClear) endings.push(eff.ending_id);
-        const epitaph = computeEndingEpitaph(state, reg);
-        const meta = resolveEndingTitleAndSummary(eff.ending_id, {
+        const { epitaphTitle, epitaphDesc } = computeEndingEpitaph(state, reg);
+        const { title, summary } = resolveEndingTitleAndSummary(eff.ending_id, {
           ...(eff.title !== undefined ? { title: eff.title } : {}),
           ...(eff.summary !== undefined ? { summary: eff.summary } : {}),
         });
-        const msg = `【终局卷轴·${meta.title}】${meta.summary} 江湖留评：「${epitaph.epitaphTitle}」——${epitaph.epitaphDesc}`;
-        narrations.push(msg);
-        pushRecentLog(state, `达成结局【${meta.title}】· 江湖评语「${epitaph.epitaphTitle}」`);
+        narrations.push(`【终局卷轴·${title}】${summary} 江湖留评：「${epitaphTitle}」——${epitaphDesc}`);
+        pushRecentLog(state, `达成结局【${title}】· 江湖评语「${epitaphTitle}」`);
         outEvents.push({
           type: 'ENDING_TRIGGERED',
           endingId: eff.ending_id,
-          title: meta.title,
-          summary: meta.summary,
-          epitaphTitle: epitaph.epitaphTitle,
-          epitaphDesc: epitaph.epitaphDesc,
+          title,
+          summary,
+          epitaphTitle,
+          epitaphDesc,
           isFirstClear,
         });
         break;

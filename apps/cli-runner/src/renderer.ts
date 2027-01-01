@@ -10,6 +10,7 @@ import {
   type NpcTextVM,
   type SkillTextItem,
   type TextBlock,
+  type TextSpan,
 } from '@wuxia/engine';
 
 export interface NumberedCliAction {
@@ -26,6 +27,8 @@ const BEAT_LABELS: Record<CombatBeat['beatKind'], string> = {
   impact: '定伤',
   posture: '态势',
 };
+
+const renderSpanTxt = (sp: TextSpan): string => (sp.kind === 'stamp' ? `[${sp.text}]` : sp.text);
 
 export function renderTextBlock(
   block: TextBlock,
@@ -47,7 +50,7 @@ export function renderTextBlock(
     const lines: string[] = [];
     for (const beat of block.beats) {
       const tag = BEAT_LABELS[beat.beatKind];
-      const text = beat.spans.map((sp) => sp.text).join('');
+      const text = beat.spans.map(renderSpanTxt).join('');
       lines.push(`〔${tag}〕${text}`);
     }
     if (block.frameSnapshot) {
@@ -87,7 +90,7 @@ export function renderTextBlock(
     } else if (sp.disabledReason) {
       parts.push(`${sp.text}(不可选:${sp.disabledReason})`);
     } else {
-      parts.push(sp.text);
+      parts.push(renderSpanTxt(sp));
     }
   }
   return parts.join('');
@@ -152,7 +155,7 @@ export function renderCombatDeckMenu(
   lines.push(row2.join('  '));
   const itemTip =
     deck.mode === 'spar'
-      ? '切磋不掉血（禁耗丹药，收手必成）'
+      ? '切磋点到为止（禁耗丹药，收手必成）'
       : `吃药(${deck.itemActionCostTag})输入 use <物品>`;
   lines.push(
     `提示：${itemTip} | 输入 自动 可智能出招 | 加力当前 ${deck.fpPlusCycle.currentLabel}（输入 fpplus <数值> 调整）`,

@@ -417,12 +417,8 @@ describe('v0.1.2 U1 (10:3:2 Hit/Dodge/Parry Chip & Zero-Stun Parry) & U3 (preSpa
             const full = blk.spans.map((sp) => sp.text).join('');
             if (full.includes('招架卸力')) {
               expect(impact?.applyFrameAtBeat).toBe(true);
-              const firstSpanKind = impact?.spans[0]?.kind;
-              if (full.includes('【你】招架卸力')) {
-                expect(firstSpanKind).toBe('damage');
-              } else {
-                expect(firstSpanKind).toBe('accent');
-              }
+              expect(impact?.spans[0]?.kind).toBe('parry');
+              expect(blk.actorSide === 'player' || blk.actorSide === 'enemy').toBe(true);
             }
           }
         }

@@ -20,6 +20,8 @@ export const CROWD_FOLD_THRESHOLD = 4;
 
 const FULLWIDTH_SPACE = '\u3000';
 
+const pl = (text: string): TextSpan => ({ kind: 'plain', text });
+
 export function parseInlineInspectableSpans(
   state: GameState,
   node: NodeDef,
@@ -36,14 +38,14 @@ export function parseInlineInspectableSpans(
       : formatUnmetReason(state, ins.enable_condition, reg);
     matches.push([idx, idx + ins.keyword.length, ins.keyword, ins.action_id, disabledReason]);
   }
-  if (matches.length === 0) return [{ kind: 'plain', text: desc }];
+  if (!matches.length) return [pl(desc)];
   matches.sort((a, b) => a[0] - b[0]);
 
   const spans: TextSpan[] = [];
   let cursor = 0;
   for (const [start, end, text, actionId, disabledReason] of matches) {
     if (start < cursor) continue;
-    if (start > cursor) spans.push({ kind: 'plain', text: desc.slice(cursor, start) });
+    if (start > cursor) spans.push(pl(desc.slice(cursor, start)));
     spans.push({
       kind: 'inspect_link',
       text,
@@ -52,7 +54,7 @@ export function parseInlineInspectableSpans(
     });
     cursor = end;
   }
-  if (cursor < desc.length) spans.push({ kind: 'plain', text: desc.slice(cursor) });
+  if (cursor < desc.length) spans.push(pl(desc.slice(cursor)));
   return spans;
 }
 
@@ -114,17 +116,15 @@ export function formatRoomHeaderBlock(
   if (options.brief) {
     const spans: TextSpan[] = [
       { kind: 'emphasis', text: `【${node.name}】` },
-      { kind: 'plain', text: `· 在场 ${visibleNpcs.length} 人 · 去向 ${visibleExits.length} 处` },
+      pl(`· 在场 ${visibleNpcs.length} 人 · 去向 ${visibleExits.length} 处`),
+      ...(node.brief_desc ? [pl(`\n${node.brief_desc}`)] : []),
     ];
-    if (node.brief_desc) {
-      spans.push({ kind: 'plain', text: `\n${node.brief_desc}` });
-    }
     return createTextBlock(state, 'room_header', spans);
   }
 
   const spans: TextSpan[] = [
     { kind: 'emphasis', text: `【${node.name}】` },
-    { kind: 'plain', text: '\n' },
+    pl('\n'),
     ...parseInlineInspectableSpans(state, node, reg),
   ];
 
@@ -136,19 +136,16 @@ export function formatRoomHeaderBlock(
     expandKey: 'npcs' | 'exits',
     toSpan: (item: T) => TextSpan,
   ): void => {
-    if (list.length === 0) return;
+    if (!list.length) return;
     const shown = expanded ? list : list.slice(0, CROWD_FOLD_THRESHOLD);
     const hidden = list.length - shown.length;
-    spans.push({ kind: 'plain', text: label });
+    spans.push(pl(label));
     shown.forEach((item, i) => {
-      if (i > 0) spans.push({ kind: 'plain', text: '　' });
+      if (i > 0) spans.push(pl('　'));
       spans.push(toSpan(item));
     });
     if (hidden > 0) {
-      spans.push(
-        { kind: 'plain', text: '　' },
-        { kind: 'emphasis', text: moreText(hidden), command: { type: 'LOOK', expand: expandKey } },
-      );
+      spans.push(pl('　'), { kind: 'emphasis', text: moreText(hidden), command: { type: 'LOOK', expand: expandKey } });
     }
   };
 
@@ -199,7 +196,7 @@ function toFullwidthDigits(num: number): string {
 }
 
 function padFullwidthRow(text: string, cols: number): string[] {
-  const chars = Array.from(text).slice(0, cols);
+  const chars = [...text].slice(0, cols);
   while (chars.length < cols) chars.push(FULLWIDTH_SPACE);
   return chars;
 }
@@ -216,7 +213,7 @@ function buildAsciiGridResult(header: string, legend: string, gridRows: string[]
 }
 
 function makeAsciiBoxBlock(state: GameState, g: RenderedAsciiGrid): TextBlock {
-  return createTextBlock(state, 'ascii_box', [{ kind: 'plain', text: g.plainText }], {
+  return createTextBlock(state, 'ascii_box', [pl(g.plainText)], {
     gridRows: g.gridRows,
     asciiHeader: g.header,
     asciiLegend: g.legend,
@@ -265,18 +262,15 @@ export function renderRegionAsciiMapGrid(
     if (c.row > maxRow) maxRow = c.row;
   }
 
-  const grid: string[][] = Array.from({ length: maxRow + 1 }, () =>
-    Array.from({ length: maxCols }, () => FULLWIDTH_SPACE),
-  );
+  const grid: string[][] = Array.from({ length: maxRow + 1 }, () => Array<string>(maxCols).fill(FULLWIDTH_SPACE));
 
   for (const c of visibleCells) {
-    const chars = Array.from(c.node_id === state.currentNodeId ? `【${c.label}】` : `［${c.label}］`);
+    const chars = [...(c.node_id === state.currentNodeId ? `【${c.label}】` : `［${c.label}］`)];
     const rowArr = grid[c.row];
     if (!rowArr) continue;
-    for (let i = 0; i < chars.length; i += 1) {
-      const colIdx = c.col + i;
-      if (colIdx >= 0 && colIdx < maxCols) rowArr[colIdx] = chars[i] ?? FULLWIDTH_SPACE;
-    }
+    chars.forEach((ch, i) => {
+      if (c.col + i >= 0 && c.col + i < maxCols) rowArr[c.col + i] = ch;
+    });
   }
 
   // Draw edges ONLY when BOTH endpoints are visible (zero dangling edges!)
@@ -284,8 +278,8 @@ export function renderRegionAsciiMapGrid(
     const a = cellById.get(edge.from);
     const b = cellById.get(edge.to);
     if (!a || !b) continue;
-    const aLen = Array.from(a.label).length + 2;
-    const bLen = Array.from(b.label).length + 2;
+    const aLen = [...a.label].length + 2;
+    const bLen = [...b.label].length + 2;
 
     if (a.row === b.row) {
       const [lc, ll, rc] = a.col <= b.col ? [a, aLen, b] : [b, bLen, a];
@@ -327,9 +321,7 @@ export function formatAsciiMapBlock(
       const visitedInRegion = region.nodes.filter((n) => state.visitedNodeIds.includes(n.id)).length;
       const tag = currentRegion?.region_id === region.region_id ? '【今】' : '［录］';
       const countPart = `${toFullwidthDigits(visitedInRegion)}／${toFullwidthDigits(region.nodes.length)}`;
-      const shortName = Array.from(region.region_name)
-        .slice(0, Math.max(1, 10 - Array.from(countPart).length))
-        .join('');
+      const shortName = [...region.region_name].slice(0, Math.max(1, 10 - [...countPart].length)).join('');
       return padFullwidthRow(`${tag}${shortName}${FULLWIDTH_SPACE}${countPart}`, 14);
     });
     if (gridRows.length === 0) gridRows.push(padFullwidthRow('（尚未录得九州地图）', 14));
@@ -348,46 +340,26 @@ export function formatAsciiMapBlock(
   );
 }
 
-export function formatDialogueBlock(
-  state: GameState,
-  vm: DialogueTextVM,
-): TextBlock {
-  const header = vm.speakerTitle ? `【${vm.speakerTitle}·${vm.speakerName}】` : `【${vm.speakerName}】`;
-  const spans: TextSpan[] = [
-    { kind: 'emphasis', text: header },
-    { kind: 'plain', text: '\n' },
-    { kind: 'plain', text: vm.visibleLines.join('\n') },
-  ];
-  return createTextBlock(state, 'dialogue', spans, {
-    replaceKey: `dlg_${vm.dialogueId}_${vm.nodeId}`,
-  });
+export function formatDialogueBlock(state: GameState, vm: DialogueTextVM): TextBlock {
+  return createTextBlock(
+    state,
+    'dialogue',
+    [
+      { kind: 'emphasis', text: `【${vm.speakerTitle ? `${vm.speakerTitle}·` : ''}${vm.speakerName}】` },
+      pl(`\n${vm.visibleLines.join('\n')}`),
+    ],
+    { replaceKey: `dlg_${vm.dialogueId}_${vm.nodeId}` },
+  );
 }
 
-export function formatDialogueChoicesBlock(
-  state: GameState,
-  vm: DialogueTextVM,
-): TextBlock {
+export function formatDialogueChoicesBlock(state: GameState, vm: DialogueTextVM): TextBlock {
   const replaceKey = `dlg_choices_${vm.dialogueId}_${vm.nodeId}`;
   if (vm.hasMoreLines) {
-    return createTextBlock(
-      state,
-      'prompt_choices',
-      [
-        {
-          kind: 'entity_link',
-          text: '［继续］',
-          command: { type: 'ADVANCE_DIALOGUE' },
-        },
-      ],
-      { replaceKey },
-    );
+    return createTextBlock(state, 'prompt_choices', [{ kind: 'entity_link', text: '［继续］', command: { type: 'ADVANCE_DIALOGUE' } }], { replaceKey });
   }
-
   const spans: TextSpan[] = [];
-  for (let i = 0; i < vm.choices.length; i += 1) {
-    const ch = vm.choices[i];
-    if (!ch) continue;
-    if (i > 0) spans.push({ kind: 'plain', text: '\n' });
+  vm.choices.forEach((ch, i) => {
+    if (i > 0) spans.push(pl('\n'));
     spans.push({
       kind: ch.confirmSpec ? 'warning' : 'entity_link',
       text: `［${ch.label}］`,
@@ -395,15 +367,11 @@ export function formatDialogueChoicesBlock(
       ...(ch.disabledReason ? { disabledReason: ch.disabledReason } : {}),
       ...(ch.confirmSpec ? { confirmSpec: ch.confirmSpec } : {}),
     });
-  }
-
-  if (spans.length === 0) {
-    spans.push({
-      kind: 'entity_link',
-      text: '［结束交谈］',
-      command: { type: 'END_DIALOGUE' },
-    });
-  }
-
-  return createTextBlock(state, 'prompt_choices', spans, { replaceKey });
+  });
+  return createTextBlock(
+    state,
+    'prompt_choices',
+    spans.length ? spans : [{ kind: 'entity_link', text: '［结束交谈］', command: { type: 'END_DIALOGUE' } }],
+    { replaceKey },
+  );
 }

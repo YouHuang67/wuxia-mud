@@ -524,29 +524,29 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     }
 
     // committedState.activeCombat is now null (spar ended!), yet at Beat 1 & Beat 2:
-    // Combat header MUST stay visible, bottom-tab-nav MUST stay hidden, and enemy HP MUST stay preFinishHp!
+    // Combat header MUST stay visible, bottom-tab-nav MUST stay hidden, and enemy HP bar MUST stay pre-finish (>0%)!
+    const expectedPreWidth = `${preFinishHp >= preFinishMaxHp ? 100 : Math.min(99, Math.round((preFinishHp * 100) / preFinishMaxHp) || 1)}%`;
     expect(store.getState().committedState?.activeCombat).toBeNull();
     expect(store.getState().isPlayingBeats).toBe(true);
     expect(screen.getByTestId('combat-header-title')).toHaveTextContent('切磋');
     expect(screen.queryByTestId('bottom-tab-nav')).not.toBeInTheDocument();
-    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血 ${preFinishHp}/${preFinishMaxHp}`,
-    );
+    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(expectedPreWidth);
+    expect(screen.getByTestId('combat-enemy-line').textContent).not.toContain('已落败');
 
-    // Beat 2 (t = 360ms): still preFinishHp, still in combat shell!
+    // Beat 2 (t = 360ms): still pre-finish width, still in combat shell!
     act(() => {
       vi.advanceTimersByTime(360);
     });
     expect(screen.queryByTestId('bottom-tab-nav')).not.toBeInTheDocument();
-    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血 ${preFinishHp}/${preFinishMaxHp}`,
-    );
+    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(expectedPreWidth);
+    expect(screen.getByTestId('combat-enemy-line').textContent).not.toContain('已落败');
 
-    // Beat 3 (t = 720ms, applyFrameAtBeat: true): enemy HP now drops to 0!
+    // Beat 3 (t = 720ms, applyFrameAtBeat: true): enemy HP bar now drops to 0% & shows 已落败!
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent('血 0/');
+    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe('0%');
+    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent('已落败');
 
     // Flush final beat & spar victory notice -> cleanly returns to exploration tabs
     act(() => {

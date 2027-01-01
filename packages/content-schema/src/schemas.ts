@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   CONTENT_SCHEMA_VERSION,
   type AsciiLayoutDef,
+  type CombatProseBankDef,
   type ConditionExpr,
   type ContentBundle,
   type ContentValidationIssue,
@@ -31,7 +32,23 @@ export const ALLOWED_PROSE_PLACEHOLDERS = [
 
 const ALLOWED_PROSE_PLACEHOLDER_SET = new Set<string>(ALLOWED_PROSE_PLACEHOLDERS);
 
-export function validateProseTemplatePlaceholders(template: string): string | null {
+export const ALLOWED_MULTI_PROSE_PLACEHOLDERS = [
+  'count',
+  'landed',
+  'unit',
+  'parts',
+  'target',
+] as const;
+
+const ALLOWED_MULTI_PROSE_PLACEHOLDER_SET = new Set<string>(ALLOWED_MULTI_PROSE_PLACEHOLDERS);
+
+const EMOJI_CHAR_REGEX = /(?:[\u{2600}-\u{27BF}\u{1F000}-\u{1FFFF}]|\uFE0F)/u;
+
+function validateTemplatePlaceholders(
+  template: string,
+  allowed: readonly string[],
+  allowedSet: ReadonlySet<string>,
+): string | null {
   for (let i = 0; i < template.length; i += 1) {
     const ch = template[i];
     if (ch === '{') {
@@ -41,8 +58,8 @@ export function validateProseTemplatePlaceholders(template: string): string | nu
         return `Unclosed "{" in prose template "${template}"`;
       }
       const token = template.slice(i + 1, closeIdx);
-      if (!ALLOWED_PROSE_PLACEHOLDER_SET.has(token)) {
-        const allowedList = ALLOWED_PROSE_PLACEHOLDERS.map((p) => `{${p}}`).join(', ');
+      if (!allowedSet.has(token)) {
+        const allowedList = allowed.map((p) => `{${p}}`).join(', ');
         return `Invalid prose placeholder "{${token}}" in "${template}" (allowed: ${allowedList})`;
       }
       i = closeIdx;
@@ -52,6 +69,123 @@ export function validateProseTemplatePlaceholders(template: string): string | nu
   }
   return null;
 }
+
+export function validateProseTemplatePlaceholders(template: string): string | null {
+  return validateTemplatePlaceholders(
+    template,
+    ALLOWED_PROSE_PLACEHOLDERS,
+    ALLOWED_PROSE_PLACEHOLDER_SET,
+  );
+}
+
+export function validateMultiProseTemplatePlaceholders(template: string): string | null {
+  return validateTemplatePlaceholders(
+    template,
+    ALLOWED_MULTI_PROSE_PLACEHOLDERS,
+    ALLOWED_MULTI_PROSE_PLACEHOLDER_SET,
+  );
+}
+
+const NoDigitNoEmojiProseSchema = NonEmptyTextSchema.superRefine((text, ctx) => {
+  if (/\d/.test(text)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `combat_prose string must not contain Arabic digits: "${text}"`,
+    });
+  }
+  if (EMOJI_CHAR_REGEX.test(text)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `combat_prose string must not contain Emoji: "${text}"`,
+    });
+  }
+});
+
+const CombatProsePlainTextSchema = NoDigitNoEmojiProseSchema.superRefine((text, ctx) => {
+  if (text.includes('{') || text.includes('}')) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `Invalid prose placeholder in "${text}" (placeholders are only allowed in combat_prose.m)`,
+    });
+  }
+});
+
+const MultiHitProseTemplateSchema = NoDigitNoEmojiProseSchema.superRefine((text, ctx) => {
+  const err = validateMultiProseTemplatePlaceholders(text);
+  if (err) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: err,
+    });
+  }
+});
+
+const CombatProsePoolSchema = z.array(CombatProsePlainTextSchema).min(1);
+const MultiHitProsePoolSchema = z.array(MultiHitProseTemplateSchema).min(1);
+const InjuryTierKeySchema = z
+  .string()
+  .regex(/^(?:[0-9]|10)$/, 'combat_prose.ts keys must be "0".."10"');
+
+export const CombatProseBankDefSchema: z.ZodType<CombatProseBankDef> = z
+  .object({
+    rl: z.tuple([
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+    ]),
+    rls: z.tuple([
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+    ]),
+    st: z.tuple([CombatProsePoolSchema, CombatProsePoolSchema, CombatProsePoolSchema]),
+    ts: z.record(InjuryTierKeySchema, CombatProsePlainTextSchema),
+    p: z.tuple([
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+    ]),
+    d: z.tuple([CombatProsePoolSchema, CombatProsePoolSchema]),
+    m: z.tuple([
+      MultiHitProsePoolSchema,
+      MultiHitProsePoolSchema,
+      MultiHitProsePoolSchema,
+      MultiHitProsePoolSchema,
+      MultiHitProsePoolSchema,
+    ]),
+    pv: z.tuple([
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+    ]),
+    fx: z.tuple([
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+      CombatProsePoolSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+    ]),
+    ft: z.tuple([
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
+    ]),
+    ss: z.record(NonEmptyIdSchema, CombatProsePlainTextSchema).optional(),
+  })
+  .strict();
 
 export const ProseTemplateStringSchema = NonEmptyTextSchema.superRefine((text, ctx) => {
   const err = validateProseTemplatePlaceholders(text);
@@ -1267,6 +1401,7 @@ export const PackPatchesDefSchema: z.ZodType<PackPatchesDef> = z
     npc_patches: z.array(NpcPatchDefSchema).optional(),
     skill_patches: z.array(SkillPatchDefSchema).optional(),
     ui_guide: z.string().min(1).optional(),
+    combat_prose: CombatProseBankDefSchema.optional(),
   })
   .strict();
 
@@ -1289,6 +1424,7 @@ export const ContentBundleSchema: z.ZodType<ContentBundle> = z
     items: z.array(ItemDefSchema),
     dialogues: z.array(DialogueDefSchema),
     ui_guide: z.string().min(1).optional(),
+    combat_prose: CombatProseBankDefSchema.optional(),
   })
   .strict();
 
@@ -2386,6 +2522,33 @@ export function validateContentBundle(
       }
     });
   });
+
+  // 9b. combat_prose.ss: every skill_id key must reference a valid non-basic skill
+  // (partial anping_town sub-bundles without pack3_jianghu_finale inherit world-wide ss entries from anping_town/patches.yaml)
+  if (bundle.combat_prose?.ss) {
+    const isPartialAnpingSubBundle =
+      bundle.pack_ids.includes('anping_town') && !bundle.pack_ids.includes('pack3_jianghu_finale');
+    for (const skillId of Object.keys(bundle.combat_prose.ss)) {
+      const sk = skillById.get(skillId);
+      if (!sk) {
+        if (!isPartialAnpingSubBundle) {
+          issues.push({
+            level: 'error',
+            code: 'L2A_DANGLING_REF',
+            path: `combat_prose.ss.${skillId}`,
+            message: `combat_prose.ss references unknown skill_id "${skillId}"`,
+          });
+        }
+      } else if (sk.is_basic) {
+        issues.push({
+          level: 'error',
+          code: 'L1_SCHEMA_INVALID',
+          path: `combat_prose.ss.${skillId}`,
+          message: `combat_prose.ss must only reference non-basic skills, got basic skill "${skillId}"`,
+        });
+      }
+    }
+  }
 
   // 10. Items: L2a checks (use_effects + manual_skills)
   bundle.items.forEach((item, idx) => {

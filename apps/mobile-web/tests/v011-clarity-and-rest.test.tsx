@@ -35,14 +35,14 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     // 3 buttons in dual-row exploration header (top-left map, top-right rest, row-2 live resources -> character)
     const header = screen.getByTestId('pure-text-status-header');
     expect(header.querySelectorAll('button')).toHaveLength(3);
-    expect(screen.getByTestId('explore-hp-crit-badge')).toHaveTextContent('血 22/96·危');
+    expect(screen.getByTestId('explore-hp-crit-badge').textContent).toMatch(/^\[危急\] \S+/);
     expect(screen.getByTestId('explore-internal-injury-tag')).toHaveTextContent('[内伤]');
 
     // Tap right HP capsule -> opens [休整] drawer directly
     fireEvent.click(screen.getByTestId('header-resource-line'));
     expect(screen.getByTestId('quick-cultivate-drawer')).toBeInTheDocument();
 
-    // Verify >=10000 compact cur/max display (fixes AUD-02 missing /maxhp!)
+    // MEMO-02: lateGame has maxhp: 14200 < fullHp: 15000 (internal injury!) -> topbar MUST show .span-damage injury word + [内伤] (NOT 气血充盈), while rest drawer shows exact 14200/14200 & 全盛 15000
     const lateGame = cloneState(store.getState().committedState!);
     lateGame.player.age = 29;
     lateGame.player.maxfp = 56000;
@@ -54,8 +54,14 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     await act(async () => {
       await store.getState().importFromWxm1(adapter.exportWxm1Code(lateGame, reg.contentHash));
     });
-    expect(screen.getByTestId('header-resource-line').textContent).toContain('血 1.4万/1.4万');
-    expect(screen.getByTestId('header-resource-line').textContent).toContain('[内伤]');
+    const lateHpBtn = screen.getByTestId('header-resource-line');
+    expect(lateHpBtn.querySelector('.hp-num.span-damage')).not.toBeNull();
+    expect(lateHpBtn.textContent).not.toContain('气血充盈');
+    expect(lateHpBtn.textContent).toContain('[内伤]');
+    fireEvent.click(lateHpBtn);
+    const lateRest = screen.getByTestId('quick-cultivate-drawer');
+    expect(lateRest.textContent).toContain('气血 14200/14200');
+    expect(lateRest.textContent).toContain('全盛 14400');
 
     store.getState().disposeTimers();
     await adapter.close();

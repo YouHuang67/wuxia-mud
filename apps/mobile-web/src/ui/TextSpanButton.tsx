@@ -29,12 +29,15 @@ export function renderTextSpan(
   onTriggerCommand: (command: GameCommand) => void,
 ): React.JSX.Element {
   if (!span.command || !interactive) {
+    const k = span.kind;
     const cls =
-      span.kind === 'realm_rank'
+      k === 'realm_rank'
         ? `realm-tier-${realmIndexToTierGroup(span.meta?.realmTier)}`
-        : /^(?:emphasis|accent|damage|heal|warning)$/.test(span.kind)
-          ? `span-${span.kind}`
-          : 'span-plain';
+        : k === 'stamp'
+          ? `span-stamp is-${(span.meta?.severity ?? 'info')[0]}`
+          : /^(?:emphasis|accent|damage|heal|warning|parry)$/.test(k)
+            ? `span-${k}`
+            : 'span-plain';
     return <span key={key} className={cls}>{span.text}</span>;
   }
 

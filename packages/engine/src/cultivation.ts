@@ -1,7 +1,7 @@
 import type { ContentRegistry, SkillDef } from '@wuxia/content-schema';
 import { advanceVirtualTime, formatIdleDurationZh } from './clock.js';
 import { evaluateCondition, findLivingStaticRoomNpc, formatUnmetReason, getLivingStaticNodeNpcs } from './conditions.js';
-import { executeRestAtSpotInPlace, hasInventoryItem } from './effects.js';
+import { checkRestSpotState, executeRestAtSpotInPlace, hasInventoryItem } from './effects.js';
 import { resolvePlayerItemDef } from './forge.js';
 import {
   computeExpGateForSkillLevel,
@@ -10,7 +10,7 @@ import {
 } from './formulas.js';
 import { nextIntInPlace } from './prng.js';
 import type { BatchStopReason, GameEvent, MeditateFpMode, TextBlock } from './protocol-types.js';
-import type { GameState, PlayerState } from './state-types.js';
+import type { GameState } from './state-types.js';
 import {
   WEAPON_TYPE_LABELS_ZH,
   createNoticeBlock,
@@ -64,13 +64,28 @@ const F_POT = 8;
 const F_MARK = 16;
 const F_CATCHUP = 32;
 
-function catchupFlag(
-  player: PlayerState,
+function mkPrep(
+  state: GameState,
+  skillId: string,
+  learned: { level: number; progress: number; tuitionPaidLevel?: number },
   skillDef: SkillDef,
-  oldLevel: number,
+  flags: number,
+  goldCost: number,
   reg: ContentRegistry,
-): number {
-  return hasCrossSectCatchup(player, skillDef, oldLevel, reg) ? F_CATCHUP : 0;
+  formatSingle: (breakthrough: boolean, joinedNote: string) => string,
+  joinFreeSectId?: string,
+): LevelStepPrep {
+  const derived = derivePlayerStats(state.player, reg);
+  return [
+    skillId,
+    learned,
+    flags | (hasCrossSectCatchup(state.player, skillDef, learned.level, reg) ? F_CATCHUP : 0),
+    goldCost,
+    derived.int,
+    derived.luck,
+    formatSingle,
+    joinFreeSectId,
+  ];
 }
 
 type LevelStepPrep =
@@ -386,6 +401,28 @@ function applyHealInjuryTick(
   return state.player.maxhp - before;
 }
 
+export function evalPracticeHardGate(
+  state: GameState,
+  skillDef: SkillDef,
+  lv: number,
+  reg: ContentRegistry,
+  effExp = state.player.exp,
+): string | undefined {
+  if (lv >= reg.balance.character.max_skill_level) return '已满级';
+  if (skillDef.practice_constraints.allow_practice && !skillDef.is_basic && skillDef.required_basic) {
+    const basicLv = state.player.skills[skillDef.required_basic]?.level ?? 0;
+    if (lv >= basicLv) {
+      const basicName = reg.getSkill(skillDef.required_basic)?.name ?? skillDef.required_basic;
+      return `已追平【${basicName}】（${basicLv}级），请先升${basicName}`;
+    }
+  }
+  if (skillDef.slot_category !== 'knowledge') {
+    const expRequired = computeExpGateForSkillLevel(lv);
+    if (effExp < expRequired) return `需实战经验 ≥ ${expRequired}（当前 ${effExp}）`;
+  }
+  return undefined;
+}
+
 function checkPracticeGates(
   state: GameState,
   skillDef: SkillDef,
@@ -395,21 +432,10 @@ function checkPracticeGates(
   if (!skillDef.practice_constraints.allow_practice || skillDef.is_basic) {
     return `【${skillDef.name}】无法自行练习，需找师父学。`;
   }
-  if (learned.level >= reg.balance.character.max_skill_level) {
-    return `【${skillDef.name}】已满级（${reg.balance.character.max_skill_level} 级）。`;
-  }
-  if (skillDef.required_basic) {
-    const basicLv = state.player.skills[skillDef.required_basic]?.level ?? 0;
-    if (learned.level >= basicLv) {
-      const basicName = reg.getSkill(skillDef.required_basic)?.name ?? '对应基本功';
-      return `已追平【${basicName}】（${basicLv}级），请先升${basicName}。`;
-    }
-  }
-  const expRequired = computeExpGateForSkillLevel(learned.level);
-  if (state.player.exp < expRequired) {
-    return `需实战经验 ≥ ${expRequired}（当前 ${state.player.exp}）。`;
-  }
-  return null;
+  const maxLv = reg.balance.character.max_skill_level;
+  if (learned.level >= maxLv) return `【${skillDef.name}】已满级（${maxLv} 级）。`;
+  const gate = evalPracticeHardGate(state, skillDef, learned.level, reg);
+  return gate ? `${gate}。` : null;
 }
 
 function checkAcquireSkillGates(
@@ -474,26 +500,20 @@ function prepareLearnLevel(
   }
 
   const learned = existing ?? { level: 0, progress: 0 };
-  const derived = derivePlayerStats(state.player, reg);
   const tuitionNote = tuitionPaid > 0 ? `，付学费 ${tuitionPaid} 两` : '';
-  const flags =
-    (existing ? 0 : F_NEW) |
-    F_AUTO |
-    F_POT |
-    (tuitionCheck.shouldMarkTuitionLevel ? F_MARK : 0) |
-    catchupFlag(state.player, skillDef, learned.level, reg);
-  return [
+  return mkPrep(
+    state,
     skillId,
     learned,
-    flags,
+    skillDef,
+    (existing ? 0 : F_NEW) | F_AUTO | F_POT | (tuitionCheck.shouldMarkTuitionLevel ? F_MARK : 0),
     tuitionPaid,
-    derived.int,
-    derived.luck,
+    reg,
     (bt) =>
       bt
         ? `你向【${npc.name}】学武【${skillDef.name}】${tuitionNote}，豁然开朗，升至第 ${learned.level} 级！`
         : `你向【${npc.name}】学武【${skillDef.name}】${tuitionNote}，颇有所得${fmtSkillProg(learned)}。`,
-  ];
+  );
 }
 
 function preparePracticeLevel(
@@ -523,18 +543,11 @@ function preparePracticeLevel(
     return `内力上限不足（演练需 ≥ ${requiredMaxFp}，当前 ${state.player.maxfp}；可点「休整→打坐修内」提升，或找师父用潜能学）。`;
   }
 
-  return [
-    skillId,
-    learned,
-    F_PRAC | F_AUTO | catchupFlag(state.player, skillDef, learned.level, reg),
-    0,
-    derived.int,
-    derived.luck,
-    (bt) =>
-      bt
-        ? `你反复拆解演练【${skillDef.name}】，招意贯通，突破至第 ${learned.level} 级！`
-        : `你潜心演练【${skillDef.name}】${fmtSkillProg(learned)}。`,
-  ];
+  return mkPrep(state, skillId, learned, skillDef, F_PRAC | F_AUTO, 0, reg, (bt) =>
+    bt
+      ? `你反复拆解演练【${skillDef.name}】，招意贯通，突破至第 ${learned.level} 级！`
+      : `你潜心演练【${skillDef.name}】${fmtSkillProg(learned)}。`,
+  );
 }
 
 function prepareStudyPotLevel(
@@ -550,19 +563,11 @@ function prepareStudyPotLevel(
   if (gateErr) return gateErr;
   if (state.player.potential < 1) return '潜能不足，请先历练或挂机积累潜能。';
 
-  const derived = derivePlayerStats(state.player, reg);
-  return [
-    skillId,
-    learned,
-    F_POT | catchupFlag(state.player, skillDef, learned.level, reg),
-    0,
-    derived.int,
-    derived.luck,
-    (bt) =>
-      bt
-        ? `耗潜能练【${skillDef.name}】，融会贯通，升至 ${learned.level} 级！`
-        : `耗潜能练【${skillDef.name}】${fmtSkillProg(learned)}。`,
-  ];
+  return mkPrep(state, skillId, learned, skillDef, F_POT, 0, reg, (bt) =>
+    bt
+      ? `耗潜能练【${skillDef.name}】，融会贯通，升至 ${learned.level} 级！`
+      : `耗潜能练【${skillDef.name}】${fmtSkillProg(learned)}。`,
+  );
 }
 
 export function runSkillCultivationBatchInPlace(
@@ -633,27 +638,40 @@ export function stripTrailingPunctuation(text: string): string {
   return text.trim().replace(/[。！!]+$/, '');
 }
 
-function finishMultiStudyInPlace(
+function runMultiStudyInPlace(
   state: GameState,
   kind: 'learn' | 'study_pot',
   skillId: string | undefined,
-  startLv: number,
-  executed: number,
-  anyBreakthrough: boolean,
-  stopReason: string | undefined,
-  lastSummary: string,
-  joinPrefix: string,
+  maxSteps: number | undefined,
+  stopOnBt: boolean,
+  prepareLevel: () => LevelStepPrep,
+  emptyErr: string,
   label: string,
   reg: ContentRegistry,
-  noCapStop = true,
-  emphasizeOnJoin = false,
+  withCapMode?: 'one_step' | 'until_stop',
 ): CultivationTickOutcome {
+  const stepsBudget = Math.max(1, Math.min(MAX_STUDY_TICKS, Math.floor(maxSteps ?? (withCapMode ? MAX_STUDY_TICKS : 1))));
+  if (!withCapMode && stepsBudget <= 1) {
+    return runSingleSkillTick(state, kind, prepareLevel, reg, undefined, kind === 'learn');
+  }
+  const startLv = skillId ? (state.player.skills[skillId]?.level ?? 0) : 0;
+  const [executed, anyBreakthrough, stoppedByCap, rawStop, , lastSummary, joinPrefix] = runSkillHotLoopInPlace(
+    state,
+    stepsBudget,
+    stopOnBt,
+    prepareLevel,
+    reg,
+  );
+  if (executed === 0) return rejectCult(rawStop ?? emptyErr);
+  const capStop =
+    withCapMode && (withCapMode === 'until_stop' || !anyBreakthrough) && stoppedByCap ? BATCH_CAP_NOTICE : undefined;
+  const stopReason = rawStop ?? capStop;
   const cleanStop = stopReason ? stripTrailingPunctuation(stopReason) : '';
   const skillName = skillId ? (reg.getSkill(skillId)?.name ?? skillId) : '武功';
   const endLv = skillId ? (state.player.skills[skillId]?.level ?? startLv) : startLv;
   const stopSemi = cleanStop ? `；${cleanStop}` : '';
   const summary =
-    executed === 1 && noCapStop
+    executed === 1 && !capStop
       ? lastSummary
       : kind === 'study_pot'
         ? endLv > startLv
@@ -670,7 +688,7 @@ function finishMultiStudyInPlace(
     summary,
     anyBreakthrough,
     false,
-    emphasizeOnJoin ? anyBreakthrough || Boolean(joinPrefix) : undefined,
+    kind === 'learn' ? anyBreakthrough || Boolean(joinPrefix) : undefined,
   );
 }
 
@@ -680,28 +698,14 @@ export function studyPotSkillCommandInPlace(
   maxSteps: number | undefined,
   reg: ContentRegistry,
 ): CultivationTickOutcome {
-  const stepsBudget = Math.max(1, Math.min(MAX_STUDY_TICKS, Math.floor(maxSteps ?? 1)));
-  if (stepsBudget <= 1) return studyPotSkillInPlace(state, skillId, reg);
-
-  const startLv = state.player.skills[skillId]?.level ?? 0;
-  const [executed, anyBreakthrough, , stopReason, , lastSummary] = runSkillHotLoopInPlace(
-    state,
-    stepsBudget,
-    false,
-    () => prepareStudyPotLevel(state, skillId, reg),
-    reg,
-  );
-  if (executed === 0) return rejectCult(stopReason ?? '无法耗潜能练该武学。');
-  return finishMultiStudyInPlace(
+  return runMultiStudyInPlace(
     state,
     'study_pot',
     skillId,
-    startLv,
-    executed,
-    anyBreakthrough,
-    stopReason,
-    lastSummary,
-    '',
+    maxSteps,
+    false,
+    () => prepareStudyPotLevel(state, skillId, reg),
+    '无法耗潜能练该武学。',
     '',
     reg,
   );
@@ -782,12 +786,12 @@ export function meditateFpInPlace(
 
   const rejectFpCap = (capWord: string): CultivationTickOutcome =>
     rejectCult(formatForceCapMsg(p.maxfp, derived.fullFp, true, capWord));
+  const oldMaxFp = p.maxfp;
 
   if (mode === 'condense') {
-    if (p.maxfp >= derived.fullFp) return rejectFpCap('上限');
+    if (oldMaxFp >= derived.fullFp) return rejectFpCap('上限');
     if (p.potential < 1) return rejectCult('潜能不足，无法潜能修内（回安全区且无内伤可免费打坐修内）。');
     p.potential -= 1;
-    const oldMaxFp = p.maxfp;
     p.maxfp = Math.min(derived.fullFp, oldMaxFp + Math.max(3, Math.floor(derived.bon / 7)));
     p.fp = Math.max(p.fp, p.maxfp);
     applyFullHpGrowth(state, derived.fullHp, reg);
@@ -802,8 +806,9 @@ export function meditateFpInPlace(
     );
   }
 
-  if (p.maxfp >= derived.fullFp && p.fp >= p.maxfp) return rejectFpCap('');
-  if (p.maxfp < derived.fullFp) {
+  const belowCap = oldMaxFp < derived.fullFp;
+  if (!belowCap && p.fp >= oldMaxFp) return rejectFpCap('');
+  if (belowCap) {
     if (!reg.getNode(state.currentNodeId)?.safe_zone) {
       return rejectCult('此地非安全区，无法免费打坐修内（请先回安全区再免费打坐）。');
     }
@@ -814,42 +819,33 @@ export function meditateFpInPlace(
 
   const gain = Math.max(5, Math.floor(forceSlot.effectiveLevel / 2) + Math.floor(derived.bon / 2));
   const oldFp = p.fp;
-  const oldMaxFp = p.maxfp;
   const targetBreakthrough = Math.max(10, oldMaxFp * reg.balance.cultivation.meditate_breakthrough_multiplier);
   let breakthrough = false;
   let exactDeltaSec: number;
 
-  if (oldMaxFp < derived.fullFp) {
-    exactDeltaSec = computeMeditateBreakthroughSec(
-      oldFp,
-      oldMaxFp,
-      targetBreakthrough,
-      gain,
-      clk.meditate_fill_only_sec,
-      clk.meditate_10cap_sec / 10,
-    );
+  if (belowCap) {
+    exactDeltaSec = computeMeditateBreakthroughSec(oldFp, oldMaxFp, targetBreakthrough, gain, clk.meditate_fill_only_sec, clk.meditate_10cap_sec / 10);
     p.fp += gain;
     if (p.fp >= targetBreakthrough) {
-      p.maxfp = Math.min(derived.fullFp, p.maxfp + 1);
+      p.maxfp = Math.min(derived.fullFp, oldMaxFp + 1);
       p.fp = p.maxfp;
       applyFullHpGrowth(state, derived.fullHp, reg);
       breakthrough = true;
     }
   } else {
-    const actualAdded = Math.min(gain, Math.max(0, oldMaxFp - oldFp));
     p.fp = Math.min(oldMaxFp, oldFp + gain);
-    exactDeltaSec = oldMaxFp > 0 ? (clk.meditate_fill_only_sec * actualAdded) / oldMaxFp : 0;
+    exactDeltaSec = oldMaxFp > 0 ? (clk.meditate_fill_only_sec * Math.max(0, p.fp - oldFp)) / oldMaxFp : 0;
     if (p.fp >= oldMaxFp) breakthrough = true;
   }
 
   accumulateCultivationTime(state, exactDeltaSec, reg);
 
   const summary =
-    breakthrough && oldMaxFp < derived.fullFp
+    breakthrough && belowCap
       ? `打坐修内完成：内力上限 ${oldMaxFp} → ${p.maxfp}，气血上限升至 ${p.fullHp}！`
       : breakthrough
         ? refillDoneMsg()
-        : oldMaxFp < derived.fullFp
+        : belowCap
           ? `打坐聚气：已蓄 ${p.fp}/${targetBreakthrough}，满后上限 +1。`
           : `你运转【${forceSlot.activeSkill.name}】打坐回气，内力恢复至 ${p.fp}/${p.maxfp}。`;
 
@@ -916,19 +912,19 @@ export function healInjuryInPlace(
   const fpKfLv = derived.slots.force.effectiveLevel;
   const [minMaxHp] = getHealInjuryGate(p, derived.fullHp, fpKfLv, cfg);
 
-  if (p.maxhp >= derived.fullHp) return rejectCult('你并无内伤在身，无需运功疗伤。');
-  if (fpKfLv < cfg.heal_min_force_lv) {
-    return rejectCult(`内功修为不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可先吃金创药或去客栈休息）。`);
-  }
-  if (p.maxfp < cfg.heal_min_maxfp) {
-    return rejectCult(`内力上限不足（需 ≥ ${cfg.heal_min_maxfp}，当前 ${p.maxfp}；可吃金创药或去客栈休息）。`);
-  }
-  if (p.maxhp < minMaxHp) {
-    return rejectCult('内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息！');
-  }
-  if (p.fp < cfg.heal_min_fp) {
-    return rejectCult(`当前内力不足（需 ≥ ${cfg.heal_min_fp}，现有 ${p.fp}，请先打坐聚气）。`);
-  }
+  const err =
+    p.maxhp >= derived.fullHp
+      ? '你并无内伤在身，无需运功疗伤。'
+      : fpKfLv < cfg.heal_min_force_lv
+        ? `内功修为不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可先吃金创药或去客栈休息）。`
+        : p.maxfp < cfg.heal_min_maxfp
+          ? `内力上限不足（需 ≥ ${cfg.heal_min_maxfp}，当前 ${p.maxfp}；可吃金创药或去客栈休息）。`
+          : p.maxhp < minMaxHp
+            ? '内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息！'
+            : p.fp < cfg.heal_min_fp
+              ? `当前内力不足（需 ≥ ${cfg.heal_min_fp}，现有 ${p.fp}，请先打坐聚气）。`
+              : null;
+  if (err) return rejectCult(err);
 
   const actual = applyHealInjuryTick(state, fpKfLv, derived.fullHp, cfg.heal_fp_cost, reg);
   return okHeal(
@@ -963,9 +959,7 @@ export function autoRecoverInPlace(
     return rejectCult('你气血和内力均已全满，无需恢复。');
   }
 
-  const curNode = reg.getNode(state.currentNodeId);
-  const spot = curNode?.rest_spot ?? null;
-  const restCdRem = Math.max(0, (state.restCooldownUntilSec ?? 0) - state.virtualTimeSec);
+  const [spot, , restCdRem] = checkRestSpotState(state, d0.fullHp, reg);
   const events: GameEvent[] = [];
 
   // Boundary 2: Uncooled inn -> direct inn rest
@@ -996,18 +990,17 @@ export function autoRecoverInPlace(
   const hasActiveSectForce = isActiveSectForce(forceSlot);
   const fpKfLv = forceSlot.effectiveLevel;
 
-  // Boundary 5: Active sect force with maxfp === 0 (and nothing recovered via bed)
+  const drugOrInn = '吃【金创药】或去客栈休息';
   if (!usedBedRest && hasActiveSectForce && p.maxfp === 0) {
     return rejectCult(
       p.maxhp < d0.fullHp
-        ? '身负内伤且内力上限为 0，无法自行恢复，请先吃【金创药】或去客栈休息治好内伤。'
+        ? `身负内伤且内力上限为 0，无法自行恢复，请先${drugOrInn}治好内伤。`
         : '尚未修出内力上限（当前上限为 0），请先在安全区「打坐修内」，或吃伤药/去客栈休息。',
     );
   }
 
   const refillFp = (): boolean => meditateFpInPlace(state, reg, { mode: 'refill', silentLog: true }).accepted;
 
-  // Boundaries 3, 4, 7: Tight inner-force recovery loop (heal injury -> inhale outer HP -> refill FP)
   for (let stepIdx = 0; stepIdx < MAX_RECOVER_STEPS; stepIdx += 1) {
     const [prevHp, prevMaxHp, prevFp, prevTime] = [p.hp, p.maxhp, p.fp, state.virtualTimeSec];
     const dCur = derivePlayerStats(p, reg);
@@ -1036,11 +1029,11 @@ export function autoRecoverInPlace(
     const injured = p.maxhp < dEnd.fullHp;
     return rejectCult(
       injured && p.maxhp < endMinMaxHp
-        ? '内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息。'
+        ? `内伤过重（上限不足三成），无法自行运功疗伤，请快${drugOrInn}。`
         : injured && !endMeetsLvFp
           ? spot === 'inn' && restCdRem > 0
             ? `客栈刚休息过（还需 ${restCdRem} 秒），且当前内功尚不足以自行疗伤，请吃【金创药】或稍候再歇。`
-            : `内功修为不足（疗伤需内功修为 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}；可先吃【金创药】或去客栈休息）。`
+            : `内功修为不足（疗伤需内功修为 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}；可先${drugOrInn}）。`
           : !hasActiveSectForce && p.fp <= 0
             ? '尚未装配门派内功且当前内力已空，请先装配门派内功、吃药或去客栈休息。'
             : !hasActiveSectForce && p.fp < p.maxfp
@@ -1142,24 +1135,22 @@ function prepareStudyManualLevel(
   if (gateErr) return gateErr;
 
   const learned = existing ?? { level: 0, progress: 0 };
-  const derived = derivePlayerStats(state.player, reg);
-  const isUnaffiliated = isUnaffiliatedSect(state.player.sectId, reg);
-
-  return [
+  return mkPrep(
+    state,
     entry.skill_id,
     learned,
-    (existing ? 0 : F_NEW) | F_AUTO | F_POT | catchupFlag(state.player, skillDef, learned.level, reg),
+    skillDef,
+    (existing ? 0 : F_NEW) | F_AUTO | F_POT,
     0,
-    derived.int,
-    derived.luck,
+    reg,
     (bt, joinedNote) => {
       const core = bt
         ? `你细细研读【${itemDef.name}】，悟透【${skillDef.name}】要义，升至第 ${learned.level} 级！`
         : `你研读【${itemDef.name}】体悟【${skillDef.name}】${fmtSkillProg(learned)}。`;
       return joinedNote ? `${joinedNote}${core}` : core;
     },
-    isUnaffiliated ? reg.naming.free_practitioner_sect_id : undefined,
-  ];
+    isUnaffiliatedSect(state.player.sectId, reg) ? reg.naming.free_practitioner_sect_id : undefined,
+  );
 }
 
 export function studyManualInPlace(
@@ -1187,40 +1178,19 @@ export function studyManualCommandInPlace(
   reg: ContentRegistry,
   mode?: 'one_step' | 'until_stop',
 ): CultivationTickOutcome {
-  const stepsBudget = Math.max(1, Math.min(MAX_STUDY_TICKS, Math.floor(maxSteps ?? (mode ? MAX_STUDY_TICKS : 1))));
-  if (!mode && stepsBudget <= 1) return studyManualInPlace(state, itemId, skillId, reg);
-
   const itemDef = resolvePlayerItemDef(state.player, reg, itemId);
   const targetSkillId =
     skillId ?? (itemDef?.manual_skills?.length === 1 ? itemDef.manual_skills[0]?.skill_id : undefined);
-  const startLv = targetSkillId ? (state.player.skills[targetSkillId]?.level ?? 0) : 0;
-
-  const [executed, anyBreakthrough, stoppedByCap, stopReason, , lastSummary, joinPrefix] = runSkillHotLoopInPlace(
-    state,
-    stepsBudget,
-    mode === 'one_step',
-    () => prepareStudyManualLevel(state, itemId, targetSkillId, reg),
-    reg,
-  );
-  if (executed === 0) return rejectCult(stopReason ?? '无法研读该秘籍。');
-
-  const capStop =
-    (mode === 'until_stop' || (mode === 'one_step' && !anyBreakthrough)) && stoppedByCap
-      ? BATCH_CAP_NOTICE
-      : undefined;
-  return finishMultiStudyInPlace(
+  return runMultiStudyInPlace(
     state,
     'learn',
     targetSkillId,
-    startLv,
-    executed,
-    anyBreakthrough,
-    stopReason ?? capStop,
-    lastSummary,
-    joinPrefix,
+    maxSteps,
+    mode === 'one_step',
+    () => prepareStudyManualLevel(state, itemId, targetSkillId, reg),
+    '无法研读该秘籍。',
     itemDef?.name ?? itemId,
     reg,
-    !capStop,
-    true,
+    mode,
   );
 }

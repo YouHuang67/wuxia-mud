@@ -137,9 +137,9 @@ describe('Occam Razor minimalist shell, progressive disclosure, and zero-graphic
     const header = screen.getByTestId('pure-text-status-header');
     const tabNav = screen.getByTestId('bottom-tab-nav');
 
-    // Progressive disclosure: maxfp === 0 MUST NOT render 内0/0; scroll stage MUST NOT repeat 此处人物 / 去向
+    // Progressive disclosure: full-HP explore header uses pure prose 气血充盈, maxfp === 0 MUST NOT render 内0/0; scroll stage MUST NOT repeat 此处人物 / 去向
     expect(header.textContent).toContain('安平镇西街');
-    expect(header.textContent).toContain('血 100/100');
+    expect(header.textContent).toContain('气血充盈');
     expect(header.textContent).toContain('实战经验');
     expect(header.textContent).not.toContain('内0/0');
     expect(header.textContent).not.toContain('内 0/0');

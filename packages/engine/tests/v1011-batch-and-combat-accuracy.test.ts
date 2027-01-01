@@ -15,7 +15,7 @@ import { MAX_STUDY_TICKS } from '../src/cultivation.js';
 import { giveItemInPlace } from '../src/effects.js';
 import { createNewGame, step } from '../src/engine.js';
 import { computeFullFp } from '../src/formulas.js';
-import { resolveCombatEffectivePlayerProfile } from '../src/index.js';
+import { resolveCombatEffectivePlayerProfile, type TextBlock } from '../src/index.js';
 import { selectCombatTextDeck, selectNpcTextSheet, selectRestMenuPreview } from '../src/queries.js';
 import { cloneState } from '../src/state-utils.js';
 import { derivePlayerStats, syncPlayerDerivedCaps } from '../src/stats.js';
@@ -414,7 +414,7 @@ describe('v1.0.11 Wave 1 — Combat Data Accuracy & Wave 2 Query Support APIs', 
     expect(started.accepted).toBe(true);
     const deck = selectCombatTextDeck(started.nextState, world)!;
     expect(deck.fpPlusCycle.currentValue).toBe(15);
-    expect(deck.fpPlusCycle.currentLabel).toBe('加力+15');
+    expect(deck.fpPlusCycle.currentLabel).toBe('加力·七分');
     expect(deck.fpPlusCycle.options.length).toBeLessThanOrEqual(4);
     expect(deck.fpPlusCycle.options[0]?.value).toBe(0);
     expect(deck.fpPlusCycle.options.map((o) => o.value)).toEqual([0, 6, 15, 20]);
@@ -496,9 +496,9 @@ describe('v1.0.11 Wave 1 — Combat Data Accuracy & Wave 2 Query Support APIs', 
     const world = loadWorldRegistry();
     const wolfNode = world.nodes.find((n) => n.npcs.includes('npc_p3_liuling_shuanglang_chief'))!;
 
-    let foundSelfCostText = '';
+    let foundSelfCostBlock: TextBlock | null = null;
     let expectedActual = 0;
-    for (let seed = 1; seed <= 80 && !foundSelfCostText; seed += 1) {
+    for (let seed = 1; seed <= 80 && !foundSelfCostBlock; seed += 1) {
       const s = createNewGame(
         { name: '霜狼测', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed },
         world,
@@ -516,26 +516,30 @@ describe('v1.0.11 Wave 1 — Combat Data Accuracy & Wave 2 Query Support APIs', 
       const fullEnemyHp = cur.activeCombat!.enemyFullHp;
       const expectedCost = Math.floor(fullEnemyHp * 0.08);
 
-      const txt0 = blockText(started.textBlocks);
-      if (txt0.includes('血煞燃脉')) {
-        foundSelfCostText = txt0;
+      const b0 = started.textBlocks.find((b) => b.spans.some((sp) => sp.text.includes('血煞燃脉')));
+      if (b0) {
+        foundSelfCostBlock = b0;
         expectedActual = expectedCost;
         break;
       }
       for (let turn = 0; turn < 6 && cur.activeCombat; turn += 1) {
         const beforeEnemyHp = cur.activeCombat.enemyHp;
         const r = step(cur, { type: 'COMBAT_ATTACK' }, world);
-        const t = blockText(r.textBlocks);
-        if (t.includes('血煞燃脉')) {
-          foundSelfCostText = t;
+        const bt = r.textBlocks.find((b) => b.spans.some((sp) => sp.text.includes('血煞燃脉')));
+        if (bt) {
+          foundSelfCostBlock = bt;
           expectedActual = Math.min(Math.max(0, beforeEnemyHp - 1), expectedCost);
           break;
         }
         cur = r.nextState;
       }
     }
-    expect(foundSelfCostText).toContain('血煞燃脉');
-    expect(foundSelfCostText).toContain(`敌自损气血 ${expectedActual}`);
+    expect(foundSelfCostBlock).not.toBeNull();
+    expect(expectedActual).toBeGreaterThan(0);
+    expect(
+      foundSelfCostBlock!.spans.some((sp) => sp.kind === 'stamp' && sp.text === '燃脉自损'),
+    ).toBe(true);
+    expect(foundSelfCostBlock!.spans.map((sp) => sp.text).join('')).not.toMatch(/\d/);
   });
 
   it('#843 P1-4: combat medicine log dynamically reports 现内 for 凝气散, 现血 with 满fullHp for 金创药, both for 回阳玉髓丹, and clean note for 解毒丹', () => {
@@ -561,49 +565,58 @@ describe('v1.0.11 Wave 1 — Combat Data Accuracy & Wave 2 Query Support APIs', 
     cur.player.hp = 300;
     cur.player.fp = 100;
 
-    // 1) 凝气散 (FP only) -> prints 现内, never prints 现血 or hp/maxhp!
+    // 1) 凝气散 (FP only) -> pure-prose narrative + exact state FP increase (zero numeric telemetry)
+    const flatSpanText = (blks: readonly TextBlock[]): string =>
+      blks.map((b) => b.spans.map((sp) => sp.text).join('')).join('\n');
     const fpRes = step(cur, { type: 'COMBAT_USE_ITEM', itemId: 'item_ningqi_powder' }, world);
     expect(fpRes.accepted).toBe(true);
-    const fpTxt = blockText(fpRes.textBlocks);
+    expect(fpRes.nextState.player.fp).toBe(190);
+    const fpTxt = flatSpanText(fpRes.textBlocks);
+    expect(fpTxt).toContain('服药——');
     expect(fpTxt).toContain('凝气散');
-    expect(fpTxt).toContain('内力 +90');
-    expect(fpTxt).toContain('现内 190/2400');
-    expect(fpTxt).not.toContain('现血');
-    expect(fpTxt).not.toContain('300/400');
+    expect(fpTxt).not.toMatch(/\d/);
+    expect(fpRes.textBlocks[0]?.actorSide).toBe('player');
 
-    // 2) 金创药 (HP + internal injury, still injured after use) -> prints 现血 ...，满700
+    // 2) 金创药 (HP + internal injury) -> pure-prose narrative + exact state maxhp/hp recovery
     cur = fpRes.nextState;
     cur.player.maxhp = 400;
     cur.player.hp = 300;
     const hpRes = step(cur, { type: 'COMBAT_USE_ITEM', itemId: 'item_jinchuang_yao' }, world);
     expect(hpRes.accepted).toBe(true);
-    const hpTxt = blockText(hpRes.textBlocks);
-    expect(hpTxt).toContain('现血');
-    expect(hpTxt).toContain('，满700');
-    expect(hpTxt).not.toContain('现内');
+    expect(hpRes.nextState.player.maxhp).toBeGreaterThan(400);
+    expect(hpRes.nextState.player.hp).toBeGreaterThan(300);
+    const hpTxt = flatSpanText(hpRes.textBlocks);
+    expect(hpTxt).toContain('服药——');
+    expect(hpTxt).toContain('金创药');
+    expect(hpTxt).not.toMatch(/\d/);
+    expect(hpRes.textBlocks[0]?.frameSnapshot?.actorFullHp).toBe(700);
 
-    // 3) 回阳玉髓丹 (HP + FP) -> prints both 现血 and 现内
+    // 3) 回阳玉髓丹 (HP + FP) -> pure-prose narrative + exact state recovery on both HP & FP
     cur = hpRes.nextState;
     cur.player.maxhp = 500;
     cur.player.hp = 300;
     cur.player.fp = 100;
     const bothRes = step(cur, { type: 'COMBAT_USE_ITEM', itemId: 'item_med_huiyang_pill' }, world);
     expect(bothRes.accepted).toBe(true);
-    const bothTxt = blockText(bothRes.textBlocks);
-    expect(bothTxt).toContain('现血');
-    expect(bothTxt).toContain('现内');
+    expect(bothRes.nextState.player.hp).toBe(700);
+    expect(bothRes.nextState.player.fp).toBe(600);
+    const bothTxt = flatSpanText(bothRes.textBlocks);
+    expect(bothTxt).toContain('服药——');
+    expect(bothTxt).toContain('回阳玉髓丹');
+    expect(bothTxt).not.toMatch(/\d/);
 
-    // 4) 解毒丹 (poison cure only) -> clean 解除中毒 without unrelated HP/FP tail
+    // 4) 解毒丹 (poison cure only) -> pure-prose narrative + poison status cleared
     cur = bothRes.nextState;
     cur.activeCombat!.activeStatuses = [
       { id: 'player:poison', side: 'player', kind: 'poison', delta: 20, remainingRounds: 3 },
     ];
     const cureRes = step(cur, { type: 'COMBAT_USE_ITEM', itemId: 'item_med_jiedu_pill' }, world);
     expect(cureRes.accepted).toBe(true);
-    const cureTxt = blockText(cureRes.textBlocks);
-    expect(cureTxt).toContain('解除中毒');
-    expect(cureTxt).not.toContain('现血');
-    expect(cureTxt).not.toContain('现内');
+    expect(cureRes.nextState.activeCombat!.activeStatuses?.some((st) => st.kind === 'poison')).toBe(false);
+    const cureTxt = flatSpanText(cureRes.textBlocks);
+    expect(cureTxt).toContain('服药——');
+    expect(cureTxt).toContain('清心解毒丹');
+    expect(cureTxt).not.toMatch(/\d/);
   });
 
   it('#843 P1-5: auto-combat pauses on critical/poisoned heavy internal injury using min(hp/maxhp, hp/fullHp) <= 0.3', () => {
@@ -679,6 +692,7 @@ describe('v1.0.11 Wave 1 — Combat Data Accuracy & Wave 2 Query Support APIs', 
 
     const parrySkillId = reg.getBasicSkillForSlot('parry')!.id;
     let allParryText = '';
+    let allParryFullHp = 0;
     let expectedFullHp = 0;
     for (let seed = 1; seed <= 200 && !allParryText; seed += 1) {
       const s = createNewGame(
@@ -701,8 +715,9 @@ describe('v1.0.11 Wave 1 — Combat Data Accuracy & Wave 2 Query Support APIs', 
       const checkBlocks = (blks: typeof started.textBlocks): boolean => {
         for (const blk of blks) {
           const txt = blk.spans.map((sp) => sp.text).join('');
-          if (txt.includes('三叠连剑') && txt.includes('招架卸力') && !txt.includes('命中')) {
+          if (txt.includes('三叠连剑') && txt.includes('招架卸力') && !txt.includes('尽中')) {
             allParryText = txt;
+            allParryFullHp = blk.frameSnapshot?.actorFullHp ?? 0;
             return true;
           }
         }
@@ -720,7 +735,8 @@ describe('v1.0.11 Wave 1 — Combat Data Accuracy & Wave 2 Query Support APIs', 
     expect(allParryText).not.toBe('');
     expect(allParryText).toContain('招架卸力');
     expect(allParryText).not.toContain('连中 0/');
-    expect(allParryText).toContain(`，满${expectedFullHp}`);
+    expect(allParryText).not.toMatch(/\d/);
+    expect(allParryFullHp).toBe(expectedFullHp);
   });
 
   it('Wave 2 support: selectRestMenuPreview liveOverrides.exp updates fullFp, buildNpcShopVM canBuyFive checks 5-item capacity, and resolveCombatEffectivePlayerProfile is exported', () => {

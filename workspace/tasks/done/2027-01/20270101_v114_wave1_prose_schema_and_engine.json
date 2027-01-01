@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "task_id": "20270101_v114_wave1_prose_schema_and_engine",
+  "rev": 5,
+  "title": "v114_wave1_prose_schema_and_engine",
+  "goal": "Implement v1.1.4 Wave 1 combat_prose/skill_styles YAML, schema, pure-prose engine & CLI renderer",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T23:48:22+08:00",
+  "updated_at": "2027-01-02T01:23:50+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema",
+    "content/packs/anping_town/patches.yaml",
+    "content/packs/pack2_sects/skills.yaml",
+    "packages/engine",
+    "apps/cli-runner"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270101_v114_wave1_prose_schema_and_engine",
+  "progress": {
+    "step": "",
+    "next_action": "Run Wave 1 Round 2 CR by @v114-cr-aesthetic and @v114-cr-eng to sign PASS and seal Wave 1.",
+    "evidence": [
+      "content:build + content:lint PASS (anping-demo SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6, 0 diff)",
+      "pnpm -r typecheck PASS (4/4 incl. mobile-web); eslint . PASS (0 errors, 0 warnings)",
+      "Wave 1 tests 37/37 files, 251/251 tests PASS (content-schema 6/33, engine 27/209, cli-runner 4/9)",
+      "content:balance-check PASS (786/0/0); check:cleanroom 0; check:zero-graphics 0",
+      "build:pwa + check:pwa-artifacts --all PASS: code_gzip9=184076 B (-30 B vs B_113=184106 B, <184320 B), world_gzip9=112068 B, sw_sri=6/6, zod_leaks=0, CAP=5/sw=0",
+      "pnpm -r typecheck PASS (4/4); eslint . PASS (0 errors, 0 warnings)",
+      "Wave 1 tests 37/37 files, 252/252 tests PASS (content-schema 6/33, engine 27/210, cli-runner 4/9)",
+      "build:pwa + check:pwa-artifacts --all PASS: code_gzip9=184079 B (<=184080 B, -27 B vs B_113=184106 B), world_gzip9=112056 B, sw_sri=6/6, zod_leaks=0, CAP=5/sw=0",
+      "docs/reviews/v1.1.4/wave1-cr-pm.md",
+      "docs/reviews/v1.1.4/wave1-cr-aesthetic.md",
+      "docs/reviews/v1.1.4/wave1-cr-eng.md"
+    ],
+    "artifacts": [
+      "packages/engine/tests/v114-pure-prose-and-harmony.test.ts",
+      "apps/cli-runner/tests/v114-renderer-stamps.test.ts"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v114-wave1-dev",
+    "to": null,
+    "handed_off_at": "2027-01-02T01:19:34+08:00",
+    "summary": "Closed all Wave 1 R1 CR findings (W1-AES-P1-01 multi-hit 1-landed grammar & mIdx, W1-AES-P1-02 heavy parry 11-char prose + universal over(slotC) <=19w guard, W1-AES-P2-01 st round-robin anti-repeat, W1-AES-P2-02 m[1][0], W1-AES-P2-03 pv[2][1]) plus Test 16 regressions; code_gzip9=184079 B (<=184080 B, -27 B vs B_113).",
+    "next_action": "Run Wave 1 Round 2 CR by @v114-cr-aesthetic and @v114-cr-eng to sign PASS and seal Wave 1.",
+    "evidence": [
+      "content:build + content:lint PASS (anping-demo SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6, 0 diff)",
+      "pnpm -r typecheck PASS (4/4); eslint . PASS (0 errors, 0 warnings)",
+      "Wave 1 tests 37/37 files, 252/252 tests PASS (content-schema 6/33, engine 27/210, cli-runner 4/9)",
+      "content:balance-check PASS (786/0/0); check:cleanroom 0; check:zero-graphics 0",
+      "build:pwa + check:pwa-artifacts --all PASS: code_gzip9=184079 B (<=184080 B, -27 B vs B_113=184106 B), world_gzip9=112056 B, sw_sri=6/6, zod_leaks=0, CAP=5/sw=0"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "f9af1377e034423cfcd3e4aa4fb777ce791e8875",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-02T01:23:50+08:00",
+    "sealed_by": "youhu",
+    "resolution": "done",
+    "outcome": "v1.1.4 Wave 1 passed 3x independent CR (R1/R2 0 P0/P1), code_gzip9=184,079 B (-27 B vs v1.1.3), 37/37 files 252/252 tests PASS",
+    "evidence": [
+      "content:build + content:lint PASS (anping-demo SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6, 0 diff)",
+      "pnpm -r typecheck PASS (4/4 incl. mobile-web); eslint . PASS (0 errors, 0 warnings)",
+      "Wave 1 tests 37/37 files, 251/251 tests PASS (content-schema 6/33, engine 27/209, cli-runner 4/9)",
+      "content:balance-check PASS (786/0/0); check:cleanroom 0; check:zero-graphics 0",
+      "build:pwa + check:pwa-artifacts --all PASS: code_gzip9=184076 B (-30 B vs B_113=184106 B, <184320 B), world_gzip9=112068 B, sw_sri=6/6, zod_leaks=0, CAP=5/sw=0",
+      "pnpm -r typecheck PASS (4/4); eslint . PASS (0 errors, 0 warnings)",
+      "Wave 1 tests 37/37 files, 252/252 tests PASS (content-schema 6/33, engine 27/210, cli-runner 4/9)",
+      "build:pwa + check:pwa-artifacts --all PASS: code_gzip9=184079 B (<=184080 B, -27 B vs B_113=184106 B), world_gzip9=112056 B, sw_sri=6/6, zod_leaks=0, CAP=5/sw=0",
+      "docs/reviews/v1.1.4/wave1-cr-pm.md",
+      "docs/reviews/v1.1.4/wave1-cr-aesthetic.md",
+      "docs/reviews/v1.1.4/wave1-cr-eng.md"
+    ],
+    "artifacts": [
+      "packages/engine/tests/v114-pure-prose-and-harmony.test.ts",
+      "apps/cli-runner/tests/v114-renderer-stamps.test.ts"
+    ],
+    "git_head": "f9af1377e034423cfcd3e4aa4fb777ce791e8875",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T23:48:22+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v114-wave1-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T00:59:55+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v114-wave1-dev",
+      "note": "handoff -> any (pending_review): Implemented v1.1.4 Wave 1 combat_prose/ss YAML (80+37=117 strings), content-schema 11-key validators & conditional patch builder (anping-demo 0 diff), pure-prose combat engine & out-of-combat harmony, CLI dual-branch [stamp] renderer, OPT-114 engine deduplication (-30 B below B_113), 9+1 migrated tests and 2 new v1.1.4 regression suites."
+    },
+    {
+      "ts": "2027-01-02T01:10:18+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "v114-wave1-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-02T01:19:34+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "v114-wave1-dev",
+      "note": "handoff -> any (pending_review): Closed all Wave 1 R1 CR findings (W1-AES-P1-01 multi-hit 1-landed grammar & mIdx, W1-AES-P1-02 heavy parry 11-char prose + universal over(slotC) <=19w guard, W1-AES-P2-01 st round-robin anti-repeat, W1-AES-P2-02 m[1][0], W1-AES-P2-03 pv[2][1]) plus Test 16 regressions; code_gzip9=184079 B (<=184080 B, -27 B vs B_113)."
+    },
+    {
+      "ts": "2027-01-02T01:23:50+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "youhu",
+      "note": "done: v1.1.4 Wave 1 passed 3x independent CR (R1/R2 0 P0/P1), code_gzip9=184,079 B (-27 B vs v1.1.3), 37/37 files 252/252 tests PASS"
+    }
+  ],
+  "extensions": {}
+}

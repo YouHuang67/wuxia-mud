@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "task_id": "20270102_v114_wave2_mobile_web_prose_and_harmony",
+  "rev": 3,
+  "title": "v114_wave2_mobile_web_prose_and_harmony",
+  "goal": "Implement v1.1.4 Wave 2 mobile-web pure-prose combat UI, 3-theme WCAG AA typography, out-of-combat harmony, 13 migrated tests & 6 high-res screenshots <=184,120 B",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-02T01:23:51+08:00",
+  "updated_at": "2027-01-02T02:43:21+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web/src",
+    "apps/mobile-web/tests"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270102_v114_wave2_mobile_web_prose_and_harmony",
+  "progress": {
+    "step": "",
+    "next_action": "Run 3-way independent Wave 2 CR (PM + Aesthetic + Eng) before Wave 2 seal & Wave 3 release",
+    "evidence": [
+      "code_gzip9=183,993 B (JS=179,605 B, CSS=4,388 B), world_gzip9=112,056 B, sw_sri=6/6, zod_leaks=0, CAP=5 files",
+      "All 8 WSL gates PASS: typecheck 4/4, lint 0/0, tests 59/59 files 372/372 PASS, balance 786/0/0, cleanroom 0, zero-graphics 0, VIEWPORT_SMOKE_OK, anping-demo SHA-256 0 diff",
+      "docs/reviews/v1.1.4/wave2-cr-pm.md",
+      "docs/reviews/v1.1.4/wave2-cr-aesthetic.md",
+      "docs/reviews/v1.1.4/wave2-cr-eng.md"
+    ],
+    "artifacts": [
+      "apps/mobile-web/tests/v114-pure-prose-ui-and-harmony.test.tsx",
+      "apps/mobile-web/src/styles/tokens.css"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v114-wave2-web-dev",
+    "to": "v114-wave2-cr",
+    "handed_off_at": "2027-01-02T02:31:32+08:00",
+    "summary": "v1.1.4 Wave 2 mobile-web pure-prose combat UI, 3-theme WCAG AA typography, out-of-combat harmony, 13 migrated + 1 new frontend test suites (59/59 files 372/372 tests PASS), VIEWPORT_SMOKE_OK, 7 real dist-pwa 360x780@2x screenshots, code_gzip9=183,993 B (-113 B vs v1.1.3, -127 B vs 184,120 B target)",
+    "next_action": "Run 3-way independent Wave 2 CR (PM + Aesthetic + Eng) before Wave 2 seal & Wave 3 release",
+    "evidence": [
+      "code_gzip9=183,993 B (JS=179,605 B, CSS=4,388 B), world_gzip9=112,056 B, sw_sri=6/6, zod_leaks=0, CAP=5 files",
+      "All 8 WSL gates PASS: typecheck 4/4, lint 0/0, tests 59/59 files 372/372 PASS, balance 786/0/0, cleanroom 0, zero-graphics 0, VIEWPORT_SMOKE_OK, anping-demo SHA-256 0 diff"
+    ],
+    "artifacts": [
+      "apps/mobile-web/tests/v114-pure-prose-ui-and-harmony.test.tsx",
+      "apps/mobile-web/src/styles/tokens.css"
+    ],
+    "open_questions": [],
+    "git_head": "f9af1377e034423cfcd3e4aa4fb777ce791e8875",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-02T02:43:21+08:00",
+    "sealed_by": "youhu",
+    "resolution": "done",
+    "outcome": "v1.1.4 Wave 2 passed 3x independent CR + 7 high-res 3-theme screenshots (0 P0/P1), code_gzip9=183,993 B (-113 B vs v1.1.3), 59/59 files 372/372 tests PASS",
+    "evidence": [
+      "code_gzip9=183,993 B (JS=179,605 B, CSS=4,388 B), world_gzip9=112,056 B, sw_sri=6/6, zod_leaks=0, CAP=5 files",
+      "All 8 WSL gates PASS: typecheck 4/4, lint 0/0, tests 59/59 files 372/372 PASS, balance 786/0/0, cleanroom 0, zero-graphics 0, VIEWPORT_SMOKE_OK, anping-demo SHA-256 0 diff",
+      "docs/reviews/v1.1.4/wave2-cr-pm.md",
+      "docs/reviews/v1.1.4/wave2-cr-aesthetic.md",
+      "docs/reviews/v1.1.4/wave2-cr-eng.md"
+    ],
+    "artifacts": [
+      "apps/mobile-web/tests/v114-pure-prose-ui-and-harmony.test.tsx",
+      "apps/mobile-web/src/styles/tokens.css"
+    ],
+    "git_head": "f9af1377e034423cfcd3e4aa4fb777ce791e8875",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-02T01:23:51+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v114-wave2-web-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T02:31:32+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v114-wave2-web-dev",
+      "note": "handoff -> v114-wave2-cr (pending_review): v1.1.4 Wave 2 mobile-web pure-prose combat UI, 3-theme WCAG AA typography, out-of-combat harmony, 13 migrated + 1 new frontend test suites (59/59 files 372/372 tests PASS), VIEWPORT_SMOKE_OK, 7 real dist-pwa 360x780@2x screenshots, code_gzip9=183,993 B (-113 B vs v1.1.3, -127 B vs 184,120 B target)"
+    },
+    {
+      "ts": "2027-01-02T02:43:21+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "youhu",
+      "note": "done: v1.1.4 Wave 2 passed 3x independent CR + 7 high-res 3-theme screenshots (0 P0/P1), code_gzip9=183,993 B (-113 B vs v1.1.3), 59/59 files 372/372 tests PASS"
+    }
+  ],
+  "extensions": {}
+}

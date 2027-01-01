@@ -238,4 +238,88 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
       expect(dupRes.issues.some((i) => i.code === 'L1_DUPLICATE_ID')).toBe(true);
     });
   });
+
+  it('v1.1.4 combat_prose: omits combat_prose from anping-demo, compiles & validates wuxia-world 11-key bank + 37 ss, supports deterministic override, and guards placeholders/digits/ts/ss', () => {
+    const demoPath = path.join(DEFAULT_DIST_DIR, 'anping-demo.bundle.json');
+    const demoBytes = fs.readFileSync(demoPath);
+    const demoSha = crypto.createHash('sha256').update(demoBytes).digest('hex').toUpperCase();
+    expect(demoSha).toBe(ANPING_DEMO_FROZEN_SHA256);
+    const demoParsed = JSON.parse(demoBytes.toString('utf8')) as Record<string, unknown>;
+    expect('combat_prose' in demoParsed).toBe(false);
+
+    const demoInMem = compileContentFromDir({
+      contentDir: DEFAULT_CONTENT_DIR,
+      packIds: ['anping_demo'],
+      bundleId: 'anping-demo',
+    });
+    expect(demoInMem.ok).toBe(true);
+    expect('combat_prose' in (demoInMem.bundle as unknown as Record<string, unknown>)).toBe(false);
+
+    const worldRes = compileContentFromDir({
+      contentDir: DEFAULT_CONTENT_DIR,
+      packIds: ['anping_town', 'pack2_sects', 'pack3_jianghu_finale'],
+      bundleId: 'wuxia-world',
+    });
+    expect(worldRes.ok).toBe(true);
+    const cp = worldRes.bundle!.combat_prose!;
+    expect(cp).toBeDefined();
+    expect(Object.keys(cp).sort()).toEqual(['d', 'ft', 'fx', 'm', 'p', 'pv', 'rl', 'rls', 'ss', 'st', 'ts']);
+    expect(Object.keys(cp.ss ?? {})).toHaveLength(37);
+
+    // Rejects invalid multi placeholder -> L1_PROSE_TEMPLATE_INVALID
+    const badPh = structuredClone(worldRes.bundle!);
+    badPh.combat_prose!.m[0] = ['{count}{bad_token}连袭{parts}。'];
+    const badPhRes = validateContentBundle(badPh);
+    expect(badPhRes.ok).toBe(false);
+    expect(badPhRes.issues.some((i) => i.code === 'L1_PROSE_TEMPLATE_INVALID')).toBe(true);
+
+    // Rejects Arabic digits in combat_prose -> L1_SCHEMA_INVALID
+    const badDigit = structuredClone(worldRes.bundle!);
+    badDigit.combat_prose!.rl[0] = '轻掠1未深';
+    const badDigitRes = validateContentBundle(badDigit);
+    expect(badDigitRes.ok).toBe(false);
+    expect(badDigitRes.issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    // Rejects out-of-range ts key -> L1_SCHEMA_INVALID
+    const badTsKey = structuredClone(worldRes.bundle!);
+    badTsKey.combat_prose!.ts['11'] = '越界档位';
+    const badTsRes = validateContentBundle(badTsKey);
+    expect(badTsRes.ok).toBe(false);
+    expect(badTsRes.issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    // Rejects unknown or basic skill_id in ss
+    const badSsUnknown = structuredClone(worldRes.bundle!);
+    badSsUnknown.combat_prose!.ss!['skill_nonexistent_foo'] = '未知流派';
+    expect(validateContentBundle(badSsUnknown).issues.some((i) => i.code === 'L2A_DANGLING_REF')).toBe(true);
+
+    const badSsBasic = structuredClone(worldRes.bundle!);
+    badSsBasic.combat_prose!.ss!['basic_sword'] = '基础剑法';
+    expect(validateContentBundle(badSsBasic).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    // Standalone combat_prose YAML file (not named patches.yaml) is recognized and overrides earlier pack
+    withTempContentDir((tmpDir) => {
+      const ovDir = path.join(tmpDir, 'packs', 'pack_prose_override');
+      fs.mkdirSync(ovDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(ovDir, 'pack.yaml'),
+        'pack_id: pack_prose_override\nname: 词库覆写测试\ndepends_on: [anping_town]\n',
+        'utf8',
+      );
+      const customCp = structuredClone(cp);
+      customCp.rl = ['覆写轻掠', '覆写入肉', '覆写重创', '覆写剧震', '覆写倾颓'];
+      delete customCp.ss;
+      fs.writeFileSync(
+        path.join(ovDir, 'combat_prose_override.yaml'),
+        `combat_prose: ${JSON.stringify(customCp)}\n`,
+        'utf8',
+      );
+      const ovRes = compileContentFromDir({
+        contentDir: tmpDir,
+        packIds: ['anping_town', 'pack_prose_override'],
+        bundleId: 'test-prose-override',
+      });
+      expect(ovRes.ok).toBe(true);
+      expect(ovRes.bundle?.combat_prose?.rl[0]).toBe('覆写轻掠');
+    });
+  }, 15_000);
 });

@@ -335,10 +335,10 @@ describe('v1.1.2 Wave 2: cross-sect mastery minimal pure-text UI, extraFullFp pr
       goldPerHour: 565,
     };
 
-    // Unit coverage across force/no-force & mastery/no-mastery & cap/age combinations
+    // Unit coverage across force/no-force & mastery/no-mastery & cap combinations (v1.1.4 compact numbers, no redundant age slogan)
     const withForce = formatIdleRateSummary(baseRates, { offline_cap_sec: 0, offline_advances_age: true });
     expect(withForce).toBe(
-      '自动增长：实战经验 +183394/时 · 潜能 +253771/时（两仪归元功 +132% · 博采+23% · 离线不限时 · 真时增岁，高境驻颜）',
+      '自动增长：实战经验 +18.3万/时 · 潜能 +25.3万/时（两仪归元功 +132% · 博采+23% · 离线不限时）',
     );
     expect(withForce).not.toContain('（· ');
 
@@ -347,7 +347,7 @@ describe('v1.1.2 Wave 2: cross-sect mastery minimal pure-text UI, extraFullFp pr
       { offline_cap_sec: 0, offline_advances_age: true },
     );
     expect(withoutForce).toBe(
-      '自动增长：实战经验 +183394/时 · 潜能 +253771/时（博采+23% · 离线不限时 · 真时增岁，高境驻颜）',
+      '自动增长：实战经验 +18.3万/时 · 潜能 +25.3万/时（博采+23% · 离线不限时）',
     );
     expect(withoutForce).not.toContain('（· ');
     expect(withoutForce).not.toContain('· ·');
@@ -357,7 +357,7 @@ describe('v1.1.2 Wave 2: cross-sect mastery minimal pure-text UI, extraFullFp pr
       { offline_cap_sec: 43200, offline_advances_age: false },
     );
     expect(cappedNoForce).toBe(
-      '自动增长：实战经验 +183394/时 · 潜能 +253771/时（博采+15% · 12时封顶）',
+      '自动增长：实战经验 +18.3万/时 · 潜能 +25.3万/时（博采+15% · 12时封顶）',
     );
 
     const noMasteryNoForce = formatIdleRateSummary(
@@ -365,7 +365,7 @@ describe('v1.1.2 Wave 2: cross-sect mastery minimal pure-text UI, extraFullFp pr
       { offline_cap_sec: 0, offline_advances_age: false },
     );
     expect(noMasteryNoForce).toBe(
-      '自动增长：实战经验 +183394/时 · 潜能 +253771/时（离线不限时）',
+      '自动增长：实战经验 +18.3万/时 · 潜能 +25.3万/时（离线不限时）',
     );
 
     // End-to-end Rest drawer verification in both equipped-force and unequipped-force states

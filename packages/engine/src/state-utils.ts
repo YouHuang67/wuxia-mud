@@ -95,6 +95,7 @@ export function createTextBlock(
   kind: TextBlockKind,
   spans: TextSpan[],
   opts?: {
+    actorSide?: 'player' | 'enemy';
     replaceKey?: string;
     beats?: CombatBeat[];
     frameSnapshot?: CombatFrameSnapshot;
@@ -104,13 +105,7 @@ export function createTextBlock(
   },
 ): TextBlock {
   const seq = allocateSeq(state);
-  const block: TextBlock = { id: `blk_${seq}`, seq, kind, spans };
-  if (opts) {
-    for (const [k, v] of Object.entries(opts)) {
-      if (v !== undefined) (block as unknown as Record<string, unknown>)[k] = v;
-    }
-  }
-  return block;
+  return Object.assign({ id: `blk_${seq}`, seq, kind, spans }, opts);
 }
 
 export function createNoticeBlock(

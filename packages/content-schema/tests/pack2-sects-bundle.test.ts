@@ -363,7 +363,9 @@ describe('v1.0.0 Wave B Pack 2 (anping_town + pack2_sects) Bundle & Invariants A
     const chishaMove = reg
       .getSkill('skill_xiaoyao_chisha_claw')
       ?.actives.find((a) => a.id === 'act_chisha_ranmai');
-    expect(chishaMove?.desc).toContain('8%');
+    expect(chishaMove?.self_hp_cost_pct).toBe(0.08);
+    expect(chishaMove?.desc).toContain('自损少许精血');
+    expect(chishaMove?.desc).not.toContain('%');
     const totalMaxPdef = [...maxPdefBySlot.values()].reduce((acc, v) => acc + v, 0);
     expect(totalMaxPdef).toBeLessThanOrEqual(165);
     expect(reg.getItem('key_p2_hanmei_jade_slip')?.key_item).toBe(true);

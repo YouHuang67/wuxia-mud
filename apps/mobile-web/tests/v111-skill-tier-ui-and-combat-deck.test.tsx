@@ -144,42 +144,45 @@ describe('v1.1.1 Wave 2: 4-tier WCAG AA palette, single-char tags, static zero-j
     const cardByName = (nm: string) =>
       sectCards.find((el) => el.querySelector('strong')?.textContent === nm)!;
 
-    // T3 sword: sk-c3, sk-t3, [绝学·剑], positive delta vs 清风剑法, Scheme A 2 actives + native desc
+    // T3 sword: sk-c3, sk-t3, [绝学·剑], positive delta vs 清风剑法, combat_prose.ss style word + 招势, shared formatActiveMoveMeta
     const xuanzhenSwordCard = cardByName('两仪玄剑');
     expect(xuanzhenSwordCard.className).toContain('sk-c3');
     expect(xuanzhenSwordCard.querySelector('strong.sk-t3')).not.toBeNull();
     expect(xuanzhenSwordCard.textContent).toContain('[绝学·剑]');
-    expect(xuanzhenSwordCard.textContent).toContain('装后：有效140(+50)');
-    expect(xuanzhenSwordCard.textContent).toContain('伤+32 命+20 劲+28 闪+6 架+24');
+    expect(xuanzhenSwordCard.textContent).toContain('装后：有效修为 140(+50)');
+    expect(xuanzhenSwordCard.textContent).toContain('攻守兼备（招势 110）');
+    expect(xuanzhenSwordCard.textContent).not.toContain('伤+32');
     const swordActives = screen.getByTestId('skill-actives-line-skill_xuanzhen_liangyi_sword').textContent ?? '';
-    expect(swordActives).toContain('绝招·柔剑缠锋（耗40内 · 冷4合）');
+    expect(swordActives).toContain('绝招·柔剑缠锋（耗内40 · 调息4合）');
     expect(swordActives).toContain(reg.getSkill('skill_xuanzhen_liangyi_sword')!.actives[0]!.desc);
-    expect(swordActives).toContain('绝招·云水连环剑（120级解锁 · 耗65内 · 冷3合 · 自定1合）');
+    expect(swordActives).toContain('绝招·云水连环剑（120级领悟 · 耗内65 · 调息3合 · 收招微滞）');
     expect(swordActives).toContain(reg.getSkill('skill_xuanzhen_liangyi_sword')!.actives[1]!.desc);
     expect(swordActives).not.toContain('装配即上场');
 
-    // T2 dodge with kf_pp > 0 (流风回雪步): sk-c2, sk-t2, [上乘·轻], 架+8, 解锁速行 when current dodge < 30? Wait: basic_dodge is 80 -> eff 40 >= 30 so already >= 30
+    // T2 dodge with kf_pp > 0 (流风回雪步): sk-c2, sk-t2, [上乘·轻], pure style prose (no 招势 scale on dodge)
     const liufengCard = cardByName('流风回雪步');
     expect(liufengCard.className).toContain('sk-c2');
     expect(liufengCard.querySelector('strong.sk-t2')).not.toBeNull();
     expect(liufengCard.textContent).toContain('[上乘·轻]');
-    expect(liufengCard.textContent).toContain('闪+24 架+8');
+    expect(liufengCard.textContent).toContain('步法轻灵 · 兼助稳守');
+    expect(liufengCard.textContent).not.toContain('招势');
 
-    // T1 weapon mismatch (清霜短刀 while holding sword): omit (+Δ), mods BEFORE 需持刀
+    // T1 weapon mismatch (清霜短刀 while holding sword): omit (+Δ), style word + 招势 BEFORE 需持刀
     const qingshuangCard = cardByName('清霜短刀');
     expect(qingshuangCard.className).not.toContain('sk-c2');
     expect(qingshuangCard.className).not.toContain('sk-c3');
     expect(qingshuangCard.querySelector('strong.sk-t1')).not.toBeNull();
     expect(qingshuangCard.textContent).toContain('[入门·刀]');
     const qsText = qingshuangCard.textContent ?? '';
-    expect(qsText).toMatch(/装后：有效80 · 伤\+22 命\+8 劲\+12 闪\+4 架\+10 · 需持刀/);
-    expect(qsText).not.toMatch(/有效80\([+-]\d+\)/);
+    expect(qsText).toMatch(/装后：有效修为 80 · 稳重均衡（招势 56） · 需持刀/);
+    expect(qsText).not.toMatch(/有效修为 80\([+-]\d+\)/);
 
-    // T1 force when maxfp=2000 > projFullFp=1972 (includes +72 cross-sect mastery extraFullFp): 内限1972(-400)（已修2000） · 满血可达1027(-93) · 挂机+15% (NO inversion!)
+    // T1 force when maxfp=2000 > projFullFp=1972: 内限1972(-400)（已修2000） · 满血可达1027(-93) · 挂机+15% · 平和绵长 (NO inversion!)
     const guiyuanCard = cardByName('归元吐纳功');
     expect(guiyuanCard.textContent).toContain('[入门·内]');
     expect(guiyuanCard.textContent).toContain('内限1972(-400)（已修2000）');
     expect(guiyuanCard.textContent).toContain('挂机+15%');
+    expect(guiyuanCard.textContent).toContain('平和绵长');
     expect(guiyuanCard.textContent).not.toMatch(/满血可达\d+\(\+\d+\)/);
 
     // Basic group classic order + inline passives

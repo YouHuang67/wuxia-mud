@@ -61,7 +61,7 @@ import type {
   GameEvent,
   TextBlock,
 } from './protocol-types.js';
-import { evaluateFlyToAnchorEligibility, selectDialogueTextFrame } from './queries.js';
+import { buildEnergyPlusCycle, evaluateFlyToAnchorEligibility, selectDialogueTextFrame } from './queries.js';
 import { CURRENT_SAVE_SCHEMA_VERSION } from './save.js';
 import type { GameState, GearSlotKey, SkillSlotKey } from './state-types.js';
 import {
@@ -193,14 +193,16 @@ export function createNewGame(options: CreateGameOptions, reg: ContentRegistry):
   return state;
 }
 
-function rejectStep(state: GameState, reason: string): EngineStepResult {
-  return {
-    nextState: state,
-    events: [{ type: 'SYSTEM_NOTICE', text: reason, severity: 'warn' }],
-    textBlocks: [createNoticeBlock(state, reason, 'warning', { severity: 'warn' })],
-    accepted: false,
-    rejectReason: reason,
-  };
+function emitSceneEntered(
+  state: GameState,
+  node: NonNullable<ReturnType<ContentRegistry['getNode']>>,
+  reg: ContentRegistry,
+  events: GameEvent[],
+  textBlocks: TextBlock[],
+  brief: boolean,
+): void {
+  events.push({ type: 'SCENE_ENTERED', nodeId: node.id, nodeName: node.name, brief });
+  textBlocks.push(formatRoomHeaderBlock(state, node, reg, { brief }));
 }
 
 function enterNodeAndEmit(
@@ -219,19 +221,14 @@ function enterNodeAndEmit(
   state.previousNodeId = previousNodeIdAfterMove;
   state.activeDialogue = null;
   markNodeVisited(state, targetNodeId);
-
-  const brief =
-    !forceFull &&
-    alreadyVisited &&
-    state.config.briefMode === 'first_full_revisit_brief';
-
-  events.push({
-    type: 'SCENE_ENTERED',
-    nodeId: targetNode.id,
-    nodeName: targetNode.name,
-    brief,
-  });
-  textBlocks.push(formatRoomHeaderBlock(state, targetNode, reg, { brief }));
+  emitSceneEntered(
+    state,
+    targetNode,
+    reg,
+    events,
+    textBlocks,
+    !forceFull && alreadyVisited && state.config.briefMode === 'first_full_revisit_brief',
+  );
   pushRecentLog(state, `行至【${targetNode.name}】。`);
 }
 
@@ -244,7 +241,13 @@ export function step(
   const events: GameEvent[] = [];
   const textBlocks: TextBlock[] = [];
   const ok = (): EngineStepResult => ({ nextState: next, events, textBlocks, accepted: true });
-  const rej = (reason: string): EngineStepResult => rejectStep(next, reason);
+  const rej = (reason: string): EngineStepResult => ({
+    nextState: next,
+    events: [{ type: 'SYSTEM_NOTICE', text: reason, severity: 'warn' }],
+    textBlocks: [createNoticeBlock(next, reason, 'warning', { severity: 'warn' })],
+    accepted: false,
+    rejectReason: reason,
+  });
   const notice = (text: string, kind: 'plain' | 'emphasis' | 'heal' = 'plain'): void => {
     textBlocks.push(createNoticeBlock(next, text, kind));
   };
@@ -257,13 +260,20 @@ export function step(
     const n = reg.getNode(next.currentNodeId);
     return n ? getVisibleNodeNpcs(next, n, reg).find((x) => x.id === npcId) : undefined;
   };
+  const narr = (text: string): void => {
+    textBlocks.push(createTextBlock(next, 'narration', [{ kind: 'plain', text }]));
+  };
   const emitDialogue = (): void => {
     const vm = selectDialogueTextFrame(next, reg);
-    if (vm) {
-      textBlocks.push(formatDialogueBlock(next, vm));
-      textBlocks.push(formatDialogueChoicesBlock(next, vm));
-    }
+    if (vm) textBlocks.push(formatDialogueBlock(next, vm), formatDialogueChoicesBlock(next, vm));
   };
+  const openDlgNode = (dialogueId: string, npcId: string, nodeId: string): void => {
+    next.activeDialogue = { dialogueId, npcId, nodeId, lineIndex: 0 };
+    emitDialogue();
+    events.push({ type: 'DIALOGUE_UPDATED', npcId, dialogueId, nodeId });
+  };
+  const checkUnmet = (cond: Parameters<typeof evaluateCondition>[1], fb: string): string | null =>
+    evaluateCondition(next, cond, reg) ? null : (formatUnmetReason(next, cond, reg) ?? fb);
   const applyFollowups = (
     outcome: { teleportedTo?: string; pendingCombat?: { npcId: string; mode: 'spar' | 'duel' } },
     clearDlg: boolean,
@@ -271,10 +281,7 @@ export function step(
     if (outcome.teleportedTo) {
       if (clearDlg) next.activeDialogue = null;
       const dest = reg.getNode(outcome.teleportedTo);
-      if (dest) {
-        events.push({ type: 'SCENE_ENTERED', nodeId: dest.id, nodeName: dest.name, brief: false });
-        textBlocks.push(formatRoomHeaderBlock(next, dest, reg, { brief: false }));
-      }
+      if (dest) emitSceneEntered(next, dest, reg, events, textBlocks, false);
     }
     if (outcome.pendingCombat) {
       const combatRes = startCombatInPlace(next, outcome.pendingCombat.npcId, outcome.pendingCombat.mode, reg);
@@ -287,13 +294,13 @@ export function step(
     enterNodeAndEmit(next, targetId, prevAfter, reg, events, textBlocks);
     return ok();
   };
-  const getActiveDlg = () => {
+  const getActiveDlg = (missingMsg: string) => {
     if (!next.activeDialogue) return '当前并无进行中的对话。';
     const dlg = reg.getDialogue(next.activeDialogue.dialogueId);
     const dlgNode = dlg?.nodes[next.activeDialogue.nodeId];
     if (!dlg || !dlgNode) {
       next.activeDialogue = null;
-      return null;
+      return missingMsg;
     }
     return [dlg, dlgNode] as const;
   };
@@ -321,9 +328,8 @@ export function step(
         (ex) => ex.target === command.targetNodeId && (command.dir === undefined || ex.dir === command.dir),
       );
       if (!matched) return rej('此处并无通往该地的去路。');
-      if (!evaluateCondition(next, matched.enable_condition, reg)) {
-        return rej(formatUnmetReason(next, matched.enable_condition, reg) ?? '此去路暂不可通行。');
-      }
+      const err = checkUnmet(matched.enable_condition, '此去路暂不可通行。');
+      if (err) return rej(err);
       if (!reg.getNode(matched.target)) return rej('目标场景尚未连通。');
       return walkTo(matched.target, matched.one_way ? null : next.currentNodeId);
     }
@@ -352,31 +358,31 @@ export function step(
       if (!node) return rej('当前场景不存在。');
       const ins = node.inline_inspectables.find((i) => i.action_id === command.actionId);
       if (!ins || !evaluateCondition(next, ins.visibility_condition, reg)) return rej('此处并无此景可察。');
-      if (!evaluateCondition(next, ins.enable_condition, reg)) {
-        return rej(formatUnmetReason(next, ins.enable_condition, reg) ?? '当前尚无法探查此处。');
-      }
+      const err = checkUnmet(ins.enable_condition, '当前尚无法探查此处。');
+      if (err) return rej(err);
       if (ins.once && next.inspectedOnceIds.includes(ins.action_id)) {
         const repeatText = ins.already_inspected_text ?? `你再次打量了【${ins.keyword}】，未发现新的线索。`;
         events.push({ type: 'SCENE_INSPECTED', actionId: ins.action_id, text: repeatText });
-        textBlocks.push(createTextBlock(next, 'narration', [{ kind: 'plain', text: repeatText }]));
-        return ok();
+        narr(repeatText);
+      } else {
+        if (ins.once) next.inspectedOnceIds.push(ins.action_id);
+        const outcome = applyEffectsInPlace(next, ins.effects, reg, events);
+        const combined = outcome.narrations.join('\n') || `你仔细查看了【${ins.keyword}】。`;
+        events.push({ type: 'SCENE_INSPECTED', actionId: ins.action_id, text: combined });
+        narr(combined);
+        applyFollowups(outcome, false);
       }
-      if (ins.once) next.inspectedOnceIds.push(ins.action_id);
-      const outcome = applyEffectsInPlace(next, ins.effects, reg, events);
-      const combined = outcome.narrations.join('\n') || `你仔细查看了【${ins.keyword}】。`;
-      events.push({ type: 'SCENE_INSPECTED', actionId: ins.action_id, text: combined });
-      textBlocks.push(createTextBlock(next, 'narration', [{ kind: 'plain', text: combined }]));
-      applyFollowups(outcome, false);
       return ok();
     }
 
     case 'INTERACT_NPC': {
       const npc = findVisibleNpc(command.npcId);
       if (!npc) return rej('此处并无此人。');
-      const text = isNpcKilled(next, npc.id)
-        ? `你看着倒地的【${npc.name}】，对方已无生息。`
-        : `【${npc.title ? `${npc.title}·` : ''}${npc.name}】${npc.look_desc}`;
-      textBlocks.push(createTextBlock(next, 'narration', [{ kind: 'plain', text }]));
+      narr(
+        isNpcKilled(next, npc.id)
+          ? `你看着倒地的【${npc.name}】，对方已无生息。`
+          : `【${npc.title ? `${npc.title}·` : ''}${npc.name}】${npc.look_desc}`,
+      );
       return ok();
     }
 
@@ -391,51 +397,35 @@ export function step(
       const entryNodeId = dlg.entry_node ?? 'start';
       if (!dlg.nodes[entryNodeId]) return rej('对话入口节点缺失。');
 
-      next.activeDialogue = { dialogueId: dlg.id, npcId: npc.id, nodeId: entryNodeId, lineIndex: 0 };
-      emitDialogue();
-      events.push({ type: 'DIALOGUE_UPDATED', npcId: npc.id, dialogueId: dlg.id, nodeId: entryNodeId });
+      openDlgNode(dlg.id, npc.id, entryNodeId);
       return ok();
     }
 
     case 'ADVANCE_DIALOGUE': {
-      const dlgRes = getActiveDlg();
+      const dlgRes = getActiveDlg('对话状态失效，已退出对话。');
       if (typeof dlgRes === 'string') return rej(dlgRes);
-      if (!dlgRes) return rej('对话状态失效，已退出对话。');
       const validLines = dlgRes[1].lines.filter((l) => evaluateCondition(next, l.condition, reg));
-      if (next.activeDialogue!.lineIndex + 1 < validLines.length) {
-        next.activeDialogue!.lineIndex += 1;
-      }
+      if (next.activeDialogue!.lineIndex + 1 < validLines.length) next.activeDialogue!.lineIndex += 1;
       emitDialogue();
       return ok();
     }
 
     case 'CHOOSE_DIALOGUE': {
-      const dlgRes = getActiveDlg();
+      const dlgRes = getActiveDlg('对话状态失效。');
       if (typeof dlgRes === 'string') return rej(dlgRes);
-      if (!dlgRes) return rej('对话状态失效。');
       const [dlg, dlgNode] = dlgRes;
       const choice = dlgNode.choices.find((c) => c.id === command.choiceId);
       if (!choice || !evaluateCondition(next, choice.visibility_condition, reg)) return rej('无效的对话选项。');
-      if (!evaluateCondition(next, choice.enable_condition, reg)) {
-        return rej(formatUnmetReason(next, choice.enable_condition, reg) ?? '尚不满足该选项条件。');
-      }
+      const err = checkUnmet(choice.enable_condition, '尚不满足该选项条件。');
+      if (err) return rej(err);
 
       const outcome = applyEffectsInPlace(next, choice.effects, reg, events);
-      if (outcome.narrations.length > 0) {
-        textBlocks.push(createTextBlock(next, 'narration', [{ kind: 'plain', text: outcome.narrations.join('\n') }]));
-      }
+      if (outcome.narrations.length > 0) narr(outcome.narrations.join('\n'));
 
       if (choice.end || !choice.next_node || !dlg.nodes[choice.next_node]) {
         next.activeDialogue = null;
       } else {
-        next.activeDialogue = {
-          dialogueId: dlg.id,
-          npcId: next.activeDialogue!.npcId,
-          nodeId: choice.next_node,
-          lineIndex: 0,
-        };
-        emitDialogue();
-        events.push({ type: 'DIALOGUE_UPDATED', npcId: next.activeDialogue.npcId, dialogueId: dlg.id, nodeId: choice.next_node });
+        openDlgNode(dlg.id, next.activeDialogue!.npcId, choice.next_node);
       }
       applyFollowups(outcome, true);
       return ok();
@@ -503,17 +493,17 @@ export function step(
         if (!itemDef) return rej('未找到该物品。');
         const pawnCheck = isItemPawnable(next, itemDef);
         if (!pawnCheck.ok) return rej(pawnCheck.reason ?? `【${itemDef.name}】不可典当。`);
+        const lackMsg = `背包中【${itemDef.name}】数量不足。`;
         if (qty > pawnCheck.availableQty) {
           return rej(
             pawnCheck.equippedCount > 0
               ? `背包中可典当的闲置【${itemDef.name}】仅余 ${pawnCheck.availableQty} 件（装备中不可典当）。`
-              : `背包中【${itemDef.name}】数量不足。`,
+              : lackMsg,
           );
         }
-        if (!removeItemInPlace(next, itemDef.id, qty, reg)) return rej(`背包中【${itemDef.name}】数量不足。`);
-        const gain = computePawnSellPrice(itemDef.price, reg) * qty;
-        next.player.gold += gain;
-        goldDelta = gain;
+        if (!removeItemInPlace(next, itemDef.id, qty, reg)) return rej(lackMsg);
+        goldDelta = computePawnSellPrice(itemDef.price, reg) * qty;
+        next.player.gold += goldDelta;
       }
       events.push(
         { type: 'ITEM_CHANGED', itemId: itemDef.id, delta: isBuy ? qty : -qty },
@@ -540,7 +530,7 @@ export function step(
       else next.player.mpPlus = v;
       notice(
         isFp
-          ? `加力设为 ${v}（每次出招多耗 ${v} 内力换额外伤害；设 0 不耗内力，上限 ${maxAllowed}）。`
+          ? `运劲调至「${buildEnergyPlusCycle(v, maxAllowed, 'SET_FP_PLUS', '').currentLabel}」（每招耗内 ${v}，上限 ${maxAllowed}；调为「收力」则不耗内力）。`
           : `法力法点已调至 ${v}（上限 ${maxAllowed}）。`,
       );
       return ok();

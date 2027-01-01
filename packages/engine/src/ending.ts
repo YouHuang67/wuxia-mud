@@ -32,11 +32,7 @@ export function computeEndingEpitaph(
   const d = derivePlayerStats(p, reg);
   const righteousThreshold = reg.balance.character.righteous_morals_threshold;
 
-  let killedCount = 0;
-  for (const ov of Object.values(state.npcOverrides)) {
-    if (ov.killed) killedCount += 1;
-  }
-
+  const killedCount = Object.values(state.npcOverrides).filter((o) => o.killed).length;
   const numVar = (k: string): number | undefined => {
     const v = state.vars[k];
     return typeof v === 'number' ? v : undefined;
@@ -51,8 +47,8 @@ export function computeEndingEpitaph(
   let literacyLv = 0;
   for (const [skillId, learned] of Object.entries(p.skills)) {
     const sk = reg.getSkill(skillId);
-    if (sk && (sk.tuition_profile === 'literacy' || sk.slot_category === 'knowledge')) {
-      if (learned.level > literacyLv) literacyLv = learned.level;
+    if (sk && (sk.tuition_profile === 'literacy' || sk.slot_category === 'knowledge') && learned.level > literacyLv) {
+      literacyLv = learned.level;
     }
   }
 
@@ -98,35 +94,24 @@ export function selectEndingSummary(
 ): EndingSummaryVM {
   const p = state.player;
   const d = derivePlayerStats(p, reg);
-  const epitaph = computeEndingEpitaph(state, reg);
-  const meta = resolveEndingTitleAndSummary(endingId, overrides);
-
-  const sectName = p.sectId
-    ? (reg.getSectMeta(p.sectId)?.name ?? p.sectId)
-    : reg.naming.unaffiliated_title;
-  const teacherName = p.teacherId ? (reg.getNpc(p.teacherId)?.name ?? p.teacherId) : null;
-  const moralsLabel = formatMoralsLabel(p.morals);
+  const { epitaphTitle, epitaphDesc } = computeEndingEpitaph(state, reg);
+  const { title, summary } = resolveEndingTitleAndSummary(endingId, overrides);
   const rawBounties = state.vars[BOUNTY_COMPLETED_VAR_KEY];
-  const bountiesCompleted = typeof rawBounties === 'number' ? rawBounties : 0;
-
   return {
     endingId,
-    title: meta.title,
-    summary: meta.summary,
-    epitaphTitle: epitaph.epitaphTitle,
-    epitaphDesc: epitaph.epitaphDesc,
+    title,
+    summary,
+    epitaphTitle,
+    epitaphDesc,
     morals: p.morals,
-    moralsLabel,
+    moralsLabel: formatMoralsLabel(p.morals),
     realmName: d.realmTitle,
-    sectName,
-    teacherName,
-    ageDisplayText: formatAgeDisplayText(
-      p.age,
-      computeEffectiveAgeRealmIndex(d.realmIndex, d.facePassiveBonus),
-    ),
+    sectName: p.sectId ? (reg.getSectMeta(p.sectId)?.name ?? p.sectId) : reg.naming.unaffiliated_title,
+    teacherName: p.teacherId ? (reg.getNpc(p.teacherId)?.name ?? p.teacherId) : null,
+    ageDisplayText: formatAgeDisplayText(p.age, computeEffectiveAgeRealmIndex(d.realmIndex, d.facePassiveBonus)),
     visitedCount: state.visitedNodeIds.length,
     completedEndings: [...(state.completedEndings ?? [])],
     customWeaponName: p.customWeapon ? formatCustomWeaponDisplayName(p.customWeapon) : null,
-    bountiesCompleted,
+    bountiesCompleted: typeof rawBounties === 'number' ? rawBounties : 0,
   };
 }

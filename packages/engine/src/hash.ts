@@ -5,15 +5,8 @@
 
 export function stringToUtf8Bytes(input: string): Uint8Array {
   const bytes: number[] = [];
-  for (let i = 0; i < input.length; i += 1) {
-    let cp = input.charCodeAt(i);
-    if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < input.length) {
-      const low = input.charCodeAt(i + 1);
-      if (low >= 0xdc00 && low <= 0xdfff) {
-        cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00);
-        i += 1;
-      }
-    }
+  for (const ch of input) {
+    const cp = ch.codePointAt(0)!;
     if (cp < 0x80) bytes.push(cp);
     else if (cp < 0x800) bytes.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
     else if (cp < 0x10000) bytes.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
@@ -23,14 +16,14 @@ export function stringToUtf8Bytes(input: string): Uint8Array {
 }
 
 export function utf8BytesToString(bytes: Uint8Array): string {
-  const chars: string[] = [];
+  let out = '';
   const bad = () => {
     throw new Error('Invalid UTF-8');
   };
   for (let i = 0; i < bytes.length; ) {
     const b0 = bytes[i]!;
     if (b0 < 0x80) {
-      chars.push(String.fromCharCode(b0));
+      out += String.fromCharCode(b0);
       i += 1;
       continue;
     }
@@ -42,16 +35,11 @@ export function utf8BytesToString(bytes: Uint8Array): string {
       if ((bj & 0xc0) !== 0x80) bad();
       cp = (cp << 6) | (bj & 0x3f);
     }
-    const minCp = len === 2 ? 0x80 : len === 3 ? 0x800 : 0x10000;
-    if (cp < minCp || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) bad();
-    chars.push(
-      cp < 0x10000
-        ? String.fromCharCode(cp)
-        : String.fromCharCode(0xd800 + ((cp - 0x10000) >> 10), 0xdc00 + ((cp - 0x10000) & 0x3ff)),
-    );
+    if (cp < (len === 2 ? 0x80 : len === 3 ? 0x800 : 0x10000) || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) bad();
+    out += String.fromCodePoint(cp);
     i += len;
   }
-  return chars.join('');
+  return out;
 }
 
 const B64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';

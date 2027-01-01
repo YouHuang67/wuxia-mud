@@ -7,6 +7,7 @@ import {
   createNewGame,
   createRngState,
   derivePlayerStats,
+  formatCompactNumber,
   syncPlayerDerivedCaps,
   type GameCommand,
   type GameState,
@@ -331,9 +332,10 @@ describe('v1.1.0 Wave 2 Pillar 3: Combat symmetry, 定身/自定N合/免合, bar
     expect(selfCard.textContent).not.toContain('清风剑法');
     expect(enemyCard.textContent).toContain('凌霜教习');
 
-    // 2) Percentage precision: 679/680 -> 99%, <=60% amber injury, specials use 自定N合 / 免合
+    // 2) Pure-prose bar width precision: 679/680 -> 99% width with zero bare % text, <=60% amber injury, specials keep 自定N合 / 免合
     expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe('99%');
-    expect(enemyCard.textContent).toContain('99%');
+    expect(enemyCard.textContent).not.toContain('99%');
+    expect(enemyCard.textContent).toContain('衣角微损');
     expect(selfCard.querySelector('.vs-r .span-accent')).not.toBeNull();
     const specialsText = screen.getByTestId('combat-specials-row').textContent ?? '';
     expect(specialsText).toContain('自定1合');
@@ -379,25 +381,37 @@ describe('v1.1.0 Wave 2 Pillar 3: Combat symmetry, 定身/自定N合/免合, bar
     expect(screen.getByTestId('combat-enemy-line').textContent).toContain('已落败');
     expect(screen.getByTestId('combat-enemy-line').textContent).not.toContain('生机一线');
 
-    // 6) Poison combat_turn border polarity (P3-11)
+    // 6) Poison combat_turn border polarity via explicit actorSide (v1.1.4) + legacy fallback (P3-11)
     const enemyPoisonBlk: TextBlock = {
       id: 'poi_enemy',
       seq: 1,
       kind: 'combat_turn',
-      spans: [{ kind: 'accent', text: '└ 毒素发作：黑风悍匪毒发气血 -12（剩 88/100）' }],
+      actorSide: 'player',
+      spans: [{ kind: 'parry', text: '黑风悍匪毒发' }, { kind: 'stamp', text: '毒发', meta: { severity: 'danger' } }],
     };
     const playerPoisonBlk: TextBlock = {
       id: 'poi_player',
       seq: 2,
       kind: 'combat_turn',
-      spans: [{ kind: 'damage', text: '└ 毒素发作：【你】毒发气血 -12（剩 88/100）' }],
+      actorSide: 'enemy',
+      spans: [{ kind: 'damage', text: '你毒发气血再损一分' }, { kind: 'stamp', text: '毒发', meta: { severity: 'danger' } }],
+    };
+    const legacyPlayerPoisonBlk: TextBlock = {
+      id: 'poi_legacy',
+      seq: 3,
+      kind: 'combat_turn',
+      spans: [{ kind: 'damage', text: '└ 毒素发作：【你】毒发' }],
     };
     const vEnemy = render(renderTextBlock(enemyPoisonBlk, false, false, false, true, loaded, () => {}));
+    expect(vEnemy.container.firstElementChild?.className).toContain('ct-s');
     expect(vEnemy.container.firstElementChild?.className).not.toContain('ct-e');
     vEnemy.unmount();
     const vPlayer = render(renderTextBlock(playerPoisonBlk, false, false, false, true, loaded, () => {}));
     expect(vPlayer.container.firstElementChild?.className).toContain('ct-e');
     vPlayer.unmount();
+    const vLegacy = render(renderTextBlock(legacyPlayerPoisonBlk, false, false, false, true, loaded, () => {}));
+    expect(vLegacy.container.firstElementChild?.className).toContain('ct-e');
+    vLegacy.unmount();
 
     store.getState().disposeTimers();
     await adapter.close();
@@ -450,9 +464,9 @@ describe('v1.1.0 Wave 2 Pillar 4: Continuous Spar (连磋) full lifecycle & safe
 
     render(<App store={store} />);
 
-    // 1) Open 周教头 drawer -> 连磋 toggle expands 3/5/10/20场 without altering 切磋(不掉血)
+    // 1) Open 周教头 drawer -> 连磋 toggle expands 3/5/10/20场 without altering 切磋
     fireEvent.click(screen.getByTestId('quick-npc-direct-npc_wu_instructor'));
-    const sparOrig = screen.getAllByTestId('npc-action-START_COMBAT').find((b) => b.textContent === '切磋(不掉血)');
+    const sparOrig = screen.getAllByTestId('npc-action-START_COMBAT').find((b) => b.textContent === '切磋');
     expect(sparOrig).toBeDefined();
     const toggleBtn = screen.getByTestId('npc-continuous-spar-toggle');
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
@@ -492,8 +506,8 @@ describe('v1.1.0 Wave 2 Pillar 4: Continuous Spar (连磋) full lifecycle & safe
     const potGain = store.getState().committedState!.player.potential - potBefore;
     const stageText = screen.getByTestId('pure-text-scroll-stage').textContent ?? '';
     expect(stageText).toContain('连磋完成（周教头）：已完成 3/3 场');
-    expect(stageText).toContain(`经验+${expGain}`);
-    expect(stageText).toContain(`潜能+${potGain}`);
+    expect(stageText).toContain(`经验+${formatCompactNumber(expGain)}`);
+    expect(stageText).toContain(`潜能+${formatCompactNumber(potGain)}`);
 
     // 3) Mid-combat manual stop -> cancels sparRun & autoCombatActive immediately, hands back manual controls
     fireEvent.click(screen.getByTestId('quick-npc-direct-npc_wu_instructor'));
@@ -1138,16 +1152,23 @@ describe('v1.1.0 R1 Cross-CR regressions (TEST-GAP-01..06 + ADV-W2-P0-01/02 + W2
     });
     expect(screen.getByTestId('overlay-sheet-replay').textContent).toContain(`对阵${activeB.targetName}`);
 
-    // 5) TEST-GAP-06①: TextBlockView >14 char sub-line does NOT wrap in .nowrap
-    const longSubBlk: TextBlock = {
-      id: 'long_sub',
+    // 5) v1.1.4 beats layout renders .ct-hd and .span-stamp cleanly without legacy .nowrap bracket splits
+    const beatBlk: TextBlock = {
+      id: 'beat_prose',
       seq: 1,
       kind: 'combat_turn',
-      spans: [{ kind: 'plain', text: '└ 合计：3 招尽数落空，未伤及黑风总舵主（耗内 40 · 自定 1 合）' }],
+      actorSide: 'player',
+      spans: [],
+      beats: [
+        { beatKind: 'opening', spans: [{ kind: 'plain', text: '你 · 清风剑诀' }] },
+        { beatKind: 'exchange', spans: [{ kind: 'plain', text: '长剑疾刺而出。' }] },
+        { beatKind: 'impact', spans: [{ kind: 'parry', text: '尽数落空' }, { kind: 'stamp', text: '自滞一合', meta: { severity: 'warn' } }] },
+      ],
     };
-    const subView = render(renderTextBlock(longSubBlk, false, false, false, true, stFightB, () => {}));
-    const nowrapTexts = Array.from(subView.container.querySelectorAll('.nowrap')).map((el) => el.textContent ?? '');
-    expect(nowrapTexts.every((t) => t.length <= 14)).toBe(true);
+    const subView = render(renderTextBlock(beatBlk, false, false, false, true, stFightB, () => {}));
+    expect(subView.container.querySelector('.ct-hd')).toHaveTextContent('你 · 清风剑诀');
+    expect(subView.container.querySelector('.span-stamp.is-w')).toHaveTextContent('自滞一合');
+    expect(subView.container.querySelectorAll('.nowrap')).toHaveLength(0);
     subView.unmount();
 
     // 6) TEST-GAP-06④ (ADV-W2-P1-05): PureTextScrollStage restores scrollTop when hidden false -> true -> false in review mode

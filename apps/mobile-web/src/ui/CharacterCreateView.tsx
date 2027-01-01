@@ -1,4 +1,4 @@
-import type { ContentRegistry, GenderId } from '@wuxia/content-schema';
+import type { ContentRegistry } from '@wuxia/content-schema';
 import {
   genderCodeToId,
   selectSectAffinityHints,
@@ -44,10 +44,6 @@ const PRESETS: ReadonlyArray<readonly [string, number, number, number, number]> 
 type SlotAction = (sid?: SaveSlotId) => Promise<{ ok: boolean; message?: string } | void>;
 type PendingAct = null | readonly [0, SlotSummary] | readonly [1, SlotAction, SlotSummary | null];
 
-export function isSectCompatibleWithGender(lock: GenderId | null | undefined, gender: GenderCode): boolean {
-  return !lock || lock === genderCodeToId(gender);
-}
-
 export function CharacterCreateView({
   registry,
   slotSummaries,
@@ -85,7 +81,6 @@ export function CharacterCreateView({
     validSaves.sort((a, b) => (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0));
   }
   const firstEmpty = slotSummaries.find((s) => s.status === 'empty') ?? null;
-  const isFull = slotSummaries.length > 0 && !firstEmpty;
   const showHub = validSaves.length > 0 && !creatingNew;
 
   const sum = innate.str + innate.agi + innate.int + innate.bon;
@@ -102,16 +97,10 @@ export function CharacterCreateView({
     setLocalMsg(null);
     void onLoadSlot(id).then(showErr);
   };
-  const adjustStat = (key: keyof InnateStats, d: number) =>
-    setInnate((p) => {
-      if (d > 0 && p.str + p.agi + p.int + p.bon >= targetSum) return p;
-      const v = Math.max(minStat, Math.min(maxStat, p[key] + d));
-      return v === p[key] ? p : { ...p, [key]: v };
-    });
 
   const runOrPick = (run: SlotAction) => {
     setLocalMsg(null);
-    if (!isFull) return void run().then(showErr);
+    if (!slotSummaries.length || firstEmpty) return void run().then(showErr);
     if (!slotSummaries.some((s) => s.status !== 'future_locked')) return setLocalMsg('高版本不可覆盖。');
     setPending([1, run, null]);
   };
@@ -122,12 +111,24 @@ export function CharacterCreateView({
       : null;
 
   const statBtn = (key: keyof InnateStats, lb: string, d: number, dis: boolean) =>
-    cb(d < 0 ? '−' : '+', () => adjustStat(key, d), `stat-${d < 0 ? 'dec' : 'inc'}-${key}`, { d: dis, al: `${d < 0 ? '减少' : '增加'}${lb}` });
+    cb(
+      d < 0 ? '−' : '+',
+      () =>
+        setInnate((p) => {
+          if (d > 0 && p.str + p.agi + p.int + p.bon >= targetSum) return p;
+          const v = Math.max(minStat, Math.min(maxStat, p[key] + d));
+          return v === p[key] ? p : { ...p, [key]: v };
+        }),
+      `stat-${d < 0 ? 'dec' : 'inc'}-${key}`,
+      { d: dis, al: `${d < 0 ? '减少' : '增加'}${lb}` },
+    );
 
-  const okGen = (id: string) => isSectCompatibleWithGender(registry.getSectMeta(id)?.gender_lock, gender);
+  const okGen = (id: string) => {
+    const lk = registry.getSectMeta(id)?.gender_lock;
+    return !lk || lk === genderCodeToId(gender);
+  };
   const hints = !booted || showHub ? [] : selectSectAffinityHints(innate, registry);
   const idealHints = hints.filter((h) => h.fit === 'ideal' && okGen(h.sectId));
-  const gateWarnings = hints.filter((h) => h.fit === 'mismatch' && registry.getSectMeta(h.sectId)?.hard_innate_gate && okGen(h.sectId));
 
   const [primary, ...others] = validSaves;
   const hub = showHub && primary ? primary : null;
@@ -157,7 +158,7 @@ export function CharacterCreateView({
   const abnormalRows = abnormalSaves.map((slot) =>
     slotRow(
       slot,
-      fr(bd(slot.slotLabel), dv('span-damage ds', slot.warningMessage ?? '存档异常')),
+      fr(bd(slot.slotLabel), dv('span-damage ds', slot.warn ?? '存档异常')),
       slot.status === 'corrupt' ? delBtn(slot) : null,
     ),
   );
@@ -260,7 +261,9 @@ export function CharacterCreateView({
                         idealHints.length > 0
                           ? dvt('span-heal', 'sect-affinity-ideal', `推荐门派：${idealHints.map((h) => h.sectName).join('、')}`)
                           : dvt('', 'sect-affinity-neutral', '均衡，各门派皆宜'),
-                        gateWarnings.map((w) => dvk('ds', w.sectId, snt('', `sect-gate-warn-${w.sectId}`, w.hint))),
+                        hints
+                          .filter((h) => h.fit === 'mismatch' && registry.getSectMeta(h.sectId)?.hard_innate_gate && okGen(h.sectId))
+                          .map((w) => dvk('ds', w.sectId, snt('', `sect-gate-warn-${w.sectId}`, w.hint))),
                         gender !== 0 ? dvt('ds', 'gender-sect-hint', '注：八卦门仅收男弟子，花间阁仅收女弟子') : null,
                       )}
 

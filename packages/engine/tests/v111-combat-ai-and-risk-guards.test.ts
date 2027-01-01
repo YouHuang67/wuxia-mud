@@ -118,13 +118,17 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
 
     let r1 = step(st, { type: 'COMBAT_SPECIAL', activeId: 'act_pojun_zhenyue' }, reg);
     // Find a seed where hit lands cleanly (non-dodge, non-parry)
-    for (let s = 1; s <= 40 && !r1.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('敌定身 1 合'))); s += 1) {
+    for (
+      let s = 1;
+      s <= 40 && !r1.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text.includes('敌滞')));
+      s += 1
+    ) {
       const alt = cloneState(st);
       alt.rngState = [s, s + 7, s + 13, s + 29];
       r1 = step(alt, { type: 'COMBAT_SPECIAL', activeId: 'act_pojun_zhenyue' }, reg);
     }
     expect(r1.accepted).toBe(true);
-    expect(r1.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('敌定身 1 合')))).toBe(true);
+    expect(r1.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '敌滞一合'))).toBe(true);
     // Enemy skipped R1 turn -> enemyStunRounds 1->0, enemyStunImmunityRounds=1, enemyStunFromTarget deleted!
     expect(r1.nextState.activeCombat!.enemyStunRounds).toBe(0);
     expect(r1.nextState.activeCombat!.enemyStunImmunityRounds).toBe(1);
@@ -146,16 +150,20 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
     expect(autoEqBlocked.accepted).toBe(false);
     expect(autoEqBlocked.rejectReason).toContain('本回合已更换过武学架势');
 
-    // Now cast 踏雪反擒 on immune enemy -> direct hit lands, enemy stays unstunned, note says '气机回稳，暂免定身',
+    // Now cast 踏雪反擒 on immune enemy -> direct hit lands, enemy stays unstunned, stamp says '[回稳]',
     // and then enemy normal turn decrements enemyStunImmunityRounds 1 -> 0 (deleted)
     let r2 = step(sw1.nextState, { type: 'COMBAT_SPECIAL', activeId: 'act_lingxue_fanqin' }, reg);
-    for (let s = 1; s <= 40 && !r2.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('气机回稳，暂免定身'))); s += 1) {
+    for (
+      let s = 1;
+      s <= 40 && !r2.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '回稳'));
+      s += 1
+    ) {
       const alt = cloneState(sw1.nextState);
       alt.rngState = [s + 100, s + 17, s + 31, s + 53];
       r2 = step(alt, { type: 'COMBAT_SPECIAL', activeId: 'act_lingxue_fanqin' }, reg);
     }
     expect(r2.accepted).toBe(true);
-    expect(r2.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('气机回稳，暂免定身')))).toBe(true);
+    expect(r2.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '回稳'))).toBe(true);
     expect(r2.nextState.activeCombat!.enemyStunRounds).toBe(0);
     expect(r2.nextState.activeCombat!.enemyStunImmunityRounds).toBeUndefined();
 
@@ -195,7 +203,7 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
     let selfStunThenEnemyStun = step(rSelfCast.nextState, { type: 'COMBAT_ATTACK' }, reg);
     for (
       let s = 1;
-      s <= 40 && !selfStunThenEnemyStun.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('你被定身 1 合')));
+      s <= 40 && !selfStunThenEnemyStun.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '定身·一合'));
       s += 1
     ) {
       const alt = cloneState(rSelfCast.nextState);
@@ -206,7 +214,9 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
       selfStunThenEnemyStun = step(alt, { type: 'COMBAT_ATTACK' }, reg);
     }
     expect(selfStunThenEnemyStun.textBlocks[0]!.frameSnapshot?.activeStatusLabels).not.toContain('自身回稳(1合)');
-    expect(selfStunThenEnemyStun.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('你被定身 1 合')))).toBe(true);
+    expect(
+      selfStunThenEnemyStun.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '定身·一合')),
+    ).toBe(true);
     expect(selfStunThenEnemyStun.nextState.activeCombat!.playerStunRounds).toBe(1);
     expect(selfStunThenEnemyStun.nextState.activeCombat!.playerStunFromTarget).toBe(true);
 
@@ -224,7 +234,7 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
     let rSkipBlock = step(rEnemyStunned, { type: 'COMBAT_ATTACK' }, reg);
     for (
       let s = 1;
-      s <= 40 && !rSkipBlock.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('你气机回稳，暂免定身')));
+      s <= 40 && !rSkipBlock.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '回稳'));
       s += 1
     ) {
       const alt = cloneState(rEnemyStunned);
@@ -237,7 +247,7 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
     }
     expect(rSkipBlock.accepted).toBe(true);
     expect(rSkipBlock.textBlocks[0]!.frameSnapshot?.activeStatusLabels).toContain('自身回稳(1合)');
-    expect(rSkipBlock.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('你气机回稳，暂免定身')))).toBe(true);
+    expect(rSkipBlock.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '回稳'))).toBe(true);
     // Enemy block snapshot & R3 state MUST already have cleared playerStunImmunityRounds (zero ghost label!)
     expect(rSkipBlock.textBlocks[1]!.frameSnapshot?.activeStatusLabels).not.toContain('自身回稳(1合)');
     expect(rSkipBlock.nextState.activeCombat!.playerStunRounds).toBe(0);
@@ -434,7 +444,7 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
     const pdefSameIgnore = resSameIgnore.nextState.activeCombat!.activeStatuses!.find((s) => s.id === 'player:pdef')!;
     expect(pdefSameIgnore.remainingRounds).toBe(2); // 3 -> 2
     expect(pdefSameIgnore.sourceName).toBe('旧护体');
-    expect(resSameIgnore.textBlocks[0]!.spans.map((sp) => sp.text).join('')).not.toContain('己方加防+16');
+    expect(resSameIgnore.textBlocks[0]!.spans.map((sp) => sp.text).join('')).not.toContain('护体·两合');
 
     // 2c) Same strength + longer duration (pdef+16@1r vs pdef+16@2r) REFRESHED (extends duration, updates sourceName & note)
     const sameLonger = cloneState(cSt);
@@ -447,7 +457,9 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
     expect(pdefRefresh.delta).toBe(16);
     expect(pdefRefresh.remainingRounds).toBe(1); // refreshed to 2 then ticked 2 -> 1
     expect(pdefRefresh.sourceName).toBe('芳华润脉');
-    expect(resSameRefresh.textBlocks[0]!.spans.map((sp) => sp.text).join('')).toContain('己方加防+16');
+    expect(
+      resSameRefresh.textBlocks[0]!.spans.some((sp) => sp.kind === 'stamp' && sp.text === '护体·两合'),
+    ).toBe(true);
 
     // 2d) Stronger overwrites weaker (pdef+10@4r replaced by pdef+16@2r) AND opposite-sign coexistence (:neg bucket)
     const weakLong = cloneState(cSt);
@@ -606,7 +618,11 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
       lsRes = step(alt, { type: 'COMBAT_SPECIAL', activeId: 'act_chisha_ranmai' }, reg);
     }
     expect(lsRes.events.some((e) => e.type === 'COMBAT_TURN' && e.actor === 'player' && e.outcome === 'special')).toBe(true);
-    expect(lsRes.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('回血 +')))).toBe(true);
+    expect(
+      lsRes.textBlocks.some((b) =>
+        b.spans.some((sp) => sp.kind === 'stamp' && (sp.text === '借势回气' || sp.text === '燃脉自损')),
+      ),
+    ).toBe(true);
     expect(lsRes.nextState.player.hp).toBe(lsCombat.player.maxhp);
     expect(lsRes.nextState.player.hp).toBeLessThan(lsCombat.player.fullHp);
 
@@ -618,7 +634,7 @@ describe('v1.1.1 Wave 1: RISK-CBT-01..08, 6-Stage Smart Auto AI, 52 Actives & de
       passiveLsRes = step(alt, { type: 'COMBAT_ATTACK' }, reg);
     }
     expect(passiveLsRes.events.some((e) => e.type === 'COMBAT_TURN' && e.actor === 'player' && e.outcome === 'hit')).toBe(true);
-    expect(passiveLsRes.textBlocks.some((b) => b.spans.some((sp) => sp.text.includes('吸血 +')))).toBe(true);
+    expect(passiveLsRes.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '借势回气'))).toBe(true);
     expect(passiveLsRes.nextState.player.hp).toBe(lsCombat.player.maxhp);
     expect(passiveLsRes.nextState.player.hp).toBeLessThan(lsCombat.player.fullHp);
 

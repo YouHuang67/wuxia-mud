@@ -101,7 +101,7 @@ describe('v1.0.1 Dialogue-to-Service Bridge, 12-Dir Compass, Flat NPC Bar & Plai
     const sparBtn = screen
       .getAllByTestId('npc-action-START_COMBAT')
       .find((b) => b.textContent?.includes('切磋'));
-    expect(sparBtn?.textContent).toBe('切磋(不掉血)');
+    expect(sparBtn?.textContent).toBe('切磋');
     expect(screen.queryByTestId('npc-learn-zero-pot-hint')).not.toBeInTheDocument();
 
     // Click learn button -> learns 基本剑法

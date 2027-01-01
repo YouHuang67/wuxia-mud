@@ -27,7 +27,7 @@ ui_guide: |-
   悟性|加速练功闪避（读书识字每10级+1）
   根骨|抬内力与血限（基本内功每10级+1）
   经验/潜能/银两|经验定武功上限；潜能请教练武；银两买药识字铸兵
-  道德/福缘/年岁|道德≥128正道、<128暗榜；福缘助学武；年岁真时增，高境驻颜
+  道德/福缘/年岁|侠义满128行正道悬赏，未满入暗榜；福缘助学武；年岁真时增，高境驻颜
 
   二 · 基本功与门派武学
   威力公式|最终威力 = 门派武功 + 对应基本功 ÷ 2，半数加战力与血内上限
@@ -40,12 +40,13 @@ ui_guide: |-
   内力涨血限|气血上限 = 100 + 内力上限 ÷ 4 + 年龄加成，解锁绝招与自练
   如何抬上限|随内功、基本内功、经验、年岁根骨升，满后升内功或攒经验
 
-  四 · 加力与内力增伤诀窍
-  什么是加力|出招耗内增伤，最高「内功有效等级 ÷ 2」
-  隐藏诀窍|加力 > 0（低档亦可）把剩余内力 ÷20（上限 +150）灌入伤害；设 0 无效
-  兵刃与空手|持兵刃加力折算 ÷6，低档蹭内力留内放绝招；空手吃满加力爆发高
+  四 · 加力运劲与内力诀窍
+  四档运劲|分「收力 / 三分力 / 七分力 / 全力」，出招耗内增伤，顶档随「内功有效等级 ÷ 2」水涨船高
+  余内灌劲|只要非「收力」（挂三分力亦可），便把剩余内力 ÷20（上限 +150）灌入伤害；收力则不触发
+  兵刃与空手|持兵刃加力折算 ÷6，宜挂三分力省内留放绝招；空手吃满加力，全力爆发最烈
 
   五 · 战斗、疗伤与挂机
+  看懂战局|战中以招式劲词与体态判强弱（气息匀长→衣衫染血→摇摇欲坠）；古金为绝招破势，朱砂为重创危急，淡青为招架卸力，松青为回气疗伤；点顶栏「说明」可查精确血内
   绝招与说明|绝招带「绝」标，点虚线招看缺项，顶栏「说明」查本战招式
   外伤与内伤|血少外伤（休整/吃药）；血限降内伤（运功疗伤、金创药或客栈）
   切磋与决斗|切磋战后复原且涨经验与武功进度，越级破防感悟更深，亦涨潜能；决斗分生死、胜恶徒赏丰
@@ -53,3 +54,87 @@ ui_guide: |-
 
   六 · 多档存档与热更新
   独立多档|本机4独立角色互不覆盖，「更多」切角；换机用存档码；新版顶栏提示刷新
+
+combat_prose:
+  rl: [轻掠未深, 入肉吃痛, 重创透劲, 透骨剧震, 一击倾颓]
+  rls: [微擦略痛, 受创吃痛, 重创难支, 透骨剧痛, 险象环生]
+  st:
+    - [衣角微震，步势略沉, 再添浅创，眉峰微锁, 身形微晃，下盘尚稳]
+    - [旧伤未平又添新痛，呼吸一促, 痛哼微退，急整门户, 再受实劲，下盘微沉]
+    - [身躯剧震，险些失衡, 痛哼连退，气血翻涌, 连遭重手，守势大乱]
+  ts:
+    "2": 皮肉见红，步履微滞
+    "4": 创口淌血，步法渐沉
+    "5": 衣襟染红，气息渐乱
+    "6": 鲜血淋漓，身形摇晃
+    "8": 浑身浴血，摇摇欲坠
+    "9": 伤重垂危，难支数合
+  p:
+    - [来势荡偏，余劲悄然卸去, 门户严整，仅震得腕口微麻, 巧劲斜引，来势尽数化开]
+    - [金铁微鸣，兵锋顺势荡偏, 兵刃轻磕，顺势化开来劲]
+    - [硬架吃力，腕臂发麻微退, 沉劲透臂，双臂酸麻微浮, 勉力格挡，连退两步稳势]
+    - [兵锋巨震，虎口发麻微退, 金铁闷响，双臂酸麻连退]
+  d:
+    - [劲风擦袖落空，毫发未损, 身随影动，已蓄还击之势, 劲风掠肩而过，步履轻稳]
+    - [来势落向空处，未伤分毫, 一招落空，敌趁势拉开半步, 身形一晃，险险避过要害]
+  m:
+    - ["{count}{unit}疾贯{parts}，令{target}避无可避。", "{count}{unit}首尾相衔，连击{parts}。", "{count}{unit}接踵疾落，尽中{parts}。"]
+    - ["{target}拆解难全，{parts}已挨{landed}{unit}。", "{count}{unit}急袭，{parts}仍中{landed}{unit}。"]
+    - ["{target}连架带闪，仅{parts}中了{landed}{unit}。", "攻防瞬息，{target}仅{parts}挨了{landed}{unit}。"]
+    - ["{target}门户严密，将{count}{unit}尽数架住。", "格挡声连作，{target}沉腕接下{count}{unit}。"]
+    - ["{target}连错数步，{count}{unit}尽数落空。", "步法连变，{target}将{count}{unit}全数闪过。"]
+  pv:
+    - [攻守易势，你已占得上风, 敌势渐衰，战局尽入掌控]
+    - [敌已摇摇欲坠，胜机在握, 强弩之末，再进一招可胜]
+    - [气血大损，势若风中残烛, 眼前微暗，须急谋脱险]
+    - [真气回流，绝境重稳阵脚, 险夺一线生机，气脉复顺]
+    - [残血反扑，一举反守为攻, 绝地反击，气势骤然大振]
+    - [趁隙锁死气机，敌势顿断, 一击破其门户，抢得良机]
+  fx:
+    - [暗劲透脉，经络隐隐作痛, 真气震伤腑脏，已留内伤]
+    - [余毒攻心，经脉一阵刺痛, 毒气发作，气血再损一分]
+    - [沉息吐纳，外伤略缓，气息渐稳, 运劲归元，创口止血，步履复沉]
+    - 借势回气
+    - 归元滋息
+    - 寒毒入脉
+    - 震散敌息
+    - 燃脉自损
+  ft: [气海枯竭, 真气微弱, 内息半耗, 真气犹丰, 内息充盈]
+  ss:
+    skill_qingfeng_sword: 轻快利落
+    skill_xuanzhen_liangyi_sword: 攻守兼备
+    skill_xuanzhen_qingshuang_blade: 稳重均衡
+    skill_bagua_kaishan_blade: 刚猛重劈
+    skill_lingxue_chuxue_sword: 轻快利落
+    skill_lingxue_hanmei_sword: 迅捷凌厉
+    skill_huajian_qingliu_blade: 轻快利落
+    skill_huajian_liuxia_whip: 灵动重创
+    skill_chilian_jifeng_staff: 重势善架
+    skill_xuanying_duanchao_blade: 疾猛重创
+    skill_xiaoyao_jinglan_blade: 疾猛重创
+    skill_wuguan_changquan: 劲力稳健
+    skill_xuanzhen_liangyi_fist: 绵劲善架
+    skill_bagua_zhuanbu_palm: 劲力稳健
+    skill_bagua_dingyue_palm: 刚猛厚劲
+    skill_lingxue_shuofeng_claw: 劲力稳健
+    skill_xiaoyao_pojun_fist: 刚猛厚劲
+    skill_xiaoyao_chisha_claw: 狠辣凌厉
+    skill_huajian_zhemei_hand: 灵巧迅捷
+    skill_chilian_pozhen_fist: 刚猛厚劲
+    skill_xuanying_wuding_fist: 灵巧迅捷
+    skill_wuguan_yanhui_step: 轻身入门
+    skill_xuanzhen_tayun_step: 步法轻灵 · 兼助稳守
+    skill_bagua_tagang_step: 步法轻灵
+    skill_lingxue_jinghong_step: 步法轻灵 · 兼利抢攻
+    skill_xiaoyao_liufeng_step: 步法轻灵 · 兼助稳守
+    skill_huajian_jingdie_step: 身法绝伦
+    skill_chilian_yunhe_step: 步法轻灵 · 兼助稳守
+    skill_xuanying_mizong_step: 身法绝伦 · 兼利抢攻
+    skill_guiyuan_force: 平和绵长
+    skill_xuanzhen_liangyi_force: 浑厚圆融
+    skill_bagua_zhenyue_force: 刚猛护体
+    skill_lingxue_hanyu_force: 平和绵长
+    skill_huajian_fanghua_force: 浑厚圆融
+    skill_chilian_huyuan_force: 刚猛护体
+    skill_xuanying_cangming_force: 灵动暗劲
+    skill_xiaoyao_yangyuan_force: 浑厚圆融

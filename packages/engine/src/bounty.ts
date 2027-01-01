@@ -3,7 +3,7 @@ import { bfsReachableNodes, findLivingStaticRoomNpc } from './conditions.js';
 import { resolvePlayerItemDef } from './forge.js';
 import { clampInt, computeCompositeRealmScore } from './formulas.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
-import type { ActiveBountyState, GameState, GearSlotKey } from './state-types.js';
+import type { ActiveBountyState, GameState } from './state-types.js';
 import {
   okNotice,
   rejectOutcome,
@@ -234,50 +234,36 @@ export function acceptBountyInPlace(
       if (eff > (bestWeaponEffByType[sk.weapon_type] ?? -1)) bestWeaponEffByType[sk.weapon_type] = eff;
     }
   }
-  const bestSlotAtk: Partial<Record<GearSlotKey, number>> = {};
-  const bestSlotPdef: Partial<Record<GearSlotKey, number>> = {};
+  const bestSlot: [Record<string, number>, Record<string, number>] = [{}, {}];
   for (const entry of state.inventory) {
     const def = resolvePlayerItemDef(p, reg, entry.itemId);
     const slot = def?.equip_slot;
-    if (!slot || !def.equip_stats) continue;
+    const es = def?.equip_stats;
+    if (!slot || !es) continue;
     if (slot === 'weapon') {
       const wEff = def.weapon_type ? bestWeaponEffByType[def.weapon_type] : undefined;
       if (wEff === undefined || wEff < bestUnarmedEff) continue;
     }
-    const atkVal = def.equip_stats.atk ?? 0;
-    const pdefVal = def.equip_stats.pdef ?? 0;
-    if (atkVal > (bestSlotAtk[slot] ?? 0)) bestSlotAtk[slot] = atkVal;
-    if (pdefVal > (bestSlotPdef[slot] ?? 0)) bestSlotPdef[slot] = pdefVal;
+    bestSlot[0][slot] = Math.max(bestSlot[0][slot] ?? 0, es.atk ?? 0);
+    bestSlot[1][slot] = Math.max(bestSlot[1][slot] ?? 0, es.pdef ?? 0);
   }
-  const sumVals = (o: Partial<Record<GearSlotKey, number>>): number =>
-    Object.values(o).reduce((s, v) => s + (v ?? 0), 0);
-  const baseAtkFloor = Math.max(8, d.atk, sumVals(bestSlotAtk), Math.floor(tierLv * 0.4));
-  const basePdefFloor = Math.max(4, d.pdef, sumVals(bestSlotPdef), Math.floor(tierLv * 0.35));
-  const scaledAtk = clampInt(Math.floor(baseAtkFloor * scale), 6, 160);
-  const scaledPdef = clampInt(Math.floor(basePdefFloor * scale * 0.85), 2, 140);
-  const attrMult = Math.min(1.15, scale);
-  const scaleAttr = (v: number): number => clampInt(Math.floor(Math.max(12, v) * attrMult), 10, 180);
-  const scaledStr = scaleAttr(d.str);
-  const scaledAgi = scaleAttr(d.agi);
-  const scaledInt = scaleAttr(d.int);
-  const scaledBon = scaleAttr(d.bon);
+  const sumO = (o: Record<string, number>): number => Object.values(o).reduce((s, v) => s + v, 0);
+  const scaledAtk = clampInt(Math.floor(Math.max(8, d.atk, sumO(bestSlot[0]), Math.floor(tierLv * 0.4)) * scale), 6, 160);
+  const scaledPdef = clampInt(Math.floor(Math.max(4, d.pdef, sumO(bestSlot[1]), Math.floor(tierLv * 0.35)) * scale * 0.85), 2, 140);
+  const scaleAttr = (v: number): number => clampInt(Math.floor(Math.max(12, v) * Math.min(1.15, scale)), 10, 180);
 
   // Safe integer rewards with zero divide-by-zero & hard gold cap <= 15,000
-  const sqrtExp = Math.sqrt(Math.max(1, scaledExp));
-  let rawGold = Math.floor((60 + sqrtExp * 18) * scale);
-  if (track === 'righteous' && p.morals >= 160) {
-    rawGold = Math.floor(rawGold * 1.15);
-  }
+  let rawGold = Math.floor((60 + Math.sqrt(Math.max(1, scaledExp)) * 18) * scale);
+  if (track === 'righteous' && p.morals >= 160) rawGold = Math.floor(rawGold * 1.15);
   const rewardGold = clampInt(rawGold, 40, BOUNTY_GOLD_CAP);
   const tierLv2 = tierLv * tierLv;
   const tierLv3 = tierLv2 * tierLv;
   const rewardExp = Math.max(180, Math.floor((140 + 0.85 * tierLv2 + 0.0055 * tierLv3) * scale));
-  const rawPot = Math.floor((110 + 18 * tierLv + 0.7 * tierLv2 + 0.0038 * tierLv3) * scale);
-  const rewardPot = Math.max(120, Math.round(rawPot * (1 + d.mastery.activePotPct / 100)));
-  const moralsDelta = track === 'righteous' ? 2 : -2;
-
-  const seqVal = rollInt(state, 100_000);
-  const idSuffix = `${state.eventSeq + 1}_${seqVal}`;
+  const rewardPot = Math.max(
+    120,
+    Math.round(Math.floor((110 + 18 * tierLv + 0.7 * tierLv2 + 0.0038 * tierLv3) * scale) * (1 + d.mastery.activePotPct / 100)),
+  );
+  const idSuffix = `${state.eventSeq + 1}_${rollInt(state, 100_000)}`;
   state.activeBounty = {
     id: `bty_${idSuffix}`,
     track,
@@ -291,15 +277,15 @@ export function acceptBountyInPlace(
     scaledHp,
     scaledAtk,
     scaledPdef,
-    scaledStr,
-    scaledAgi,
-    scaledInt,
-    scaledBon,
+    scaledStr: scaleAttr(d.str),
+    scaledAgi: scaleAttr(d.agi),
+    scaledInt: scaleAttr(d.int),
+    scaledBon: scaleAttr(d.bon),
     scaledEffLv,
     rewardGold,
     rewardExp,
     rewardPot,
-    moralsDelta,
+    moralsDelta: track === 'righteous' ? 2 : -2,
     status: 'active',
   };
 

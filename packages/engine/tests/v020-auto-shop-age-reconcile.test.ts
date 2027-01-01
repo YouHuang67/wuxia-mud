@@ -94,7 +94,7 @@ describe('v0.2.0 SaveEnvelope v1 compatibility & 5-facet reconcileStateWithRegis
     if (!bad.ok) {
       expect(bad.code).toBe('CHECKSUM_MISMATCH');
     }
-    expect(ENGINE_VERSION).toBe('1.1.3');
+    expect(ENGINE_VERSION).toBe('1.1.4');
   });
 
   it('reconciles all 5 facets cleanly including clearing activeDialogue when NPC moved out of current node', () => {
@@ -312,10 +312,11 @@ describe('v0.2.0 Auto-Loadout (AUTO_EQUIP_BEST) & Auto-Combat (COMBAT_AUTO_TURN)
 
     const autoTurn = step(sparState, { type: 'COMBAT_AUTO_TURN' }, reg);
     expect(autoTurn.accepted).toBe(true);
-    // Player's persistent fpPlus MUST remain 0!
+    // Player's persistent fpPlus MUST remain 0, fp actually deducted, and no debug telemetry leaked!
     expect(autoTurn.nextState.player.fpPlus).toBe(0);
+    expect(autoTurn.nextState.player.fp).toBeLessThan(sparState.player.fp);
     const prose = autoTurn.textBlocks.map((b) => b.spans.map((s) => s.text).join('')).join('\n');
-    expect(prose).toContain('自动加力 +');
+    expect(prose).not.toContain('自动加力 +');
 
     // Verify preSpar restores manually modified fpPlus upon withdraw
     const modifiedFpPlus = step(autoTurn.nextState, { type: 'SET_FP_PLUS', value: 15 }, reg).nextState;

@@ -14,7 +14,7 @@ import { GEAR_SLOT_LABELS_ZH, SKILL_SLOT_LABELS_ZH, cloneState, markNodeVisited 
 import { applyFullHpGrowth, isUnaffiliatedSect, syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.1.3';
+export const ENGINE_VERSION = '1.1.4';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;

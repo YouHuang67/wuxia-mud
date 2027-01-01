@@ -148,8 +148,6 @@ async function runCheck(
     let watched: ServiceWorker | null = null;
     let sawUpdate = false;
 
-    const onAbort = () => finish(ABORTED);
-    const onReady = () => finish(READY);
     const onState = () => {
       const st = watched?.state;
       if (st === 'installed' || st === 'activated') finish(READY);
@@ -160,6 +158,8 @@ async function runCheck(
       if (reg.waiting) finish(READY);
       else watch(reg.installing);
     };
+    const onAbort = () => finish(ABORTED);
+    const onReady = () => finish(READY);
     const bind = (on?: boolean) => {
       ev(signal, 'abort', onAbort, on);
       if (!bg) ev(sw, 'controllerchange', onReady, on);

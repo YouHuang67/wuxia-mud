@@ -78,12 +78,13 @@ describe('v1.0.6 Wave 2: R1~R6 Entry Slots, Multi-Character Isolation, Special G
     // Exploration mode with 0 fp MUST still hide 内 0/0 (viewport-smoke invariant)
     expect(screen.getByTestId('pure-text-status-header').textContent).not.toContain('内 0/0');
 
-    // Start spar combat -> header shows 内力 0/0 + fp bar, single special button shows 内力0/20 (zero 内需), aria-disabled="true" (not disabled)
+    // Start spar combat -> header shows pure-prose 尚未修内 + fp bar, single special button keeps 内力0/20 (zero 内需), aria-disabled="true" (not disabled)
     act(() => {
       store.getState().dispatchCommand({ type: 'START_COMBAT', npcId: 'npc_wu_instructor', mode: 'spar' });
     });
 
-    expect(screen.getByTestId('combat-self-line').textContent).toContain('内力 0/0');
+    expect(screen.getByTestId('combat-self-line').textContent).toContain('尚未修内');
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('内力 0/0');
     expect(screen.getByTestId('combat-self-fp-bar')).toBeInTheDocument();
     const row = screen.getByTestId('combat-specials-row');
     expect(row.className).toContain('is-single');
@@ -157,6 +158,7 @@ describe('v1.0.6 Wave 2: R1~R6 Entry Slots, Multi-Character Isolation, Special G
     act(() => {
       store.getState().dispatchCommand({ type: 'START_COMBAT', npcId: 'npc_wu_instructor', mode: 'spar' });
     });
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('尚未修内');
     expect(screen.getByTestId('combat-self-line').textContent).not.toContain('内力 0/0');
     expect(screen.queryByTestId('combat-self-fp-bar')).not.toBeInTheDocument();
 

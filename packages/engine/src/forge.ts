@@ -35,12 +35,11 @@ const INFIX_DEFS: readonly [
   minVal: number,
   maxVal: number,
   sumFmt: string,
-  descFmt: string,
 ][] = [
-  ['zhuixing', '追星', 6, 20, '命中+', '，命中 +'],
-  ['liufeng', '流风', 4, 14, '闪避+', '，闪避 +'],
-  ['guiyuan', '归元', 6, 18, '命中回内+', '，直接命中时回补内力 +'],
-  ['handu', '寒毒', 10, 32, '命中概率致毒', '，直接命中时有概率令敌中毒（每合损血 '],
+  ['zhuixing', '追星', 6, 20, '命中+'],
+  ['liufeng', '流风', 4, 14, '闪避+'],
+  ['guiyuan', '归元', 6, 18, '命中回内+'],
+  ['handu', '寒毒', 10, 32, '蚀毒烈度 '],
 ];
 
 const SUFFIX_STATS: readonly CustomWeaponSuffixStat[] = ['str', 'agi', 'int', 'bon', 'face'];
@@ -94,8 +93,11 @@ function getInfixDef(kind: CustomWeaponInfixKind) {
 
 export function formatCustomWeaponSummary(spec: CustomWeaponSpec): string {
   const def = getInfixDef(spec.infixKind);
-  const tail = def[0] === 'handu' ? '/合' : '';
-  return `【${formatCustomWeaponDisplayName(spec)}】攻+${spec.atk} · ${def[1]}(${def[4]}${spec.infixValue}${tail}) · ${SUFFIX_LABELS[spec.suffixStat]}+${spec.suffixValue}`;
+  const infixText =
+    def[0] === 'handu'
+      ? `「${def[1]}」铭纹（蚀毒烈度 ${spec.infixValue}）`
+      : `${def[1]}(${def[4]}${spec.infixValue})`;
+  return `【${formatCustomWeaponDisplayName(spec)}】攻+${spec.atk} · ${infixText} · ${SUFFIX_LABELS[spec.suffixStat]}+${spec.suffixValue}`;
 }
 
 export function deriveCustomWeaponItemDef(spec: CustomWeaponSpec): ItemDef {
@@ -105,12 +107,11 @@ export function deriveCustomWeaponItemDef(spec: CustomWeaponSpec): ItemDef {
   equipStats[spec.suffixStat] = (equipStats[spec.suffixStat] ?? 0) + spec.suffixValue;
 
   const def = getInfixDef(spec.infixKind);
-  const infixText = `附「${def[1]}」铭纹${def[5]}${spec.infixValue}${def[0] === 'handu' ? '）' : ''}`;
 
   return {
     id: spec.id,
     name: formatCustomWeaponDisplayName(spec),
-    desc: `剑炉亲铸神兵（攻 +${spec.atk}），${infixText}，另增${SUFFIX_LABELS[spec.suffixStat]} +${spec.suffixValue}。`,
+    desc: `剑炉亲铸本命神兵，刃身暗刻「${def[1]}」铭纹，与主心神相通。`,
     type: 'weapon',
     key_item: false,
     stackable: false,
@@ -226,8 +227,10 @@ export function formatForgeConditionUnmetReason(
 function findForgeSmithInRoom(
   state: GameState,
   npcId: string,
+  action: string,
   reg: ContentRegistry,
 ): string | ForgeActionOutcome {
+  if (state.activeCombat) return rejectOutcome(`战斗中无法${action}。`);
   const npc = findLivingStaticRoomNpc(state, npcId, reg);
   if (!npc) return rejectOutcome('此处并无铸剑名师可开炉锻兵。');
   if (!npc.forge_smith) return rejectOutcome(`【${npc.name}】不谙神兵锻造之法。`);
@@ -265,8 +268,7 @@ export function forgeCustomWeaponInPlace(
   reg: ContentRegistry,
   syncCaps: (st: GameState, r: ContentRegistry) => void,
 ): ForgeActionOutcome {
-  if (state.activeCombat) return rejectOutcome('战斗中无法开炉铸兵。');
-  const smithName = findForgeSmithInRoom(state, npcId, reg);
+  const smithName = findForgeSmithInRoom(state, npcId, '开炉铸兵', reg);
   if (typeof smithName !== 'string') return smithName;
   const p = state.player;
   if (p.customWeapon) return rejectOutcome('你已拥有本命神兵，想换属性请改用「重铸」。');
@@ -314,8 +316,7 @@ export function reforgeCustomWeaponInPlace(
   rawBaseName: string | undefined,
   reg: ContentRegistry,
 ): ForgeActionOutcome {
-  if (state.activeCombat) return rejectOutcome('战斗中无法重铸神兵。');
-  const smithName = findForgeSmithInRoom(state, npcId, reg);
+  const smithName = findForgeSmithInRoom(state, npcId, '重铸神兵', reg);
   if (typeof smithName !== 'string') return smithName;
   const p = state.player;
   const current = p.customWeapon;

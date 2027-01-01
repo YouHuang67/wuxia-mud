@@ -861,7 +861,8 @@ describe('v1.1.0 Wave 2.5 — Engine 10 Deep Bugfixes (#868)', () => {
 
     // ADV-W25-P2-01: buildEnergyPlusCycle exported from public barrel
     const cyc = buildEnergyPlusCycle(20, 60, 'SET_FP_PLUS', '加力');
-    expect(cyc.currentLabel).toBe('加力+20');
+    expect(cyc.currentValue).toBe(20);
+    expect(cyc.currentLabel).toBe('加力·三分');
     expect(cyc.options.map((o) => o.value)).toEqual([0, 20, 40, 60]);
   });
 });

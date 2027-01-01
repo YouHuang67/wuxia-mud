@@ -28,10 +28,9 @@ export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
 
   const committed = s.committedState;
   const isPlaying = s.screen === 'playing' && committed !== null;
-  const inDialogue = Boolean(isPlaying && committed.activeDialogue !== null);
   const isCombatDisplayActive =
     isPlaying && (committed.activeCombat !== null || (s.isPlayingBeats && s.pMeta !== null));
-  const shouldPollLiveIdle = isPlaying && !isCombatDisplayActive && !inDialogue;
+  const shouldPollLiveIdle = isPlaying && !isCombatDisplayActive && committed.activeDialogue === null;
 
   useEffect(() => {
     if (!shouldPollLiveIdle) return;
@@ -61,9 +60,8 @@ export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
       [window, 'pagehide', () => pause('离页暂停')],
     ];
     void probeAppUpdateInBackground();
-    const set = (on?: boolean) => binds.forEach(([t, n, f]) => ev(t, n, f, on));
-    set(true);
-    return () => set();
+    binds.forEach(([t, n, f]) => ev(t, n, f, true));
+    return () => binds.forEach(([t, n, f]) => ev(t, n, f));
   }, [store]);
 
   const idle = shouldPollLiveIdle ? s.getPendingIdlePreview() : null;

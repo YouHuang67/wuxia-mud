@@ -144,9 +144,14 @@ describe('v0.1.1 AUD-01, AUD-09 & AUD-13: 3-Beat Newline Combat Prose, Multi-Hit
     expect(playerTurnBlock?.beats?.[2]?.applyFrameAtBeat).toBe(true);
     const flatText = playerTurnBlock?.spans.map((sp) => sp.text).join('') ?? '';
     expect(flatText).toContain('\n');
-    expect(flatText).toContain('【你 → 林教头】绝招·清风剑诀「清风三连刺」（3段）');
-    expect(flatText).toContain('└ 合计：');
-    expect(flatText).toContain('你耗内');
+    expect(playerTurnBlock?.actorSide).toBe('player');
+    expect(flatText).toContain('你 · 清风剑诀');
+    expect(
+      playerTurnBlock?.spans.some((sp) => sp.kind === 'accent' && sp.text.includes('「清风三连刺」')),
+    ).toBe(true);
+    expect(flatText).not.toContain('└');
+    expect(flatText).not.toContain('(-');
+    expect(multi.nextState.player.fp).toBeLessThan(s.player.fp);
     expect(flatText).not.toContain('陆沉');
     expect(flatText).not.toMatch(/[{}]/);
 
@@ -529,7 +534,7 @@ describe('v0.1.1 AUD-03, AUD-06, AUD-14 & AUD-15: Batch Log Cap, Hunger Guard, D
     const used = step(s, { type: 'USE_ITEM', itemId: 'item_heal_pill' }, reg);
     expect(used.accepted).toBe(true);
     const text = used.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(text).toContain('内伤好转（血上限 +10）');
+    expect(text).toContain('内伤平复 +10');
     expect(text).toContain('气血 +15');
 
     // U2 Anping real item_clear_water (+35 fp) & item_steamed_bun (+45 hp):

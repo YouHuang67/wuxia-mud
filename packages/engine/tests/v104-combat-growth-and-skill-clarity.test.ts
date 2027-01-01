@@ -676,7 +676,8 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
     expect(sSpar.player.fp).toBe(preSparSnap.fp);
     const firstSparExpGain = sSpar.player.exp - preSparSnap.exp;
     expect(firstSparExpGain).toBeGreaterThan(0);
-    expect(endText).toContain('点到为止，不伤性命');
+    expect(endText).toContain('切磋点到为止');
+    expect(endText).toContain('如常复原');
     expect(endText).not.toContain('切磋无掉落');
     expect(endText).toContain('历练：实战经验 +');
     expect(sSpar.cooldowns?.['spar_fam_npc_wu_instructor']).toBe(

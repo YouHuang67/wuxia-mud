@@ -20,8 +20,6 @@ export interface CyclingTextControlProps<T> {
   testId?: string;
 }
 
-export const MAX_CYCLING_STEPS = 4;
-
 export function CyclingTextControl<T>({
   prefixLabel,
   options,
@@ -34,7 +32,7 @@ export function CyclingTextControl<T>({
   className = 'ca-b',
   testId,
 }: CyclingTextControlProps<T>): React.JSX.Element {
-  const capped = options.slice(0, MAX_CYCLING_STEPS);
+  const capped = options.slice(0, 4);
   const stRef = useRef<[
     ReturnType<typeof setTimeout> | null,
     ReturnType<typeof setTimeout> | null,
@@ -173,10 +171,7 @@ export function bdc(cls: string, ...ch: React.ReactNode[]): React.JSX.Element {
   return mkEl('strong', cls, undefined, undefined, ch);
 }
 export const jn = (parts: readonly (string | false | null | undefined)[], sep = ' · '): string => parts.filter(Boolean).join(sep);
-export const trunc = (s: string, n: number): string => {
-  const c = Array.from(s);
-  return c.length > n ? `${c.slice(0, n - 1).join('')}…` : s;
-};
+export const trunc = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 export const fsStyle = (px: number, hidden?: boolean): React.CSSProperties => ({
   ['--font-size-body' as string]: `${px}px`,
   ...(hidden ? { display: 'none' } : {}),

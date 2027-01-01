@@ -65,13 +65,11 @@ export function useDirectConfirm() {
 
 export function stripOuterBrackets(raw: string): string {
   const t = raw.trim();
-  return ['[]', '［］', '【】'].some(([a, b]) => t.startsWith(a!) && t.endsWith(b!)) ? t.slice(1, -1).trim() : t;
+  return /^(\[.*\]|［.*］|【.*】)$/.test(t) ? t.slice(1, -1).trim() : t;
 }
 
 export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JSX.Element {
   const prefix = props.testIdPrefix ?? 'two-step';
-  const initialWaitMs =
-    props.mode === 'direct' ? props.confirmSpec.cooldownMs : (props.initialCooldownMs ?? 400);
 
   const [activeConfirm, setActiveConfirm] = useState<{
     spec: ConfirmSpec;
@@ -82,7 +80,11 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
     activeConfirm !== null ||
     props.spans.some((sp) => Boolean(sp.command && sp.confirmSpec && !sp.disabledReason));
   const [locked, setLocked] = useState(needsLock);
-  const waitMs = activeConfirm ? activeConfirm.spec.cooldownMs : initialWaitMs;
+  const waitMs = activeConfirm
+    ? activeConfirm.spec.cooldownMs
+    : props.mode === 'direct'
+      ? props.confirmSpec.cooldownMs
+      : (props.initialCooldownMs ?? 400);
 
   useEffect(() => {
     if (!needsLock) {
@@ -128,9 +130,8 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
 
   if (activeConfirm) {
     return renderBox(activeConfirm.spec, () => setActiveConfirm(null), () => {
-      const cmd = activeConfirm.command;
       setActiveConfirm(null);
-      props.onExecuteCommand(cmd);
+      props.onExecuteCommand(activeConfirm.command);
     });
   }
 

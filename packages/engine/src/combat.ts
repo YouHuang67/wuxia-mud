@@ -1,5 +1,4 @@
 import type {
-  ActiveStatusEffectDef,
   CombatStatusKind,
   ContentRegistry,
   DamageCategory,
@@ -16,7 +15,6 @@ import { consumeUsableItemInPlace, giveItemInPlace } from './effects.js';
 import { CUSTOM_WEAPON_ITEM_ID } from './forge.js';
 import {
   clampInt,
-  computeDamageProseTierIndex,
   computeExpGateForSkillLevel,
   computeInhaleOutcome,
   computeInjuryTierIndex,
@@ -160,19 +158,6 @@ function peerDuelExp(tierLv: number): number {
   return Math.round(55 + 5 * Math.max(0, tierLv - 10) + 0.38 * tierLv * tierLv + 0.0022 * tierLv * tierLv * tierLv);
 }
 
-function resolveBaseDuelExp(
-  eRef: number,
-  csExpReward: number,
-  isBounty: boolean,
-): number {
-  const dyn = peerDuelExp(eRef);
-  return isBounty
-    ? Math.round(dyn * 0.4)
-    : csExpReward > 0
-      ? Math.max(Math.round(csExpReward * 2.5), dyn)
-      : dyn;
-}
-
 /**
  * Pure closed-form combat growth & skill-proficiency settlement calculator (v1.0.5 Patch M1~M3):
  * - Zero RNG, deterministic from ratings (P/E), mode, outcome, and CombatGrowthTracker.
@@ -194,12 +179,10 @@ export function computeCombatGrowthSettlement(
   const fullEnemyHp = Math.max(1, Math.floor(enemyFullHp || npc.combat_stats.full_hp || 1));
 
   const derived = derivePlayerStats(p, reg);
-  let topCombatLv = 0;
-  for (const [skillId, learned] of Object.entries(p.skills)) {
-    if (learned.level > topCombatLv && reg.getSkill(skillId)?.slot_category !== 'knowledge') {
-      topCombatLv = learned.level;
-    }
-  }
+  const topCombatLv = Object.entries(p.skills).reduce(
+    (m, [id, l]) => (l.level > m && reg.getSkill(id)?.slot_category !== 'knowledge' ? l.level : m),
+    0,
+  );
   const playerRating = Math.max(
     5,
     derived.compositeRealmScore,
@@ -224,8 +207,11 @@ export function computeCombatGrowthSettlement(
   const isHighMasterFloor = enemyRating >= 200 && playerRating > enemyRating;
   const winMult = isHighMasterFloor ? gmFloor(ratio) : mWin;
   const gmRef = Math.min(255, Math.max(enemyRating, Math.min(playerRating, enemyRating * 1.25)));
-  const calcWinExp = (ref: number): number =>
-    Math.max(1, Math.round(resolveBaseDuelExp(ref, csExpReward, isBounty) * winMult));
+  const calcWinExp = (ref: number): number => {
+    const dyn = peerDuelExp(ref);
+    const base = isBounty ? Math.round(dyn * 0.4) : csExpReward > 0 ? Math.max(Math.round(csExpReward * 2.5), dyn) : dyn;
+    return Math.max(1, Math.round(base * winMult));
+  };
   const duelWinExp = calcWinExp(
     isHighMasterFloor ? gmRef : csExpReward > 0 ? enemyRating : Math.min(enemyRating, playerRating * 1.8 + 10),
   );
@@ -356,21 +342,21 @@ export function computeCombatGrowthSettlement(
     const simLevels: Record<string, number> = {};
     const getSimLv = (sid: string): number => simLevels[sid] ?? p.skills[sid]?.level ?? 0;
 
-    const candidates: Array<[string, SkillDef, number]> = [];
+    const candidates: Array<[string, SkillDef, { level: number; progress: number }, number]> = [];
     let nbForceUses = 0;
     for (const [skillId, uses] of Object.entries(t.usedSkills)) {
       if (uses <= 0) continue;
       const def = reg.getSkill(skillId);
       const learned = p.skills[skillId];
       if (def && learned && learned.level >= 1 && def.slot_category !== 'knowledge') {
-        candidates.push([skillId, def, uses]);
+        candidates.push([skillId, def, learned, uses]);
         if (!def.is_basic && def.slot_category === 'force') nbForceUses += uses;
       }
     }
     candidates.sort(
       (a, b) =>
         (a[1].is_basic === b[1].is_basic ? 0 : a[1].is_basic ? -1 : 1) ||
-        b[2] - a[2] ||
+        b[3] - a[3] ||
         a[0].localeCompare(b[0]),
     );
 
@@ -380,9 +366,7 @@ export function computeCombatGrowthSettlement(
     const fpUses = fpSpent > 0 && p.maxfp > 0 ? Math.min(12, Math.floor((fpSpent * 16) / Math.max(400, p.maxfp))) : 0;
     const fightBonus = 0.4 * overDmgFrac + 0.18 * sEnd;
 
-    for (const [skillId, def, uses] of candidates) {
-      const learned = p.skills[skillId];
-      if (!learned) continue;
+    for (const [skillId, def, learned, uses] of candidates) {
       const oldLevel = getSimLv(skillId);
       const curProg = learned.progress;
       const threshold = computeSkillUpgradeThreshold(oldLevel);
@@ -562,16 +546,11 @@ export function applyCombatGrowthInPlace(
   return settlement;
 }
 
-function addSlotUseWeights(
-  track: CombatGrowthTracker,
-  slot: EffectiveSlotSkill,
-  activeW: number,
-  basicW: number,
-): void {
-  const activeId = slot.activeSkill?.id;
-  const basicId = slot.basicSkill?.id;
-  addSkillUseWeight(track, activeId, activeW);
-  if (basicId && basicId !== activeId) addSkillUseWeight(track, basicId, basicW);
+function addSlotUseWeights(track: CombatGrowthTracker, slot: EffectiveSlotSkill, activeW: number, basicW: number): void {
+  const aId = slot.activeSkill?.id;
+  const bId = slot.basicSkill?.id;
+  addSkillUseWeight(track, aId, activeW);
+  if (bId && bId !== aId) addSkillUseWeight(track, bId, basicW);
 }
 
 function addForceUseWeight(track: CombatGrowthTracker, forceSlot: EffectiveSlotSkill, fpSpent: number): void {
@@ -579,17 +558,6 @@ function addForceUseWeight(track: CombatGrowthTracker, forceSlot: EffectiveSlotS
   track.fpSpent = (track.fpSpent ?? 0) + fpSpent;
   if (forceSlot.activeSkill?.id) addSlotUseWeights(track, forceSlot, 1, 1);
   else addSkillUseWeight(track, forceSlot.basicSkill?.id, 1);
-}
-
-function recordPlayerNormalAttackSkills(
-  c: ActiveCombatState,
-  playerEff: CombatEffectivePlayerProfile,
-  fpSpent: number,
-): void {
-  const track = ensureCombatGrowthTracker(c);
-  track.playerActions += 1;
-  addSlotUseWeights(track, playerEff.attackSlot, 2, 1);
-  addForceUseWeight(track, playerEff.derived.slots.force, fpSpent);
 }
 
 function recordPlayerSpecialSkills(
@@ -618,12 +586,11 @@ function recordPlayerDefenseSkills(
   outcome: 'hit' | 'dodge' | 'parry' | 'special',
 ): void {
   const track = ensureCombatGrowthTracker(c);
-  if (outcome === 'dodge') {
-    addSlotUseWeights(track, playerEff.derived.slots.dodge, 2, 1);
-  } else if (outcome === 'parry') {
-    addSlotUseWeights(track, playerEff.parrySlot, 2, 1);
-  } else {
-    addSkillUseWeight(track, playerEff.derived.slots.dodge.activeSkill?.id, 1);
+  const dSlot = playerEff.derived.slots.dodge;
+  if (outcome === 'dodge') addSlotUseWeights(track, dSlot, 2, 1);
+  else if (outcome === 'parry') addSlotUseWeights(track, playerEff.parrySlot, 2, 1);
+  else {
+    addSkillUseWeight(track, dSlot.activeSkill?.id, 1);
     addSkillUseWeight(track, playerEff.parrySlot.activeSkill?.id, 1);
   }
 }
@@ -843,13 +810,6 @@ export function resolveEffectiveActiveMoveHits(
   return total;
 }
 
-function formatStatusEntryLabel(st: CombatStatusEntry, enemyName: string): string {
-  const m = COMBAT_STATUS_META[st.kind];
-  return `${st.side === 'player' ? '自身' : enemyName}${st.delta >= 0 ? m[0] : (m[2] ?? m[0])}(${st.remainingRounds}合)`;
-}
-
-type StatusUpsertResult = 'applied' | 'refreshed' | 'ignored';
-
 function upsertCombatStatus(
   c: ActiveCombatState,
   side: 'player' | 'enemy',
@@ -857,108 +817,100 @@ function upsertCombatStatus(
   delta: number,
   remainingRounds: number,
   sourceName?: string,
-): StatusUpsertResult {
-  if (!c.activeStatuses) c.activeStatuses = [];
+): boolean {
+  const list = (c.activeStatuses ??= []);
   const safeDelta = kind === 'pdef' && delta > 0 ? Math.min(MAX_STATUS_PDEF_BUFF, delta) : delta;
   const id = `${side}:${kind}${safeDelta < 0 ? ':neg' : ''}`;
-  const existing = c.activeStatuses.find((s) => s.id === id);
+  const existing = list.find((s) => s.id === id);
   if (!existing) {
-    c.activeStatuses.push({
-      id,
-      side,
-      kind,
-      delta: safeDelta,
-      remainingRounds,
-      ...(sourceName ? { sourceName } : {}),
-    });
-    return 'applied';
+    list.push({ id, side, kind, delta: safeDelta, remainingRounds, ...(sourceName ? { sourceName } : {}) });
+    return true;
   }
   const newAbs = Math.abs(safeDelta);
   const oldAbs = Math.abs(existing.delta);
-  if (existing.remainingRounds <= 0 || newAbs > oldAbs) {
+  if (existing.remainingRounds <= 0 || newAbs > oldAbs || (newAbs === oldAbs && remainingRounds > existing.remainingRounds)) {
     existing.delta = safeDelta;
     existing.remainingRounds = remainingRounds;
     if (sourceName) existing.sourceName = sourceName;
-    return 'applied';
+    return true;
   }
-  if (newAbs === oldAbs && remainingRounds > existing.remainingRounds) {
-    existing.remainingRounds = remainingRounds;
-    if (sourceName) existing.sourceName = sourceName;
-    return 'refreshed';
-  }
-  return 'ignored';
+  return false;
 }
 
 type StatusTimingMode = 'enemy_turn' | 'player_consumes_turn' | 'player_free_turn';
+type StampSev = 'info' | 'warn' | 'danger';
+type StampItem = readonly [prio: number, text: string, sev: StampSev];
 
-function applyStatusEffectsInPlace(
-  state: GameState,
-  effects: readonly ActiveStatusEffectDef[] | undefined,
-  casterSide: 'player' | 'enemy',
-  landedDirectHit: boolean,
-  sourceName: string,
-  timingMode: StatusTimingMode,
-  enemyFullHp: number,
-  playerFullHp: number,
-): string[] {
-  const c = state.activeCombat;
-  if (!c || !effects || effects.length === 0) return [];
-  const notes: string[] = [];
+const FX_FB = '借势回气 归元滋息 寒毒入脉 震散敌息 燃脉自损'.split(' ');
+const WPN_UNITS: Record<WeaponType, string> = { sword: '剑', blade: '刀', staff: '杖', whip: '鞭' };
 
-  for (const eff of effects) {
-    // Parry / dodge redline: enemy-targeted statuses NEVER proc unless a direct hit landed!
-    if (eff.target === 'enemy' && !landedDirectHit) {
-      continue;
-    }
-    if (eff.chance !== undefined && eff.chance < 1 && rollFloat(state) > eff.chance) continue;
-    const affectedSide: 'player' | 'enemy' =
-      eff.target === 'self' ? casterSide : casterSide === 'player' ? 'enemy' : 'player';
-    const targetFullHp = affectedSide === 'player' ? playerFullHp : enemyFullHp;
+const zhR = (r: number): string => ' 一两三四五六'[r]?.trim() || '数';
+const sp = (kind: TextSpan['kind'], text: string, meta?: TextSpan['meta']): TextSpan =>
+  meta ? { kind, text, meta } : { kind, text };
+const pl = (text: string): TextSpan => ({ kind: 'plain', text });
+const st = (text: string, severity: StampSev): TextSpan => sp('stamp', text, { severity });
+const koText = (isEnemy: boolean): string => (isEnemy ? '颓然委地，再无还手之力' : '眼前一黑，踉跄倒地');
 
-    let delta = eff.delta ?? 0;
-    if (eff.kind === 'poison' && delta <= 0) {
-      delta = Math.max(10, Math.floor(targetFullHp * 0.05));
-    } else if (eff.kind === 'phantom_dodge' && delta <= 0) {
-      delta = 35;
-    } else if (eff.kind === 'pdef' && delta > MAX_STATUS_PDEF_BUFF) {
-      delta = MAX_STATUS_PDEF_BUFF;
-    }
+export function computeRelativeDamageTier(
+  dmg: number,
+  fullHp: number,
+  hpAfter: number,
+): [relTier: number, wordIdx: number] {
+  if (hpAfter <= 0) return [4, 7];
+  const r = dmg / Math.max(1, fullHp);
+  let w = 0;
+  for (const t of [0.015, 0.04, 0.075, 0.11, 0.2, 0.26, 0.32]) if (r >= t) w += 1;
+  return [w < 5 ? w >> 1 : w < 7 ? 3 : 4, w];
+}
 
-    // [V100-WA-D1-02] Precise end-of-round decrement compensation:
-    // - enemy_turn: +1 for non-poison statuses (enemy acts right before bookkeeping); poison ticks at end of same round (+0).
-    // - player_free_turn: +0 (player still attacks this round).
-    // - player_consumes_turn: +1 ONLY for next-turn-only effects (player offensive buffs & enemy defense debuffs);
-    //   defensive buffs (pdef/eva/phantom_dodge) and same-round enemy debuffs (disarm/poison/atk/hit/str/agi) already apply this round (+0).
-    const extraRound =
-      timingMode === 'enemy_turn'
-        ? eff.kind === 'poison'
-          ? 0
-          : 1
-        : timingMode === 'player_consumes_turn' &&
-            ((affectedSide === 'player' && delta > 0 && 'atk hit str agi'.split(' ').includes(eff.kind)) ||
-              (affectedSide === 'enemy' && delta < 0 && (eff.kind === 'pdef' || eff.kind === 'eva')))
-          ? 1
-          : 0;
+function tpl(s: string, vars: Record<string, string>): string {
+  return s.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
+}
 
-    const rounds = Math.max(1, eff.duration_rounds) + extraRound;
-    if (upsertCombatStatus(c, affectedSide, eff.kind, delta, rounds, sourceName) === 'ignored') {
-      continue;
-    }
+function pickDet(
+  pool: readonly string[] | undefined,
+  fb: string,
+  seq: number,
+  round: number,
+  hpAfter: number,
+  salt = 0,
+): string {
+  return pool?.length
+    ? pool[(((seq + 1) * 31 + (round + 1) * 13 + hpAfter * 7 + salt) >>> 0) % pool.length]!
+    : fb;
+}
 
-    const who = affectedSide === 'player' ? '己方' : '敌方';
-    const dur = eff.duration_rounds;
-    const dStr = delta >= 0 ? `+${delta}` : String(delta);
-    const note =
-      eff.kind === 'disarm'
-        ? `缴械 ${dur} 合`
-        : eff.kind === 'phantom_dodge'
-          ? `残影(高闪避) ${dur} 合`
-          : eff.kind === 'poison'
-            ? `中毒(${delta}/合·${dur}合)`
-            : `${eff.kind === 'pdef' ? (delta >= 0 ? '加防' : '破防') : eff.kind === 'atk' ? (delta >= 0 ? '加攻' : '降攻') : COMBAT_STATUS_META[eff.kind][1]}${dStr}(${dur}合)`;
-    notes.push(`${who}${note}`);
-  }
-  return notes;
+function splitRegexSpans(
+  text: string,
+  re: RegExp,
+  hitKind: TextSpan['kind'],
+  baseKind: TextSpan['kind'] = 'plain',
+  meta?: TextSpan['meta'],
+): TextSpan[] {
+  const parts = text.split(re);
+  return parts.length < 2
+    ? [sp(baseKind, text, meta)]
+    : parts.flatMap((t, i) => (t ? [sp(i & 1 ? hitKind : baseKind, t, i & 1 ? undefined : meta)] : []));
+}
+
+function buildHeaderSpans(aName: string, skillLabel: string, move?: SkillActiveMoveDef, castText = ''): TextSpan[] {
+  return [
+    sp('emphasis', `${aName} · ${skillLabel}`),
+    ...(move && !castText.includes(`「${move.name}」`) ? [pl(' '), sp('accent', `「${move.name}」`)] : []),
+  ];
+}
+
+function pickTopStamps(items: readonly StampItem[]): TextSpan[] {
+  const seen = new Set<string>();
+  return [...items]
+    .sort((a, b) => a[0] - b[0])
+    .filter((x) => !seen.has(x[1]) && Boolean(seen.add(x[1])))
+    .slice(0, 2)
+    .map((x) => st(x[1], x[2]));
+}
+
+function appendStamps(spans: TextSpan[], stampSpans: readonly TextSpan[]): void {
+  for (const s of stampSpans) spans.push(pl(' '), s);
 }
 
 export interface CombatActionOutcome {
@@ -975,15 +927,29 @@ const okCombat = (events: GameEvent[], textBlocks: TextBlock[]): CombatActionOut
   textBlocks,
 });
 
-function advancePostCombatTime(state: GameState, reg: ContentRegistry): void {
-  advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
-}
-
 function stunKey<S extends 'StunRounds' | 'StunFromTarget' | 'StunImmunityRounds'>(
   isP: boolean,
   s: S,
 ): `${'player' | 'enemy'}${S}` {
   return `${isP ? 'player' : 'enemy'}${s}`;
+}
+
+function tickStunImmunity(c: ActiveCombatState, isP: boolean): void {
+  const k = stunKey(isP, 'StunImmunityRounds');
+  if ((c[k] ?? 0) > 1) c[k] = c[k]! - 1;
+  else delete c[k];
+}
+
+function consumeStunSkip(c: ActiveCombatState, isP: boolean): number {
+  const sk = stunKey(isP, 'StunRounds');
+  const fk = stunKey(isP, 'StunFromTarget');
+  const ik = stunKey(isP, 'StunImmunityRounds');
+  c[sk] -= 1;
+  if (c[sk] === 0 && c[fk]) {
+    c[ik] = 1;
+    delete c[fk];
+  }
+  return c[sk];
 }
 
 function applyMoveStatusesAndStuns(
@@ -994,43 +960,76 @@ function applyMoveStatusesAndStuns(
   timingMode: StatusTimingMode,
   enemyFullHp: number,
   playerFullHp: number,
-  prefixNotes: readonly string[],
-): string[] {
+): [stamps: StampItem[], brokeStance: boolean] {
   const c = state.activeCombat;
-  const notes = [
-    ...prefixNotes,
-    ...applyStatusEffectsInPlace(
-      state,
-      move.status_effects,
-      casterSide,
-      landedDirectHit,
-      move.name,
-      timingMode,
-      enemyFullHp,
-      playerFullHp,
-    ),
-  ];
-  if (!c) return notes;
+  const stamps: StampItem[] = [];
+  let brokeStance = false;
+  if (!c) return [stamps, false];
+
+  for (const eff of move.status_effects ?? []) {
+    if (eff.target === 'enemy' && !landedDirectHit) continue;
+    if (eff.chance !== undefined && eff.chance < 1 && rollFloat(state) > eff.chance) continue;
+    const affectedSide: 'player' | 'enemy' =
+      eff.target === 'self' ? casterSide : casterSide === 'player' ? 'enemy' : 'player';
+    const targetFullHp = affectedSide === 'player' ? playerFullHp : enemyFullHp;
+    const k = eff.kind;
+    const delta =
+      k === 'poison' && (eff.delta ?? 0) <= 0
+        ? Math.max(10, Math.floor(targetFullHp * 0.05))
+        : k === 'phantom_dodge' && (eff.delta ?? 0) <= 0
+          ? 35
+          : k === 'pdef' && (eff.delta ?? 0) > MAX_STATUS_PDEF_BUFF
+            ? MAX_STATUS_PDEF_BUFF
+            : (eff.delta ?? 0);
+    const extraRound =
+      timingMode === 'enemy_turn'
+        ? k === 'poison'
+          ? 0
+          : 1
+        : timingMode === 'player_consumes_turn' &&
+            ((affectedSide === 'player' && delta > 0 && 'atk hit str agi'.includes(k)) ||
+              (affectedSide === 'enemy' && delta < 0 && (k === 'pdef' || k === 'eva')))
+          ? 1
+          : 0;
+    if (!upsertCombatStatus(c, affectedSide, k, delta, Math.max(1, eff.duration_rounds) + extraRound, move.name)) {
+      continue;
+    }
+    const meta = COMBAT_STATUS_META[k];
+    const isDeb = k === 'disarm' || k === 'poison' || delta < 0;
+    if (eff.target === 'enemy' && (k === 'disarm' || (k === 'pdef' && delta < 0))) brokeStance = true;
+    const label =
+      k === 'disarm'
+        ? meta[0]
+        : k === 'atk' && delta >= 0
+          ? '气势大盛'
+          : delta < 0
+            ? (meta[2] ?? meta[0])
+            : `${meta[0]}·${zhR(eff.duration_rounds)}合`;
+    stamps.push([isDeb ? 2 : 3, label, isDeb ? 'warn' : 'info']);
+  }
+
   const isEnemy = casterSide === 'enemy';
   if (landedDirectHit && move.target_stun_rounds && move.target_stun_rounds > 0) {
-    const who = isEnemy ? '你' : '敌';
     const stK = stunKey(isEnemy, 'StunRounds');
-    const frK = stunKey(isEnemy, 'StunFromTarget');
-    const imK = stunKey(isEnemy, 'StunImmunityRounds');
-    if (c[stK] > 0) notes.push(`${who}已定身，未再续期`);
-    else if ((c[imK] ?? 0) > 0) notes.push(`${who}气机回稳，暂免定身`);
-    else {
-      c[stK] = move.target_stun_rounds;
-      c[frK] = true;
-      notes.push(`${isEnemy ? '你被定身' : '敌定身'} ${move.target_stun_rounds} 合`);
+    if (c[stK] <= 0) {
+      if ((c[stunKey(isEnemy, 'StunImmunityRounds')] ?? 0) > 0) {
+        stamps.push([2, '回稳', 'info']);
+      } else {
+        c[stK] = move.target_stun_rounds;
+        c[stunKey(isEnemy, 'StunFromTarget')] = true;
+        const d = zhR(move.target_stun_rounds);
+        stamps.push([2, isEnemy ? `定身·${d}合` : `敌滞${d}合`, 'warn']);
+        if (!isEnemy) brokeStance = true;
+      }
     }
   }
   if (move.self_stun_rounds > 0) {
     const selfK = stunKey(!isEnemy, 'StunRounds');
     c[selfK] = Math.max(c[selfK], move.self_stun_rounds);
-    notes.push(`${isEnemy ? '敌自' : '自身'}定身 ${move.self_stun_rounds} 合`);
+    const d = zhR(move.self_stun_rounds);
+    stamps.push([2, isEnemy ? `敌滞${d}合` : `自滞${d}合`, 'warn']);
   }
-  return notes;
+  return [stamps, brokeStance];
 }
 
 function appendGrowthText(baseMsg: string, growth: CombatGrowthSettlement, allowShallow = false): string {
@@ -1048,8 +1047,20 @@ function finishCombatExitGrowth(
   const { mode, preSpar, growthTrack, enemyFullHp } = c;
   const preTime = state.virtualTimeSec;
   state.activeCombat = null;
-  if (mode === 'spar') restoreSparVitalsInPlace(state, preSpar, reg);
-  advancePostCombatTime(state, reg);
+  if (mode === 'spar') {
+    const p = state.player;
+    if (preSpar) {
+      p.maxhp = preSpar.maxhp;
+      p.hp = preSpar.hp;
+      p.fp = preSpar.fp;
+      p.mp = preSpar.mp;
+      if (preSpar.fpPlus !== undefined) p.fpPlus = preSpar.fpPlus;
+    } else {
+      p.hp = Math.max(1, p.hp);
+    }
+    syncPlayerDerivedCaps(state, reg);
+  }
+  advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
   return applyCombatGrowthInPlace(
     state,
     npc,
@@ -1062,38 +1073,20 @@ function finishCombatExitGrowth(
   );
 }
 
-function formatProseTemplate(
+function formatProse(
   template: string,
   actor: string,
   target: string,
   part: string,
   weapon: string,
-  moveName = '',
+  move = '',
 ): string {
-  return template
-    .replaceAll('{attacker}', actor)
-    .replaceAll('{actor}', actor)
-    .replaceAll('{target}', target)
-    .replaceAll('{part}', part)
-    .replaceAll('{weapon}', weapon)
-    .replaceAll('{move}', moveName);
+  return tpl(template, { attacker: actor, actor, target, part, weapon, move });
 }
 
 function getInjuryText(hp: number, fullHp: number, reg: ContentRegistry): string {
   const levels = reg.realms.injury_levels;
-  if (levels.length === 0) return '气息尚稳';
-  const idx = clampInt(computeInjuryTierIndex(hp, fullHp), 0, levels.length - 1);
-  return levels[idx]?.external_desc ?? '气息尚稳';
-}
-
-function getDamageProse(
-  damage: number,
-  category: DamageCategory,
-  reg: ContentRegistry,
-): [word: string, prose: string] {
-  const list = reg.realms.damage_words[category] ?? reg.realms.damage_words.generic ?? [];
-  const entry = list[clampInt(computeDamageProseTierIndex(damage), 0, Math.max(0, list.length - 1))];
-  return [entry?.word ?? '一击', entry?.prose ?? '击中要害'];
+  return levels.length ? (levels[clampInt(computeInjuryTierIndex(hp, fullHp), 0, levels.length - 1)]?.external_desc ?? '气息尚稳') : '气息尚稳';
 }
 
 function buildFrameSnapshot(
@@ -1114,8 +1107,11 @@ function buildFrameSnapshot(
   if (c) {
     pushStun('自身', c.playerStunRounds, c.playerStunImmunityRounds ?? 0);
     pushStun(enemyName, c.enemyStunRounds, c.enemyStunImmunityRounds ?? 0);
-    for (const st of c.activeStatuses ?? []) {
-      if (st.remainingRounds > 0) labels.push(formatStatusEntryLabel(st, enemyName));
+    for (const s of c.activeStatuses ?? []) {
+      if (s.remainingRounds > 0) {
+        const m = COMBAT_STATUS_META[s.kind];
+        labels.push(`${s.side === 'player' ? '自身' : enemyName}${s.delta >= 0 ? m[0] : (m[2] ?? m[0])}(${s.remainingRounds}合)`);
+      }
     }
   }
   return {
@@ -1150,21 +1146,11 @@ export function buildKillConfirmSpec(state: GameState, npc: NpcDef): ConfirmSpec
   return { warningText, confirmLabel: '确认痛下杀手', cancelLabel: '手下留情', cooldownMs: 400 };
 }
 
-export function buildPostCombatChoiceBlock(
-  state: GameState,
-  npc: NpcDef,
-): TextBlock {
-  const spans: TextSpan[] = [
-    {
-      kind: 'plain',
-      text: `【${npc.name}】踉跄倒地，已无还手之力。你凝视着对方，决断其生死：`,
-    },
-    {
-      kind: 'entity_link',
-      text: '［饶他一命］',
-      command: { type: 'COMBAT_POST_CHOICE', decision: 'spare' },
-    },
-    { kind: 'plain', text: '　' },
+export function buildPostCombatChoiceBlock(state: GameState, npc: NpcDef): TextBlock {
+  return createTextBlock(state, 'prompt_choices', [
+    pl(`【${npc.name}】踉跄倒地，已无还手之力。你凝视着对方，决断其生死：`),
+    { kind: 'entity_link', text: '［饶他一命］', command: { type: 'COMBAT_POST_CHOICE', decision: 'spare' } },
+    pl('　'),
     {
       kind: 'warning',
       text: '［痛下杀手］',
@@ -1172,8 +1158,7 @@ export function buildPostCombatChoiceBlock(
       confirmSpec: buildKillConfirmSpec(state, npc),
       meta: { severity: 'danger' },
     },
-  ];
-  return createTextBlock(state, 'prompt_choices', spans);
+  ]);
 }
 
 type StrikeCtx = readonly [
@@ -1188,22 +1173,28 @@ type StrikeCtx = readonly [
   move?: SkillActiveMoveDef,
 ];
 
-function fmtHpRem(hp: number, max: number, full: number): string {
-  return `${hp}/${max}${max < full ? `，满${full}` : ''}`;
-}
-
-function fmtTargetHp(state: GameState, c: ActiveCombatState, isEnemyTarget: boolean): string {
-  return isEnemyTarget
-    ? fmtHpRem(c.enemyHp, c.enemyMaxHp, c.enemyFullHp)
-    : fmtHpRem(state.player.hp, state.player.maxhp, state.player.fullHp);
-}
-
-function fmtMeta(parts: readonly string[]): string {
-  return parts.length > 0 ? `（${parts.join(' · ')}）` : '';
-}
-
-function fpTag(isP: boolean, fp: number): string[] {
-  return fp > 0 ? [`${isP ? '你' : '敌'}耗内 ${fp}`] : [];
+function pushCombatBlock(
+  state: GameState,
+  enemyName: string,
+  reg: ContentRegistry,
+  actorSide: 'player' | 'enemy',
+  spansOrBeats: TextSpan[] | CombatBeat[],
+  isBeats: boolean,
+  blocks: TextBlock[],
+  logLine?: string,
+): void {
+  const beats = isBeats ? (spansOrBeats as CombatBeat[]) : undefined;
+  const spans = beats
+    ? beats.flatMap((b, i) => (i ? [pl('\n'), ...b.spans] : b.spans))
+    : (spansOrBeats as TextSpan[]);
+  blocks.push(
+    createTextBlock(state, 'combat_turn', spans, {
+      actorSide,
+      ...(beats ? { beats } : {}),
+      frameSnapshot: buildFrameSnapshot(state, enemyName, reg),
+    }),
+  );
+  pushRecentLog(state, logLine ?? spans.map((s) => s.text).join(''));
 }
 
 function emitStunTurn(
@@ -1211,64 +1202,30 @@ function emitStunTurn(
   enemyName: string,
   reg: ContentRegistry,
   side: 'player' | 'enemy',
-  openKind: 'emphasis' | 'warning',
-  openText: string,
-  impactText: string,
+  remStun: number,
   blocks: TextBlock[],
   events: GameEvent[],
 ): void {
-  blocks.push(
-    makeCombatTurnBlock(state, enemyName, reg, [
-      { beatKind: 'opening', spans: [{ kind: openKind, text: openText }] },
-      { beatKind: 'impact', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: impactText }] },
-    ]),
-  );
+  const who = side === 'player' ? '你' : enemyName;
+  const beats: CombatBeat[] = [
+    {
+      beatKind: 'opening',
+      spans: [
+        sp(side === 'player' ? 'warning' : 'emphasis', `${who} · 身形受制`),
+        pl(' '),
+        st(remStun > 0 ? `定身·余${zhR(remStun)}合` : '定身·本合', side === 'player' ? 'danger' : 'warn'),
+      ],
+    },
+    { beatKind: 'impact', applyFrameAtBeat: true, spans: [pl('经脉犹滞，本合无暇还手。')] },
+  ];
+  pushCombatBlock(state, enemyName, reg, 'enemy', beats, true, blocks, `${who}身形受制，本合无暇还手。`);
   pushCombatTurnEvent(events, side, 'stunned');
-}
-
-function makeCombatTurnBlock(
-  state: GameState,
-  enemyName: string,
-  reg: ContentRegistry,
-  beats: CombatBeat[],
-  frame?: CombatFrameSnapshot,
-): TextBlock {
-  return createTextBlock(state, 'combat_turn', joinBeatSpansWithNewlines(beats), {
-    beats,
-    frameSnapshot: frame ?? buildFrameSnapshot(state, enemyName, reg),
-  });
-}
-
-function makeThreeBeatTurnBlock(
-  state: GameState,
-  enemyName: string,
-  reg: ContentRegistry,
-  headerText: string,
-  exchangeText: string,
-  impactSpans: TextSpan[],
-  frame?: CombatFrameSnapshot,
-): TextBlock {
-  return makeCombatTurnBlock(
-    state,
-    enemyName,
-    reg,
-    [
-      { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
-      { beatKind: 'exchange', spans: [{ kind: 'plain', text: exchangeText }] },
-      { beatKind: 'impact', applyFrameAtBeat: true, spans: impactSpans },
-    ],
-    frame,
-  );
 }
 
 export function computeActualSelfHpCost(curHp: number, fullHp: number, pct?: number): number {
   if (!pct || pct <= 0) return 0;
   const hpCost = Math.floor(fullHp * pct);
   return hpCost > 0 ? clampInt(curHp - 1, 0, hpCost) : 0;
-}
-
-function joinBeatSpansWithNewlines(beats: CombatBeat[]): TextSpan[] {
-  return beats.flatMap((b, i) => (i > 0 ? [{ kind: 'plain' as const, text: '\n' }, ...b.spans] : b.spans));
 }
 
 type StrikeCore = [
@@ -1281,7 +1238,7 @@ type StrikeCore = [
   dmg: number,
   inj: number,
   fp: number,
-  notes: string[],
+  fxMask: number,
 ];
 
 const ZERO_COMBAT_MODS = { kf_ap: 0, kf_dp: 0, kf_pp: 0, kf_damage: 0, kf_force: 0 } as const;
@@ -1298,7 +1255,7 @@ function pickFormattedDefenseProse(
 ): string {
   const pool =
     skillPool && skillPool.length > 0 ? skillPool : realmPool.length > 0 ? realmPool : [fallback];
-  return formatProseTemplate(rollPick(state, pool) ?? fallback, aName, tName, bodyPart, wpn);
+  return formatProse(rollPick(state, pool) ?? fallback, aName, tName, bodyPart, wpn);
 }
 
 function resolveSingleStrikeCore(
@@ -1365,7 +1322,7 @@ function resolveSingleStrikeCore(
     move?.cast_prose ??
     (atkSk?.attack_prose?.length ? rollPick(state, atkSk.attack_prose) : undefined) ??
     '{attacker}身形微动，挥动{weapon}直取{target}的{part}。';
-  const openingProse = formatProseTemplate(openingRaw, aName, tName, bodyPart, wpn, move?.name ?? '');
+  const openingProse = formatProse(openingRaw, aName, tName, bodyPart, wpn, move?.name ?? '');
 
   const wHit = Math.max(1, 10 * ap);
   const wDodge = Math.floor(Math.max(0, 3 * dp) * (t.status.phantomDodge ? 1.5 : 1));
@@ -1383,7 +1340,7 @@ function resolveSingleStrikeCore(
       0,
       0,
       0,
-      [],
+      0,
     ];
   }
 
@@ -1430,7 +1387,7 @@ function resolveSingleStrikeCore(
       p.hp = clampInt(p.hp - chipDamage, 0, p.maxhp);
     }
 
-    return ['parry', bodyPart, openingProse, parryText, '', '', chipDamage, 0, parryFpSpent, []];
+    return ['parry', bodyPart, openingProse, parryText, '', '', chipDamage, 0, parryFpSpent, 0];
   }
 
   const dmgRes = runPhys();
@@ -1445,18 +1402,18 @@ function resolveSingleStrikeCore(
           ? Math.floor(dmgRes.internalInjury * 1.5)
           : dmgRes.internalInjury;
 
-  const hitEffectNotes: string[] = [];
+  let fxMask = 0;
   const fpDrain = move?.fp_drain ?? 0;
   const activeLifesteal = move?.lifesteal_pct ?? 0;
-  const tryHeal = (cur: number, max: number, ratio: number, label: string): number => {
+  const tryHeal = (cur: number, max: number, ratio: number): number => {
     if (ratio <= 0 || cur >= max) return cur;
     const heal = Math.min(max - cur, Math.max(1, Math.floor(totalDamage * ratio)));
-    if (heal > 0) hitEffectNotes.push(`${label} +${heal}`);
+    if (heal > 0) fxMask |= 1;
     return cur + heal;
   };
-  const drainTargetFp = (curFp: number, label: string): number => {
+  const drainTargetFp = (curFp: number): number => {
     const drained = fpDrain > 0 && curFp > 0 ? Math.min(curFp, fpDrain) : 0;
-    if (drained > 0) hitEffectNotes.push(`${label} ${drained}`);
+    if (drained > 0) fxMask |= 8;
     return curFp - drained;
   };
 
@@ -1473,10 +1430,10 @@ function resolveSingleStrikeCore(
     track.internalInjuryDealt += internalInjury;
     if (totalDamage > effectiveTargetPdef || internalInjury > 0) track.piercedHits += 1;
 
-    c.enemyFp = drainTargetFp(c.enemyFp, '扣敌内力');
-    p.hp = tryHeal(p.hp, p.maxhp, activeLifesteal, '回血');
+    c.enemyFp = drainTargetFp(c.enemyFp);
+    p.hp = tryHeal(p.hp, p.maxhp, activeLifesteal);
     if (!move && playerEff.derived.passiveLifestealRatio > 0) {
-      p.hp = tryHeal(p.hp, p.maxhp, Math.min(0.3, playerEff.derived.passiveLifestealRatio), '吸血');
+      p.hp = tryHeal(p.hp, p.maxhp, Math.min(0.3, playerEff.derived.passiveLifestealRatio));
     }
     const customSpec = !playerEff.disarmed && playerEff.weaponItem?.id === CUSTOM_WEAPON_ITEM_ID ? p.customWeapon : null;
     if (customSpec) {
@@ -1484,95 +1441,216 @@ function resolveSingleStrikeCore(
         const gain = clampInt(p.maxfp - p.fp, 0, customSpec.infixValue);
         if (gain > 0) {
           p.fp += gain;
-          hitEffectNotes.push(`归元回内 +${gain}`);
+          fxMask |= 2;
         }
       } else if (
         customSpec.infixKind === 'handu' &&
         rollFloat(state) < 0.35 &&
-        upsertCombatStatus(c, 'enemy', 'poison', customSpec.infixValue, 2, '寒毒') !== 'ignored'
+        upsertCombatStatus(c, 'enemy', 'poison', customSpec.infixValue, 2, '寒毒')
       ) {
-        hitEffectNotes.push(`寒毒蚀体(${customSpec.infixValue}/合)`);
+        fxMask |= 4;
       }
     }
   } else {
     c.enemyFp = Math.max(0, c.enemyFp - dmgRes.fpSpent);
     p.maxhp = Math.max(1, p.maxhp - internalInjury);
     p.hp = clampInt(p.hp - totalDamage, 0, p.maxhp);
-    p.fp = drainTargetFp(p.fp, '被扣内力');
-    c.enemyHp = tryHeal(c.enemyHp, c.enemyMaxHp, activeLifesteal, '敌回血');
+    p.fp = drainTargetFp(p.fp);
+    c.enemyHp = tryHeal(c.enemyHp, c.enemyMaxHp, activeLifesteal);
   }
 
-  const [dmgWord, dmgProse] = getDamageProse(totalDamage, dmgCat, reg);
+  const targetFullHp = isP ? c.enemyFullHp : playerEff.derived.fullHp;
+  const hpAfter = isP ? c.enemyHp : p.hp;
+  const [, wordIdx] = computeRelativeDamageTier(totalDamage, targetFullHp, hpAfter);
+  const wList = reg.realms.damage_words[dmgCat] ?? reg.realms.damage_words.generic ?? [];
+  const wEntry = wList[clampInt(wordIdx, 0, Math.max(0, wList.length - 1))];
   return [
     move ? 'special' : 'hit',
     bodyPart,
     openingProse,
     '',
-    dmgWord,
-    formatProseTemplate(dmgProse, aName, tName, bodyPart, wpn, move?.name ?? ''),
+    wEntry?.word ?? '受创',
+    formatProse(wEntry?.prose ?? '击中要害', aName, tName, bodyPart, wpn, move?.name ?? ''),
     totalDamage,
     internalInjury,
     dmgRes.fpSpent,
-    hitEffectNotes,
+    fxMask,
   ];
+}
+
+function emitStrikeTurn(
+  state: GameState,
+  ctx: StrikeCtx,
+  reg: ContentRegistry,
+  blocks: TextBlock[],
+  mode: 'hit' | 'parry' | 'dodge',
+  open: string,
+  exchangeText: string,
+  dmgWord: string,
+  hpDmg: number,
+  inj: number,
+  targetHpBefore: number,
+  fxMask: number,
+  postStamps: readonly StampItem[],
+  brokeStance: boolean,
+  multi?: readonly [attempted: number, landed: number, unit: string],
+): void {
+  const [isP, npc, c, playerEff, enemyEff, atkSk, , , move] = ctx;
+  const cp = reg.bundle.combat_prose;
+  const p = state.player;
+  const aName = isP ? '你' : npc.name;
+  const skillLabel = atkSk?.name ?? ((isP ? playerEff : enemyEff).hasWeapon ? '兵刃' : '拳脚');
+  const targetFullHp = isP ? c.enemyFullHp : playerEff.derived.fullHp;
+  const targetHpAfter = isP ? c.enemyHp : p.hp;
+  const prevTier = computeInjuryTierIndex(targetHpBefore, targetFullHp);
+  const nextTier = computeInjuryTierIndex(targetHpAfter, targetFullHp);
+  const [relTier] = computeRelativeDamageTier(hpDmg, targetFullHp, targetHpAfter);
+  const pick = (pool: readonly string[] | undefined, fb: string, salt: number): string =>
+    pickDet(pool, fb, state.eventSeq, c.round, targetHpAfter, salt);
+  const injDesc = reg.realms.injury_levels[nextTier]?.external_desc ?? '气息尚稳';
+  const isMulti = Boolean(multi);
+
+  const allStamps: StampItem[] = [...postStamps];
+  if (mode !== 'dodge' && targetHpAfter > 0 && nextTier >= 8) {
+    allStamps.push([1, isP ? '敌垂危' : '命悬一线', 'danger']);
+  }
+  if (inj > 0) allStamps.push([2, '内伤', 'warn']);
+  for (let i = 4; i >= 0; i -= 1) {
+    if (fxMask & (1 << i)) {
+      allStamps.push([i === 4 ? 3 : 4, (cp?.fx[i + 3] as string | undefined) ?? FX_FB[i]!, i === 4 ? 'danger' : i >= 2 ? 'warn' : 'info']);
+    }
+  }
+  const stampSpans = pickTopStamps(allStamps);
+
+  let slotB: TextSpan;
+  let slotC = '';
+  let slotCKind: TextSpan['kind'] = 'plain';
+
+  if (mode === 'dodge') {
+    slotB = sp('parry', isMulti ? '连招避过' : '轻身避过');
+    slotC = pick(cp?.d[isP ? 1 : 0], '毫发未损', 9);
+  } else if (mode === 'parry') {
+    slotB = sp('parry', '招架卸力');
+    if (targetHpAfter <= 0) {
+      slotC = koText(isP);
+    } else {
+      const armed =
+        playerEff.hasWeapon &&
+        enemyEff.hasWeapon &&
+        playerEff.weaponType !== 'whip' &&
+        enemyEff.weaponType !== 'whip';
+      const heavy = hpDmg / Math.max(1, targetFullHp) > 0.015;
+      const baseIdx = heavy ? 2 : 0;
+      const pool = cp ? (armed ? [...cp.p[baseIdx], ...cp.p[baseIdx + 1]!] : cp.p[baseIdx]) : undefined;
+      slotC = pick(pool, heavy ? '招架略沉' : '余劲卸去', 2);
+    }
+  } else {
+    const relLabel = (isP ? cp?.rl : cp?.rls)?.[relTier] ?? dmgWord;
+    const cnt = multi ? `${zhR(multi[1])}${multi[2]}` : '';
+    const bText = multi
+      ? `${multi[1] === multi[0] ? `${cnt}尽中` : `${multi[1] > 1 ? '连中' : '命中'}${cnt}`} · ${relLabel}`
+      : relLabel;
+    const bKind: TextSpan['kind'] = !isP || relTier === 4 ? 'damage' : relTier === 0 ? 'emphasis' : 'accent';
+    slotB = sp(bKind, bText);
+
+    if (targetHpAfter <= 0) {
+      slotC = koText(isP);
+    } else {
+      const pvIdx: number =
+        isP &&
+        p.hp * 10 < playerEff.derived.fullHp * 3 &&
+        (relTier >= 2 || (targetHpBefore * 10 >= targetFullHp * 3 && targetHpAfter * 10 < targetFullHp * 3))
+          ? 4
+          : prevTier < 8 && nextTier >= 8
+            ? isP
+              ? 1
+              : 2
+            : isP && brokeStance
+              ? 5
+              : isP &&
+                  targetHpBefore * 2 > targetFullHp &&
+                  targetHpAfter * 2 <= targetFullHp &&
+                  p.hp * 2 > playerEff.derived.fullHp
+                ? 0
+                : -1;
+      if (pvIdx >= 0) {
+        slotC = pick(cp?.pv[pvIdx], injDesc, pvIdx + 4);
+      } else if (nextTier > prevTier) {
+        slotC = cp?.ts[String(nextTier)] ?? injDesc;
+        if (nextTier >= 6 && bKind !== 'damage') slotCKind = 'damage';
+      } else if (inj > 0) {
+        slotC = pick(cp?.fx[0], '暗劲透脉', 8);
+      } else {
+        slotC = pickDet(cp?.st[Math.min(2, relTier)], '身形微晃', 0, c.round, 0, isP ? 0 : 1);
+      }
+    }
+  }
+
+  const impactSpans: TextSpan[] = [slotB];
+  const estW = (s: string): number => s.length - (s.match(/[ ·]/g)?.length ?? 0) / 2;
+  const has2 = stampSpans.length >= 2;
+  const over = (t: string): boolean =>
+    estW(slotB.text) + 2 + estW(t) + (has2 ? 0 : 1) + stampSpans.reduce((acc, s) => acc + s.text.length * 0.86 + 0.9, 0) > 19;
+  if (isMulti && has2) slotC = '';
+  else if (slotC && (has2 || over(slotC))) {
+    slotC = slotC.slice(slotC.lastIndexOf('，') + 1);
+    if (over(slotC)) slotC = '';
+  }
+  if (slotC) impactSpans.push(pl('——'), sp(slotCKind, slotC), ...(has2 ? [] : [pl('。')]));
+  appendStamps(impactSpans, stampSpans);
+
+  const beats: CombatBeat[] = [
+    { beatKind: 'opening', spans: buildHeaderSpans(aName, skillLabel, move, open) },
+    { beatKind: 'exchange', spans: splitRegexSpans(exchangeText, /(「[^」]+」)/, move ? 'accent' : 'emphasis') },
+    { beatKind: 'impact', applyFrameAtBeat: true, spans: impactSpans },
+  ];
+  pushCombatBlock(state, npc.name, reg, isP ? 'player' : 'enemy', beats, true, blocks);
 }
 
 function executeSingleStrike(
   state: GameState,
   ctx: StrikeCtx,
   reg: ContentRegistry,
-  extraFpSpent = 0,
-  extraNotes: readonly string[] = [],
-  afterStrike?: (landedHit: boolean) => string[],
-): [outcome: 'hit' | 'dodge' | 'parry' | 'special', hpDamage: number, internalInjury: number, fpSpent: number, block: TextBlock] {
-  const [isP, npc, c, playerEff, enemyEff, atkSk, , , move] = ctx;
-  const [out, , open, miss, word, dmgProse, dmg, inj, fp, notes] = resolveSingleStrikeCore(state, ctx, reg);
-  const aName = isP ? '你' : npc.name;
-  const tName = isP ? npc.name : '你';
+  blocks: TextBlock[],
+  events: GameEvent[],
+  extraFxMask = 0,
+  afterStrike?: (landedHit: boolean) => [StampItem[], boolean],
+): [outcome: 'hit' | 'dodge' | 'parry' | 'special', fpSpent: number] {
+  const [isP, , c, playerEff] = ctx;
+  const targetHpBefore = isP ? c.enemyHp : state.player.hp;
+  const [out, , open, miss, word, dmgProse, dmg, inj, fp, fxMask] = resolveSingleStrikeCore(state, ctx, reg);
   const landedDirectHit = out === 'hit' || out === 'special';
-  const stunNotes = [...notes, ...(afterStrike ? afterStrike(landedDirectHit) : []), ...extraNotes];
-  if (!isP) tickStunImmunity(c, true);
-  const totalFpSpent = fp + extraFpSpent;
-  const skillLabel = atkSk?.name ?? ((isP ? playerEff : enemyEff).hasWeapon ? '兵刃' : '拳脚');
-  const headerText = move
-    ? `【${aName} → ${tName}】绝招·${skillLabel}「${move.name}」`
-    : `【${aName} → ${tName}】${skillLabel}`;
-
-  const frame = buildFrameSnapshot(state, npc.name, reg);
-
-  if (out === 'dodge') {
-    const impactText = `└ ${tName}：轻功闪避，未受损伤${fmtMeta([...fpTag(isP, totalFpSpent), ...stunNotes])}`;
-    const block = makeThreeBeatTurnBlock(state, npc.name, reg, headerText, `${open}${miss}`, [{ kind: 'plain', text: impactText }], frame);
-    pushRecentLog(state, `${headerText} ${miss}`);
-    return ['dodge', 0, 0, 0, block];
+  const [postStamps, brokeStance] = afterStrike ? afterStrike(landedDirectHit) : [[], false];
+  if (!isP) {
+    tickStunImmunity(c, true);
+    recordPlayerDefenseSkills(c, playerEff, out);
   }
 
-  const isPlayerHit = !isP;
-  const isParry = out === 'parry';
-  const mainText = isParry
-    ? `${isPlayerHit ? '└ 【你】' : `└ ${tName}：`}招架卸力，仍受余震：气血 -${dmg}`
-    : `${isPlayerHit ? '└ 【你】受创：' : `└ ${tName}：`}气血 -${dmg}${inj > 0 ? ` · 血上限 -${inj}（内伤）` : ''}`;
-
-  const metaParts = [`剩 ${fmtTargetHp(state, c, isP)}`, ...fpTag(isP, totalFpSpent), ...stunNotes];
-  const exchangeText = isParry ? `${open}${miss}` : `${open}${dmgProse}（${word}）！`;
-  const block = makeThreeBeatTurnBlock(
+  const mode = out === 'dodge' ? 'dodge' : out === 'parry' ? 'parry' : 'hit';
+  const realInj = mode === 'parry' ? 0 : inj;
+  emitStrikeTurn(
     state,
-    npc.name,
+    ctx,
     reg,
-    headerText,
-    exchangeText,
-    [
-      { kind: isPlayerHit ? 'damage' : 'accent', text: mainText },
-      { kind: 'plain', text: fmtMeta(metaParts) },
-    ],
-    frame,
+    blocks,
+    mode,
+    open,
+    mode === 'hit' ? `${open}${dmgProse}。` : `${open}${miss}`,
+    word,
+    dmg,
+    realInj,
+    targetHpBefore,
+    fxMask | extraFxMask,
+    postStamps,
+    brokeStance,
   );
-  pushRecentLog(state, `${headerText} ${mainText}`);
-  return [out, dmg, isParry ? 0 : inj, fp, block];
+  pushCombatTurnEvent(events, isP ? 'player' : 'enemy', out, dmg, realInj);
+  return [out, fp];
 }
 
 interface EnemyCombatStatsResolved {
   hasWeapon: boolean;
+  weaponType: WeaponType | null;
   weaponName: string;
   attackSkill: SkillDef | null;
   attackEffLv: number;
@@ -1646,22 +1724,17 @@ function chooseEnemyAiActiveMove(
       }
       seen.add(move.id);
 
+      const ses = move.status_effects ?? [];
       let score = move.hits === 0 ? 40 : move.hits * move.damage_multiplier * 60 + move.flat_damage_bonus;
       if (move.hits === 0) {
-        if (
-          !(move.status_effects ?? []).some(
-            (se) => !hasSt(se.target === 'self' ? 'enemy' : 'player', se.kind, se.delta),
-          )
-        ) {
-          continue;
-        }
+        if (!ses.some((se) => !hasSt(se.target === 'self' ? 'enemy' : 'player', se.kind, se.delta))) continue;
         score += isBoss ? 140 : 90;
       }
       if ((move.target_stun_rounds ?? 0) > 0 && c.playerStunRounds === 0 && (c.playerStunImmunityRounds ?? 0) === 0) {
         score += isBoss ? 120 : 80;
       }
       if ((move.ignore_pdef_pct ?? 0) > 0) score += isBoss ? 95 : 50;
-      if ((move.status_effects ?? []).some((se) => se.target === 'enemy' && !hasSt('player', se.kind, se.delta))) {
+      if (ses.some((se) => se.target === 'enemy' && !hasSt('player', se.kind, se.delta))) {
         score += isBoss ? 85 : 55;
       }
       if (isBoss && isLowHp && move.hits >= 2) score += 110;
@@ -1681,184 +1754,11 @@ function resolveEffectiveFpPlus(
   state: GameState,
   playerEff: CombatEffectivePlayerProfile,
   options?: CombatStrikeOptions,
-): [number, string[]] {
+): number {
   const maxAllowed = computeMaxFpPlus(state.player.maxfp, playerEff.derived.slots.force.effectiveLevel);
-  const useOverride = options?.fpPlusOverride !== undefined;
-  const effectiveFpPlus = useOverride
+  return options?.fpPlusOverride !== undefined
     ? clampInt(options.fpPlusOverride ?? 0, 0, maxAllowed)
     : state.player.fpPlus;
-  return [effectiveFpPlus, useOverride && effectiveFpPlus > 0 ? [`自动加力 +${effectiveFpPlus}`] : []];
-}
-
-function runMultiHitLoop(
-  state: GameState,
-  totalHits: number,
-  ctx: StrikeCtx,
-  reg: ContentRegistry,
-  events: GameEvent[],
-): [
-  landed: number,
-  parry: number,
-  dodge: number,
-  attempted: number,
-  hpDmg: number,
-  inj: number,
-  fpSpent: number,
-  open: string,
-  summaries: string[],
-  notes: string[],
-] {
-  const [isPlayer, , c] = ctx;
-  const actorSide = isPlayer ? 'player' : 'enemy';
-  let landed = 0;
-  let parry = 0;
-  let dodge = 0;
-  let attempted = 0;
-  let hpDmg = 0;
-  let inj = 0;
-  let fpSpent = 0;
-  let open = '';
-  const summaries: string[] = [];
-  const notes: string[] = [];
-
-  for (let h = 0; h < totalHits; h += 1) {
-    if (isPlayer ? c.enemyHp <= 0 : state.player.hp <= 0) break;
-    const [out, part, cOpen, , word, , dmg, cInj, fp, cNotes] = resolveSingleStrikeCore(state, ctx, reg);
-    attempted += 1;
-    if (h === 0) open = cOpen;
-    fpSpent += fp;
-    notes.push(...cNotes);
-    const pre = `第${h + 1}击`;
-    if (out === 'hit' || out === 'special') {
-      landed += 1;
-      hpDmg += dmg;
-      inj += cInj;
-      summaries.push(
-        `${pre}命中${isPlayer ? `${part}（${word}，-${dmg}${cInj > 0 ? `/血上限-${cInj}` : ''}）` : `（-${dmg}）`}`,
-      );
-    } else if (out === 'parry') {
-      parry += 1;
-      hpDmg += dmg;
-      summaries.push(`${pre}${isPlayer ? `被招架（余震 -${dmg}）` : `招架（余震-${dmg}）`}`);
-    } else {
-      dodge += 1;
-      summaries.push(`${pre}${isPlayer ? '被闪避' : '闪避'}`);
-    }
-    pushCombatTurnEvent(events, actorSide, out, dmg, cInj);
-  }
-  return [landed, parry, dodge, attempted, hpDmg, inj, fpSpent, open, summaries, notes];
-}
-
-function emitPostureTurn(
-  state: GameState,
-  npcName: string,
-  reg: ContentRegistry,
-  actor: 'player' | 'enemy',
-  headerText: string,
-  castProse: string,
-  detailLine: string,
-  blocks: TextBlock[],
-  events: GameEvent[],
-): void {
-  blocks.push(
-    makeCombatTurnBlock(state, npcName, reg, [
-      { beatKind: 'opening', spans: [{ kind: 'emphasis', text: headerText }] },
-      { beatKind: 'posture', applyFrameAtBeat: true, spans: [{ kind: 'plain', text: `${castProse}\n${detailLine}` }] },
-    ]),
-  );
-  pushCombatTurnEvent(events, actor, 'special');
-  pushRecentLog(state, `${headerText} ${detailLine}`);
-}
-
-function applyActiveMoveUpfrontCosts(
-  state: GameState,
-  c: ActiveCombatState,
-  side: 'player' | 'enemy',
-  move: SkillActiveMoveDef,
-  fullHp: number,
-  cdBonus: number,
-): string[] {
-  const isP = side === 'player';
-  if (isP) state.player.fp -= move.fp_cost;
-  else c.enemyFp = Math.max(0, c.enemyFp - move.fp_cost);
-  const notes: string[] = [];
-  const selfLoss = computeActualSelfHpCost(isP ? state.player.hp : c.enemyHp, fullHp, move.self_hp_cost_pct);
-  if (selfLoss > 0) {
-    if (isP) state.player.hp -= selfLoss;
-    else c.enemyHp -= selfLoss;
-    notes.push(`${isP ? '' : '敌'}自损气血 ${selfLoss}`);
-  }
-  if (move.cooldown_rounds > 0) {
-    const cds = isP ? c.playerCooldowns : (c.enemyCooldowns ??= {});
-    cds[move.id] = move.cooldown_rounds + cdBonus;
-  }
-  return notes;
-}
-
-function tickStunImmunity(c: ActiveCombatState, isP: boolean): void {
-  const k = stunKey(isP, 'StunImmunityRounds');
-  if ((c[k] ?? 0) > 1) c[k] = c[k]! - 1;
-  else delete c[k];
-}
-
-function consumeStunSkip(c: ActiveCombatState, isP: boolean): number {
-  const sk = stunKey(isP, 'StunRounds');
-  const fk = stunKey(isP, 'StunFromTarget');
-  const ik = stunKey(isP, 'StunImmunityRounds');
-  c[sk] -= 1;
-  if (c[sk] === 0 && c[fk]) {
-    c[ik] = 1;
-    delete c[fk];
-  }
-  return c[sk];
-}
-
-function emitMultiHitActiveSummary(
-  state: GameState,
-  c: ActiveCombatState,
-  isP: boolean,
-  npcName: string,
-  moveSkillName: string,
-  move: SkillActiveMoveDef,
-  totalHits: number,
-  loopRes: ReturnType<typeof runMultiHitLoop>,
-  postNotes: readonly string[],
-  autoNotes: readonly string[],
-  reg: ContentRegistry,
-  blocks: TextBlock[],
-): void {
-  const [landed, parry, , attempted, hpDmg, inj, strikeFp, open, hitSums] = loopRes;
-  const totalFpUsed = move.fp_cost + strikeFp;
-  const headerText = `【${isP ? `你 → ${npcName}` : `${npcName} → 你`}】绝招·${moveSkillName}「${move.name}」（${totalHits}段）`;
-  const exchangeText = `${open}\n· ${hitSums.join('；')}。`;
-  const metaStr = fmtMeta([
-    ...(hpDmg > 0 || !isP ? [`${isP ? '剩 ' : '你剩 '}${fmtTargetHp(state, c, isP)}`] : []),
-    ...fpTag(isP, totalFpUsed),
-    ...postNotes,
-    ...autoNotes,
-  ]);
-  const parryTag = parry > 0 ? `（${isP ? '另' : ''}招架 ${parry} 招）` : '';
-  const injTag = inj > 0 ? ` · 血上限 -${inj}（内伤）` : '';
-  let impactSpans: TextSpan[];
-  if (hpDmg > 0) {
-    const mainText =
-      landed > 0
-        ? `${isP ? `└ 合计：${npcName} ` : '└ 【你】受创：'}连中 ${landed}/${attempted} 招${parryTag}，气血 -${hpDmg}${injTag}`
-        : `${isP ? `└ 合计：${npcName} ` : '└ 【你】'}招架卸力 ${parry}/${attempted} 招，仍受余震${isP ? '' : '：'}气血 -${hpDmg}`;
-    impactSpans = [
-      { kind: isP ? 'accent' : 'damage', text: mainText },
-      { kind: 'plain', text: metaStr },
-    ];
-  } else {
-    impactSpans = isP
-      ? [{ kind: 'plain', text: `└ 合计：${attempted} 招尽数落空，未伤及${npcName}${metaStr}` }]
-      : [
-          { kind: 'plain', text: `└ 【你】身法灵动，${attempted} 招尽数避过` },
-          { kind: 'plain', text: metaStr },
-        ];
-  }
-  blocks.push(makeThreeBeatTurnBlock(state, npcName, reg, headerText, exchangeText, impactSpans));
-  pushRecentLog(state, `${headerText} ${isP ? '共损气血' : '气血'}-${hpDmg}`);
 }
 
 function executeActiveMoveInPlace(
@@ -1879,15 +1779,22 @@ function executeActiveMoveInPlace(
   options?: CombatStrikeOptions,
 ): void {
   const isP = side === 'player';
-  const selfHpNotes = applyActiveMoveUpfrontCosts(
-    state,
-    c,
-    side,
-    move,
+  if (isP) state.player.fp -= move.fp_cost;
+  else c.enemyFp = Math.max(0, c.enemyFp - move.fp_cost);
+  const selfLoss = computeActualSelfHpCost(
+    isP ? state.player.hp : c.enemyHp,
     isP ? playerEff.derived.fullHp : c.enemyFullHp,
-    cdBonus,
+    move.self_hp_cost_pct,
   );
-  const applyPost = (landedAny: boolean, includeSelfHp = true): string[] =>
+  if (selfLoss > 0) {
+    if (isP) state.player.hp -= selfLoss;
+    else c.enemyHp -= selfLoss;
+  }
+  if (move.cooldown_rounds > 0) {
+    (isP ? c.playerCooldowns : (c.enemyCooldowns ??= {}))[move.id] = move.cooldown_rounds + cdBonus;
+  }
+  const selfBurned = selfLoss > 0;
+  const applyPost = (landedAny: boolean): [StampItem[], boolean] =>
     applyMoveStatusesAndStuns(
       state,
       move,
@@ -1896,39 +1803,42 @@ function executeActiveMoveInPlace(
       timingMode,
       c.enemyFullHp,
       playerEff.derived.fullHp,
-      includeSelfHp ? selfHpNotes : [],
     );
 
   if (totalHits === 0) {
-    const statusNotes = applyPost(true, !isP);
+    const [statusStamps] = applyPost(true);
     if (!isP) tickStunImmunity(c, true);
-    const castProse = formatProseTemplate(
+    const aName = isP ? '你' : npc.name;
+    const castProse = formatProse(
       move.cast_prose,
-      isP ? '你' : npc.name,
+      aName,
       isP ? npc.name : '你',
       '周身',
       isP ? (playerEff.weaponItem?.name ?? '双掌') : enemyEff.weaponName,
       move.name,
     );
-    const headerText = isP ? `【你】架势·${skill.name}「${move.name}」` : `【${npc.name}】运起架势·${skill.name}「${move.name}」`;
-    let detail: string;
-    if (isP) {
-      const metaParts = [...fpTag(true, move.fp_cost), ...selfHpNotes, ...statusNotes];
-      detail = `└ 效果：${metaParts.length > 0 ? metaParts.join(' · ') : '蓄势完毕'}`;
-      recordPlayerSpecialSkills(c, skill, playerEff, move.fp_cost, reg, move.consumes_turn);
-    } else {
-      detail =
-        statusNotes.length > 0
-          ? `└ 效果：${statusNotes.join(' · ')}${move.fp_cost > 0 ? `（敌耗内 ${move.fp_cost}）` : ''}`
-          : '└ 效果：真气运转就绪';
-    }
-    emitPostureTurn(state, npc.name, reg, side, headerText, castProse, detail, blocks, events);
+    if (isP) recordPlayerSpecialSkills(c, skill, playerEff, move.fp_cost, reg, move.consumes_turn);
+    const allStamps: StampItem[] = selfBurned
+      ? [...statusStamps, [3, reg.bundle.combat_prose?.fx[7] ?? FX_FB[4]!, 'danger']]
+      : statusStamps;
+    const effs = move.status_effects ?? [];
+    const postureSpans: TextSpan[] = [
+      effs.some((se) => se.target === 'enemy')
+        ? sp(isP ? 'accent' : 'damage', '暗劲骤发')
+        : sp('parry', effs.some((se) => se.target === 'self' && (se.kind === 'pdef' || se.kind === 'phantom_dodge' || se.kind === 'eva')) ? '气机护身' : '蓄势待发'),
+    ];
+    appendStamps(postureSpans, pickTopStamps(allStamps));
+    const beats: CombatBeat[] = [
+      { beatKind: 'opening', spans: buildHeaderSpans(aName, skill.name, move, castProse) },
+      { beatKind: 'exchange', spans: splitRegexSpans(castProse, /(「[^」]+」)/, 'accent') },
+      { beatKind: 'posture', applyFrameAtBeat: true, spans: postureSpans },
+    ];
+    pushCombatBlock(state, npc.name, reg, side, beats, true, blocks);
+    pushCombatTurnEvent(events, side, 'special');
     return;
   }
 
-  const [effectiveFpPlus, autoNotes] = isP
-    ? resolveEffectiveFpPlus(state, playerEff, options)
-    : [c.enemyFpPlus, [] as string[]];
+  const effectiveFpPlus = isP ? resolveEffectiveFpPlus(state, playerEff, options) : c.enemyFpPlus;
   const strikeCtx: StrikeCtx = [
     isP,
     npc,
@@ -1941,28 +1851,59 @@ function executeActiveMoveInPlace(
     move,
   ];
 
+  const selfBurnBit = selfBurned ? 16 : 0;
   if (totalHits === 1) {
-    const [out, hpDmg, inj, fpSpent, block] = executeSingleStrike(
+    const [, fpSpent] = executeSingleStrike(
       state,
       strikeCtx,
       reg,
-      move.fp_cost,
-      autoNotes,
+      blocks,
+      events,
+      selfBurnBit,
       (landedHit) => applyPost(landedHit),
     );
-    if (isP) {
-      recordPlayerSpecialSkills(c, skill, playerEff, move.fp_cost + fpSpent, reg);
-    } else {
-      recordPlayerDefenseSkills(c, playerEff, out);
-    }
-    blocks.push(block);
-    pushCombatTurnEvent(events, side, out, hpDmg, inj);
+    if (isP) recordPlayerSpecialSkills(c, skill, playerEff, move.fp_cost + fpSpent, reg);
     return;
   }
 
-  const loopRes = runMultiHitLoop(state, totalHits, strikeCtx, reg, events);
-  const [landed, parry, dodge, , , , strikeFp, , , hitNotes] = loopRes;
-  const postNotes = [...hitNotes, ...applyPost(landed > 0)];
+  const targetHpBefore = isP ? c.enemyHp : state.player.hp;
+  let landed = 0;
+  let parry = 0;
+  let dodge = 0;
+  let attempted = 0;
+  let hpDmg = 0;
+  let inj = 0;
+  let strikeFp = 0;
+  let open = '';
+  let peakDmg = 0;
+  let peakWord = '';
+  let fxMask = 0;
+  const hitParts: string[] = [];
+  for (let h = 0; h < totalHits; h += 1) {
+    if (isP ? c.enemyHp <= 0 : state.player.hp <= 0) break;
+    const [out, part, cOpen, , word, , dmg, cInj, fp, cFx] = resolveSingleStrikeCore(state, strikeCtx, reg);
+    attempted += 1;
+    if (h === 0) open = cOpen;
+    strikeFp += fp;
+    fxMask |= cFx;
+    if (out === 'hit' || out === 'special') {
+      landed += 1;
+      hpDmg += dmg;
+      inj += cInj;
+      if (part && !hitParts.includes(part)) hitParts.push(part);
+      if (dmg >= peakDmg) {
+        peakDmg = dmg;
+        peakWord = word;
+      }
+    } else if (out === 'parry') {
+      parry += 1;
+      hpDmg += dmg;
+    } else {
+      dodge += 1;
+    }
+    pushCombatTurnEvent(events, side, out, dmg, cInj);
+  }
+  const [postStamps, brokeStance] = applyPost(landed > 0);
   if (!isP) tickStunImmunity(c, true);
   if (isP) {
     recordPlayerSpecialSkills(c, skill, playerEff, move.fp_cost + strikeFp, reg);
@@ -1971,7 +1912,53 @@ function executeActiveMoveInPlace(
     if (parry > 0) recordPlayerDefenseSkills(c, playerEff, 'parry');
     if (landed > 0 && dodge === 0 && parry === 0) recordPlayerDefenseSkills(c, playerEff, 'hit');
   }
-  emitMultiHitActiveSummary(state, c, isP, npc.name, skill.name, move, totalHits, loopRes, postNotes, autoNotes, reg, blocks);
+
+  const atkProf = isP ? playerEff : enemyEff;
+  const unit =
+    atkProf.hasWeapon && atkProf.weaponType
+      ? WPN_UNITS[atkProf.weaponType]
+      : skill.damage_category === 'internal'
+        ? '掌'
+        : '招';
+  const cp = reg.bundle.combat_prose;
+  const tName = isP ? npc.name : '你';
+  const targetHpAfter = isP ? c.enemyHp : state.player.hp;
+  const mIdx =
+    landed === attempted
+      ? 0
+      : landed >= 2 && landed * 2 >= attempted
+        ? 1
+        : landed > 0
+          ? 2
+          : parry > 0
+            ? 3
+            : 4;
+  const mFb = mIdx <= 2 ? '{count}{unit}连袭{parts}。' : `{target}${mIdx === 3 ? '架住' : '避过'}{count}{unit}。`;
+  const multiTail = tpl(pickDet(cp?.m[mIdx], mFb, state.eventSeq, c.round, targetHpAfter, 5), {
+    count: zhR(attempted),
+    landed: zhR(landed),
+    unit,
+    parts: hitParts.slice(0, 2).join('、') || '要害',
+    target: tName,
+  });
+  const mode = landed > 0 ? 'hit' : parry > 0 ? 'parry' : 'dodge';
+  emitStrikeTurn(
+    state,
+    strikeCtx,
+    reg,
+    blocks,
+    mode,
+    open,
+    `${open}${multiTail}`,
+    peakWord,
+    hpDmg,
+    mode === 'parry' ? 0 : inj,
+    targetHpBefore,
+    fxMask | selfBurnBit,
+    postStamps,
+    brokeStance,
+    [attempted, landed, unit],
+  );
 }
 
 function finishPlayerTurnInPlace(
@@ -2017,17 +2004,7 @@ function handleEnemyTurnInPlace(
 
   if (c.enemyStunRounds > 0) {
     const remStun = consumeStunSkip(c, false);
-    emitStunTurn(
-      state,
-      npc.name,
-      reg,
-      'enemy',
-      'emphasis',
-      `【${npc.name} · 身形受制】气机受封动弹不得，错失出手之机。`,
-      `└ ${npc.name}：定身跳过本合（余 ${remStun} 合）`,
-      blocks,
-      events,
-    );
+    emitStunTurn(state, npc.name, reg, 'enemy', remStun, blocks, events);
     return;
   }
 
@@ -2057,15 +2034,13 @@ function handleEnemyTurnInPlace(
     return;
   }
 
-  const [out, hpDmg, inj, , block] = executeSingleStrike(
+  executeSingleStrike(
     state,
     [false, npc, c, playerEff, enemyEff, enemyEff.attackSkill, c.enemyFpPlus, enemyEff.damageCategory],
     reg,
+    blocks,
+    events,
   );
-
-  recordPlayerDefenseSkills(c, playerEff, out);
-  blocks.push(block);
-  pushCombatTurnEvent(events, 'enemy', out, hpDmg, inj);
 }
 
 function grantDuelRewardsInPlace(
@@ -2089,41 +2064,14 @@ function grantDuelRewardsInPlace(
       const qty = drop.min + rollInt(state, Math.max(1, drop.max - drop.min + 1));
       const res = giveItemInPlace(state, drop.item_id, qty, reg);
       const itemName = reg.getItem(drop.item_id)?.name ?? drop.item_id;
-      if (res.keyCollected) {
-        summaries.push(`关键信物【${itemName}】`);
-      } else if (res.added + res.toOverflow > 0) {
-        summaries.push(`【${itemName}】×${res.added + res.toOverflow}`);
-      }
-      events.push({
-        type: 'ITEM_CHANGED',
-        itemId: drop.item_id,
-        delta: res.added + res.toOverflow,
-        toOverflow: res.toOverflow > 0,
-      });
+      const tot = res.added + res.toOverflow;
+      if (res.keyCollected) summaries.push(`关键信物【${itemName}】`);
+      else if (tot > 0) summaries.push(`【${itemName}】×${tot}`);
+      events.push({ type: 'ITEM_CHANGED', itemId: drop.item_id, delta: tot, toOverflow: res.toOverflow > 0 });
     }
   }
   syncPlayerDerivedCaps(state, reg);
   return summaries;
-}
-
-function restoreSparVitalsInPlace(
-  state: GameState,
-  preSpar: ActiveCombatState['preSpar'],
-  reg: ContentRegistry,
-): void {
-  if (preSpar) {
-    // U3: Exact assignment restore (NEVER Math.max) to block combat-inhale -> flee free HP exploit!
-    state.player.maxhp = preSpar.maxhp;
-    state.player.hp = preSpar.hp;
-    state.player.fp = preSpar.fp;
-    state.player.mp = preSpar.mp;
-    if (preSpar.fpPlus !== undefined) {
-      state.player.fpPlus = preSpar.fpPlus;
-    }
-  } else {
-    state.player.hp = Math.max(1, state.player.hp);
-  }
-  syncPlayerDerivedCaps(state, reg);
 }
 
 function markTeacherGraduatedInPlace(state: GameState, npc: NpcDef, isSpar: boolean): string {
@@ -2143,7 +2091,7 @@ function pushCombatEndedNotice(
   killed?: boolean,
   meta?: TextSpan['meta'],
 ): true {
-  blocks.push(createNoticeBlock(state, msg, kind, meta));
+  blocks.push(createTextBlock(state, 'system_notice', splitRegexSpans(msg, /(突破 \d+ 级！)/, 'accent', kind, meta)));
   events.push({ type: 'COMBAT_ENDED', enemyId: npc.id, result, ...(killed !== undefined ? { killed } : {}) });
   pushRecentLog(state, msg);
   return true;
@@ -2159,18 +2107,25 @@ function checkAndResolveCombatEndInPlace(
   const c = state.activeCombat;
   if (!c) return true;
   const p = state.player;
+  const finish = (o: CombatGrowthOutcome) => finishCombatExitGrowth(state, npc, o, c, reg);
+  const end = (
+    msg: string,
+    kind: 'emphasis' | 'plain' | 'warning',
+    res: Extract<GameEvent, { type: 'COMBAT_ENDED' }>['result'],
+    killed?: boolean,
+    meta?: TextSpan['meta'],
+  ): true => pushCombatEndedNotice(state, npc, blocks, events, msg, kind, res, killed, meta);
 
   // 1) Enemy defeated
   if (c.enemyHp <= 0) {
     if (c.mode === 'spar') {
       const override = (state.npcOverrides[npc.id] ??= {});
       override.defeatedCount = (override.defeatedCount ?? 0) + 1;
-      const growth = finishCombatExitGrowth(state, npc, 'spar_win', c, reg);
-      const msg = `${appendGrowthText(
-        `切磋点到为止，你略胜【${npc.name}】一筹！双方收招抱拳，气血内力已如常复原（点到为止，不伤性命）。`,
-        growth,
-      )}${markTeacherGraduatedInPlace(state, npc, true)}`;
-      return pushCombatEndedNotice(state, npc, blocks, events, msg, 'emphasis', 'spar_win');
+      return end(
+        `${appendGrowthText(`切磋点到为止，双方收招抱拳，你略胜【${npc.name}】一筹，气血内息如常复原。`, finish('spar_win'))}${markTeacherGraduatedInPlace(state, npc, true)}`,
+        'emphasis',
+        'spar_win',
+      );
     }
 
     p.hp = Math.max(1, p.hp);
@@ -2181,43 +2136,57 @@ function checkAndResolveCombatEndInPlace(
     }
 
     const rewards = grantDuelRewardsInPlace(state, npc, reg, events);
-    const growth = finishCombatExitGrowth(state, npc, 'duel_win', c, reg);
     const rewardText = rewards.length > 0 ? `战利：${rewards.join('、')}。` : '';
-    const msg = `${appendGrowthText(`你击败了【${npc.name}】，对方抱拳退走。${rewardText}${markActiveBountyCompletedSuffix(state, npc.id, reg, false)}`, growth)}${markTeacherGraduatedInPlace(state, npc, false)}`;
-    return pushCombatEndedNotice(state, npc, blocks, events, msg, 'emphasis', 'victory', false);
+    return end(
+      `${appendGrowthText(`你击败了【${npc.name}】，对方抱拳退走。${rewardText}${markActiveBountyCompletedSuffix(state, npc.id, reg, false)}`, finish('duel_win'))}${markTeacherGraduatedInPlace(state, npc, false)}`,
+      'emphasis',
+      'victory',
+      false,
+    );
   }
 
   // 2) Player defeated
   if (p.hp <= 0) {
     if (c.mode === 'spar') {
-      const msg = appendGrowthText(
-        `你在切磋中不敌【${npc.name}】，对方及时收势，双方点到为止，气血内力已如常复原（无死亡惩罚）。`,
-        finishCombatExitGrowth(state, npc, 'spar_loss', c, reg),
+      return end(
+        appendGrowthText(
+          `你在切磋中不敌【${npc.name}】，对方及时收势，双方点到为止，气血内力已如常复原（无死亡惩罚）。`,
+          finish('spar_loss'),
+        ),
+        'plain',
+        'spar_loss',
       );
-      return pushCombatEndedNotice(state, npc, blocks, events, msg, 'plain', 'spar_loss');
     }
 
     if (p.morals >= reg.balance.character.righteous_morals_threshold && npc.alignment === 'righteous') {
       p.hp = 1;
-      const msg = appendGrowthText(
-        `【${npc.name}】见你品行端正、重义守礼，手下留情未取你性命，你勉力撑起身子喘息。`,
-        finishCombatExitGrowth(state, npc, 'defeat', c, reg),
+      return end(
+        appendGrowthText(
+          `【${npc.name}】见你品行端正、重义守礼，手下留情未取你性命，你勉力撑起身子喘息。`,
+          finish('defeat'),
+        ),
+        'emphasis',
+        'defeat',
       );
-      return pushCombatEndedNotice(state, npc, blocks, events, msg, 'emphasis', 'defeat');
     }
 
     state.currentNodeId = state.homeNodeId;
     state.previousNodeId = null;
     markNodeVisited(state, state.homeNodeId);
-    const growth = finishCombatExitGrowth(state, npc, 'defeat', c, reg);
+    const growth = finish('defeat');
     syncPlayerDerivedCaps(state, reg);
     p.maxhp = p.fullHp;
     p.hp = p.maxhp;
-    const msg = appendGrowthText(
-      `你眼前一黑，重伤昏迷。恍惚间魂游幽冥，幸得还阳苏醒于【${reg.getNode(state.homeNodeId)?.name ?? '家中'}】，气血内伤均已尽复。`,
-      growth,
+    return end(
+      appendGrowthText(
+        `你眼前一黑，重伤昏迷。恍惚间魂游幽冥，幸得还阳苏醒于【${reg.getNode(state.homeNodeId)?.name ?? '家中'}】，气血内伤均已尽复。`,
+        growth,
+      ),
+      'warning',
+      'defeat',
+      undefined,
+      { severity: 'danger' },
     );
-    return pushCombatEndedNotice(state, npc, blocks, events, msg, 'warning', 'defeat', undefined, { severity: 'danger' });
   }
 
   return false;
@@ -2239,36 +2208,55 @@ function advanceRoundBookkeeping(
     const p = state.player;
     const playerPoison = summarizeCombatStatuses(c.activeStatuses, 'player').poisonDamagePerRound;
     const enemyPoison = summarizeCombatStatuses(c.activeStatuses, 'enemy').poisonDamagePerRound;
-    const poisonParts: string[] = [];
+    const cp = reg.bundle.combat_prose;
+    const enemyHpBefore = c.enemyHp;
+    const playerHpBefore = p.hp;
+    let enemyTicked = false;
+    let playerTicked = false;
 
-    if (enemyPoison > 0 && c.enemyHp > 0) {
-      const actualPoison = Math.min(c.enemyHp, enemyPoison);
+    if (enemyPoison > 0 && enemyHpBefore > 0) {
+      const actualPoison = Math.min(enemyHpBefore, enemyPoison);
       c.enemyHp -= actualPoison;
       addTrackedDamage(c, actualPoison, false);
-      poisonParts.push(`${npc.name}毒发气血 -${enemyPoison}（剩 ${c.enemyHp}/${c.enemyMaxHp}）`);
+      enemyTicked = true;
     }
-    if (playerPoison > 0 && p.hp > 0) {
-      p.hp = Math.max(0, p.hp - playerPoison);
-      poisonParts.push(`【你】毒发气血 -${playerPoison}（剩 ${p.hp}/${p.maxhp}）`);
+    if (playerPoison > 0 && playerHpBefore > 0) {
+      p.hp = Math.max(0, playerHpBefore - playerPoison);
+      playerTicked = true;
     }
 
-    c.activeStatuses = c.activeStatuses.flatMap((st) =>
-      st.remainingRounds > 1 ? [{ ...st, remainingRounds: st.remainingRounds - 1 }] : [],
+    c.activeStatuses = c.activeStatuses.flatMap((stEntry) =>
+      stEntry.remainingRounds > 1 ? [{ ...stEntry, remainingRounds: stEntry.remainingRounds - 1 }] : [],
     );
 
-    if (poisonParts.length > 0) {
-      const poisonText = `└ 毒素发作：${poisonParts.join(' · ')}`;
-      blocks.push(
-        createTextBlock(
-          state,
-          'combat_turn',
-          [{ kind: playerPoison > 0 ? 'damage' : 'accent', text: poisonText }],
-          { frameSnapshot: buildFrameSnapshot(state, npc.name, reg) },
-        ),
-      );
-      pushRecentLog(state, poisonText);
-      if (checkAndResolveCombatEndInPlace(state, npc, reg, events, blocks)) return;
-    }
+    const emitPoison = (isEnemyTarget: boolean, hpBefore: number, hpAfter: number, fullHp: number): void => {
+      const prevT = computeInjuryTierIndex(hpBefore, fullHp);
+      const nextT = computeInjuryTierIndex(hpAfter, fullHp);
+      const tail =
+        hpAfter <= 0
+          ? koText(isEnemyTarget)
+          : pickDet(
+              !isEnemyTarget && prevT < 8 && nextT >= 8 ? cp?.pv[2] : cp?.fx[1],
+              '余毒发作',
+              state.eventSeq,
+              c.round,
+              hpAfter,
+              isEnemyTarget ? 11 : 13,
+            );
+      const spans: TextSpan[] = [
+        sp(isEnemyTarget ? 'accent' : 'damage', isEnemyTarget ? `${npc.name}余毒发作` : '体内余毒骤发'),
+        pl(`——${tail}。`),
+      ];
+      appendStamps(spans, [
+        st('毒发', 'danger'),
+        ...(hpAfter > 0 && nextT >= 8 ? [st(isEnemyTarget ? '敌垂危' : '命悬一线', 'danger')] : []),
+      ]);
+      pushCombatBlock(state, npc.name, reg, isEnemyTarget ? 'player' : 'enemy', spans, false, blocks);
+    };
+    if (enemyTicked) emitPoison(true, enemyHpBefore, c.enemyHp, c.enemyFullHp);
+    if (playerTicked) emitPoison(false, playerHpBefore, p.hp, p.fullHp);
+
+    if ((enemyTicked || playerTicked) && checkAndResolveCombatEndInPlace(state, npc, reg, events, blocks)) return;
   }
 
   // Max rounds draw cap settles only after a full round (player + enemy + round-end poison) has completed.
@@ -2346,13 +2334,8 @@ export function startCombatInPlace(
       : {}),
   };
 
-  const events: GameEvent[] = [
-    { type: 'COMBAT_STARTED', enemyId: npc.id, enemyName: npc.name, mode, playerFirst },
-  ];
-  const modeLabel = mode === 'spar' ? '切磋较技' : '生死相搏';
-  const initText = playerFirst
-    ? `你与【${npc.name}】展开${modeLabel}！你抢得先机，率先出招。`
-    : `你与【${npc.name}】展开${modeLabel}！对方先发制人！`;
+  const events: GameEvent[] = [{ type: 'COMBAT_STARTED', enemyId: npc.id, enemyName: npc.name, mode, playerFirst }];
+  const initText = `你与【${npc.name}】展开${mode === 'spar' ? '切磋较技' : '生死相搏'}！${playerFirst ? '你抢得先机，率先出招。' : '对方先发制人！'}`;
 
   const textBlocks: TextBlock[] = [createNoticeBlock(state, initText, 'emphasis')];
   pushRecentLog(state, initText);
@@ -2371,15 +2354,19 @@ export interface CombatStrikeOptions {
   fpPlusOverride?: number;
 }
 
-function requireCombatTurnContext(
+function withCombatTurn(
   state: GameState,
   reg: ContentRegistry,
+  fn: (c: ActiveCombatState, npc: NpcDef, events: GameEvent[], blocks: TextBlock[]) => CombatActionOutcome | void,
   noCombatMsg = '当前不在战斗之中。',
-): [ActiveCombatState, NpcDef] | CombatActionOutcome {
+): CombatActionOutcome {
   const c = state.activeCombat;
   if (!c || c.phase !== 'active') return rejectCombat(noCombatMsg);
   const npc = resolveCombatNpc(state, c.enemyId, reg);
-  return npc ? [c, npc] : rejectCombat('对手数据丢失。');
+  if (!npc) return rejectCombat('对手数据丢失。');
+  const events: GameEvent[] = [];
+  const blocks: TextBlock[] = [];
+  return fn(c, npc, events, blocks) ?? okCombat(events, blocks);
 }
 
 export function guardCombatSkillSwitch(state: GameState): string | null {
@@ -2398,49 +2385,33 @@ export function resolveCombatAttackInPlace(
   reg: ContentRegistry,
   options?: CombatStrikeOptions,
 ): CombatActionOutcome {
-  const ctx = requireCombatTurnContext(state, reg, '当前不在可出招的战斗状态。');
-  if (!Array.isArray(ctx)) return ctx;
-  const [c, npc] = ctx;
-
-  const events: GameEvent[] = [];
-  const textBlocks: TextBlock[] = [];
-
-  if (c.playerStunRounds > 0) {
-    const remStun = consumeStunSkip(c, true);
-    emitStunTurn(
-      state,
-      npc.name,
-      reg,
-      'player',
-      'warning',
-      '【你 · 定身】身形受制，本合暂不能出手、吸气或逃跑。',
-      `└ 你：定身跳过本合（余 ${remStun} 合）`,
-      textBlocks,
-      events,
-    );
-  } else {
-    const playerEff = resolveCombatEffectivePlayerProfile(state, reg);
-    const enemyEff = resolveCombatEffectiveEnemyProfile(state, npc, reg);
-
-    const [effectiveFpPlus, autoNotes] = resolveEffectiveFpPlus(state, playerEff, options);
-    const [out, hpDmg, inj, fpSpent, block] = executeSingleStrike(
-      state,
-      [true, npc, c, playerEff, enemyEff, playerEff.attackSlot.activeSkill, effectiveFpPlus, playerEff.damageCategory],
-      reg,
-      0,
-      autoNotes,
-    );
-    recordPlayerNormalAttackSkills(c, playerEff, fpSpent);
-    textBlocks.push(block);
-    pushCombatTurnEvent(events, 'player', out, hpDmg, inj);
-  }
-
-  if (checkAndResolveCombatEndInPlace(state, npc, reg, events, textBlocks)) {
-    return okCombat(events, textBlocks);
-  }
-
-  finishPlayerTurnInPlace(state, npc, reg, events, textBlocks);
-  return okCombat(events, textBlocks);
+  return withCombatTurn(
+    state,
+    reg,
+    (c, npc, events, textBlocks) => {
+      if (c.playerStunRounds > 0) {
+        emitStunTurn(state, npc.name, reg, 'player', consumeStunSkip(c, true), textBlocks, events);
+      } else {
+        const playerEff = resolveCombatEffectivePlayerProfile(state, reg);
+        const enemyEff = resolveCombatEffectiveEnemyProfile(state, npc, reg);
+        const [, fpSpent] = executeSingleStrike(
+          state,
+          [true, npc, c, playerEff, enemyEff, playerEff.attackSlot.activeSkill, resolveEffectiveFpPlus(state, playerEff, options), playerEff.damageCategory],
+          reg,
+          textBlocks,
+          events,
+        );
+        const track = ensureCombatGrowthTracker(c);
+        track.playerActions += 1;
+        addSlotUseWeights(track, playerEff.attackSlot, 2, 1);
+        addForceUseWeight(track, playerEff.derived.slots.force, fpSpent);
+      }
+      if (!checkAndResolveCombatEndInPlace(state, npc, reg, events, textBlocks)) {
+        finishPlayerTurnInPlace(state, npc, reg, events, textBlocks);
+      }
+    },
+    '当前不在可出招的战斗状态。',
+  );
 }
 
 export function resolveCombatSpecialInPlace(
@@ -2449,81 +2420,74 @@ export function resolveCombatSpecialInPlace(
   reg: ContentRegistry,
   options?: CombatStrikeOptions,
 ): CombatActionOutcome {
-  const ctx = requireCombatTurnContext(state, reg, '当前不在可施展绝招的战斗状态。');
-  if (!Array.isArray(ctx)) return ctx;
-  const [c, npc] = ctx;
-  if (c.playerStunRounds > 0) {
-    return rejectCombat(`你正被定身（余 ${c.playerStunRounds} 合），无法施展绝招，点「跳过本合」缓过即可。`);
-  }
-  const entry = reg.getActiveMove(activeId);
-  if (!entry) return rejectCombat('未找到该绝招定义。');
-  const { skill, move } = entry;
-  if (move.kind === 'magic') return rejectCombat('法术施展与内力反弹机制将在后续版本开放。');
-
-  const learned = state.player.skills[skill.id];
-  if (!learned || learned.level < move.unlock_level) {
-    return rejectCombat(
-      `【${move.name}】需【${skill.name}】达 ${move.unlock_level} 级解锁（当前 ${learned?.level ?? 0} 级）。`,
-    );
-  }
-
-  // [ENG-V100-05] Collect across all 3 active slots: [effectiveAttackSlot, dodge, force]
-  const playerEff = resolveCombatEffectivePlayerProfile(state, reg);
-  const matchedActive = collectPlayerCombatActives(state, reg, playerEff).find((a) => a.move.id === activeId);
-  if (!matchedActive) {
-    return rejectCombat(`需先装配并匹配【${skill.name}】（含对应兵器）才可施展【${move.name}】。`);
-  }
-  if (matchedActive.blockedByDisarm) {
-    return rejectCombat(`你已被缴械，暂无法施展兵刃绝招【${move.name}】（战后自动取回兵刃）。`);
-  }
-
-  const rawCd = c.playerCooldowns[activeId] ?? 0;
-  if (rawCd > 0) {
-    const shownCd = move.cooldown_rounds > 0 ? Math.min(move.cooldown_rounds, rawCd) : rawCd;
-    return rejectCombat(`【${move.name}】冷却中，还需 ${shownCd} 回合才可再次施放。`);
-  }
-  const p = state.player;
-  if (p.fp < move.fp_cost) {
-    const prefix = `【${move.name}】施放需 ${move.fp_cost} 内力`;
-    const curFp = `${p.fp}/${p.maxfp}`;
-    return rejectCombat(
-      p.maxfp < move.fp_cost
-        ? isActiveSectForce(playerEff.derived.slots.force)
-          ? `${prefix}（当前上限 ${p.maxfp}）：战后去「休整 → 打坐修内」提升内力上限即可施放。`
-          : `${prefix}（当前 ${curFp}）：战后在「武学」装配门派内功，再去「休整 → 打坐修内」修出内力即可施放。`
-        : `${prefix}（当前 ${curFp}）：内力已耗，战后在「休整」打坐回气或客栈休息即可回满。`,
-    );
-  }
-
-  const events: GameEvent[] = [];
-  const textBlocks: TextBlock[] = [];
-  const enemyEff = resolveCombatEffectiveEnemyProfile(state, npc, reg);
-  executeActiveMoveInPlace(
+  return withCombatTurn(
     state,
-    c,
-    'player',
-    npc,
-    skill,
-    move,
-    playerEff,
-    enemyEff,
-    move.consumes_turn ? 0 : 1,
-    move.consumes_turn ? 'player_consumes_turn' : 'player_free_turn',
-    resolveEffectiveActiveMoveHits(state, move, reg),
     reg,
-    events,
-    textBlocks,
-    options,
+    (c, npc, events, textBlocks) => {
+      if (c.playerStunRounds > 0) {
+        return rejectCombat(`你正被定身（余 ${c.playerStunRounds} 合），无法施展绝招，点「跳过本合」缓过即可。`);
+      }
+      const entry = reg.getActiveMove(activeId);
+      if (!entry) return rejectCombat('未找到该绝招定义。');
+      const { skill, move } = entry;
+      if (move.kind === 'magic') return rejectCombat('法术施展与内力反弹机制将在后续版本开放。');
+
+      const learned = state.player.skills[skill.id];
+      if (!learned || learned.level < move.unlock_level) {
+        return rejectCombat(
+          `【${move.name}】需【${skill.name}】达 ${move.unlock_level} 级解锁（当前 ${learned?.level ?? 0} 级）。`,
+        );
+      }
+
+      const playerEff = resolveCombatEffectivePlayerProfile(state, reg);
+      const matchedActive = collectPlayerCombatActives(state, reg, playerEff).find((a) => a.move.id === activeId);
+      if (!matchedActive) {
+        return rejectCombat(`需先装配并匹配【${skill.name}】（含对应兵器）才可施展【${move.name}】。`);
+      }
+      if (matchedActive.blockedByDisarm) {
+        return rejectCombat(`你已被缴械，暂无法施展兵刃绝招【${move.name}】（战后自动取回兵刃）。`);
+      }
+
+      const rawCd = c.playerCooldowns[activeId] ?? 0;
+      if (rawCd > 0) {
+        const shownCd = move.cooldown_rounds > 0 ? Math.min(move.cooldown_rounds, rawCd) : rawCd;
+        return rejectCombat(`【${move.name}】冷却中，还需 ${shownCd} 回合才可再次施放。`);
+      }
+      const p = state.player;
+      if (p.fp < move.fp_cost) {
+        const prefix = `【${move.name}】施放需 ${move.fp_cost} 内力`;
+        const curFp = `${p.fp}/${p.maxfp}`;
+        return rejectCombat(
+          p.maxfp < move.fp_cost
+            ? `${prefix}（${isActiveSectForce(playerEff.derived.slots.force) ? `当前上限 ${p.maxfp}）：战后去「休整 → 打坐修内」提升内力上限` : `当前 ${curFp}）：战后在「武学」装配门派内功，再去「休整 → 打坐修内」修出内力`}即可施放。`
+            : `${prefix}（当前 ${curFp}）：内力已耗，战后在「休整」打坐回气或客栈休息即可回满。`,
+        );
+      }
+
+      executeActiveMoveInPlace(
+        state,
+        c,
+        'player',
+        npc,
+        skill,
+        move,
+        playerEff,
+        resolveCombatEffectiveEnemyProfile(state, npc, reg),
+        move.consumes_turn ? 0 : 1,
+        move.consumes_turn ? 'player_consumes_turn' : 'player_free_turn',
+        resolveEffectiveActiveMoveHits(state, move, reg),
+        reg,
+        events,
+        textBlocks,
+        options,
+      );
+
+      if (!checkAndResolveCombatEndInPlace(state, npc, reg, events, textBlocks) && move.consumes_turn) {
+        finishPlayerTurnInPlace(state, npc, reg, events, textBlocks, move.cooldown_rounds > 0 ? activeId : undefined);
+      }
+    },
+    '当前不在可施展绝招的战斗状态。',
   );
-
-  if (checkAndResolveCombatEndInPlace(state, npc, reg, events, textBlocks)) {
-    return okCombat(events, textBlocks);
-  }
-
-  if (move.consumes_turn) {
-    finishPlayerTurnInPlace(state, npc, reg, events, textBlocks, move.cooldown_rounds > 0 ? activeId : undefined);
-  }
-  return okCombat(events, textBlocks);
 }
 
 /**
@@ -2534,45 +2498,39 @@ export function resolveCombatInhaleInPlace(
   state: GameState,
   reg: ContentRegistry,
 ): CombatActionOutcome {
-  const ctx = requireCombatTurnContext(state, reg);
-  if (!Array.isArray(ctx)) return ctx;
-  const [c, npc] = ctx;
-  const p = state.player;
-  if (state.config.combatFreeActionMode === 'balanced' && c.playerStunRounds > 0) {
-    return rejectCombat('你正被定身，真气受阻，本回合无法吸气！');
-  }
-  const missingHp = p.maxhp - p.hp;
-  if (missingHp <= 0) {
-    return rejectCombat(
-      p.maxhp < p.fullHp
-        ? '外伤气血已满，战中吸气无法治愈内伤，请服金创药或脱战后再行疗伤。'
-        : '当前气血充盈，无需吸气。',
-    );
-  }
-  if (p.fp <= 0) return rejectCombat('内力枯竭，无法吸气回血。');
+  return withCombatTurn(state, reg, (c, npc, events, textBlocks) => {
+    const p = state.player;
+    if (state.config.combatFreeActionMode === 'balanced' && c.playerStunRounds > 0) {
+      return rejectCombat('你正被定身，真气受阻，本回合无法吸气！');
+    }
+    const missingHp = p.maxhp - p.hp;
+    if (missingHp <= 0) {
+      return rejectCombat(
+        p.maxhp < p.fullHp
+          ? '外伤气血已满，战中吸气无法治愈内伤，请服金创药或脱战后再行疗伤。'
+          : '当前气血充盈，无需吸气。',
+      );
+    }
+    if (p.fp <= 0) return rejectCombat('内力枯竭，无法吸气回血。');
 
-  const playerStats = derivePlayerStats(p, reg);
-  const [spentFp, recoveredHp] = computeInhaleOutcome(missingHp, p.fp, playerStats.slots.force.effectiveLevel);
+    const playerStats = derivePlayerStats(p, reg);
+    const prevTier = computeInjuryTierIndex(p.hp, playerStats.fullHp);
+    const [spentFp, recoveredHp] = computeInhaleOutcome(missingHp, p.fp, playerStats.slots.force.effectiveLevel);
 
-  p.fp = Math.max(0, p.fp - spentFp);
-  p.hp = Math.min(p.maxhp, p.hp + recoveredHp);
-  if (spentFp > 0) addForceUseWeight(ensureCombatGrowthTracker(c), playerStats.slots.force, spentFp);
+    p.fp = Math.max(0, p.fp - spentFp);
+    p.hp = Math.min(p.maxhp, p.hp + recoveredHp);
+    if (spentFp > 0) addForceUseWeight(ensureCombatGrowthTracker(c), playerStats.slots.force, spentFp);
 
-  const events: GameEvent[] = [{ type: 'STAT_CHANGED', summary: `吸气回复气血 +${recoveredHp}` }];
-  const head = `└ 你：吸气平复，气血 +${recoveredHp}`;
-  const tail = `（耗内 ${spentFp} · 现 ${p.hp}/${p.maxhp}）`;
-  const textBlocks: TextBlock[] = [
-    createTextBlock(state, 'combat_turn', [{ kind: 'heal', text: head }, { kind: 'plain', text: tail }], {
-      frameSnapshot: buildFrameSnapshot(state, npc.name, reg),
-    }),
-  ];
-  pushRecentLog(state, `${head}${tail}`);
+    const nextTier = computeInjuryTierIndex(p.hp, playerStats.fullHp);
+    const cp = reg.bundle.combat_prose;
+    const tail = pickDet(prevTier >= 8 && nextTier < 8 ? cp?.pv[3] : cp?.fx[2], '气息渐稳', state.eventSeq, c.round, p.hp, 14);
+    events.push({ type: 'STAT_CHANGED', summary: `吸气回复气血 +${recoveredHp}` });
+    pushCombatBlock(state, npc.name, reg, 'player', [sp('heal', '吸气平复'), pl(`——${tail}。`)], false, textBlocks);
 
-  if (state.config.combatFreeActionMode === 'balanced') {
-    finishPlayerTurnInPlace(state, npc, reg, events, textBlocks);
-  }
-
-  return okCombat(events, textBlocks);
+    if (state.config.combatFreeActionMode === 'balanced') {
+      finishPlayerTurnInPlace(state, npc, reg, events, textBlocks);
+    }
+  });
 }
 
 export function resolveCombatUseItemInPlace(
@@ -2580,33 +2538,19 @@ export function resolveCombatUseItemInPlace(
   itemId: string,
   reg: ContentRegistry,
 ): CombatActionOutcome {
-  const ctx = requireCombatTurnContext(state, reg);
-  if (!Array.isArray(ctx)) return ctx;
-  const [c, npc] = ctx;
-  if (c.mode === 'spar') return rejectCombat('切磋点到为止且战后自动复原，无需白费丹药。');
-  const events: GameEvent[] = [];
-  const used = consumeUsableItemInPlace(state, itemId, true, reg, events);
-  if (typeof used === 'string') return rejectCombat(used);
-  const [item, outcome] = used;
-  const p = state.player;
-  const notes = outcome.recoveryNotes;
-  const tail = fmtMeta([
-    ...(notes.some((n) => n.startsWith('气血') || n.startsWith('内伤')) ? [`现血 ${fmtTargetHp(state, c, false)}`] : []),
-    ...(notes.some((n) => n.startsWith('内力')) ? [`现内 ${p.fp}/${p.maxfp}`] : []),
-  ]);
-  const detail =
-    notes.length > 0
-      ? `└ 你：服【${item.name}】，${notes.join(' · ')}${tail}`
-      : outcome.narrations.length > 0
-        ? outcome.narrations.join(' ')
-        : `你服用了【${item.name}】。`;
-  const textBlocks: TextBlock[] = [
-    createTextBlock(state, 'combat_turn', [{ kind: 'heal', text: detail }], {
-      frameSnapshot: buildFrameSnapshot(state, npc.name, reg),
-    }),
-  ];
-  pushRecentLog(state, detail);
-  return okCombat(events, textBlocks);
+  return withCombatTurn(state, reg, (c, npc, events, textBlocks) => {
+    if (c.mode === 'spar') return rejectCombat('切磋点到为止且战后自动复原，无需白费丹药。');
+    const p = state.player;
+    const prevTier = computeInjuryTierIndex(p.hp, p.fullHp);
+    const used = consumeUsableItemInPlace(state, itemId, true, reg, events);
+    if (typeof used === 'string') return rejectCombat(used);
+    const [item, outcome] = used;
+    const nextTier = computeInjuryTierIndex(p.hp, p.fullHp);
+    const narr = outcome.narrations[0] ?? `你服下【${item.name}】，药力缓缓化开。`;
+    const spans: TextSpan[] = [sp('heal', '服药'), pl(`——${narr}`)];
+    if (prevTier >= 8 && nextTier < 8) appendStamps(spans, [st('气脉复顺', 'info')]);
+    pushCombatBlock(state, npc.name, reg, 'player', spans, false, textBlocks);
+  });
 }
 
 export function applySkillSlotEquipInPlace(
@@ -2650,50 +2594,43 @@ export function resolveCombatFleeInPlace(
   state: GameState,
   reg: ContentRegistry,
 ): CombatActionOutcome {
-  const ctx = requireCombatTurnContext(state, reg);
-  if (!Array.isArray(ctx)) return ctx;
-  const [c, npc] = ctx;
+  return withCombatTurn(state, reg, (c, npc, events, textBlocks) => {
+    if (c.mode === 'spar') {
+      const growth = finishCombatExitGrowth(state, npc, 'fled', c, reg);
+      const stem = `你收势抱拳，向【${npc.name}】拱手致意，就此止招（气血内力已如常复原`;
+      const msg = growth.summaryText
+        ? `${stem}）。\n${growth.summaryText}`
+        : `${stem}${growth.shallowSuffix ? '；过招未深，未获历练' : ''}）。`;
+      pushCombatEndedNotice(state, npc, textBlocks, events, msg, 'emphasis', 'fled');
+      return;
+    }
 
-  const events: GameEvent[] = [];
-  const textBlocks: TextBlock[] = [];
-  if (c.mode === 'spar') {
-    const growth = finishCombatExitGrowth(state, npc, 'fled', c, reg);
-    const stem = `你收势抱拳，向【${npc.name}】拱手致意，就此止招（气血内力已如常复原`;
-    const msg = growth.summaryText
-      ? `${stem}）。\n${growth.summaryText}`
-      : `${stem}${growth.shallowSuffix ? '；过招未深，未获历练' : ''}）。`;
-    pushCombatEndedNotice(state, npc, textBlocks, events, msg, 'emphasis', 'fled');
-    return okCombat(events, textBlocks);
-  }
+    if (c.playerStunRounds > 0) return rejectCombat('你正被定身，步履受阻，无法趁隙逃跑！');
+    if (npc.is_boss) return rejectCombat(`【${npc.name}】气机锁定四周，此战无法逃脱！`);
 
-  // AUD-13: Stunned player cannot flee to bypass self_stun_rounds in a real duel.
-  if (c.playerStunRounds > 0) return rejectCombat('你正被定身，步履受阻，无法趁隙逃跑！');
-  if (npc.is_boss) return rejectCombat(`【${npc.name}】气机锁定四周，此战无法逃脱！`);
-
-  const playerEff = resolveCombatEffectivePlayerProfile(state, reg);
-  const escapeRange = Math.max(
-    1,
-    playerEff.agi +
-      reg.balance.combat.escape_base_factor +
-      c.escapeFailCount * reg.balance.combat.escape_fail_increment,
-  );
-  if (rollInt(state, escapeRange) >= npc.combat_stats.agi) {
-    const msg = appendGrowthText(
-      `你虚晃一招，借势抽身，成功脱离了与【${npc.name}】的缠斗！`,
-      finishCombatExitGrowth(state, npc, 'fled', c, reg),
-      true,
+    const playerEff = resolveCombatEffectivePlayerProfile(state, reg);
+    const escapeRange = Math.max(
+      1,
+      playerEff.agi +
+        reg.balance.combat.escape_base_factor +
+        c.escapeFailCount * reg.balance.combat.escape_fail_increment,
     );
-    pushCombatEndedNotice(state, npc, textBlocks, events, msg, 'emphasis', 'fled');
-    return okCombat(events, textBlocks);
-  }
+    if (rollInt(state, escapeRange) >= npc.combat_stats.agi) {
+      const msg = appendGrowthText(
+        `你虚晃一招，借势抽身，成功脱离了与【${npc.name}】的缠斗！`,
+        finishCombatExitGrowth(state, npc, 'fled', c, reg),
+        true,
+      );
+      pushCombatEndedNotice(state, npc, textBlocks, events, msg, 'emphasis', 'fled');
+      return;
+    }
 
-  c.escapeFailCount += 1;
-  const failMsg = `【你 · 抽身欲退】${npc.name}横步封死退路，脱身失败！`;
-  textBlocks.push(createNoticeBlock(state, failMsg, 'warning'));
-  pushRecentLog(state, failMsg);
-
-  finishPlayerTurnInPlace(state, npc, reg, events, textBlocks);
-  return okCombat(events, textBlocks);
+    c.escapeFailCount += 1;
+    const failMsg = `【你 · 抽身欲退】${npc.name}横步封死退路，脱身失败！`;
+    textBlocks.push(createNoticeBlock(state, failMsg, 'warning'));
+    pushRecentLog(state, failMsg);
+    finishPlayerTurnInPlace(state, npc, reg, events, textBlocks);
+  });
 }
 
 export function resolveCombatPostChoiceInPlace(
@@ -2735,7 +2672,7 @@ export function resolveCombatPostChoiceInPlace(
 
   state.player.hp = Math.max(1, state.player.hp);
   state.activeCombat = null;
-  advancePostCombatTime(state, reg);
+  advanceVirtualTime(state, reg.balance.clock.post_combat_sec, { consumeSurvival: false, advanceAge: true }, reg);
   const finalMsg = appendGrowthText(`${msg}${markActiveBountyCompletedSuffix(state, npc.id, reg, true)}`, growth);
   const textBlocks: TextBlock[] = [];
   pushCombatEndedNotice(state, npc, textBlocks, events, finalMsg, 'emphasis', 'victory', isKill);

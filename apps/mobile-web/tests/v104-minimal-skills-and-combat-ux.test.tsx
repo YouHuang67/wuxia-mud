@@ -251,14 +251,14 @@ describe('v1.0.4 Wave 2 Minimalist 2-Block Skills, Character/Bag Dedup & Combat 
     expect(helpText).toContain('半数加战力与血内上限');
     expect(helpText).toContain('战后复原且涨经验与武功进度，越级破防感悟更深');
 
-    // 4. NPC drawer retains 切磋(不掉血), shows spar growth hint, and combat Row 2 加力 uses unified is-pill style
+    // 4. NPC drawer uses pure 切磋, shows spar growth hint, and combat Row 2 加力 uses unified is-pill style
     fireEvent.click(screen.getByTestId('tab-jianghu'));
     fireEvent.click(screen.getByTestId('quick-npc-direct-npc_wu_instructor'));
     expect(screen.getByTestId('npc-learn-pot-line')).toBeInTheDocument();
-    const sparBtn = screen.getAllByTestId('npc-action-START_COMBAT').find((el) => el.textContent === '切磋(不掉血)');
+    const sparBtn = screen.getAllByTestId('npc-action-START_COMBAT').find((el) => el.textContent === '切磋');
     expect(sparBtn).toBeDefined();
     expect(screen.getByTestId('npc-spar-growth-hint').textContent).toBe(
-      '切磋可获少量实战经验与武功进度；决斗恶徒奖励更丰厚',
+      '切磋点到为止、战后气血内息复原，亦可获历练与招意精进；决斗分生死，除恶赏丰',
     );
 
     fireEvent.click(sparBtn!);

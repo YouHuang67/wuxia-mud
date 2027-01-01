@@ -196,10 +196,12 @@ describe('4-Beat Anti-Spoiler Combat Playback Queue (PT-E1-03 #3)', () => {
       store.getState().fastForwardBeats();
     });
 
+    const toBarWidth = (hp: number, full: number) =>
+      hp <= 0 ? '0%' : hp >= full ? '100%' : `${Math.min(99, Math.round((hp * 100) / full) || 1)}%`;
     const hpBeforeAttack = store.getState().committedState!.activeCombat!.enemyHp;
-    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血 ${hpBeforeAttack}/85`,
-    );
+    const widthBefore = toBarWidth(hpBeforeAttack, 85);
+    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(widthBefore);
+    expect(screen.getByTestId('combat-enemy-line').textContent).not.toMatch(/血\s*\d+\/\d+/);
 
     // Execute attack steps until we land a strike that deals > 0 damage
     let hpAfterAttack = hpBeforeAttack;
@@ -219,28 +221,24 @@ describe('4-Beat Anti-Spoiler Combat Playback Queue (PT-E1-03 #3)', () => {
     }
 
     expect(hpAfterAttack).toBeLessThan(hpBeforeAttack);
+    const widthAfter = toBarWidth(hpAfterAttack, 85);
+    expect(parseInt(widthAfter, 10)).toBeLessThan(parseInt(widthBefore, 10));
 
-    // At t = 0ms (Beat 1 opening): header MUST STILL show pre-strike hpBeforeAttack (zero spoiler!)
+    // At t = 0ms (Beat 1 opening): header bar MUST STILL show pre-strike widthBefore (zero spoiler!)
     expect(store.getState().isPlayingBeats).toBe(true);
-    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血 ${hpBeforeAttack}/85`,
-    );
+    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(widthBefore);
 
-    // Advance 360ms -> Beat 2 (exchange): header MUST STILL show hpBeforeAttack!
+    // Advance 360ms -> Beat 2 (exchange): header bar MUST STILL show widthBefore!
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血 ${hpBeforeAttack}/85`,
-    );
+    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(widthBefore);
 
-    // Advance another 360ms -> Beat 3 (impact, applyFrameAtBeat: true): header now drops to hpAfterAttack!
+    // Advance another 360ms -> Beat 3 (impact, applyFrameAtBeat: true): header bar now drops to widthAfter!
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent(
-      `血 ${hpAfterAttack}/85`,
-    );
+    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(widthAfter);
 
     store.getState().disposeTimers();
     vi.useRealTimers();

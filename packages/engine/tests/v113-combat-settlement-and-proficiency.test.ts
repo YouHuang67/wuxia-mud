@@ -410,9 +410,11 @@ describe('v1.1.3 Wave 1: Cumulative Damage, Bout Endurance Settlement & Quadrati
         const stepRes = step(sWolf, { type: 'COMBAT_ATTACK' }, reg);
         const logText = stepRes.textBlocks.flatMap((b) => b.spans.map((sp) => sp.text)).join('');
         sWolf = stepRes.nextState;
-        if (logText.includes('血煞燃脉') && logText.includes('敌自损气血') && sWolf.activeCombat) {
+        if (logText.includes('血煞燃脉') && logText.includes('燃脉自损') && sWolf.activeCombat) {
           // Math.floor(2050 * 0.08) = 164 self HP lost upfront; even if lifesteal heals back, self-harm MUST add +0 to tracked damage!
-          expect(logText).toContain('敌自损气血 164');
+          expect(
+            stepRes.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text === '燃脉自损')),
+          ).toBe(true);
           expect(sWolf.activeCombat.growthTrack?.totalDamageDealt ?? 0).toBe(preTotal);
           expect(sWolf.activeCombat.growthTrack?.directDamageDealt ?? 0).toBe(preDirect);
           observedEnemySelfCost = true;

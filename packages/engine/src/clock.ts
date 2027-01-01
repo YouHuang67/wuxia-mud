@@ -260,37 +260,40 @@ export function previewPendingIdle(
   nowMs: number,
   options?: PendingIdlePreviewOptions,
 ): PendingIdlePreview {
-  const previewSec = (sec: number, carry = options?.carry, maxR = options?.maxRates): PendingIdlePreview => {
-    const tick = computeIdleTick(state, reg, sec, carry, maxR);
-    return {
-      deltaPot: tick.deltaPot,
-      deltaExp: tick.deltaExp,
-      deltaGold: tick.deltaGold,
-      potPerHour: tick.effectiveRates[0],
-      expPerHour: tick.effectiveRates[1],
-      goldPerHour: tick.effectiveRates[2],
-      elapsedSeconds: tick.cappedSec,
-      nextCarry: tick.nextCarry,
-      reachedCap: tick.reachedCap,
-      hasAnyGain: tick.hasAnyGain,
-    };
+  let sec = 0;
+  let carry = options?.carry;
+  let maxR = options?.maxRates;
+  if (state.activeCombat === null && Number.isFinite(nowMs)) {
+    const safeNowMs = Math.floor(nowMs);
+    if (state.offlineSession !== null) {
+      sec = resolveLegacyOfflineSessionSec(state, safeNowMs) ?? 0;
+      carry = [0, 0, 0];
+      maxR = undefined;
+    } else {
+      const lastMsRaw = options?.lastWallClockMs;
+      const maxSeen = options?.maxSeenWallMs;
+      if (
+        Number.isFinite(lastMsRaw) &&
+        lastMsRaw! >= 0 &&
+        (maxSeen === undefined || (Number.isFinite(maxSeen) && maxSeen >= 0 && safeNowMs >= Math.floor(maxSeen)))
+      ) {
+        sec = Math.max(0, Math.floor((safeNowMs - Math.floor(lastMsRaw!)) / 1000));
+      }
+    }
+  }
+  const tick = computeIdleTick(state, reg, sec, carry, maxR);
+  return {
+    deltaPot: tick.deltaPot,
+    deltaExp: tick.deltaExp,
+    deltaGold: tick.deltaGold,
+    potPerHour: tick.effectiveRates[0],
+    expPerHour: tick.effectiveRates[1],
+    goldPerHour: tick.effectiveRates[2],
+    elapsedSeconds: tick.cappedSec,
+    nextCarry: tick.nextCarry,
+    reachedCap: tick.reachedCap,
+    hasAnyGain: tick.hasAnyGain,
   };
-
-  if (state.activeCombat !== null || !Number.isFinite(nowMs)) return previewSec(0);
-  const safeNowMs = Math.floor(nowMs);
-  if (state.offlineSession !== null) {
-    return previewSec(resolveLegacyOfflineSessionSec(state, safeNowMs) ?? 0, [0, 0, 0], undefined);
-  }
-  const lastMsRaw = options?.lastWallClockMs;
-  const maxSeen = options?.maxSeenWallMs;
-  if (
-    !Number.isFinite(lastMsRaw) ||
-    lastMsRaw! < 0 ||
-    (maxSeen !== undefined && (!Number.isFinite(maxSeen) || maxSeen < 0 || safeNowMs < Math.floor(maxSeen)))
-  ) {
-    return previewSec(0);
-  }
-  return previewSec(Math.max(0, Math.floor((safeNowMs - Math.floor(lastMsRaw!)) / 1000)));
 }
 
 export interface ResolveIdleOptions {

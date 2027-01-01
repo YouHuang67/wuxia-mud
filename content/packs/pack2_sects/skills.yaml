@@ -929,7 +929,7 @@ skills:
         cast_prose: "{attacker}十指凝煞疾探，施出「赤煞蚀脉」，阴寒爪风直扣{target}{part}！"
       - id: act_chisha_ranmai
         name: 血煞燃脉
-        desc: 自损少许气血（满血 8%）以催发血煞猛爪，威力倍增并汲回半数伤势气血。
+        desc: 自损少许精血以催发血煞猛爪，威力倍增并汲回半数伤势气血。
         kind: martial
         consumes_turn: true
         unlock_level: 90

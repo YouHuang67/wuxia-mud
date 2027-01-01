@@ -225,7 +225,7 @@ describe('v1.0.3 Wave 2 Full-Page Human-Clarity & Anti-Trap UI Overhaul', () => 
     // 1. Rest drawer out-of-combat 加力 lets player reset fpPlus back to 0!
     fireEvent.click(screen.getByTestId('quick-cultivate-btn'));
     const fpPlusSec = screen.getByTestId('rest-fp-plus-section');
-    expect(fpPlusSec.textContent).toContain('每次出招多耗内力换额外伤害');
+    expect(fpPlusSec.textContent).toContain('分四档运劲增伤；非「收力」时余内亦灌入劲力');
     fireEvent.click(screen.getByTestId('rest-fp-plus-0'));
     expect(store.getState().committedState!.player.fpPlus).toBe(0);
     fireEvent.click(screen.getByText('收起'));
@@ -401,7 +401,7 @@ describe('v1.0.3 Wave 2 Full-Page Human-Clarity & Anti-Trap UI Overhaul', () => 
     const charSheet = screen.getByTestId('overlay-sheet-character');
     expect(screen.getByTestId('char-realm-next').textContent).toMatch(/下一阶 .+（修为 \d+\/\d+）/);
     expect(screen.getByTestId('char-gear-bonus-line').textContent).toContain('装备加成：攻击');
-    expect(charSheet.textContent).toContain('≥128正道悬赏 / <128暗榜');
+    expect(charSheet.textContent).toContain('正邪分界：侠义满 128 行正道，未满入暗榜');
     expect(charSheet.textContent).not.toContain('先天');
 
     // Map checks: 当前区域 + 江湖总览 labels 门派：八卦门 on zhenyuan_fort

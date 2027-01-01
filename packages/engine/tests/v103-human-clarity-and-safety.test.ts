@@ -255,8 +255,9 @@ describe('v1.0.3 Wave 1: Engine Human-Friendly Clarity, Safe Meditate & VM Enric
     const fpPlusRes = step(equipRes.nextState, { type: 'SET_FP_PLUS', value: 10 }, worldReg);
     expect(fpPlusRes.accepted).toBe(true);
     const fpPlusLog = fpPlusRes.textBlocks[0]?.spans.map((sp) => sp.text).join('') ?? '';
-    expect(fpPlusLog).toContain('每次出招多耗 10 内力换额外伤害');
-    expect(fpPlusLog).toContain('设 0 不耗内力');
+    expect(fpPlusLog).toContain('运劲调至「');
+    expect(fpPlusLog).toContain('每招耗内 10');
+    expect(fpPlusLog).toContain('调为「收力」则不耗内力');
   });
 
   it('prevents selectRestMenuPreview from ever recommending condense in wilderness, injured, or no-force states while keeping explicit MEDITATE_FP condense working', () => {

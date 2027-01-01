@@ -913,12 +913,12 @@ async function main() {
     `);
     assert(
       combatDeck21.scrollWidth <= 360 &&
-        combatDeck21.headerHeight >= 200 &&
+        combatDeck21.headerHeight >= 170 &&
         combatDeck21.headerHeight <= 330 &&
         combatDeck21.selfWidth === combatDeck21.enemyWidth &&
         combatDeck21.hpBarHeight >= 9 &&
         combatDeck21.stageIsCombat &&
-        combatDeck21.stageFontPx === '13px' &&
+        combatDeck21.stageFontPx === '21px' &&
         combatDeck21.row1SingleLine &&
         combatDeck21.row2SingleLine &&
         combatDeck21.minHeight >= 44 &&

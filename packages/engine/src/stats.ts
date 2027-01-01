@@ -197,23 +197,21 @@ export function isParryWeaponMatched(
   return skill.weapon_type === null ? !hasWeapon : hasWeapon && skill.weapon_type === weaponType;
 }
 
-export function resolveEffectiveSlotSkill(
-  player: PlayerState,
+function resolveSlotSkillCore(
+  getLv: (id: string) => number,
+  equippedSkillId: string | null,
   slot: SkillSlotKey,
   reg: ContentRegistry,
   weaponType: WeaponType | null,
   activeAttackSkill?: SkillDef | null,
 ): EffectiveSlotSkill {
-  const equippedSkillId = player.equippedSkills[slot];
   const equippedSkill = equippedSkillId ? (reg.getSkill(equippedSkillId) ?? null) : null;
   const hasWeapon = weaponType !== null;
-
   const basicSkill = reg.getBasicSkillForSlot(slot, weaponType) ?? null;
-
-  const basicLevel = basicSkill ? (player.skills[basicSkill.id]?.level ?? 0) : 0;
+  const basicLevel = basicSkill ? getLv(basicSkill.id) : 0;
   const mk = (
     activeSkill: SkillDef | null,
-    specialLv: number,
+    specialLevel: number,
     degraded: boolean,
     mismatchWarning?: string,
     bSkill: SkillDef | null = basicSkill,
@@ -225,34 +223,32 @@ export function resolveEffectiveSlotSkill(
     basicSkill: bSkill,
     activeSkill,
     basicLevel: bLv,
-    specialLevel: specialLv,
-    effectiveLevel: computeEffectiveSkillLevel(bLv, specialLv),
+    specialLevel,
+    effectiveLevel: computeEffectiveSkillLevel(bLv, specialLevel),
     degraded,
     ...(mismatchWarning ? { mismatchWarning } : {}),
   });
+  const autoFix = '（点「自动配招」可一键修正）。';
+  const swapOrAuto = '（换对应兵刃或点「自动配招」即可）。';
+  const deg = (msg: string): EffectiveSlotSkill => mk(basicSkill, 0, true, msg);
 
   if (!equippedSkill) return mk(basicSkill, 0, false, undefined, basicSkill, basicLevel, null);
 
-  const learned = player.skills[equippedSkill.id];
-  const specialLevel = learned?.level ?? 0;
-
+  const specialLevel = getLv(equippedSkill.id);
   if (!isSkillAllowedInSlot(equippedSkill, slot)) {
-    return mk(basicSkill, 0, true, '所配武功与该槽位不配套，暂按基本功出招（点「自动配招」可一键修正）。');
+    return deg(`所配武功与该槽位不配套，暂按基本功出招${autoFix}`);
   }
 
   if (equippedSkill.is_basic) {
     if (slot === 'weapon' && (!hasWeapon || equippedSkill.weapon_type !== weaponType)) {
-      return mk(
-        basicSkill,
-        0,
-        true,
+      return deg(
         hasWeapon
           ? '所持兵刃与当前兵刃武功不配套，暂按当前兵刃基本功出招。'
           : '未装备对应兵刃，当前兵刃武功无法施展（去「行囊」装备即可）。',
       );
     }
     if (slot === 'parry' && equippedSkill.slot_category !== 'parry') {
-      return mk(basicSkill, 0, true, '基本攻击武功不可充当招架，暂按基本招架应敌（点「自动配招」可一键修正）。');
+      return deg(`基本攻击武功不可充当招架，暂按基本招架应敌${autoFix}`);
     }
     return mk(equippedSkill, 0, false, undefined, equippedSkill, specialLevel);
   }
@@ -262,35 +258,51 @@ export function resolveEffectiveSlotSkill(
       return mk(null, 0, true, '未装备对应兵刃，所配兵刃武功无法施展（去「行囊」装备或点「自动配招」即可）。', null, 0);
     }
     if (equippedSkill.weapon_type !== weaponType) {
-      return mk(basicSkill, 0, true, '所持兵刃与当前兵刃武功不配套，暂按基本功出招（换对应兵刃或点「自动配招」即可）。');
+      return deg(`所持兵刃与当前兵刃武功不配套，暂按基本功出招${swapOrAuto}`);
     }
   }
 
   if (slot === 'parry') {
     if (equippedSkill.parry_requires_matching_attack) {
-      const needsUnarmed = equippedSkill.weapon_type === null;
-      if (needsUnarmed && hasWeapon) {
-        return mk(basicSkill, 0, true, '手持兵刃时无法用空手武功招架，暂按基本招架应敌（点「自动配招」可一键修正）。');
-      }
-      if (!needsUnarmed && (!hasWeapon || equippedSkill.weapon_type !== weaponType)) {
-        return mk(basicSkill, 0, true, '所持兵刃与招架武功不配套，暂按基本招架应敌（换对应兵刃或点「自动配招」即可）。');
+      if (!isParryWeaponMatched(equippedSkill, hasWeapon, weaponType)) {
+        return deg(
+          equippedSkill.weapon_type === null
+            ? `手持兵刃时无法用空手武功招架，暂按基本招架应敌${autoFix}`
+            : `所持兵刃与招架武功不配套，暂按基本招架应敌${swapOrAuto}`,
+        );
       }
       if (activeAttackSkill !== undefined && activeAttackSkill?.id !== equippedSkill.id) {
-        return mk(basicSkill, 0, true, '招架武功需与当前主攻武功配套，点「自动配招」可一键修正。');
+        return deg('招架武功需与当前主攻武功配套，点「自动配招」可一键修正。');
       }
     }
     return mk(equippedSkill, specialLevel, false);
   }
 
   const reqBasicId = equippedSkill.required_basic;
-  const effectiveBasicLevel = reqBasicId ? (player.skills[reqBasicId]?.level ?? 0) : basicLevel;
   return mk(
     equippedSkill,
     specialLevel,
     false,
     undefined,
     reqBasicId ? (reg.getSkill(reqBasicId) ?? basicSkill) : basicSkill,
-    effectiveBasicLevel,
+    reqBasicId ? getLv(reqBasicId) : basicLevel,
+  );
+}
+
+export function resolveEffectiveSlotSkill(
+  player: PlayerState,
+  slot: SkillSlotKey,
+  reg: ContentRegistry,
+  weaponType: WeaponType | null,
+  activeAttackSkill?: SkillDef | null,
+): EffectiveSlotSkill {
+  return resolveSlotSkillCore(
+    (id) => player.skills[id]?.level ?? 0,
+    player.equippedSkills[slot],
+    slot,
+    reg,
+    weaponType,
+    activeAttackSkill,
   );
 }
 
@@ -299,8 +311,9 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
   const luckCap = reg.balance.character.luck_cap;
 
   // 1) Sum passive stat bonuses, HP cap bonus, and lifesteal passive from learned skills (data-driven)
-  const passive = { str: 0, agi: 0, int: 0, bon: 0, face: 0 };
+  const equip = { atk: 0, pdef: 0, hit: 0, eva: 0, str: 0, agi: 0, int: 0, bon: 0, face: 0 };
   let sectHpBonus = 0;
+  let facePassiveBonus = 0;
   let passiveLifestealRatio = 0;
   const passiveSummaries: string[] = [];
 
@@ -316,9 +329,10 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
       const { stat, divisor } = def.passive_stat_bonus;
       if (divisor > 0) {
         const bonus = Math.floor(Math.max(0, learned.level) / divisor);
-        passive[stat] += bonus;
-        if (stat === 'face' && bonus > 0) {
-          passiveSummaries.push(`容貌 +${bonus}（${def.name}）`);
+        equip[stat] += bonus;
+        if (stat === 'face') {
+          facePassiveBonus += bonus;
+          if (bonus > 0) passiveSummaries.push(`容貌 +${bonus}（${def.name}）`);
         }
       }
     }
@@ -351,7 +365,6 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
   const mastery = computeCrossSectMastery(player, reg);
   sectHpBonus += mastery.extraFullHp;
 
-  const equip = { atk: 0, pdef: 0, hit: 0, eva: 0, str: 0, agi: 0, int: 0, bon: 0, face: 0 };
   for (const itemId of Object.values(player.equippedGear)) {
     const es = itemId ? resolvePlayerItemDef(player, reg, itemId)?.equip_stats : undefined;
     if (!es) continue;
@@ -360,8 +373,8 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     }
   }
 
-  const ds = (base: number, k: keyof typeof passive): number =>
-    computeDerivedStat(base, 0, equip[k] + passive[k] + (k === 'face' ? 0 : mastery[k]), 0, cap);
+  const ds = (base: number, k: 'str' | 'agi' | 'int' | 'bon' | 'face'): number =>
+    computeDerivedStat(base, 0, equip[k] + (k === 'face' ? 0 : mastery[k]), 0, cap);
   const str = ds(player.baseStr, 'str');
   const agi = ds(player.baseAgi, 'agi');
   const intStat = ds(player.baseInt, 'int');
@@ -406,6 +419,7 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     weaponItem?.damage_category ??
     (hasWeapon ? 'slash' : 'blunt');
 
+  const { atk, pdef, hit, eva } = equip;
   return {
     str,
     agi,
@@ -413,10 +427,10 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     bon,
     face,
     luck,
-    atk: equip.atk,
-    pdef: equip.pdef,
-    hit: equip.hit,
-    eva: equip.eva,
+    atk,
+    pdef,
+    hit,
+    eva,
     weaponItem,
     weaponType,
     hasWeapon,
@@ -433,7 +447,7 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     maxWater,
     damageCategory,
     sectHpBonus,
-    facePassiveBonus: passive.face,
+    facePassiveBonus,
     passiveLifestealRatio,
     passiveSummaries,
     mastery,
@@ -576,37 +590,16 @@ export function deriveNpcCombatProfile(
   const weaponType = weaponItem?.weapon_type ?? null;
   const hasWeapon = weaponType !== null;
 
-  const resolveNpcSlot = (
-    slot: SkillSlotKey,
-    activeAttackSkill?: SkillDef | null,
-  ): [number, SkillDef | null] => {
-    const eqId = cs.equipped_skills[slot] ?? null;
-    const eqSkill = eqId ? (reg.getSkill(eqId) ?? null) : null;
-    const basicSkill = reg.getBasicSkillForSlot(slot, weaponType) ?? null;
-    const basicLv = basicSkill ? (cs.skill_levels[basicSkill.id] ?? 0) : 0;
-    const fb = (): [number, SkillDef | null] => [computeEffectiveSkillLevel(basicLv, 0), basicSkill];
-
-    if (!eqSkill || !isSkillAllowedInSlot(eqSkill, slot)) return fb();
-    const lv = cs.skill_levels[eqSkill.id] ?? 0;
-    if (eqSkill.is_basic) {
-      return slot === 'parry' && eqSkill.slot_category !== 'parry'
-        ? fb()
-        : [computeEffectiveSkillLevel(lv, 0), eqSkill];
-    }
-    if (slot === 'weapon' && (!hasWeapon || eqSkill.weapon_type !== weaponType)) return fb();
-    if (slot === 'parry') {
-      if (eqSkill.parry_requires_matching_attack) {
-        if (
-          !isParryWeaponMatched(eqSkill, hasWeapon, weaponType) ||
-          (activeAttackSkill !== undefined && activeAttackSkill?.id !== eqSkill.id)
-        ) {
-          return fb();
-        }
-      }
-      return [computeEffectiveSkillLevel(basicLv, lv), eqSkill];
-    }
-    const reqBasicLv = eqSkill.required_basic ? (cs.skill_levels[eqSkill.required_basic] ?? 0) : basicLv;
-    return [computeEffectiveSkillLevel(reqBasicLv, lv), eqSkill];
+  const resolveNpcSlot = (slot: SkillSlotKey, activeAttackSkill?: SkillDef | null): [number, SkillDef | null] => {
+    const r = resolveSlotSkillCore(
+      (id) => cs.skill_levels[id] ?? 0,
+      cs.equipped_skills[slot] ?? null,
+      slot,
+      reg,
+      weaponType,
+      activeAttackSkill,
+    );
+    return [r.effectiveLevel, r.activeSkill];
   };
 
   const [attackEffLv, attackSkill] = resolveNpcSlot(hasWeapon ? 'weapon' : 'unarmed');

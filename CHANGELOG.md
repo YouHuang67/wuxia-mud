@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.4] - 2027-01-02
+
+### Added
+
+- **全量去数值化纯文字沉浸战斗叙事与打击爽感阶梯（Wave 1 · 单路径纯文字 × 词库 YAML 下沉）**：
+  - 复用 `ui_guide` 同款编译期可选外置管线（`packages/content-schema/src/{types,schemas,cli}.ts`），在 `content/packs/anping_town/patches.yaml` 下沉紧凑 11 键 `combat_prose` 词库（`80` 条原创战斗叙事 + `37/37` 非基础非学识武功流派特长 `ss` = `117` 串，仅合入 `wuxia-world.bundle.json`），经 `CombatProseBankDefSchema` 严控 `0` 阿拉伯数字、`0` Emoji、合法占位符白名单与有效 `skill_id`，严守 `anping-demo.bundle.json` 绝对零 diff（`zod_leaks = 0`）并自动复用冻结 `reg.realms` 优雅兜底；同步润色 `pack2_sects/skills.yaml` `血煞燃脉` 去除 `8%` 裸数实现全仓 `52/52` 绝招描述纯武侠白话；
+  - 实时战斗舞台与战报回放彻底清除逐击扣血算式（`第N击命中（-dmg）`）、残血分数（`剩 cur/max`）、耗内点数、`自动加力 +N`、`└ ` 与 `→`；引入 `computeRelativeDamageTier` 5 档相对满血体感、零 PRNG 确定性轮换 `pickDet`（同伤势档相邻回合零复读）、单回合局部 `prevTier` vs `nextTier` 跨档体态跃迁、`bothRigidArmed` 硬兵刃/空手/长鞭招架语义隔离、全 `15/15` 多段绝招量词 `{unit}` 与中文数词 `一/两/三/四/五/六`（仅中 1 击精准落入 `命中一X`）、`hpAfter <= 0` 击倒短路、全 `15/15` 0 段架势/减益与双边定身回合、全 `7` 味战中丹药复用原生武侠叙事、双边毒发拆块与 6 大无状态局势拐点，并死守 `SEAM-114-02` `<= 19` 汉字当量宽尺与 `v1.1.3` 三道防回归硬锁（`addTrackedDamage`、`enemyAttacksEndured`、`Xoshiro128**` PRNG `0` 漂移）；
+  - 战后结算单源正则原位古金高亮 `突破 N 级！`；`apps/cli-runner/src/renderer.ts` 双渲染分支统一支持 `[stamp]` 态势印章并去网游腔提示。
+
+### Changed
+
+- **三主题 WCAG AA 关键文字差异化排版与全端战外审美协调（Wave 2 · 7 张 `360×780 @ 2x` 真机实拍验真）**：
+  - 零新增颜色变量复用宣纸/夜墨/古屏三套矿物色板（全表面实算 WCAG AA `>= 5.38:1`），扩展 `parry`（淡青 `--rt3`，古屏映 `--rt4`）与 `stamp`（分级实底/空心印章）语义类，`.span-accent`/`.span-damage` 升至 `700` 字重、古屏 `.i-ct .span-accent` 限域细虚底线防撞交互链接；将 `15px / 1.62 / --ink` 上提至 `.tbk.i-ct` 并收紧 `.osh .soft-card` 至 `8px 10px`，同步消除实时战斗发灰与回放偏大问题，在 `360×780` 双端将普通单招稳控于 `2~3` 行、5 段绝招由 `8` 行精炼至严格 `<= 4` 行；
+  - 确立「战内纯意境 × 战外雅致明晰」统一体系：战斗顶部双卡清零裸血内分数、`%` 与 `(满X)`，以伤势/内息档词配合纯 CSS `.vs-cap` 内伤封顶暗区直观传达战局，并在战中「说明」抽屉（`combat_help`）首行同步 `pFrame` 提供精确体魄速览（闭环零开关方案 A）；探索顶栏实现四阶平滑色与 `< 80%` 内息附注；武学页彻底消灭五维缩写电报串，改查 YAML 37 门流派特长 `ss` + 兵刃/拳脚单一综合「招势」轻刻度与共享绝招轻刻度；战内外统一四档运劲词（`收力 / 三分力 / 七分力 / 全力`，兼容 `SET_MP_PLUS`），清零 `切磋(不掉血)`、`解负面`、`寒毒24/合`、神兵与消耗品双重数字重复及吃药双层括号，同步润色 `ui_guide` 第 1/4/5 章与 `fcn` 紧凑大数。
+- **全仓纯等价瘦身逆势降容与十进制升版 `1.1.4`**：
+  - 跨内容注册表、引擎与前端模块完成 `OPT-114` 纯等价结构去重，在交付完整纯文字战斗叙事引擎与三主题差异化 UI 后，PWA 代码包 **`code_gzip9 = 183,993 B <= 184,120 B < 184,320 B`**（较 `v1.1.3` `184,106 B` 逆势净降 **`-113 B`**，余量 **`+327 B`**），`world_gzip9 = 112,056 B <= 262,144 B`（余量 `+150,088 B`）；全仓 **`59/59` 测试文件、`372/372` 用例全绿**、`content:balance-check` **`786` 场 `0` 平 `0` 异**、`VIEWPORT_SMOKE_OK` 及宣纸/夜墨/古屏 7 张 `360×780 @ 2x` 高清实拍图全量验真；按十进制规范将 5 份 `package.json`、`ENGINE_VERSION` 及引擎版本单测同步升至 **`1.1.4`**（`SaveEnvelope v1` / `WXM1` 100% 兼容历史旧档，`pnpm-lock.yaml`、`vite.config.ts`、`content/core/**`、`content/packs/anping_demo/**` 与 `anping-demo.bundle.json` 严格 `0` 改动）。
+
 ## [1.1.3] - 2027-01-01
 
 ### Changed

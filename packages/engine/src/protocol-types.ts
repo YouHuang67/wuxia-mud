@@ -32,6 +32,8 @@ export type TextSpanKind =
   | 'damage'
   | 'heal'
   | 'warning'
+  | 'parry'
+  | 'stamp'
   | 'realm_rank';
 
 export interface ConfirmSpec {
@@ -78,6 +80,7 @@ export interface TextBlock {
   id: string;
   seq: number;
   kind: TextBlockKind;
+  actorSide?: 'player' | 'enemy';
   replaceKey?: string;
   spans: TextSpan[];
   beats?: CombatBeat[];

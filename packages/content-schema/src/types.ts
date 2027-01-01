@@ -771,12 +771,38 @@ export interface SkillPatchDef {
   add_actives?: SkillActiveMoveDef[];
 }
 
+export interface CombatProseBankDef {
+  /** 5 档我攻相对烈度标签 [0..4] */
+  rl: [string, string, string, string, string];
+  /** 5 档敌攻相对烈度标签 [0..4] */
+  rls: [string, string, string, string, string];
+  /** 同档微动 3 池：[0]=light, [1]=mid, [2]=heavy */
+  st: [string[], string[], string[]];
+  /** 伤势跨档跃迁（仅允许键 '0'..'10'，未配置档位直取 realms.yaml external_desc） */
+  ts: Record<string, string>;
+  /** 招架余震 4 池：[0]=light, [1]=light_armed, [2]=heavy, [3]=heavy_armed */
+  p: [string[], string[], string[], string[]];
+  /** 闪避 2 池：[0]=self, [1]=enemy */
+  d: [string[], string[]];
+  /** 多段收束 5 池（14~19 字）：[0]=all_hit, [1]=most_hit, [2]=mixed, [3]=all_parry, [4]=all_dodge */
+  m: [string[], string[], string[], string[], string[]];
+  /** 6 大无状态拐点：[0]=upper_hand, [1]=enemy_critical, [2]=self_critical, [3]=rally_breath, [4]=counter_surge, [5]=break_stance */
+  pv: [string[], string[], string[], string[], string[], string[]];
+  /** 杂项与印章短语：[0]=internal_hit[], [1]=poison_tick[], [2]=inhale_steady[], [3]=lifesteal, [4]=guiyuan, [5]=handu, [6]=fp_drain, [7]=self_burn */
+  fx: [string[], string[], string[], string, string, string, string, string];
+  /** 5 档内息意境词 [气海枯竭, 真气微弱, 内息半耗, 真气犹丰, 内息充盈] */
+  ft: [string, string, string, string, string];
+  /** 37 门非基础战斗/轻/内功流派特长精校表（skill_id -> 特长词，0 硬编码进 JS） */
+  ss?: Record<string, string>;
+}
+
 export interface PackPatchesDef {
   node_patches?: NodePatchDef[];
   dialogue_patches?: DialoguePatchDef[];
   npc_patches?: NpcPatchDef[];
   skill_patches?: SkillPatchDef[];
   ui_guide?: string;
+  combat_prose?: CombatProseBankDef;
 }
 
 // ============================================================================
@@ -834,6 +860,7 @@ export interface ContentBundle {
   items: ItemDef[];
   dialogues: DialogueDef[];
   ui_guide?: string;
+  combat_prose?: CombatProseBankDef;
 }
 
 export type ContentValidationIssueCode =

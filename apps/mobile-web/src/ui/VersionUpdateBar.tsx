@@ -67,27 +67,15 @@ export function VersionUpdateBar({
   );
   const abortRef = useRef<AbortController | null>(null);
 
-  const abort = () => abortRef.current?.abort();
-
   useEffect(() => {
     const sync = () => {
       const r = getPendingUpdateResult();
-      if (r) { abort(); setUpdateState(r); }
+      if (r) { abortRef.current?.abort(); setUpdateState(r); }
     };
     sync();
     const off = subscribePendingUpdate(sync);
-    return () => { off(); abort(); };
+    return () => { off(); abortRef.current?.abort(); };
   }, []);
-
-  const handleCheck = () => {
-    if (updateState.status === 'checking') return;
-    abort();
-    const ctrl = (abortRef.current = new AbortController());
-    setUpdateState({ status: 'checking', message: '正在检查更新…' });
-    void checkForAppUpdate({ signal: ctrl.signal }).then((res) => {
-      if (!ctrl.signal.aborted && res.status !== 'aborted') setUpdateState(res);
-    });
-  };
 
   const uSt = updateState.status;
   return dvt(
@@ -97,7 +85,20 @@ export function VersionUpdateBar({
       dv('', bd('当前版本'), ' ', snt('sn', 'app-version-text', `v${getAppVersion()}`)),
       ir(
         uSt === 'ready' ? pb('立即切换', onRl, 'apply-update-btn', { a: true }) : null,
-        pb(uSt === 'checking' ? '检查中…' : '检查更新', handleCheck, 'check-update-btn', { d: uSt === 'checking' }),
+        pb(
+          uSt === 'checking' ? '检查中…' : '检查更新',
+          () => {
+            if (uSt === 'checking') return;
+            abortRef.current?.abort();
+            const ctrl = (abortRef.current = new AbortController());
+            setUpdateState({ status: 'checking', message: '正在检查更新…' });
+            void checkForAppUpdate({ signal: ctrl.signal }).then((res) => {
+              if (!ctrl.signal.aborted && res.status !== 'aborted') setUpdateState(res);
+            });
+          },
+          'check-update-btn',
+          { d: uSt === 'checking' },
+        ),
       ),
     ),
     updateState.message ? (

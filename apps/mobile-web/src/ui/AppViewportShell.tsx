@@ -1,12 +1,9 @@
 import { unpackMap } from '@wuxia/engine';
 import { useEffect, useRef } from 'react';
 import type React from 'react';
-import type { ThemeId } from '../platform/storage.js';
 import { ev } from '../platform/updateCheck.js';
 import type { GameStoreState, OverlayTab } from '../store/gameStore.js';
 import { cb, fr, sn } from './CyclingTextControl.js';
-
-const THEME_META_COLOR = unpackMap('paper:#F6F2E9 night:#141615 terminal:#0F1310') as Record<ThemeId, string>;
 
 export const SUB_TABS_UNDER_MORE = new Set<OverlayTab | null>(['map', 'journal', 'help', 'settings']);
 
@@ -43,13 +40,13 @@ export function useOverlayBackLayer(open: boolean, onBack: () => boolean, dep?: 
   closeRef.current = onBack;
   const openRef = useRef(false);
   const fromPopRef = useRef(false);
-  const hasLayer = () => Boolean((window.history.state as { wuxiaOverlayLayer?: boolean } | null)?.wuxiaOverlayLayer);
+  const hasLayer = () => Boolean((window.history.state as { ov?: boolean } | null)?.ov);
   const pushLayer = () => {
     try {
       if (!hasLayer()) {
         pendingSelfBacks = 0;
         clrSelfBackTimer();
-        window.history.pushState({ wuxiaOverlayLayer: true }, '');
+        window.history.pushState({ ov: true }, '');
       }
     } catch { /* ignore */ }
   };
@@ -129,7 +126,7 @@ export function AppViewportShell({
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', theme);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_META_COLOR[theme]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', unpackMap('paper:#F6F2E9 night:#141615 terminal:#0F1310')[theme]!);
   }, [theme]);
 
   return (

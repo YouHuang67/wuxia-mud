@@ -13,6 +13,7 @@ import {
 import {
   CONTENT_SCHEMA_VERSION,
   type BalanceOverridesDef,
+  type CombatProseBankDef,
   type ContentBundle,
   type ContentValidationIssue,
   type ContentValidationResult,
@@ -476,7 +477,8 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
         'dialogue_patches' in record ||
         'npc_patches' in record ||
         'skill_patches' in record ||
-        'ui_guide' in record
+        'ui_guide' in record ||
+        'combat_prose' in record
       ) {
         const parsedPatches = PackPatchesDefSchema.safeParse(record);
         if (!parsedPatches.success) {
@@ -549,8 +551,9 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
 
   // Apply append-only cross-pack patches in pack declaration order, keeping bundle.nodes and regions[].nodes 100% synced ([ENG-V100-02])
   let uiGuide: string | undefined;
+  let combatProse: CombatProseBankDef | undefined;
   if (preIssues.length === 0 && pendingPatches.length > 0) {
-    uiGuide = applyPendingPatchesInPlace(
+    const patchMeta = applyPendingPatchesInPlace(
       pendingPatches,
       regions as Array<Record<string, unknown>>,
       nodes as Array<Record<string, unknown>>,
@@ -559,6 +562,8 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
       skills as Array<Record<string, unknown>>,
       preIssues,
     );
+    uiGuide = patchMeta.uiGuide;
+    combatProse = patchMeta.combatProse;
   }
 
   if (preIssues.length > 0) {
@@ -579,6 +584,7 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
     items: items as ItemDef[],
     dialogues: dialogues as DialogueDef[],
     ...(uiGuide !== undefined ? { ui_guide: uiGuide } : {}),
+    ...(combatProse !== undefined ? { combat_prose: combatProse } : {}),
   };
 
   const initialHash = computeContentBundleHash(draftWithoutHash);
@@ -615,7 +621,7 @@ function applyPendingPatchesInPlace(
   dialogues: Array<Record<string, unknown>>,
   skills: Array<Record<string, unknown>>,
   issues: ContentValidationIssue[],
-): string | undefined {
+): { uiGuide?: string; combatProse?: CombatProseBankDef } {
   const nodeById = new Map<string, Record<string, unknown>>();
   const regionNodeById = new Map<string, Record<string, unknown>>();
   for (const n of nodes) {
@@ -644,10 +650,14 @@ function applyPendingPatchesInPlace(
   }
 
   let uiGuide: string | undefined;
+  let combatProse: CombatProseBankDef | undefined;
 
   for (const { relPath, patches } of pendingPatches) {
     if (patches.ui_guide !== undefined) {
       uiGuide = patches.ui_guide;
+    }
+    if (patches.combat_prose !== undefined) {
+      combatProse = structuredClone(patches.combat_prose);
     }
 
     patches.skill_patches?.forEach((sp, pIdx) => {
@@ -979,7 +989,10 @@ function applyPendingPatchesInPlace(
       }
     });
   }
-  return uiGuide;
+  return {
+    ...(uiGuide !== undefined ? { uiGuide } : {}),
+    ...(combatProse !== undefined ? { combatProse } : {}),
+  };
 }
 
 export function writeBundleAtomic(outputPath: string, bundle: ContentBundle): void {

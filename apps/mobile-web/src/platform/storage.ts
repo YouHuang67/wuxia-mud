@@ -20,7 +20,7 @@ export type SaveSlotId = 'auto' | 'slot_1' | 'slot_2' | 'slot_3';
 
 export const SLOT_DISPLAY_LABELS = unpackMap('auto:档位1 slot_1:档位2 slot_2:档位3 slot_3:档位4') as Record<SaveSlotId, string>;
 
-export const ALL_SAVE_SLOT_IDS: readonly SaveSlotId[] = Object.keys(SLOT_DISPLAY_LABELS) as SaveSlotId[];
+const ALL_SAVE_SLOT_IDS: readonly SaveSlotId[] = Object.keys(SLOT_DISPLAY_LABELS) as SaveSlotId[];
 
 export type ThemeId = 'paper' | 'night' | 'terminal';
 export type BodyFontSizePx = 15 | 17 | 19 | 21;
@@ -56,7 +56,7 @@ export type LoadSlotOutcome =
       status: 'ok';
       envelope: SaveEnvelope;
       recoveredFromBackup: boolean;
-      warningMessage?: string;
+      warn?: string;
     }
   | { status: 'empty' }
   | { status: 'error'; error: DeserializeSaveError };
@@ -72,9 +72,8 @@ export interface SlotSummary {
   realmName?: string;
   age?: number;
   locationName?: string;
-  timeText?: string;
   virtualTimeSec?: number;
-  warningMessage?: string;
+  warn?: string;
 }
 
 export interface PlatformAdapter {
@@ -102,7 +101,7 @@ export interface PlatformAdapter {
   importWxm1Code(rawCode: string): SaveLoadResult;
 }
 
-export const noopSyncAdapter: SyncAdapter = { enabled: false };
+const noopSyncAdapter: SyncAdapter = { enabled: false };
 
 const DB_NAME = 'wuxia_mud_local_v1';
 const STORE_SLOTS = 'slots';
@@ -114,20 +113,19 @@ const nowIso = () => new Date().toISOString();
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 
-const PREF_ENUMS: Record<string, readonly unknown[]> = {
-  theme: 'paper night terminal'.split(' '),
-  fontSizeBody: [15, 17, 19, 21],
-  combatSpeed: 'beat fast instant'.split(' '),
-  handMode: 'right left'.split(' '),
-};
-
 function sanitizePreferences(raw: unknown): UiPreferences {
   const res: Record<string, unknown> = { ...DEFAULT_UI_PREFERENCES, extensions: {} };
   if (!isRec(raw)) return res as unknown as UiPreferences;
+  const enums: Record<string, readonly unknown[]> = {
+    theme: 'paper night terminal'.split(' '),
+    fontSizeBody: [15, 17, 19, 21],
+    combatSpeed: 'beat fast instant'.split(' '),
+    handMode: 'right left'.split(' '),
+  };
   const ext: Record<string, unknown> = isRec(raw['extensions']) ? { ...raw['extensions'] } : {};
   for (const [k, v] of Object.entries(raw)) {
     if (!(k in res)) ext[k] = v;
-    else if (PREF_ENUMS[k] ? PREF_ENUMS[k]!.includes(v) : typeof res[k] === 'boolean' && typeof v === 'boolean') res[k] = v;
+    else if (enums[k] ? enums[k]!.includes(v) : typeof res[k] === 'boolean' && typeof v === 'boolean') res[k] = v;
   }
   res['extensions'] = ext;
   return res as unknown as UiPreferences;
@@ -260,7 +258,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
   async close(): Promise<void> {
     const c = this.c;
     c[3] = true;
-    while (c[2].size > 0) await Promise.allSettled([...c[2]]);
+    while (c[2].size) await Promise.allSettled(c[2]);
     if (c[1]) {
       const p = c[1];
       c[1] = null;
@@ -318,7 +316,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
       if (!hasP && !isStr(bRaw)) return { status: 'empty' };
       const tryBak = (reason: string): LoadSlotOutcome => {
         const r = deserializeSaveEnvelope(bRaw as string);
-        return r.ok ? { status: 'ok', envelope: r.envelope, recoveredFromBackup: true, warningMessage: `主存档${reason}，已从备份恢复。` } : { status: 'error', error: r };
+        return r.ok ? { status: 'ok', envelope: r.envelope, recoveredFromBackup: true, warn: `主存档${reason}，已从备份恢复。` } : { status: 'error', error: r };
       };
       if (!hasP) return tryBak('缺失');
       const pRes = deserializeSaveEnvelope(pRaw);
@@ -339,7 +337,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
         if (loaded.status !== 'ok') {
           return loaded.status === 'empty'
             ? { ...base, status: 'empty' }
-            : { ...base, status: loaded.error.code === FUTURE_VER_CODE ? 'future_locked' : 'corrupt', warningMessage: loaded.error.message };
+            : { ...base, status: loaded.error.code === FUTURE_VER_CODE ? 'future_locked' : 'corrupt', warn: loaded.error.message };
         }
         const st = reconcileStateWithRegistry(loaded.envelope.state, reg);
         const { name: playerName, sectName, realmName, age } = selectCharacterTextSheet(st, reg);
@@ -354,7 +352,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
           age,
           locationName: reg.getNode(st.currentNodeId)?.name ?? st.currentNodeId,
           virtualTimeSec: st.virtualTimeSec,
-          ...(loaded.warningMessage ? { warningMessage: loaded.warningMessage } : {}),
+          ...(loaded.warn ? { warn: loaded.warn } : {}),
         };
       }),
     );
