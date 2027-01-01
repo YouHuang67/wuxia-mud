@@ -209,7 +209,7 @@ skills:
         cast_prose: "{attacker}纤腕疾抖，手中{weapon}如灵蛇盘绕施出「长袖拂兵」，直卷{target}{part}！"
       - id: act_huajian_luoxia
         name: 落霞连鞭
-        desc: 催动鞭梢连环抽击三记，劲力透衣而入，如晚霞漫天连绵不绝。
+        desc: 催动鞭梢连环抽击三记，劲力透衣而入，如晚霞漫天连绵不绝，收招略定身一合。
         kind: martial
         consumes_turn: true
         unlock_level: 120
@@ -516,7 +516,7 @@ skills:
         mp_cost: 0
         cooldown_rounds: 4
         hits: 0
-        hit_bonus: 22
+        hit_bonus: 0
         damage_multiplier: 0
         flat_damage_bonus: 0
         status_effects:
@@ -639,7 +639,7 @@ skills:
     actives:
       - id: act_taihe_guiyuan
         name: 太和护脉
-        desc: 催动太和醇厚真气护持经脉，三回合内显著抬升防御并稳固自身攻势。
+        desc: 不占出招回合，催动太和醇厚真气护持经脉，三回合内显著抬升防御并稳固自身攻势。
         kind: martial
         consumes_turn: false
         unlock_level: 80

@@ -128,7 +128,7 @@ describe('SaveEnvelope Serialization, Integrity, and Migration', () => {
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
     expect(loaded.envelope.engine_version).toBe(ENGINE_VERSION);
-    expect(ENGINE_VERSION).toBe('1.0.10');
+    expect(ENGINE_VERSION).toBe('1.1.0');
     expect(loaded.envelope.state.player.name).toBe('陆沉');
     expect(loaded.envelope.state.recentLogs).toHaveLength(50);
     expect(loaded.envelope.extensions['extraMeta']).toBe(42);

@@ -85,6 +85,12 @@ export interface NpcCombatProfile {
   realmTitle: string;
 }
 
+export function isActiveSectForce(
+  slot: EffectiveSlotSkill,
+): slot is EffectiveSlotSkill & { activeSkill: SkillDef } {
+  return Boolean(slot.activeSkill && !slot.activeSkill.is_basic && slot.specialLevel > 0);
+}
+
 export function getEquippedWeaponItem(player: PlayerState, reg: ContentRegistry): ItemDef | null {
   const weaponId = player.equippedGear.weapon;
   if (!weaponId) return null;
@@ -119,184 +125,87 @@ export function resolveEffectiveSlotSkill(
       : (reg.getBasicSkillForSlot(slot) ?? null);
 
   const basicLevel = basicSkill ? (player.skills[basicSkill.id]?.level ?? 0) : 0;
+  const mk = (
+    activeSkill: SkillDef | null,
+    specialLv: number,
+    degraded: boolean,
+    mismatchWarning?: string,
+    bSkill: SkillDef | null = basicSkill,
+    bLv = basicLevel,
+    eqId: string | null = equippedSkillId,
+  ): EffectiveSlotSkill => ({
+    slot,
+    equippedSkillId: eqId,
+    basicSkill: bSkill,
+    activeSkill,
+    basicLevel: bLv,
+    specialLevel: specialLv,
+    effectiveLevel: computeEffectiveSkillLevel(bLv, specialLv),
+    degraded,
+    ...(mismatchWarning ? { mismatchWarning } : {}),
+  });
 
-  if (!equippedSkill) {
-    return {
-      slot,
-      equippedSkillId: null,
-      basicSkill,
-      activeSkill: basicSkill,
-      basicLevel,
-      specialLevel: 0,
-      effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
-      degraded: false,
-    };
-  }
+  if (!equippedSkill) return mk(basicSkill, 0, false, undefined, basicSkill, basicLevel, null);
 
   const learned = player.skills[equippedSkill.id];
   const specialLevel = learned?.level ?? 0;
 
-  // Reject incompatible categories defensively even in loaded saves.
   if (!isSkillAllowedInSlot(equippedSkill, slot)) {
-    return {
-      slot,
-      equippedSkillId,
-      basicSkill,
-      activeSkill: basicSkill,
-      basicLevel,
-      specialLevel: 0,
-      effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
-      degraded: true,
-      mismatchWarning: '所配武功与该槽位不配套，暂按基本功出招（点「自动配招」可一键修正）。',
-    };
+    return mk(basicSkill, 0, true, '所配武功与该槽位不配套，暂按基本功出招（点「自动配招」可一键修正）。');
   }
 
-  // If the equipped skill itself is a basic skill, avoid double-counting it as basic + special.
   if (equippedSkill.is_basic) {
     if (slot === 'weapon' && (!hasWeapon || equippedSkill.weapon_type !== weaponType)) {
-      return {
-        slot,
-        equippedSkillId,
+      return mk(
         basicSkill,
-        activeSkill: basicSkill,
-        basicLevel,
-        specialLevel: 0,
-        effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
-        degraded: true,
-        mismatchWarning: hasWeapon
+        0,
+        true,
+        hasWeapon
           ? '所持兵刃与当前兵刃武功不配套，暂按当前兵刃基本功出招。'
           : '未装备对应兵刃，当前兵刃武功无法施展（去「行囊」装备即可）。',
-      };
+      );
     }
     if (slot === 'parry' && equippedSkill.slot_category !== 'parry') {
-      return {
-        slot,
-        equippedSkillId,
-        basicSkill,
-        activeSkill: basicSkill,
-        basicLevel,
-        specialLevel: 0,
-        effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
-        degraded: true,
-        mismatchWarning: '基本攻击武功不可充当招架，暂按基本招架应敌（点「自动配招」可一键修正）。',
-      };
+      return mk(basicSkill, 0, true, '基本攻击武功不可充当招架，暂按基本招架应敌（点「自动配招」可一键修正）。');
     }
-    return {
-      slot,
-      equippedSkillId,
-      basicSkill: equippedSkill,
-      activeSkill: equippedSkill,
-      basicLevel: specialLevel,
-      specialLevel: 0,
-      effectiveLevel: computeEffectiveSkillLevel(specialLevel, 0),
-      degraded: false,
-    };
+    return mk(equippedSkill, 0, false, undefined, equippedSkill, specialLevel);
   }
 
-  // Strict weapon-type mismatch check for weapon slot
   if (slot === 'weapon') {
     if (!hasWeapon) {
-      return {
-        slot,
-        equippedSkillId,
-        basicSkill: null,
-        activeSkill: null,
-        basicLevel: 0,
-        specialLevel: 0,
-        effectiveLevel: 0,
-        degraded: true,
-        mismatchWarning: '未装备对应兵刃，所配兵刃武功无法施展（去「行囊」装备或点「自动配招」即可）。',
-      };
+      return mk(null, 0, true, '未装备对应兵刃，所配兵刃武功无法施展（去「行囊」装备或点「自动配招」即可）。', null, 0);
     }
     if (equippedSkill.weapon_type !== weaponType) {
-      return {
-        slot,
-        equippedSkillId,
-        basicSkill,
-        activeSkill: basicSkill,
-        basicLevel,
-        specialLevel: 0,
-        effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
-        degraded: true,
-        mismatchWarning: '所持兵刃与当前兵刃武功不配套，暂按基本功出招（换对应兵刃或点「自动配招」即可）。',
-      };
+      return mk(basicSkill, 0, true, '所持兵刃与当前兵刃武功不配套，暂按基本功出招（换对应兵刃或点「自动配招」即可）。');
     }
   }
 
-  // Strict parry matching rule (020 - Game_Battler 1.rb:313-328):
-  // Base level is ALWAYS basic_parry, and when parry_requires_matching_attack is true,
-  // BOTH weapon type AND active attack skill ID must match!
   if (slot === 'parry') {
     if (equippedSkill.parry_requires_matching_attack) {
       const needsUnarmed = equippedSkill.weapon_type === null;
       if (needsUnarmed && hasWeapon) {
-        return {
-          slot,
-          equippedSkillId,
-          basicSkill,
-          activeSkill: basicSkill,
-          basicLevel,
-          specialLevel: 0,
-          effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
-          degraded: true,
-          mismatchWarning: '手持兵刃时无法用空手武功招架，暂按基本招架应敌（点「自动配招」可一键修正）。',
-        };
+        return mk(basicSkill, 0, true, '手持兵刃时无法用空手武功招架，暂按基本招架应敌（点「自动配招」可一键修正）。');
       }
       if (!needsUnarmed && (!hasWeapon || equippedSkill.weapon_type !== weaponType)) {
-        return {
-          slot,
-          equippedSkillId,
-          basicSkill,
-          activeSkill: basicSkill,
-          basicLevel,
-          specialLevel: 0,
-          effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
-          degraded: true,
-          mismatchWarning: '所持兵刃与招架武功不配套，暂按基本招架应敌（换对应兵刃或点「自动配招」即可）。',
-        };
+        return mk(basicSkill, 0, true, '所持兵刃与招架武功不配套，暂按基本招架应敌（换对应兵刃或点「自动配招」即可）。');
       }
       if (activeAttackSkill !== undefined && activeAttackSkill?.id !== equippedSkill.id) {
-        return {
-          slot,
-          equippedSkillId,
-          basicSkill,
-          activeSkill: basicSkill,
-          basicLevel,
-          specialLevel: 0,
-          effectiveLevel: computeEffectiveSkillLevel(basicLevel, 0),
-          degraded: true,
-          mismatchWarning: '招架武功需与当前主攻武功配套，点「自动配招」可一键修正。',
-        };
+        return mk(basicSkill, 0, true, '招架武功需与当前主攻武功配套，点「自动配招」可一键修正。');
       }
     }
-
-    return {
-      slot,
-      equippedSkillId,
-      basicSkill,
-      activeSkill: equippedSkill,
-      basicLevel,
-      specialLevel,
-      effectiveLevel: computeEffectiveSkillLevel(basicLevel, specialLevel),
-      degraded: false,
-    };
+    return mk(equippedSkill, specialLevel, false);
   }
 
   const reqBasicId = equippedSkill.required_basic;
-  const effectiveBasicLevel = reqBasicId
-    ? (player.skills[reqBasicId]?.level ?? 0)
-    : basicLevel;
-
-  return {
-    slot,
-    equippedSkillId,
-    basicSkill: reqBasicId ? (reg.getSkill(reqBasicId) ?? basicSkill) : basicSkill,
-    activeSkill: equippedSkill,
-    basicLevel: effectiveBasicLevel,
+  const effectiveBasicLevel = reqBasicId ? (player.skills[reqBasicId]?.level ?? 0) : basicLevel;
+  return mk(
+    equippedSkill,
     specialLevel,
-    effectiveLevel: computeEffectiveSkillLevel(effectiveBasicLevel, specialLevel),
-    degraded: false,
-  };
+    false,
+    undefined,
+    reqBasicId ? (reg.getSkill(reqBasicId) ?? basicSkill) : basicSkill,
+    effectiveBasicLevel,
+  );
 }
 
 export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): PlayerDerivedStats {
@@ -353,22 +262,13 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
     }
   }
 
-  // 2) Sum equipped gear bonuses across all 8 equipment slots (via resolvePlayerItemDef for custom weapon support)
   const equip = { atk: 0, pdef: 0, hit: 0, eva: 0, str: 0, agi: 0, int: 0, bon: 0, face: 0 };
   for (const itemId of Object.values(player.equippedGear)) {
-    if (!itemId) continue;
-    const item = resolvePlayerItemDef(player, reg, itemId);
-    if (!item?.equip_stats) continue;
-    const es = item.equip_stats;
-    equip.atk += es.atk ?? 0;
-    equip.pdef += es.pdef ?? 0;
-    equip.hit += es.hit ?? 0;
-    equip.eva += es.eva ?? 0;
-    equip.str += es.str ?? 0;
-    equip.agi += es.agi ?? 0;
-    equip.int += es.int ?? 0;
-    equip.bon += es.bon ?? 0;
-    equip.face += es.face ?? 0;
+    const es = itemId ? resolvePlayerItemDef(player, reg, itemId)?.equip_stats : undefined;
+    if (!es) continue;
+    for (const k of Object.keys(equip) as Array<keyof typeof equip>) {
+      equip[k] += es[k] ?? 0;
+    }
   }
 
   const str = computeDerivedStat(player.baseStr, 0, equip.str + passive.str, 0, cap);
@@ -447,6 +347,58 @@ export function derivePlayerStats(player: PlayerState, reg: ContentRegistry): Pl
   };
 }
 
+export function applyFullHpGrowth(state: GameState, oldFullHp: number, reg: ContentRegistry): void {
+  const newFullHp = derivePlayerStats(state.player, reg).fullHp;
+  const hpGrowth = Math.max(0, newFullHp - oldFullHp);
+  if (hpGrowth > 0) {
+    state.player.fullHp = newFullHp;
+    state.player.maxhp = Math.min(newFullHp, state.player.maxhp + hpGrowth);
+    state.player.hp = Math.min(state.player.maxhp, state.player.hp + hpGrowth);
+  }
+}
+
+export function computeBestLearnedCombatEffLevels(
+  player: PlayerState,
+  d: PlayerDerivedStats,
+  reg: ContentRegistry,
+): [bestAttackEff: number, bestDodgeEff: number, bestParryEff: number] {
+  let bestAttackEff = d.attackSlot.effectiveLevel;
+  let bestDodgeEff = d.slots.dodge.effectiveLevel;
+  const basicParrySkill = reg.getBasicSkillForSlot('parry');
+  const basicParryLv = basicParrySkill ? (player.skills[basicParrySkill.id]?.level ?? 0) : 0;
+  let bestParryEff = Math.max(
+    d.slots.parry.effectiveLevel,
+    computeEffectiveSkillLevel(basicParryLv, 0),
+  );
+
+  for (const [skillId, learned] of Object.entries(player.skills)) {
+    if (learned.level < 1) continue;
+    const sk = reg.getSkill(skillId);
+    if (!sk) continue;
+
+    if (sk.slot_category === 'unarmed' || sk.slot_category === 'weapon' || sk.slot_category === 'dodge') {
+      const eff = sk.is_basic
+        ? computeEffectiveSkillLevel(learned.level, 0)
+        : computeEffectiveSkillLevel(
+            sk.required_basic ? (player.skills[sk.required_basic]?.level ?? 0) : 0,
+            learned.level,
+          );
+      if (sk.slot_category === 'dodge') {
+        if (eff > bestDodgeEff) bestDodgeEff = eff;
+      } else if (eff > bestAttackEff) {
+        bestAttackEff = eff;
+      }
+    }
+
+    if (!sk.is_basic && isSkillAllowedInSlot(sk, 'parry')) {
+      const parryEff = computeEffectiveSkillLevel(basicParryLv, learned.level);
+      if (parryEff > bestParryEff) bestParryEff = parryEff;
+    }
+  }
+
+  return [bestAttackEff, bestDodgeEff, bestParryEff];
+}
+
 export function syncPlayerDerivedCaps(state: GameState, reg: ContentRegistry): PlayerDerivedStats {
   const derived = derivePlayerStats(state.player, reg);
   const p = state.player;
@@ -459,16 +411,19 @@ export function syncPlayerDerivedCaps(state: GameState, reg: ContentRegistry): P
   // W1-D1-01: Align charge ceiling with breakthrough floor (10) when derived.fullFp > 0
   // so low-bon / Lv-1 meditation at maxfp < 5 never silently wipes accumulated qi.
   const breakthroughMult = Math.max(2, reg.balance.cultivation.meditate_breakthrough_multiplier);
-  p.maxfp = clampInt(p.maxfp, 0, energyCap);
-  const fpBreakthroughFloor = derived.fullFp > 0 ? 10 : 0;
-  p.fp = clampInt(p.fp, 0, Math.max(fpBreakthroughFloor, p.maxfp * breakthroughMult, p.maxfp));
-  const maxFpPlus = Math.min(p.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2));
-  p.fpPlus = clampInt(p.fpPlus, 0, Math.max(0, maxFpPlus));
-  p.maxmp = clampInt(p.maxmp, 0, energyCap);
-  const mpBreakthroughFloor = derived.fullMp > 0 ? 10 : 0;
-  p.mp = clampInt(p.mp, 0, Math.max(mpBreakthroughFloor, p.maxmp * breakthroughMult, p.maxmp));
-  const maxMpPlus = Math.min(p.maxmp, Math.floor(derived.slots.magic.effectiveLevel / 2));
-  p.mpPlus = clampInt(p.mpPlus, 0, Math.max(0, maxMpPlus));
+  const clampEnergy = (
+    maxKey: 'maxfp' | 'maxmp',
+    curKey: 'fp' | 'mp',
+    plusKey: 'fpPlus' | 'mpPlus',
+    fullVal: number,
+    effLv: number,
+  ): void => {
+    p[maxKey] = clampInt(p[maxKey], 0, energyCap);
+    p[curKey] = clampInt(p[curKey], 0, Math.max(fullVal > 0 ? 10 : 0, p[maxKey] * breakthroughMult, p[maxKey]));
+    p[plusKey] = clampInt(p[plusKey], 0, Math.max(0, Math.min(p[maxKey], Math.floor(effLv / 2))));
+  };
+  clampEnergy('maxfp', 'fp', 'fpPlus', derived.fullFp, derived.slots.force.effectiveLevel);
+  clampEnergy('maxmp', 'mp', 'mpPlus', derived.fullMp, derived.slots.magic.effectiveLevel);
   p.food = clampInt(p.food, 0, derived.maxFood);
   p.water = clampInt(p.water, 0, derived.maxWater);
   return derived;
@@ -527,9 +482,13 @@ export function autoEquipNewSkillIfSlotEmpty(
   return equippedSlots;
 }
 
-export function deriveNpcCombatProfile(npc: NpcDef, reg: ContentRegistry): NpcCombatProfile {
+export function deriveNpcCombatProfile(
+  npc: NpcDef,
+  reg: ContentRegistry,
+  disarmed = false,
+): NpcCombatProfile {
   const cs = npc.combat_stats;
-  const weaponItem = cs.equipped_weapon_id ? (reg.getItem(cs.equipped_weapon_id) ?? null) : null;
+  const weaponItem = !disarmed && cs.equipped_weapon_id ? (reg.getItem(cs.equipped_weapon_id) ?? null) : null;
   const weaponType = weaponItem?.weapon_type ?? null;
   const hasWeapon = weaponType !== null;
 
@@ -544,26 +503,19 @@ export function deriveNpcCombatProfile(npc: NpcDef, reg: ContentRegistry): NpcCo
         ? (weaponType ? (reg.getBasicSkillForSlot('weapon', weaponType) ?? null) : null)
         : (reg.getBasicSkillForSlot(slot) ?? null);
     const basicLv = basicSkill ? (cs.skill_levels[basicSkill.id] ?? 0) : 0;
+    const fb = () => ({ eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill });
 
-    if (!eqSkill || !isSkillAllowedInSlot(eqSkill, slot)) {
-      return { eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill };
-    }
+    if (!eqSkill || !isSkillAllowedInSlot(eqSkill, slot)) return fb();
     const lv = cs.skill_levels[eqSkill.id] ?? 0;
     if (eqSkill.is_basic) {
-      if (slot === 'parry' && eqSkill.slot_category !== 'parry') {
-        return { eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill };
-      }
+      if (slot === 'parry' && eqSkill.slot_category !== 'parry') return fb();
       return { eff: computeEffectiveSkillLevel(lv, 0), skill: eqSkill };
     }
-    if (slot === 'weapon' && (!hasWeapon || eqSkill.weapon_type !== weaponType)) {
-      return { eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill };
-    }
+    if (slot === 'weapon' && (!hasWeapon || eqSkill.weapon_type !== weaponType)) return fb();
     if (slot === 'parry') {
       if (eqSkill.parry_requires_matching_attack) {
         const weaponMatches = eqSkill.weapon_type === null ? !hasWeapon : (hasWeapon && eqSkill.weapon_type === weaponType);
-        if (!weaponMatches || (activeAttackSkill !== undefined && activeAttackSkill?.id !== eqSkill.id)) {
-          return { eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill };
-        }
+        if (!weaponMatches || (activeAttackSkill !== undefined && activeAttackSkill?.id !== eqSkill.id)) return fb();
       }
       return { eff: computeEffectiveSkillLevel(basicLv, lv), skill: eqSkill };
     }
@@ -629,65 +581,26 @@ export function resolvePerceivedNpcRealm(
 ): PerceivedNpcRealm {
   const d = derivePlayerStats(player, reg);
   const profile = deriveNpcCombatProfile(npc, reg);
-
-  let bestAttackEff = d.attackSlot.effectiveLevel;
-  let bestDodgeEff = d.slots.dodge.effectiveLevel;
-  const basicParrySkill = reg.getBasicSkillForSlot('parry');
-  const basicParryLv = basicParrySkill ? (player.skills[basicParrySkill.id]?.level ?? 0) : 0;
-  let bestParryEff = Math.max(
-    d.slots.parry.effectiveLevel,
-    computeEffectiveSkillLevel(basicParryLv, 0),
-  );
-
-  for (const [skillId, learned] of Object.entries(player.skills)) {
-    if (learned.level < 1) continue;
-    const sk = reg.getSkill(skillId);
-    if (!sk) continue;
-
-    if (sk.slot_category === 'unarmed' || sk.slot_category === 'weapon') {
-      const eff = sk.is_basic
-        ? computeEffectiveSkillLevel(learned.level, 0)
-        : computeEffectiveSkillLevel(
-            sk.required_basic ? (player.skills[sk.required_basic]?.level ?? 0) : 0,
-            learned.level,
-          );
-      if (eff > bestAttackEff) bestAttackEff = eff;
-    } else if (sk.slot_category === 'dodge') {
-      const eff = sk.is_basic
-        ? computeEffectiveSkillLevel(learned.level, 0)
-        : computeEffectiveSkillLevel(
-            sk.required_basic ? (player.skills[sk.required_basic]?.level ?? 0) : 0,
-            learned.level,
-          );
-      if (eff > bestDodgeEff) bestDodgeEff = eff;
-    }
-
-    if (!sk.is_basic && isSkillAllowedInSlot(sk, 'parry')) {
-      const parryEff = computeEffectiveSkillLevel(basicParryLv, learned.level);
-      if (parryEff > bestParryEff) bestParryEff = parryEff;
-    }
-  }
+  const [bestAttackEff, bestDodgeEff, bestParryEff] = computeBestLearnedCombatEffLevels(player, d, reg);
 
   const insightComposite = computeCompositeRealmScore(bestAttackEff, bestDodgeEff, bestParryEff);
   const observerRealmIndex = Math.max(d.realmIndex, computeRealmIndex(insightComposite));
 
   const div = reg.balance.combat.kf_power_divisor;
   const cs = npc.combat_stats;
-  const npcPower =
-    (computeKfPower(profile.attackEffLv, cs.agi, cs.exp, div) +
-      computeKfPower(profile.dodgeEffLv, cs.int, cs.exp, div) +
-      computeKfPower(profile.parryEffLv, cs.str, cs.exp, div)) /
-    3;
-  const currentAvgPower =
-    (computeKfPower(d.attackSlot.effectiveLevel, d.agi, player.exp, div) +
-      computeKfPower(d.slots.dodge.effectiveLevel, d.int, player.exp, div) +
-      computeKfPower(d.slots.parry.effectiveLevel, d.str, player.exp, div)) /
-    3;
-  const insightAvgPower =
-    (computeKfPower(bestAttackEff, d.agi, player.exp, div) +
-      computeKfPower(bestDodgeEff, d.int, player.exp, div) +
-      computeKfPower(bestParryEff, d.str, player.exp, div)) /
-    3;
+  const avgP = (a: number, dg: number, pa: number, agi: number, intV: number, strV: number, exp: number): number =>
+    (computeKfPower(a, agi, exp, div) + computeKfPower(dg, intV, exp, div) + computeKfPower(pa, strV, exp, div)) / 3;
+  const npcPower = avgP(profile.attackEffLv, profile.dodgeEffLv, profile.parryEffLv, cs.agi, cs.int, cs.str, cs.exp);
+  const currentAvgPower = avgP(
+    d.attackSlot.effectiveLevel,
+    d.slots.dodge.effectiveLevel,
+    d.slots.parry.effectiveLevel,
+    d.agi,
+    d.int,
+    d.str,
+    player.exp,
+  );
+  const insightAvgPower = avgP(bestAttackEff, bestDodgeEff, bestParryEff, d.agi, d.int, d.str, player.exp);
 
   const playerPower = Math.max(1, currentAvgPower, insightAvgPower);
   const powerRatio = npcPower / playerPower;

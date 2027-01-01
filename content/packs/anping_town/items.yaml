@@ -294,6 +294,27 @@ items:
     equip_stats:
       hit: 1
 
+  - id: item_rod_frost_jade
+    name: 寒玉钓叟竿
+    desc: 东海名匠以韧竹嵌寒玉制成的长竿，挂于钓具槽既便垂钓，又增身法护持。
+    type: misc
+    key_item: false
+    stackable: false
+    price: 4500
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+    equip_slot: rod
+    weapon_type: null
+    equip_stats:
+      pdef: 3
+      hit: 3
+      eva: 4
+      bon: 2
+
   - id: item_fresh_pork
     name: 鲜猪肉
     desc: 孙二肉铺清晨现割的肥瘦相间好猪肉，荷叶包得严实，铁铺铁老汉最馋这一口。

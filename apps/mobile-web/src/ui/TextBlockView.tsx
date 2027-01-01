@@ -123,7 +123,7 @@ export function renderTextBlock(
     const t0 = spans[0]?.text ?? '';
     let sub = false;
     const fmt = (txt: string) =>
-      txt.includes('（') ? txt.split(/( · )/).map((s, j) => (s === ' · ' ? s : <span key={j} className="nowrap">{s}</span>)) : txt;
+      txt.includes('（') ? txt.split(/( · )/).map((s, j) => (s === ' · ' || s.length > 14 ? s : <span key={j} className="nowrap">{s}</span>)) : txt;
     return wrap(
       spans.map((sp, i) => {
         const cut = !sub ? sp.text.indexOf('\n└ ') : -1;
@@ -137,7 +137,7 @@ export function renderTextBlock(
           : <span key={i} className={`span-${sp.kind} ct-sub`}>{sp.kind === 'plain' ? fmt(sp.text) : sp.text}</span>;
       }),
       textFade,
-      t0.startsWith('【你') || t0.startsWith('└ 你') ? 'ct-s' : t0.startsWith('【') || t0.startsWith('└ ') ? 'ct-e' : '',
+      t0.startsWith('【你') || t0.startsWith('└ 你') ? 'ct-s' : t0.startsWith('【') || (t0.startsWith('└ ') && spans[0]?.kind === 'damage') ? 'ct-e' : '',
     );
   }
 

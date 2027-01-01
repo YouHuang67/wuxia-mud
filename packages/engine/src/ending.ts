@@ -5,7 +5,11 @@ import {
   BOUNTY_RIGHTEOUS_COMPLETED_VAR_KEY,
 } from './bounty.js';
 import { formatCustomWeaponDisplayName } from './forge.js';
-import { formatAgeDisplayText, MORALS_MIDLINE } from './formulas.js';
+import {
+  computeEffectiveAgeRealmIndex,
+  formatAgeDisplayText,
+  formatMoralsLabel,
+} from './formulas.js';
 import type { EndingSummaryVM } from './protocol-types.js';
 import type { GameState } from './state-types.js';
 import { derivePlayerStats } from './stats.js';
@@ -59,70 +63,18 @@ export function computeEndingEpitaph(
     }
   }
 
-  if (p.morals < 60 && d.realmIndex >= 35) {
-    return {
-      epitaphTitle: '绝世魔星',
-      epitaphDesc: '武功盖世却行止无忌，一念生杀令九州群豪闻风变色。',
-    };
-  }
-  if (p.morals >= 200 && d.realmIndex >= 35) {
-    return {
-      epitaphTitle: '侠之大者',
-      epitaphDesc: '德高望重、武道绝伦，以一身肝胆护佑苍生，留名青史。',
-    };
-  }
-  if (p.morals >= 160 && killedCount === 0) {
-    return {
-      epitaphTitle: '仁心隐侠',
-      epitaphDesc: '纵横九州却未曾枉杀一人，以仁厚化干戈，堪称大侠风范。',
-    };
-  }
-  if (evilBounties >= 10 && p.morals < righteousThreshold) {
-    return {
-      epitaphTitle: '幽影孤客',
-      epitaphDesc: '独行暗夜、屡摘暗榜悬赏，来去无踪令正邪两道皆暗自忌惮。',
-    };
-  }
-  if (righteousBounties >= 10 && p.morals >= righteousThreshold) {
-    return {
-      epitaphTitle: '铁血名捕',
-      epitaphDesc: '屡破大案、缉拿巨盗无数，威名远播九州官民之间。',
-    };
-  }
-  if (killedCount >= 15 || p.morals < 100) {
-    return {
-      epitaphTitle: '修罗煞星',
-      epitaphDesc: '一路血雨腥风、杀伐决断，江湖人谈及你的名号无不心惊。',
-    };
-  }
-  if (d.face >= 36) {
-    return {
-      epitaphTitle: '风华绝代',
-      epitaphDesc: '容姿出尘、神采照人，所到之处无论敌友皆赞叹难忘。',
-    };
-  }
-  if (state.visitedNodeIds.length >= 35 || d.slots.dodge.effectiveLevel >= 220) {
-    return {
-      epitaphTitle: '踏云奇侠',
-      epitaphDesc: '踏遍九州山川秘境，身法如云似风，江湖处处皆留足迹。',
-    };
-  }
-  if (p.customWeapon != null && p.customWeapon.atk >= 110) {
-    return {
-      epitaphTitle: '百炼剑主',
-      epitaphDesc: '千锤百炼铸得绝世神兵，人兵合一，锋芒所指无坚不摧。',
-    };
-  }
-  if (literacyLv >= 150 || p.sectId === reg.naming.free_practitioner_sect_id) {
-    return {
-      epitaphTitle: '博古通玄',
-      epitaphDesc: '博采奇书、腹有诗书，以过人学识参透诸般高深武学典籍。',
-    };
-  }
-  return {
-    epitaphTitle: '初露锋芒',
-    epitaphDesc: '历经风雨终成一方豪杰，前路漫漫，江湖仍有无数传奇待你续写。',
-  };
+  const mk = (epitaphTitle: string, epitaphDesc: string): EndingEpitaphResult => ({ epitaphTitle, epitaphDesc });
+  if (p.morals < 60 && d.realmIndex >= 35) return mk('绝世魔星', '武功盖世却行止无忌，一念生杀令九州群豪闻风变色。');
+  if (p.morals >= 200 && d.realmIndex >= 35) return mk('侠之大者', '德高望重、武道绝伦，以一身肝胆护佑苍生，留名青史。');
+  if (p.morals >= 160 && killedCount === 0) return mk('仁心隐侠', '纵横九州却未曾枉杀一人，以仁厚化干戈，堪称大侠风范。');
+  if (evilBounties >= 10 && p.morals < righteousThreshold) return mk('幽影孤客', '独行暗夜、屡摘暗榜悬赏，来去无踪令正邪两道皆暗自忌惮。');
+  if (righteousBounties >= 10 && p.morals >= righteousThreshold) return mk('铁血名捕', '屡破大案、缉拿巨盗无数，威名远播九州官民之间。');
+  if (killedCount >= 15 || p.morals < 100) return mk('修罗煞星', '一路血雨腥风、杀伐决断，江湖人谈及你的名号无不心惊。');
+  if (d.face >= 36) return mk('风华绝代', '容姿出尘、神采照人，所到之处无论敌友皆赞叹难忘。');
+  if (state.visitedNodeIds.length >= 35 || d.slots.dodge.effectiveLevel >= 220) return mk('踏云奇侠', '踏遍九州山川秘境，身法如云似风，江湖处处皆留足迹。');
+  if (p.customWeapon != null && p.customWeapon.atk >= 110) return mk('百炼剑主', '千锤百炼铸得绝世神兵，人兵合一，锋芒所指无坚不摧。');
+  if (literacyLv >= 150 || p.sectId === reg.naming.free_practitioner_sect_id) return mk('博古通玄', '博采奇书、腹有诗书，以过人学识参透诸般高深武学典籍。');
+  return mk('初露锋芒', '历经风雨终成一方豪杰，前路漫漫，江湖仍有无数传奇待你续写。');
 }
 
 export function resolveEndingTitleAndSummary(
@@ -166,14 +118,7 @@ export function selectEndingSummary(
     ? (reg.getSectMeta(p.sectId)?.name ?? p.sectId)
     : reg.naming.unaffiliated_title;
   const teacherName = p.teacherId ? (reg.getNpc(p.teacherId)?.name ?? p.teacherId) : null;
-  const moralsLabel =
-    p.morals >= 160
-      ? '侠肝义胆'
-      : p.morals >= MORALS_MIDLINE
-        ? '行侠仗义'
-        : p.morals >= 100
-          ? '亦正亦邪'
-          : '心狠手辣';
+  const moralsLabel = formatMoralsLabel(p.morals);
   const rawBounties = state.vars[BOUNTY_COMPLETED_VAR_KEY];
   const bountiesCompleted = typeof rawBounties === 'number' ? rawBounties : 0;
 
@@ -188,7 +133,10 @@ export function selectEndingSummary(
     realmName: d.realmTitle,
     sectName,
     teacherName,
-    ageDisplayText: formatAgeDisplayText(p.age, d.realmIndex),
+    ageDisplayText: formatAgeDisplayText(
+      p.age,
+      computeEffectiveAgeRealmIndex(d.realmIndex, d.facePassiveBonus),
+    ),
     visitedCount: state.visitedNodeIds.length,
     completedEndings: [...(state.completedEndings ?? [])],
     customWeaponName: p.customWeapon ? formatCustomWeaponDisplayName(p.customWeapon) : null,

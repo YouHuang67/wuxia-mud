@@ -465,6 +465,7 @@ dialogues:
             visibility_condition:
               all:
                 - { not: { type: flag, key: flag_p2_q4_chenbo_done, value: true } }
+                - { not: { type: flag, key: flag_p2_got_shenfa_scroll, value: true } }
                 - { not: { type: has_item, item_id: item_manual_shenfa_scroll, count: 1 } }
             enable_condition:
               type: npc_defeated
@@ -615,7 +616,12 @@ dialogues:
             condition:
               all:
                 - { type: sect, op: "==", value: sect_none }
-                - { type: gender, op: "!=", value: male }
+                - { type: gender, op: "==", value: female }
+          - text: "铁震岳拱手肃然道：「侠客大驾光临镇远堡，蓬荜生辉！本门按旧规仅纳男徒，切磋论武则随时奉陪！」"
+            condition:
+              all:
+                - { type: sect, op: "==", value: sect_none }
+                - { type: gender, op: "==", value: unknown }
           - text: "铁震岳拍着胸脯道：「本门弟兄尽管放开手脚练！升拜韩副堡主或严堡主后，我这儿基础刀掌照教不误。」"
             condition: { type: sect, op: "==", value: sect_bagua }
           - text: "铁震岳抱拳大笑：「少侠自悟奇书称逍遥散人，豪气干云！男儿若愿拜入八卦门，铁某随时相迎！」"

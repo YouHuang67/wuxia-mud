@@ -8,6 +8,7 @@ import {
 import { useState } from 'react';
 import type React from 'react';
 import type { SaveSlotId, SlotSummary, UiPreferences } from '../platform/storage.js';
+import { useOverlayBackLayer } from './AppViewportShell.js';
 import { bd, bn, cb, dm, dv, dvk, dvt, fr, ib, ir, pb, rb, sb, sn, snt } from './CyclingTextControl.js';
 import { renderDirectConfirm } from './TwoStepConfirmPrompt.js';
 import { VersionUpdateBar, WuxiaGuideBody, Wxm1ImportBox, formatSlotConfirmText, formatSlotSummaryLine } from './VersionUpdateBar.js';
@@ -27,7 +28,7 @@ export interface CharacterCreateViewProps {
 
 const STAT_META: ReadonlyArray<readonly [keyof InnateStats, string, string]> = [
   ['str', '臂力', '伤害·格挡'],
-  ['agi', '敏捷', '命中·先手'],
+  ['agi', '敏捷', '命中·脱战'],
   ['int', '悟性', '练功快·闪避'],
   ['bon', '根骨', '内力上限·后续气血'],
 ];
@@ -67,6 +68,7 @@ export function CharacterCreateView({
   const [showCodeRestore, setShowCodeRestore] = useState(false);
   const [localMsg, setLocalMsg] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAct>(null);
+  useOverlayBackLayer(showGuide, () => (setShowGuide(false), true));
 
   const titleHead = (sub: string, withGuide = false) =>
     dv(
@@ -152,6 +154,14 @@ export function CharacterCreateView({
 
   const slotRow = (slot: SlotSummary, info: React.ReactNode, act: React.ReactNode) =>
     dvk('cl-row', slot.slotId, dv('sh-inf', info), act);
+  const abnormalRows = abnormalSaves.map((slot) =>
+    slotRow(
+      slot,
+      fr(bd(slot.slotLabel), dv('span-damage ds', slot.warningMessage ?? '存档异常')),
+      slot.status === 'corrupt' ? delBtn(slot) : null,
+    ),
+  );
+  const bannerMsg = localMsg ?? noticeBanner;
 
   return (
     <main
@@ -173,7 +183,7 @@ export function CharacterCreateView({
                       ir(cb('指南', () => setShowGuide(true), 'entry-guide-btn', { c: 'gd-b' }), cb('← 返回选档', () => reset(false), 'back-to-slot-hub-btn')),
                     )
                   : titleHead('初涉江湖', true),
-              noticeBanner || localMsg ? dv('span-damage ms gb', localMsg ?? noticeBanner) : null,
+              bannerMsg ? dv(`${bannerMsg.startsWith('已') ? 'span-heal' : 'span-damage'} ms gb`, bannerMsg) : null,
               showHub && primary
                 ? dvt(
                     '',
@@ -195,13 +205,7 @@ export function CharacterCreateView({
                               ir(pb('继续', () => loadSlot(slot.slotId), `resume-slot-${slot.slotId}`), delBtn(slot)),
                             ),
                           ),
-                          abnormalSaves.map((slot) =>
-                            slotRow(
-                              slot,
-                              fr(bd(slot.slotLabel), dv('span-damage ds', slot.warningMessage ?? '存档异常')),
-                              slot.status === 'corrupt' ? delBtn(slot) : null,
-                            ),
-                          ),
+                          abnormalRows,
                         )
                       : null,
                     pending?.[0] === 0 ? confirmNode : null,
@@ -212,6 +216,8 @@ export function CharacterCreateView({
                     ),
                   )
                 : fr(
+                    abnormalSaves.length > 0 ? dvt('soft-card pf-cd', 'entry-abnormal-saves', abnormalRows) : null,
+                    pending?.[0] === 0 ? confirmNode : null,
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -232,7 +238,7 @@ export function CharacterCreateView({
 
                       {dv(
                         'rb ds',
-                        sn('', `初始属性 ${sum}/${targetSum}${rem > 0 ? `（余 ${rem}）` : '（已满）'}`),
+                        sn('', `属性 ${sum}/${targetSum}${rem > 0 ? `（余${rem}）` : '（满）'}`),
                         ir(PRESETS.map(([lb, str, agi, int, bon]) => cb(lb, () => setInnate({ str, agi, int, bon }), undefined, { k: lb }))),
                       )}
 

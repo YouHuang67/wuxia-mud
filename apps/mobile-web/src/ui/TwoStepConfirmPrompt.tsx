@@ -62,14 +62,22 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
     spec: ConfirmSpec;
     command: GameCommand;
   } | null>(null);
-  const [locked, setLocked] = useState(true);
+  const needsLock =
+    props.mode === 'direct' ||
+    activeConfirm !== null ||
+    props.spans.some((sp) => Boolean(sp.command && sp.confirmSpec && !sp.disabledReason));
+  const [locked, setLocked] = useState(needsLock);
   const waitMs = activeConfirm ? activeConfirm.spec.cooldownMs : initialWaitMs;
 
   useEffect(() => {
+    if (!needsLock) {
+      setLocked(false);
+      return;
+    }
     setLocked(true);
     const t = setTimeout(() => setLocked(false), waitMs);
     return () => clearTimeout(t);
-  }, [waitMs, activeConfirm]);
+  }, [waitMs, activeConfirm, needsLock]);
 
   const stop = (e: React.MouseEvent, fn?: () => void) => {
     e.stopPropagation();
@@ -131,17 +139,18 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
           );
         }
         const isDanger = Boolean(span.confirmSpec);
+        const itemLocked = isDanger && locked;
         return bn(
           'ca-b is-pill',
           label,
           (e) =>
             stop(e, () => {
-              if (locked || !span.command) return;
+              if (itemLocked || !span.command) return;
               if (span.confirmSpec) setActiveConfirm({ spec: span.confirmSpec, command: span.command });
               else props.onExecuteCommand(span.command);
             }),
           isDanger ? `${prefix}-trigger-danger` : `${prefix}-trigger-safe-${idx}`,
-          { k: idx, c: isDanger ? 'span-damage' : undefined, ad: locked },
+          { k: idx, c: isDanger ? 'span-damage' : undefined, ad: itemLocked },
         );
       })}
     </div>

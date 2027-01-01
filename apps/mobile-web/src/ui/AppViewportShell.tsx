@@ -29,6 +29,77 @@ export interface AppViewportShellProps {
   children: React.ReactNode;
 }
 
+let pendingSelfBacks = 0;
+let swallowedPopEvent: Event | null = null;
+let selfBackTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clrSelfBackTimer() {
+  if (selfBackTimer !== null) {
+    clearTimeout(selfBackTimer);
+    selfBackTimer = null;
+  }
+}
+
+export function useOverlayBackLayer(open: boolean, onBack: () => boolean, dep?: unknown): void {
+  const closeRef = useRef(onBack);
+  closeRef.current = onBack;
+  const openRef = useRef(false);
+  const fromPopRef = useRef(false);
+  const hasLayer = () => Boolean((window.history.state as { wuxiaOverlayLayer?: boolean } | null)?.wuxiaOverlayLayer);
+  const pushLayer = () => {
+    try {
+      if (!hasLayer()) {
+        pendingSelfBacks = 0;
+        clrSelfBackTimer();
+        window.history.pushState({ wuxiaOverlayLayer: true }, '');
+      }
+    } catch { /* ignore */ }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && openRef.current && closeRef.current()) e.preventDefault(); };
+    const onPop = (e: PopStateEvent) => {
+      if (swallowedPopEvent === e) {
+        if (openRef.current) pushLayer();
+        return;
+      }
+      if (pendingSelfBacks > 0) {
+        pendingSelfBacks -= 1;
+        if (!pendingSelfBacks) clrSelfBackTimer();
+        swallowedPopEvent = e;
+        if (openRef.current) pushLayer();
+        return;
+      }
+      if (!openRef.current) return;
+      fromPopRef.current = true;
+      closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      openRef.current = false;
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('popstate', onPop);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const wasOpen = openRef.current;
+    openRef.current = open;
+    const fromPop = fromPopRef.current;
+    fromPopRef.current = false;
+    if (open) pushLayer();
+    else if (wasOpen && !fromPop && hasLayer()) {
+      pendingSelfBacks += 1;
+      clrSelfBackTimer();
+      selfBackTimer = setTimeout(() => { pendingSelfBacks = 0; selfBackTimer = null; }, 500);
+      try { window.history.back(); } catch { pendingSelfBacks = Math.max(0, pendingSelfBacks - 1); }
+    }
+  }, [open, dep]);
+}
+
 export function AppViewportShell({
   s,
   tabs,
@@ -38,8 +109,7 @@ export function AppViewportShell({
   children,
 }: AppViewportShellProps): React.JSX.Element {
   const theme = s.prefs.theme;
-  const closeRef = useRef(onEsc);
-  closeRef.current = onEsc;
+  useOverlayBackLayer(open, onEsc, ov);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -47,18 +117,12 @@ export function AppViewportShell({
       const h = window.visualViewport?.height ?? window.innerHeight;
       if (h > 0) document.documentElement.style.setProperty('--app-vh', `${Math.round(h)}px`);
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && closeRef.current()) e.preventDefault(); };
-    const onPop = () => { closeRef.current(); };
     syncVh();
     window.addEventListener('resize', syncVh);
     window.visualViewport?.addEventListener('resize', syncVh);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('resize', syncVh);
       window.visualViewport?.removeEventListener('resize', syncVh);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('popstate', onPop);
     };
   }, []);
 
@@ -67,15 +131,6 @@ export function AppViewportShell({
     document.documentElement.setAttribute('data-theme', theme);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_META_COLOR[theme]);
   }, [theme]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || !open) return;
-    try {
-      if (!(window.history.state as { wuxiaOverlayLayer?: boolean } | null)?.wuxiaOverlayLayer) {
-        window.history.pushState({ wuxiaOverlayLayer: true }, '');
-      }
-    } catch { /* ignore */ }
-  }, [open]);
 
   return (
     <div className="ash" data-theme={theme} data-testid="app-viewport-shell">

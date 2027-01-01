@@ -218,10 +218,10 @@ describe('v1.0.0 Wave C Pack 3 (Remaining 3 Sects + Jianlu Forge + Six Ridges + 
     cl.npcOverrides['npc_p3_chilian_bully'] = { defeatedCount: 1 };
     cl.player.skills['skill_chilian_jifeng_staff'] = { level: 100, progress: 0 };
     cl.player.skills['basic_unarmed'] = { level: 30, progress: 0 }; // str = 24 + 3 = 27 >= 26
-    // [V100-WC-D2-01] Cannot skip Act-2 trial to promote directly to 余沧澜 (even if graduated)
-    const clEarlyHall = step(cl, { type: 'MOVE', targetNodeId: 'chilian_hall' }, reg).nextState;
-    clEarlyHall.flags['flag_grad_cur'] = true;
-    expect(talkAndChoose(clEarlyHall, 'npc_p3_chilian_yu_canglan', 'promote_yu', reg).accepted).toBe(false);
+    // Act-2 promotion to 赤莲堂主 still requires reporting the bully trial; Act-3 余沧澜 aligns with the other 5 sect masters.
+    const clPreTrial = structuredClone(cl);
+    clPreTrial.flags['flag_grad_cur'] = true;
+    expect(talkAndChoose(clPreTrial, 'npc_p3_chilian_tangzhu', 'promote_tangzhu', reg).accepted).toBe(false);
 
     cl = talkAndChoose(cl, 'npc_p3_chilian_tangzhu', 'report_chilian_trial', reg).nextState;
     cl.flags['flag_grad_cur'] = true;

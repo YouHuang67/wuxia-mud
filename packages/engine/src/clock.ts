@@ -11,8 +11,8 @@ import type {
   TextBlock,
 } from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { createTextBlock, pushRecentLog } from './state-utils.js';
-import { derivePlayerStats, syncPlayerDerivedCaps } from './stats.js';
+import { createNoticeBlock, pushRecentLog, rejectOutcome } from './state-utils.js';
+import { applyFullHpGrowth, derivePlayerStats, isActiveSectForce, syncPlayerDerivedCaps } from './stats.js';
 
 export const IDLE_DENOMINATOR = 3600;
 /**
@@ -64,15 +64,10 @@ export function advanceVirtualTime(
           : reg.balance.clock.digest_interval_sec),
     );
 
-    if (options.isCultivation) {
-      state.cultivationClockRemSec += safeDelta;
-      hungerTicks = Math.floor(state.cultivationClockRemSec / interval);
-      state.cultivationClockRemSec %= interval;
-    } else {
-      state.digestClockRemSec += safeDelta;
-      hungerTicks = Math.floor(state.digestClockRemSec / interval);
-      state.digestClockRemSec %= interval;
-    }
+    const remKey = options.isCultivation ? 'cultivationClockRemSec' : 'digestClockRemSec';
+    state[remKey] += safeDelta;
+    hungerTicks = Math.floor(state[remKey] / interval);
+    state[remKey] %= interval;
 
     if (hungerTicks > 0 && state.activeCombat === null) {
       const p = state.player;
@@ -127,9 +122,7 @@ export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRa
   const baseGoldPerHour = 36 * (1 + 0.3 * r) * paceScale;
 
   const forceSlot = d.slots.force;
-  const hasActiveSectForce = Boolean(
-    forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0,
-  );
+  const hasActiveSectForce = isActiveSectForce(forceSlot);
   const activeForceName = hasActiveSectForce ? (forceSlot.activeSkill?.name ?? null) : null;
   const idleRateBonus = hasActiveSectForce ? (forceSlot.activeSkill?.idle_rate_bonus ?? 0) : 0;
   const forceEffectiveLevel = hasActiveSectForce ? forceSlot.effectiveLevel : 0;
@@ -192,43 +185,23 @@ export function computeIdleTick(
   const capSec = reg.balance.clock.offline_cap_sec;
   const effectiveCapSec = capSec > 0 ? Math.min(capSec, MAX_SAFE_IDLE_SEC) : MAX_SAFE_IDLE_SEC;
 
-  const effPotRate =
-    maxRates && Number.isFinite(maxRates[0]) && maxRates[0] >= 0
-      ? Math.min(rates.potPerHour, Math.floor(maxRates[0]))
-      : rates.potPerHour;
-  const effExpRate =
-    maxRates && Number.isFinite(maxRates[1]) && maxRates[1] >= 0
-      ? Math.min(rates.expPerHour, Math.floor(maxRates[1]))
-      : rates.expPerHour;
-  const effGoldRate =
-    maxRates && Number.isFinite(maxRates[2]) && maxRates[2] >= 0
-      ? Math.min(rates.goldPerHour, Math.floor(maxRates[2]))
-      : rates.goldPerHour;
-  const effectiveRates: IdleRateTuple = [effPotRate, effExpRate, effGoldRate];
+  const capRate = (rate: number, idx: 0 | 1 | 2): number =>
+    maxRates && Number.isFinite(maxRates[idx]) && maxRates[idx] >= 0
+      ? Math.min(rate, Math.floor(maxRates[idx]))
+      : rate;
+  const effectiveRates: IdleRateTuple = [
+    capRate(rates.potPerHour, 0),
+    capRate(rates.expPerHour, 1),
+    capRate(rates.goldPerHour, 2),
+  ];
 
-  if (!Number.isFinite(elapsedSec) || elapsedSec <= 0) {
-    return {
-      rawSec: 0,
-      cappedSec: 0,
-      reachedCap: false,
-      capSec,
-      rates,
-      effectiveRates,
-      deltaPot: 0,
-      deltaExp: 0,
-      deltaGold: 0,
-      nextCarry: safeCarry,
-      hasAnyGain: false,
-    };
-  }
-
-  const rawSec = Math.floor(elapsedSec);
+  const rawSec = Number.isFinite(elapsedSec) && elapsedSec > 0 ? Math.floor(elapsedSec) : 0;
   const cappedSec = Math.min(rawSec, effectiveCapSec);
-  const reachedCap = capSec > 0 && rawSec >= capSec;
+  const reachedCap = rawSec > 0 && capSec > 0 && rawSec >= capSec;
 
-  const accPot = safeCarry[0] + effPotRate * cappedSec;
-  const accExp = safeCarry[1] + effExpRate * cappedSec;
-  const accGold = safeCarry[2] + effGoldRate * cappedSec;
+  const accPot = safeCarry[0] + effectiveRates[0] * cappedSec;
+  const accExp = safeCarry[1] + effectiveRates[1] * cappedSec;
+  const accGold = safeCarry[2] + effectiveRates[2] * cappedSec;
 
   const deltaPot = Math.floor(accPot / IDLE_DENOMINATOR);
   const deltaExp = Math.floor(accExp / IDLE_DENOMINATOR);
@@ -294,43 +267,27 @@ export function previewPendingIdle(
     hasAnyGain: tick.hasAnyGain,
   });
 
-  if (state.activeCombat !== null || !Number.isFinite(nowMs)) {
-    return toPreview(computeIdleTick(state, reg, 0, options?.carry, options?.maxRates));
-  }
+  const previewSec = (sec: number, carry = options?.carry, maxR = options?.maxRates): PendingIdlePreview =>
+    toPreview(computeIdleTick(state, reg, sec, carry, maxR));
 
+  if (state.activeCombat !== null || !Number.isFinite(nowMs)) return previewSec(0);
   const safeNowMs = Math.floor(nowMs);
-
-  // One-shot legacy v0.1.0/v0.1.1 offlineSession parity with settleWallIdleOnState
   if (state.offlineSession !== null) {
-    const legacySec = resolveLegacyOfflineSessionSec(state, safeNowMs) ?? 0;
-    return toPreview(computeIdleTick(state, reg, legacySec, [0, 0, 0]));
+    return previewSec(resolveLegacyOfflineSessionSec(state, safeNowMs) ?? 0, [0, 0, 0], undefined);
   }
-
   const lastMsRaw = options?.lastWallClockMs;
-  if (lastMsRaw === undefined || !Number.isFinite(lastMsRaw) || lastMsRaw < 0) {
-    return toPreview(computeIdleTick(state, reg, 0, options?.carry, options?.maxRates));
-  }
+  if (lastMsRaw === undefined || !Number.isFinite(lastMsRaw) || lastMsRaw < 0) return previewSec(0);
   const safeLastMs = Math.floor(lastMsRaw);
-
-  if (options?.maxSeenWallMs !== undefined) {
-    if (!Number.isFinite(options.maxSeenWallMs) || options.maxSeenWallMs < 0) {
-      return toPreview(computeIdleTick(state, reg, 0, options.carry, options.maxRates));
-    }
-    if (safeNowMs < Math.floor(options.maxSeenWallMs)) {
-      return toPreview(computeIdleTick(state, reg, 0, options.carry, options.maxRates));
-    }
+  if (
+    options?.maxSeenWallMs !== undefined &&
+    (!Number.isFinite(options.maxSeenWallMs) ||
+      options.maxSeenWallMs < 0 ||
+      safeNowMs < Math.floor(options.maxSeenWallMs))
+  ) {
+    return previewSec(0);
   }
-
-  if (safeNowMs <= safeLastMs) {
-    return toPreview(computeIdleTick(state, reg, 0, options?.carry, options?.maxRates));
-  }
-
-  const rawSec = Math.floor((safeNowMs - safeLastMs) / 1000);
-  if (rawSec <= 0) {
-    return toPreview(computeIdleTick(state, reg, 0, options?.carry, options?.maxRates));
-  }
-
-  return toPreview(computeIdleTick(state, reg, rawSec, options?.carry, options?.maxRates));
+  const rawSec = safeNowMs > safeLastMs ? Math.floor((safeNowMs - safeLastMs) / 1000) : 0;
+  return previewSec(rawSec > 0 ? rawSec : 0);
 }
 
 export interface ResolveIdleOptions {
@@ -354,20 +311,10 @@ export function resolveWallIdleInPlace(
   reg: ContentRegistry,
 ): ResolveIdleOutcome {
   if (!Number.isFinite(options.elapsedSec) || options.elapsedSec < 0) {
-    return {
-      accepted: false,
-      rejectReason: '挂机结算时长异常，本次未入账。',
-      events: [],
-      textBlocks: [],
-    };
+    return rejectOutcome('挂机结算时长异常，本次未入账。');
   }
   if (state.activeCombat !== null) {
-    return {
-      accepted: false,
-      rejectReason: '战斗中暂缓挂机结算，待脱战后自动入账。',
-      events: [],
-      textBlocks: [],
-    };
+    return rejectOutcome('战斗中暂缓挂机结算，待脱战后自动入账。');
   }
 
   // Idempotently clear any legacy v0.1.0/v0.1.1 offlineSession so old saves never double-settle.
@@ -413,13 +360,7 @@ export function resolveWallIdleInPlace(
       if (agedYears > 0) {
         const oldFullHp = derivePlayerStats(state.player, reg).fullHp;
         state.player.age += agedYears;
-        const newFullHp = derivePlayerStats(state.player, reg).fullHp;
-        const hpDelta = Math.max(0, newFullHp - oldFullHp);
-        state.player.fullHp = newFullHp;
-        if (hpDelta > 0) {
-          state.player.maxhp = Math.min(newFullHp, state.player.maxhp + hpDelta);
-          state.player.hp = Math.min(state.player.maxhp, state.player.hp + hpDelta);
-        }
+        applyFullHpGrowth(state, oldFullHp, reg);
       }
     }
   }
@@ -466,7 +407,7 @@ export function resolveWallIdleInPlace(
     }
     if (tick.reachedCap) {
       metaParts.push(`已达 ${Math.floor(tick.capSec / 3600)} 小时封顶`);
-    } else {
+    } else if (tick.capSec <= 0) {
       metaParts.push('离线不限时');
     }
     if (agedYears > 0) {
@@ -479,9 +420,10 @@ export function resolveWallIdleInPlace(
         : ' · 气血内力已回满'
       : '';
 
-    const summary = `挂机收益（${formatIdleDurationZh(tick.cappedSec)}）：潜能 +${tick.deltaPot} · 经验 +${tick.deltaExp} · 银两 +${tick.deltaGold}两（${metaParts.join(' · ')}）${vitalTail}`;
+    const metaPart = metaParts.length > 0 ? `（${metaParts.join(' · ')}）` : '';
+    const summary = `挂机收益（${formatIdleDurationZh(tick.cappedSec)}）：潜能 +${tick.deltaPot} · 经验 +${tick.deltaExp} · 银两 +${tick.deltaGold}两${metaPart}${vitalTail}`;
     pushRecentLog(state, summary);
-    textBlocks.push(createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: summary }]));
+    textBlocks.push(createNoticeBlock(state, summary, 'emphasis'));
   }
 
   return { accepted: true, events, textBlocks };

@@ -42,15 +42,17 @@ import {
 } from './formatter.js';
 import {
   computeApparentAge,
+  computeEffectiveAgeRealmIndex,
   computeExpGateForSkillLevel,
   computeFaceLevel,
-  computeInhaleRecoveryCost,
+  computeInhaleOutcome,
   computeSingleSkillRealmIndex,
   computeSkillUpgradeThreshold,
   formatAgeDisplayText,
   formatAgelessAuraTag,
   formatApparentAgeTierLabel,
   formatCompactNumber,
+  formatMoralsLabel,
   formatShichen,
   MORALS_MIDLINE,
 } from './formulas.js';
@@ -88,7 +90,7 @@ import type {
 } from './protocol-types.js';
 import type { GameState, GearSlotKey, InnateStats, SkillSlotKey } from './state-types.js';
 import { WEAPON_TYPE_LABELS_ZH, genderCodeToLabel, isNpcKilled } from './state-utils.js';
-import { derivePlayerStats, resolvePerceivedNpcRealm } from './stats.js';
+import { derivePlayerStats, isActiveSectForce, resolvePerceivedNpcRealm } from './stats.js';
 
 export function selectStatusHeader(state: GameState, reg: ContentRegistry): StatusHeaderVM {
   const p = state.player;
@@ -370,40 +372,32 @@ function formatItemEquipStatsBrief(item: ItemDef): string {
 
 function formatConsumableEffectBrief(item: ItemDef): string {
   if (!item.use_effects || item.use_effects.length === 0) return '';
-  const parts: string[] = [];
   let healHpPct = 0;
   let healMaxHpPct = 0;
   let addHp = 0;
   let addMaxHp = 0;
   let addMaxFp = 0;
   let addFp = 0;
-  let clearsPoisonOnly = false;
-  let clearsOtherDebuff = false;
+  let clearMode = 0; // 1 = poison only, 2 = other debuff
 
   for (const eff of item.use_effects) {
     if (eff.type === 'heal_pct') {
       if (eff.target === 'hp') healHpPct += eff.pct_of_full_hp;
-      if (eff.target === 'maxhp') healMaxHpPct += eff.pct_of_full_hp;
+      else if (eff.target === 'maxhp') healMaxHpPct += eff.pct_of_full_hp;
     } else if (eff.type === 'add_stat' && eff.delta > 0) {
       if (eff.key === 'hp') addHp += eff.delta;
-      if (eff.key === 'maxhp') addMaxHp += eff.delta;
-      if (eff.key === 'maxfp') addMaxFp += eff.delta;
-      if (eff.key === 'fp') addFp += eff.delta;
+      else if (eff.key === 'maxhp') addMaxHp += eff.delta;
+      else if (eff.key === 'maxfp') addMaxFp += eff.delta;
+      else if (eff.key === 'fp') addFp += eff.delta;
     } else if (eff.type === 'clear_combat_status') {
-      const onlyPoison =
-        eff.status === 'poison' ||
-        (eff.statuses !== undefined && eff.statuses.length === 1 && eff.statuses[0] === 'poison');
-      if (onlyPoison) {
-        clearsPoisonOnly = true;
-      } else {
-        clearsOtherDebuff = true;
-      }
+      const onlyPoison = eff.status === 'poison' || (eff.statuses?.length === 1 && eff.statuses[0] === 'poison');
+      clearMode = Math.max(clearMode, onlyPoison ? 1 : 2);
     }
   }
 
-  if (healMaxHpPct > 0 && healHpPct > 0) {
-    parts.push(`疗内外伤${Math.round(healMaxHpPct * 100)}%`);
-  } else {
+  const parts: string[] = [];
+  if (healMaxHpPct > 0 && healHpPct > 0) parts.push(`疗内外伤${Math.round(healMaxHpPct * 100)}%`);
+  else {
     if (healMaxHpPct > 0) parts.push(`疗内伤${Math.round(healMaxHpPct * 100)}%`);
     if (healHpPct > 0) parts.push(`气血+${Math.round(healHpPct * 100)}%`);
   }
@@ -411,11 +405,8 @@ function formatConsumableEffectBrief(item: ItemDef): string {
   if (addHp > 0) parts.push(`气血+${addHp}`);
   if (addMaxFp > 0) parts.push(`内力上限+${addMaxFp}`);
   if (addFp > 0) parts.push(`内力+${addFp}`);
-  if (clearsOtherDebuff) {
-    parts.push('解负面');
-  } else if (clearsPoisonOnly) {
-    parts.push('解毒');
-  }
+  if (clearMode === 2) parts.push('解负面');
+  else if (clearMode === 1) parts.push('解毒');
   return parts.join(' ');
 }
 
@@ -458,6 +449,10 @@ function buildNpcShopVM(
         unitPrice,
         stackable: itemDef.stackable,
         canBuy: !disabledReason,
+        canBuyFive:
+          itemDef.stackable &&
+          state.player.gold >= unitPrice * 5 &&
+          canFitInInventory(state, itemDef, 5, reg),
         ...(disabledReason ? { disabledReason } : {}),
       });
     }
@@ -514,14 +509,12 @@ function buildNpcForgeVM(
     : state.activeCombat
       ? '战斗中无法铸兵'
       : !forgeCondMet
-        ? forgeCondReason
+        ? (forgeCondReason ?? '条件未达')
         : state.player.exp < FORGE_MIN_EXP
           ? expNeed(FORGE_MIN_EXP)
           : state.player.gold < FORGE_BASE_GOLD_COST
             ? goldNeed(FORGE_BASE_GOLD_COST)
             : undefined;
-  const canForge = !hasCustomWeapon && !state.activeCombat && forgeCondMet && !forgeDisabledReason;
-
   const reforgeReq = computeReforgeRequirements(current?.reforgeCount ?? 0);
   const reforgeDisabledReason = !hasCustomWeapon
     ? '请先初铸本命神兵'
@@ -530,24 +523,22 @@ function buildNpcForgeVM(
       : state.activeCombat
         ? '战斗中无法重铸'
         : !forgeCondMet
-          ? forgeCondReason
+          ? (forgeCondReason ?? '条件未达')
           : state.player.exp < reforgeReq.minExp
             ? expNeed(reforgeReq.minExp)
             : state.player.gold < reforgeReq.goldCost
               ? goldNeed(reforgeReq.goldCost)
               : undefined;
-  const canReforge =
-    hasCustomWeapon && pending === null && !state.activeCombat && forgeCondMet && !reforgeDisabledReason;
 
   return {
     hasCustomWeapon,
     currentWeapon: current,
     pendingWeapon: pending,
-    canForge,
+    canForge: !forgeDisabledReason,
     forgeMinExp: FORGE_MIN_EXP,
     forgeGoldCost: FORGE_BASE_GOLD_COST,
     ...(forgeDisabledReason ? { forgeDisabledReason } : {}),
-    canReforge,
+    canReforge: !reforgeDisabledReason,
     reforgeMinExp: reforgeReq.minExp,
     reforgeGoldCost: reforgeReq.goldCost,
     ...(reforgeDisabledReason ? { reforgeDisabledReason } : {}),
@@ -558,36 +549,18 @@ function applyLiveResourceOverrides(
   state: GameState,
   liveOverrides?: LiveResourceOverrides,
 ): { effectiveState: GameState; effExp: number; effPotential: number; effGold: number } {
-  const effExp =
-    liveOverrides?.exp !== undefined && Number.isFinite(liveOverrides.exp)
-      ? Math.max(0, Math.floor(liveOverrides.exp))
-      : state.player.exp;
-  const effPotential =
-    liveOverrides?.potential !== undefined && Number.isFinite(liveOverrides.potential)
-      ? Math.max(0, Math.floor(liveOverrides.potential))
-      : state.player.potential;
-  const effGold =
-    liveOverrides?.gold !== undefined && Number.isFinite(liveOverrides.gold)
-      ? Math.max(0, Math.floor(liveOverrides.gold))
-      : state.player.gold;
-
-  if (
-    effExp === state.player.exp &&
-    effPotential === state.player.potential &&
-    effGold === state.player.gold
-  ) {
+  const pick = (v: number | undefined, fb: number): number =>
+    v !== undefined && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : fb;
+  const effExp = pick(liveOverrides?.exp, state.player.exp);
+  const effPotential = pick(liveOverrides?.potential, state.player.potential);
+  const effGold = pick(liveOverrides?.gold, state.player.gold);
+  if (effExp === state.player.exp && effPotential === state.player.potential && effGold === state.player.gold) {
     return { effectiveState: state, effExp, effPotential, effGold };
   }
-
   return {
     effectiveState: {
       ...state,
-      player: {
-        ...state.player,
-        exp: effExp,
-        potential: effPotential,
-        gold: effGold,
-      },
+      player: { ...state.player, exp: effExp, potential: effPotential, gold: effGold },
     },
     effExp,
     effPotential,
@@ -694,22 +667,14 @@ export function selectNpcTextSheet(
     if (npc.dialogue_root) {
       actions.push({ label: '交谈', command: { type: 'TALK_NPC', npcId: npc.id } });
     }
-    if (effectiveState.config.npcCombatEntryMode === 'dual') {
-      if (npc.can_spar !== false) {
-        actions.push({ label: '切磋', command: { type: 'START_COMBAT', npcId: npc.id, mode: 'spar' } });
-      }
-      actions.push({
-        label: '决斗',
-        command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' },
-        ...(duelConfirmSpec ? { confirmSpec: duelConfirmSpec } : {}),
-      });
-    } else {
-      actions.push({
-        label: '战斗',
-        command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' },
-        ...(duelConfirmSpec ? { confirmSpec: duelConfirmSpec } : {}),
-      });
+    if (effectiveState.config.npcCombatEntryMode === 'dual' && npc.can_spar !== false) {
+      actions.push({ label: '切磋', command: { type: 'START_COMBAT', npcId: npc.id, mode: 'spar' } });
     }
+    actions.push({
+      label: effectiveState.config.npcCombatEntryMode === 'dual' ? '决斗' : '战斗',
+      command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' },
+      ...(duelConfirmSpec ? { confirmSpec: duelConfirmSpec } : {}),
+    });
     if (npc.bounty_board) {
       const elig = getBountyEligibility(effectiveState, npc, reg);
       if (elig.canClaim) {
@@ -737,19 +702,8 @@ export function selectNpcTextSheet(
             blockedByExpMinReq = ev.expReq;
           }
         }
-        const item: NpcTextVM['teachableSkills'][number] = {
-          skillId: ev.skillId,
-          skillName: ev.skillName,
-          currentLevel: ev.currentLevel,
-          maxLevel: ev.maxLevel,
-          nextLevel: ev.nextLevel,
-          expReq: ev.expReq,
-          tuitionGoldCost: ev.tuitionGoldCost,
-          canLearn: ev.canLearn,
-          blockedBy: ev.blockedBy,
-        };
-        if (ev.blockedReason) item.disabledReason = ev.blockedReason;
-        return item;
+        const { blockedReason, ...base } = ev;
+        return blockedReason ? { ...base, disabledReason: blockedReason } : base;
       });
 
   const shop = buildNpcShopVM(effectiveState, npc, killed, reg);
@@ -840,35 +794,35 @@ export function selectDialogueTextFrame(
   return vm;
 }
 
-function buildEnergyPlusCycle(
+export function buildEnergyPlusCycle(
   currentValue: number,
   maxAllowed: number,
   commandType: 'SET_FP_PLUS' | 'SET_MP_PLUS',
   prefix: string,
 ): { currentLabel: string; currentValue: number; options: CycleOptionItem[] } {
   const safeMax = Math.max(0, Math.floor(maxAllowed));
-  const rawSteps = [
-    0,
-    Math.floor(safeMax / 3),
-    Math.floor((safeMax * 2) / 3),
-    safeMax,
-  ];
-  const uniqueSteps: number[] = [];
-  for (const s of rawSteps) {
-    if (!uniqueSteps.includes(s)) uniqueSteps.push(s);
+  const uniqueSteps = [...new Set([0, Math.floor(safeMax / 3), Math.floor((safeMax * 2) / 3), safeMax])];
+  if (currentValue > 0 && currentValue <= safeMax && !uniqueSteps.includes(currentValue)) {
+    let bestIdx = -1;
+    let bestDiff = Infinity;
+    for (let i = 1; i < uniqueSteps.length; i += 1) {
+      const diff = Math.abs(uniqueSteps[i]! - currentValue);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx > 0) uniqueSteps[bestIdx] = currentValue;
   }
-  const options: CycleOptionItem[] = uniqueSteps.slice(0, 4).map((val) => ({
-    label: val === 0 ? `${prefix}0` : `${prefix}+${val}`,
-    value: val,
-    command: commandType === 'SET_FP_PLUS'
-      ? { type: 'SET_FP_PLUS', value: val }
-      : { type: 'SET_MP_PLUS', value: val },
-  }));
-
+  const fmt = (v: number): string => (v === 0 ? `${prefix}0` : `${prefix}+${v}`);
   return {
-    currentLabel: currentValue === 0 ? `${prefix}0` : `${prefix}+${currentValue}`,
+    currentLabel: fmt(currentValue),
     currentValue,
-    options,
+    options: uniqueSteps.slice(0, 4).map((val) => ({
+      label: fmt(val),
+      value: val,
+      command: { type: commandType, value: val },
+    })),
   };
 }
 
@@ -998,14 +952,7 @@ export function selectCharacterTextSheet(
   const teacherId = p.teacherId ?? null;
   const teacherName = teacherId ? (reg.getNpc(teacherId)?.name ?? teacherId) : null;
 
-  const moralsLabel =
-    p.morals >= 160
-      ? '侠肝义胆'
-      : p.morals >= MORALS_MIDLINE
-        ? '行侠仗义'
-        : p.morals >= 100
-          ? '亦正亦邪'
-          : '心狠手辣';
+  const moralsLabel = formatMoralsLabel(p.morals);
   const moralsHint =
     p.morals >= 160
       ? '官府悬赏赏银 +15%'
@@ -1026,9 +973,8 @@ export function selectCharacterTextSheet(
 
   const hitWeightLabel = reg.realms.force_levels[d.hitWeightIndex] ?? '极轻';
 
-  // Coordinate Huajian face-passive with youthfulness without altering baseline when facePassiveBonus === 0
-  const effectiveAgeRealm =
-    d.facePassiveBonus > 0 ? Math.min(43, d.realmIndex + d.facePassiveBonus) : d.realmIndex;
+  // Coordinate Huajian face-passive with youthfulness without regressing realms >= 44 or altering baseline when 0
+  const effectiveAgeRealm = computeEffectiveAgeRealmIndex(d.realmIndex, d.facePassiveBonus);
   const apparentAge = computeApparentAge(p.age, effectiveAgeRealm);
   const apparentAgeLabel = formatApparentAgeTierLabel(apparentAge);
   const agelessTag = formatAgelessAuraTag(p.age, apparentAge, effectiveAgeRealm);
@@ -1119,10 +1065,7 @@ export function selectSkillsTextList(
     Array<{ node: NodeDef; npc: NpcDef; teachEntry: TeachableSkillDef }>
   >();
   for (const node of reg.nodes) {
-    for (const npcId of node.npcs) {
-      if (isNpcKilled(effectiveState, npcId)) continue;
-      const npc = reg.getNpc(npcId);
-      if (!npc || !evaluateCondition(effectiveState, npc.spawn_condition, reg)) continue;
+    for (const npc of getLivingVisibleNpcs(effectiveState, node, reg)) {
       for (const teachEntry of npc.teachable_skills) {
         let arr = teachersBySkill.get(teachEntry.skill_id);
         if (!arr) {
@@ -1147,21 +1090,9 @@ export function selectSkillsTextList(
       const ev = evaluateTeachableSkill(effectiveState, teachEntry, reg);
       const inCurrentRoom = node.id === effectiveState.currentNodeId;
       const openBlock = ev.blockedBy !== 'condition' && ev.blockedBy !== 'max_level';
-      const baseTier = ev.canLearn
-        ? inCurrentRoom
-          ? 500
-          : 300
-        : openBlock
-          ? inCurrentRoom
-            ? 400
-            : 200
-          : ev.blockedBy === 'max_level'
-            ? inCurrentRoom
-              ? 120
-              : 80
-            : inCurrentRoom
-              ? 60
-              : 20;
+      const baseTier =
+        (ev.canLearn ? 300 : openBlock ? 200 : ev.blockedBy === 'max_level' ? 80 : 20) +
+        (inCurrentRoom ? (ev.canLearn || openBlock ? 200 : 40) : 0);
       const score =
         baseTier +
         (p.teacherId === npc.id ? 25 : 0) +
@@ -1191,10 +1122,13 @@ export function selectSkillsTextList(
     if (!def) continue;
 
     let equippedSlot: SkillSlotKey | null = null;
+    let mismatchWarning: string | undefined;
     for (const slot of Object.keys(p.equippedSkills) as SkillSlotKey[]) {
       if (p.equippedSkills[slot] === skillId) {
-        equippedSlot = slot;
-        break;
+        if (!equippedSlot) equippedSlot = slot;
+        if (!mismatchWarning && d.slots[slot].mismatchWarning) {
+          mismatchWarning = d.slots[slot].mismatchWarning;
+        }
       }
     }
 
@@ -1204,11 +1138,6 @@ export function selectSkillsTextList(
     const effectiveLevel = def.is_basic
       ? Math.floor(learned.level / 2)
       : Math.floor(reqBasicLv / 2) + learned.level;
-
-    let mismatchWarning: string | undefined;
-    if (equippedSlot) {
-      mismatchWarning = d.slots[equippedSlot].mismatchWarning;
-    }
 
     const allowPractice = def.practice_constraints.allow_practice && !def.is_basic;
     const expRequired = computeExpGateForSkillLevel(learned.level);
@@ -1223,6 +1152,7 @@ export function selectSkillsTextList(
       hardBlockedReason = `需实战经验 ≥ ${expRequired}（当前 ${effExp}）`;
     }
 
+    const reqMaxFp = effectiveLevel * def.practice_constraints.require_maxfp_ratio;
     const practiceBlockedReason = !allowPractice
       ? '需找师父学'
       : hardBlockedReason
@@ -1231,8 +1161,8 @@ export function selectSkillsTextList(
           ? '有内伤，请先疗伤'
           : def.slot_category === 'weapon' && (!d.hasWeapon || d.weaponType !== def.weapon_type)
             ? `缺${def.weapon_type ? (WEAPON_TYPE_LABELS_ZH[def.weapon_type] ?? '对应') : '对应'}类兵器`
-            : p.maxfp < effectiveLevel * def.practice_constraints.require_maxfp_ratio
-              ? `内力上限需 ≥ ${effectiveLevel * def.practice_constraints.require_maxfp_ratio}`
+            : p.maxfp < reqMaxFp
+              ? `内力上限需 ≥ ${reqMaxFp}`
               : undefined;
     const canPractice = !practiceBlockedReason;
 
@@ -1497,15 +1427,15 @@ export function selectSectAffinityHints(
 export function selectRestMenuPreview(
   state: GameState,
   reg: ContentRegistry,
+  liveOverrides?: LiveResourceOverrides,
 ): RestMenuPreviewVM {
-  const p = state.player;
+  const { effectiveState } = applyLiveResourceOverrides(state, liveOverrides);
+  const p = effectiveState.player;
   const d = derivePlayerStats(p, reg);
   const cfg = reg.balance.cultivation;
   const inCombat = state.activeCombat !== null;
   const forceSlot = d.slots.force;
-  const hasActiveSectForce = Boolean(
-    forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0,
-  );
+  const hasActiveSectForce = isActiveSectForce(forceSlot);
   const activeForceName = hasActiveSectForce ? (forceSlot.activeSkill?.name ?? null) : null;
   const curNode = reg.getNode(state.currentNodeId);
   const spot = curNode?.rest_spot ?? null;
@@ -1515,7 +1445,6 @@ export function selectRestMenuPreview(
 
   // 1) Inhale (RECOVER_HP)
   const missingHp = Math.max(0, p.maxhp - p.hp);
-  const fullInhaleCost = missingHp > 0 ? computeInhaleRecoveryCost(missingHp, forceSlot.effectiveLevel) : 0;
   let inhaleFpCost = 0;
   let inhaleRecoveredHp = 0;
   let inhalePartial = false;
@@ -1530,29 +1459,22 @@ export function selectRestMenuPreview(
     inhaleDisabledReason = '内力不足';
   } else {
     inhaleEnabled = true;
-    if (p.fp >= fullInhaleCost) {
-      inhaleFpCost = fullInhaleCost;
-      inhaleRecoveredHp = missingHp;
-    } else {
-      inhalePartial = true;
-      inhaleFpCost = p.fp;
-      inhaleRecoveredHp = Math.max(
-        1,
-        Math.min(missingHp, Math.floor((missingHp * p.fp) / Math.max(1, fullInhaleCost))),
-      );
-    }
+    [inhaleFpCost, inhaleRecoveredHp, inhalePartial] = computeInhaleOutcome(missingHp, p.fp, forceSlot.effectiveLevel);
   }
 
   // 2) Heal internal injury (HEAL_INJURY)
   const fpKfLv = forceSlot.effectiveLevel;
+  const minHealMaxHp = Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio);
+  const meetsHealLvFp = fpKfLv >= cfg.heal_min_force_lv && p.maxfp >= cfg.heal_min_maxfp;
+  const healReqStr = `内功修为${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}；可先吃金创药或去客栈休息`;
   const estimatedRecover = Math.min(Math.max(0, d.fullHp - p.maxhp), 10 + Math.floor(fpKfLv / 5));
   const healDisabledReason = inCombat
     ? '战中不可运功疗伤'
     : !hasInternalInjury
       ? '无内伤'
-      : fpKfLv < cfg.heal_min_force_lv || p.maxfp < cfg.heal_min_maxfp
-        ? `需内功修为${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}；可先吃金创药或去客栈休息`
-        : p.maxhp < Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio)
+      : !meetsHealLvFp
+        ? `需${healReqStr}`
+        : p.maxhp < minHealMaxHp
           ? '内伤过重（上限不足三成），请快吃【金创药】或去客栈休息'
           : p.fp < cfg.heal_min_fp
             ? `当前内力不足${cfg.heal_min_fp}（请先打坐回气）`
@@ -1597,19 +1519,18 @@ export function selectRestMenuPreview(
   } else {
     const canHealLoop =
       hasInternalInjury &&
-      fpKfLv >= cfg.heal_min_force_lv &&
-      p.maxfp >= cfg.heal_min_maxfp &&
-      p.maxhp >= Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio) &&
+      meetsHealLvFp &&
+      p.maxhp >= minHealMaxHp &&
       (p.fp >= cfg.heal_min_fp || (hasActiveSectForce && p.maxfp >= cfg.heal_min_fp));
     const canInhaleLoop = p.hp < p.maxhp && (p.fp > 0 || (hasActiveSectForce && p.maxfp > 0));
     const canRefillLoop = hasActiveSectForce && p.maxfp > 0 && p.fp < p.maxfp;
 
     if (canHealLoop || canInhaleLoop || canRefillLoop) {
       autoRecoverEnabled = true;
-    } else if (hasInternalInjury && p.maxhp < Math.floor(d.fullHp * cfg.heal_min_maxhp_ratio)) {
+    } else if (hasInternalInjury && p.maxhp < minHealMaxHp) {
       autoRecoverDisabledReason = '内伤过重，请吃【金创药】或去客栈休息';
     } else if (hasInternalInjury) {
-      autoRecoverDisabledReason = `疗伤需内功修为${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}；可先吃金创药或去客栈休息`;
+      autoRecoverDisabledReason = `疗伤需${healReqStr}`;
     } else {
       autoRecoverDisabledReason = '需装配门派内功或去客栈休息';
     }
@@ -1703,7 +1624,7 @@ export function selectRestMenuPreview(
       cooldownRemainingSec,
       ...(restDisabledReason ? { disabledReason: restDisabledReason } : {}),
     },
-    idleRates: computeIdleRates(state, reg),
+    idleRates: computeIdleRates(effectiveState, reg),
   };
 }
 
@@ -1728,22 +1649,51 @@ function findPrimaryTeacherNode(
 ): { node: NodeDef; npc: NpcDef } | null {
   let fallback: { node: NodeDef; npc: NpcDef } | null = null;
   for (const node of reg.nodes) {
-    for (const npc of getVisibleNodeNpcs(state, node, reg)) {
-      if (isNpcKilled(state, npc.id)) continue;
+    for (const npc of getLivingVisibleNpcs(state, node, reg)) {
       if (npc.role_tag !== 'teacher') continue;
       const teachesMartial = npc.teachable_skills.some((ts) => {
         const sk = reg.getSkill(ts.skill_id);
         return Boolean(sk && sk.slot_category !== 'knowledge');
       });
-      if (teachesMartial) {
-        return { node, npc };
-      }
-      if (!fallback) {
-        fallback = { node, npc };
-      }
+      if (teachesMartial) return { node, npc };
+      if (!fallback) fallback = { node, npc };
     }
   }
   return fallback;
+}
+
+function bfsReachableNodes(
+  state: GameState,
+  startNodeId: string,
+  reg: ContentRegistry,
+  maxHops = Number.POSITIVE_INFINITY,
+  stopAtId?: string,
+): Array<{ node: NodeDef; hops: number; firstDir: Direction; firstHopId: string }> {
+  const results: Array<{ node: NodeDef; hops: number; firstDir: Direction; firstHopId: string }> = [];
+  const visited = new Set<string>([startNodeId]);
+  const queue: Array<{ nodeId: string; firstDir: Direction | null; firstHopId: string; hops: number }> = [
+    { nodeId: startNodeId, firstDir: null, firstHopId: '', hops: 0 },
+  ];
+  for (let head = 0; head < queue.length; head += 1) {
+    const cur = queue[head];
+    if (!cur || cur.hops >= maxHops) continue;
+    const node = reg.getNode(cur.nodeId);
+    if (!node) continue;
+    for (const ex of getVisibleNodeExits(state, node, reg)) {
+      if (!evaluateCondition(state, ex.enable_condition, reg) || visited.has(ex.target)) continue;
+      const targetNode = reg.getNode(ex.target);
+      if (!targetNode) continue;
+      const firstDir = cur.firstDir ?? ex.dir;
+      const firstHopId = cur.firstHopId || ex.target;
+      const nextHops = cur.hops + 1;
+      const entry = { node: targetNode, hops: nextHops, firstDir, firstHopId };
+      results.push(entry);
+      if (stopAtId && ex.target === stopAtId) return [entry];
+      visited.add(ex.target);
+      queue.push({ nodeId: ex.target, firstDir, firstHopId, hops: nextHops });
+    }
+  }
+  return stopAtId ? [] : results;
 }
 
 function findBfsFirstStep(
@@ -1753,49 +1703,20 @@ function findBfsFirstStep(
   reg: ContentRegistry,
 ): { dir: Direction; firstHopNode: NodeDef; hops: number } | null {
   if (startNodeId === targetNodeId) return null;
-  const visited = new Set<string>([startNodeId]);
-  const queue: Array<{ nodeId: string; firstDir: Direction; firstHopId: string; hops: number }> = [];
+  const hit = bfsReachableNodes(state, startNodeId, reg, Number.POSITIVE_INFINITY, targetNodeId)[0];
+  if (!hit) return null;
+  const firstHopNode = reg.getNode(hit.firstHopId);
+  return firstHopNode ? { dir: hit.firstDir, firstHopNode, hops: hit.hops } : null;
+}
 
-  const startNode = reg.getNode(startNodeId);
-  if (!startNode) return null;
-  for (const ex of getVisibleNodeExits(state, startNode, reg)) {
-    if (!evaluateCondition(state, ex.enable_condition, reg)) continue;
-    if (visited.has(ex.target)) continue;
-    if (ex.target === targetNodeId) {
-      const hop = reg.getNode(ex.target);
-      return hop ? { dir: ex.dir, firstHopNode: hop, hops: 1 } : null;
-    }
-    visited.add(ex.target);
-    queue.push({ nodeId: ex.target, firstDir: ex.dir, firstHopId: ex.target, hops: 1 });
-  }
+function getLivingVisibleNpcs(state: GameState, node: NodeDef, reg: ContentRegistry): NpcDef[] {
+  return getVisibleNodeNpcs(state, node, reg).filter((n) => !isNpcKilled(state, n.id));
+}
 
-  let head = 0;
-  while (head < queue.length) {
-    const cur = queue[head];
-    head += 1;
-    if (!cur) break;
-    const node = reg.getNode(cur.nodeId);
-    if (!node) continue;
-    for (const ex of getVisibleNodeExits(state, node, reg)) {
-      if (!evaluateCondition(state, ex.enable_condition, reg)) continue;
-      if (visited.has(ex.target)) continue;
-      if (ex.target === targetNodeId) {
-        const firstHopNode = reg.getNode(cur.firstHopId);
-        return firstHopNode
-          ? { dir: cur.firstDir, firstHopNode, hops: cur.hops + 1 }
-          : null;
-      }
-      visited.add(ex.target);
-      queue.push({
-        nodeId: ex.target,
-        firstDir: cur.firstDir,
-        firstHopId: cur.firstHopId,
-        hops: cur.hops + 1,
-      });
-    }
-  }
-
-  return null;
+function getDialogueEntryChoices(npc: NpcDef, reg: ContentRegistry): readonly DialogueChoiceDef[] {
+  if (!npc.dialogue_root) return [];
+  const dlg = reg.getDialogue(npc.dialogue_root);
+  return dlg?.nodes[dlg.entry_node ?? 'start']?.choices ?? [];
 }
 
 function extractGuaranteedExpGain(effects: readonly EffectExpr[] | undefined, depth = 0): number {
@@ -1818,33 +1739,34 @@ function extractGuaranteedExpGain(effects: readonly EffectExpr[] | undefined, de
   return total;
 }
 
-function hasRiskyOrCostlyEffect(
+function hasMatchingEffect(
   effects: readonly EffectExpr[] | undefined,
-  options: { disallowRemoveItem?: boolean } = {},
+  pred: (eff: EffectExpr) => boolean,
   depth = 0,
 ): boolean {
   if (!effects || depth > 4) return false;
   for (const eff of effects) {
-    if (
-      eff.type === 'start_combat' ||
-      eff.type === 'join_sect' ||
-      eff.type === 'trigger_ending'
-    ) {
+    if (pred(eff)) return true;
+    if (eff.type === 'random_branch' && eff.branches.some((b) => hasMatchingEffect(b.effects, pred, depth + 1))) {
       return true;
-    }
-    if (options.disallowRemoveItem && eff.type === 'remove_item') {
-      return true;
-    }
-    if (eff.type === 'add_stat' && eff.delta < 0) {
-      return true;
-    }
-    if (eff.type === 'random_branch') {
-      if (eff.branches.some((b) => hasRiskyOrCostlyEffect(b.effects, options, depth + 1))) {
-        return true;
-      }
     }
   }
   return false;
+}
+
+function hasRiskyOrCostlyEffect(
+  effects: readonly EffectExpr[] | undefined,
+  options: { disallowRemoveItem?: boolean } = {},
+): boolean {
+  return hasMatchingEffect(
+    effects,
+    (eff) =>
+      eff.type === 'start_combat' ||
+      eff.type === 'join_sect' ||
+      eff.type === 'trigger_ending' ||
+      (Boolean(options.disallowRemoveItem) && eff.type === 'remove_item') ||
+      (eff.type === 'add_stat' && eff.delta < 0),
+  );
 }
 
 function extractLearnedSkillDef(
@@ -1892,12 +1814,7 @@ function findAvailableExpDialogueChoice(
 ): AvailableExpDialogueMatch | null {
   let best: AvailableExpDialogueMatch | null = null;
   for (const npc of presentNpcs) {
-    if (!npc.dialogue_root) continue;
-    const dlg = reg.getDialogue(npc.dialogue_root);
-    const entryNode = dlg?.nodes[dlg.entry_node ?? 'start'];
-    if (!entryNode) continue;
-
-    for (const choice of entryNode.choices) {
+    for (const choice of getDialogueEntryChoices(npc, reg)) {
       if (choice.requires_confirm) continue;
       if (!evaluateCondition(state, choice.visibility_condition, reg)) continue;
       if (!evaluateCondition(state, choice.enable_condition, reg)) continue;
@@ -1918,18 +1835,8 @@ function findAvailableExpDialogueChoice(
   return best;
 }
 
-function hasMarkCooldownEffect(effects: readonly EffectExpr[] | undefined, depth = 0): boolean {
-  if (!effects || depth > 4) return false;
-  for (const eff of effects) {
-    if (eff.type === 'mark_cooldown') return true;
-    if (
-      eff.type === 'random_branch' &&
-      eff.branches.some((b) => hasMarkCooldownEffect(b.effects, depth + 1))
-    ) {
-      return true;
-    }
-  }
-  return false;
+function hasMarkCooldownEffect(effects: readonly EffectExpr[] | undefined): boolean {
+  return hasMatchingEffect(effects, (eff) => eff.type === 'mark_cooldown');
 }
 
 function isChoreEnableConditionEligible(
@@ -1951,37 +1858,6 @@ function isChoreEnableConditionEligible(
   return 'blocked';
 }
 
-function collectNearbyReachableNodes(
-  state: GameState,
-  startNodeId: string,
-  maxHops: number,
-  reg: ContentRegistry,
-): Array<{ node: NodeDef; hops: number }> {
-  const results: Array<{ node: NodeDef; hops: number }> = [];
-  const visited = new Set<string>([startNodeId]);
-  const queue: Array<{ nodeId: string; hops: number }> = [{ nodeId: startNodeId, hops: 0 }];
-
-  let head = 0;
-  while (head < queue.length) {
-    const cur = queue[head];
-    head += 1;
-    if (!cur || cur.hops >= maxHops) continue;
-    const node = reg.getNode(cur.nodeId);
-    if (!node) continue;
-    for (const ex of getVisibleNodeExits(state, node, reg)) {
-      if (!evaluateCondition(state, ex.enable_condition, reg)) continue;
-      if (visited.has(ex.target)) continue;
-      const targetNode = reg.getNode(ex.target);
-      if (!targetNode) continue;
-      visited.add(ex.target);
-      const nextHops = cur.hops + 1;
-      results.push({ node: targetNode, hops: nextHops });
-      queue.push({ nodeId: ex.target, hops: nextHops });
-    }
-  }
-  return results;
-}
-
 function findNearbyExpSources(
   state: GameState,
   reg: ContentRegistry,
@@ -1989,33 +1865,25 @@ function findNearbyExpSources(
   chore: { node: NodeDef; npc: NpcDef; choice: DialogueChoiceDef } | null;
   hostile: { node: NodeDef; npc: NpcDef } | null;
 } {
-  const reachable = collectNearbyReachableNodes(state, state.currentNodeId, 4, reg);
   let readyChore: { node: NodeDef; npc: NpcDef; choice: DialogueChoiceDef } | null = null;
   let cooldownChore: { node: NodeDef; npc: NpcDef; choice: DialogueChoiceDef } | null = null;
   let hostile: { node: NodeDef; npc: NpcDef } | null = null;
 
-  for (const { node } of reachable) {
-    const npcs = getVisibleNodeNpcs(state, node, reg).filter((n) => !isNpcKilled(state, n.id));
-    for (const npc of npcs) {
-      if (!readyChore && npc.dialogue_root) {
-        const dlg = reg.getDialogue(npc.dialogue_root);
-        const entryNode = dlg?.nodes[dlg.entry_node ?? 'start'];
-        if (entryNode) {
-          for (const choice of entryNode.choices) {
-            if (choice.requires_confirm) continue;
-            if (!evaluateCondition(state, choice.visibility_condition, reg)) continue;
-            if (!hasMarkCooldownEffect(choice.effects)) continue;
-            if (hasRiskyOrCostlyEffect(choice.effects, { disallowRemoveItem: true })) continue;
-            if (extractGuaranteedExpGain(choice.effects) <= 0) continue;
-            const elig = isChoreEnableConditionEligible(state, choice.enable_condition, reg);
-            if (elig === 'ready') {
-              readyChore = { node, npc, choice };
-              break;
-            }
-            if (elig === 'cooldown' && !cooldownChore) {
-              cooldownChore = { node, npc, choice };
-            }
+  for (const { node } of bfsReachableNodes(state, state.currentNodeId, reg, 4)) {
+    for (const npc of getLivingVisibleNpcs(state, node, reg)) {
+      if (!readyChore) {
+        for (const choice of getDialogueEntryChoices(npc, reg)) {
+          if (choice.requires_confirm) continue;
+          if (!evaluateCondition(state, choice.visibility_condition, reg)) continue;
+          if (!hasMarkCooldownEffect(choice.effects)) continue;
+          if (hasRiskyOrCostlyEffect(choice.effects, { disallowRemoveItem: true })) continue;
+          if (extractGuaranteedExpGain(choice.effects) <= 0) continue;
+          const elig = isChoreEnableConditionEligible(state, choice.enable_condition, reg);
+          if (elig === 'ready') {
+            readyChore = { node, npc, choice };
+            break;
           }
+          if (elig === 'cooldown' && !cooldownChore) cooldownChore = { node, npc, choice };
         }
       }
 
@@ -2033,10 +1901,7 @@ function findNearbyExpSources(
     if (readyChore && hostile) break;
   }
 
-  return {
-    chore: readyChore ?? cooldownChore,
-    hostile,
-  };
+  return { chore: readyChore ?? cooldownChore, hostile };
 }
 
 function findStarterForceTeacher(
@@ -2044,12 +1909,9 @@ function findStarterForceTeacher(
   reg: ContentRegistry,
 ): { node: NodeDef; npc: NpcDef; skill: SkillDef } | null {
   const curNode = reg.getNode(state.currentNodeId);
-  const orderedNodes = curNode
-    ? [curNode, ...reg.nodes.filter((n) => n.id !== curNode.id)]
-    : reg.nodes;
+  const orderedNodes = curNode ? [curNode, ...reg.nodes.filter((n) => n.id !== curNode.id)] : reg.nodes;
   for (const node of orderedNodes) {
-    for (const npc of getVisibleNodeNpcs(state, node, reg)) {
-      if (isNpcKilled(state, npc.id)) continue;
+    for (const npc of getLivingVisibleNpcs(state, node, reg)) {
       for (const ts of npc.teachable_skills) {
         const sk = reg.getSkill(ts.skill_id);
         if (!sk || sk.slot_category !== 'force' || sk.is_basic) continue;
@@ -2071,73 +1933,75 @@ export function selectNextStepHint(
   reg: ContentRegistry,
   liveOverrides?: LiveResourceOverrides,
 ): string | null {
-  if (state.activeCombat || state.activeDialogue) {
-    return null;
-  }
+  if (state.activeCombat || state.activeDialogue) return null;
 
   const { effectiveState, effExp, effPotential } = applyLiveResourceOverrides(state, liveOverrides);
   const p = effectiveState.player;
   const d = derivePlayerStats(p, reg);
   const curNode = reg.getNode(effectiveState.currentNodeId);
+  const tip = (s: string): string => `提示：${s}`;
 
   // 1) HP or internal injury damaged
   if (p.hp < d.fullHp || p.maxhp < d.fullHp) {
-    if (curNode?.rest_spot === 'inn') {
-      return '提示：气血有损，点右下「休整 → 客栈休息」免费回满';
-    }
+    if (curNode?.rest_spot === 'inn') return tip('气血有损，点右下「休整 → 客栈休息」免费回满');
     const innNode = reg.nodes.find((n) => n.rest_spot === 'inn');
-    return innNode
-      ? `提示：气血有损，点右下「休整」恢复，或去${innNode.name}免费休息`
-      : '提示：气血有损，点右下「休整」恢复气血';
+    return tip(innNode ? `气血有损，点右下「休整」恢复，或去${innNode.name}免费休息` : '气血有损，点右下「休整」恢复气血');
   }
 
   // 2) Completed active bounty -> guide back to issuer NPC to claim reward (prioritized above rumors)
   if (effectiveState.activeBounty?.status === 'completed') {
     const issuerNpcId = effectiveState.activeBounty.issuerNpcId;
-    const issuerNpc = reg.getNpc(issuerNpcId);
+    const issuerName = reg.getNpc(issuerNpcId)?.name ?? '发榜人';
     const issuerNode = reg.nodes.find((n) => n.npcs.includes(issuerNpcId));
-    const issuerName = issuerNpc?.name ?? '发榜人';
-    if (issuerNode && issuerNode.id === effectiveState.currentNodeId) {
-      return `提示：悬赏已完成，点「${issuerName}」交付领赏`;
-    }
-    return issuerNode
-      ? `提示：悬赏已完成，回「${issuerNode.name}」找${issuerName}交付领赏`
-      : `提示：悬赏已完成，回去找${issuerName}交付领赏`;
+    return tip(
+      issuerNode?.id === effectiveState.currentNodeId
+        ? `悬赏已完成，点「${issuerName}」交付领赏`
+        : issuerNode
+          ? `悬赏已完成，回「${issuerNode.name}」找${issuerName}交付领赏`
+          : `悬赏已完成，回去找${issuerName}交付领赏`,
+    );
   }
 
-  // 3) Novice has not learned any martial/force skill yet -> guide dynamically to primary teacher
-  const learnedSkillCount = Object.values(p.skills).filter((s) => s.level > 0).length;
+  // 3) Single skill scan for novice check, inner-force unlock, special FP needs & unaffiliated growth
+  let learnedSkillCount = 0;
+  let learnedNonBasicForce: SkillDef | null = null;
+  let minSpecialFpCost = 0;
+  let maxMartialLv = 0;
+  for (const [id, entry] of Object.entries(p.skills)) {
+    if (entry.level <= 0) continue;
+    learnedSkillCount += 1;
+    const def = reg.getSkill(id);
+    if (!def) continue;
+    if (def.slot_category !== 'knowledge' && entry.level > maxMartialLv) maxMartialLv = entry.level;
+    if (def.is_basic) continue;
+    if (!learnedNonBasicForce && def.slot_category === 'force') learnedNonBasicForce = def;
+    for (const mv of def.actives) {
+      if (mv.kind === 'martial' && mv.fp_cost > 0 && entry.level >= mv.unlock_level) {
+        if (minSpecialFpCost === 0 || mv.fp_cost < minSpecialFpCost) minSpecialFpCost = mv.fp_cost;
+      }
+    }
+  }
+
   if (learnedSkillCount === 0) {
     const teacherInfo = findPrimaryTeacherNode(effectiveState, reg);
     if (teacherInfo) {
       if (teacherInfo.node.id === effectiveState.currentNodeId) {
-        return `提示：点「${teacherInfo.npc.name}」交谈，领取入门装备并学武`;
+        return tip(`点「${teacherInfo.npc.name}」交谈，领取入门装备并学武`);
       }
-      const route = findBfsFirstStep(
-        effectiveState,
-        effectiveState.currentNodeId,
-        teacherInfo.node.id,
-        reg,
-      );
+      const route = findBfsFirstStep(effectiveState, effectiveState.currentNodeId, teacherInfo.node.id, reg);
+      const dest = `去「${teacherInfo.node.name}」找${teacherInfo.npc.name}`;
       if (route) {
-        const dirZh = DIR_HINT_ZH[route.dir];
-        if (route.hops === 1) {
-          return `提示：往${dirZh}去「${teacherInfo.node.name}」找${teacherInfo.npc.name}，领入门装备并学武`;
-        }
-        return `提示：往${dirZh}经${route.firstHopNode.name}去「${teacherInfo.node.name}」找${teacherInfo.npc.name}，领入门装备并学武`;
+        const via = route.hops === 1 ? '' : `经${route.firstHopNode.name}`;
+        return tip(`往${DIR_HINT_ZH[route.dir]}${via}${dest}，领入门装备并学武`);
       }
-      return `提示：去「${teacherInfo.node.name}」找${teacherInfo.npc.name}交谈，领入门装备并学武`;
+      return tip(`${dest}交谈，领入门装备并学武`);
     }
   }
 
   // 4) Potential >= 20 with live teacher(s) in the current room — evaluated via shared evaluateTeachableSkill truth
   if (effPotential >= 20 && curNode) {
-    const presentNpcs = getVisibleNodeNpcs(effectiveState, curNode, reg).filter(
-      (npc) => !isNpcKilled(effectiveState, npc.id),
-    );
-    const presentTeachers = presentNpcs.filter(
-      (npc) => npc.role_tag === 'teacher' || npc.teachable_skills.length > 0,
-    );
+    const presentNpcs = getLivingVisibleNpcs(effectiveState, curNode, reg);
+    const presentTeachers = presentNpcs.filter((npc) => npc.role_tag === 'teacher' || npc.teachable_skills.length > 0);
 
     let learnableTeacher: NpcDef | null = null;
     let minExpReq: number | null = null;
@@ -2150,10 +2014,8 @@ export function selectNextStepHint(
           teacherCanLearnAny = true;
           break;
         }
-        if (ev.blockedBy === 'exp') {
-          if (minExpReq === null || ev.expReq < minExpReq) {
-            minExpReq = ev.expReq;
-          }
+        if (ev.blockedBy === 'exp' && (minExpReq === null || ev.expReq < minExpReq)) {
+          minExpReq = ev.expReq;
         }
       }
       if (teacherCanLearnAny) {
@@ -2162,64 +2024,41 @@ export function selectNextStepHint(
       }
     }
 
-    if (learnableTeacher) {
-      return `提示：现有 ${effPotential} 潜能，点「${learnableTeacher.name}」可学武升级`;
-    }
+    if (learnableTeacher) return tip(`现有 ${effPotential} 潜能，点「${learnableTeacher.name}」可学武升级`);
 
     // No present teacher has any learnable skill and at least one skill is exp-gated -> never show a false learn hint
     if (minExpReq !== null) {
+      const expLead = `实战经验不足（当前 ${effExp}，下级需 ${minExpReq}）`;
       const dlgMatch = findAvailableExpDialogueChoice(effectiveState, presentNpcs, reg);
       if (dlgMatch) {
         if (dlgMatch.skillCond && dlgMatch.learnedSkill) {
           const reqSkillName = reg.getSkill(dlgMatch.skillCond.skillId)?.name ?? dlgMatch.skillCond.skillId;
-          return `提示：「${reqSkillName}」已达 ${dlgMatch.skillCond.value} 级，点「${dlgMatch.npc.name}」交谈可领${dlgMatch.learnedSkill.name}与实战经验`;
+          return tip(`「${reqSkillName}」已达 ${dlgMatch.skillCond.value} 级，点「${dlgMatch.npc.name}」交谈可领${dlgMatch.learnedSkill.name}与实战经验`);
         }
         if (dlgMatch.learnedSkill) {
-          return `提示：点「${dlgMatch.npc.name}」交谈「${dlgMatch.choice.label}」，可领${dlgMatch.learnedSkill.name}与实战经验`;
+          return tip(`点「${dlgMatch.npc.name}」交谈「${dlgMatch.choice.label}」，可领${dlgMatch.learnedSkill.name}与实战经验`);
         }
-        return `提示：实战经验不足（当前 ${effExp}，下级需 ${minExpReq}），点「${dlgMatch.npc.name}」交谈「${dlgMatch.choice.label}」可得实战经验`;
+        return tip(`${expLead}，点「${dlgMatch.npc.name}」交谈「${dlgMatch.choice.label}」可得实战经验`);
       }
 
       const nearby = findNearbyExpSources(effectiveState, reg);
       const ways: string[] = [];
       if (nearby.chore) {
-        const choreVerb = nearby.chore.choice.label.includes('义工')
-          ? '做义工'
-          : nearby.chore.choice.label.includes('打工')
-            ? '打工'
-            : nearby.chore.choice.label.includes('抄')
-              ? '代抄书卷'
-              : '做杂活';
+        const lb = nearby.chore.choice.label;
+        const choreVerb = lb.includes('义工') ? '做义工' : lb.includes('打工') ? '打工' : lb.includes('抄') ? '代抄书卷' : '做杂活';
         ways.push(`去${nearby.chore.node.name}找${nearby.chore.npc.name}${choreVerb}`);
       }
-      if (nearby.hostile) {
-        ways.push(`去${nearby.hostile.node.name}除恶`);
-      }
-      if (ways.length > 0) {
-        return `提示：实战经验不足（当前 ${effExp}，下级需 ${minExpReq}）：可${ways.join('、')}，或等待自动增长`;
-      }
-      return `提示：实战经验不足（当前 ${effExp}，下级需 ${minExpReq}）：可通过历练除恶或等待自动增长获取`;
+      if (nearby.hostile) ways.push(`去${nearby.hostile.node.name}除恶`);
+      return tip(
+        ways.length > 0
+          ? `${expLead}：可${ways.join('、')}，或等待自动增长`
+          : `${expLead}：可通过历练除恶或等待自动增长获取`,
+      );
     }
   }
 
   // 5) Inner-force unlock, equip & free meditation progression (prioritized above rumors)
-  const forceSlot = d.slots.force;
-  const hasActiveSectForce = Boolean(
-    forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0,
-  );
-  let learnedNonBasicForce: SkillDef | null = null;
-  let minSpecialFpCost = 0;
-  for (const [id, entry] of Object.entries(p.skills)) {
-    if (entry.level <= 0) continue;
-    const def = reg.getSkill(id);
-    if (!def || def.is_basic) continue;
-    if (!learnedNonBasicForce && def.slot_category === 'force') learnedNonBasicForce = def;
-    for (const mv of def.actives) {
-      if (mv.kind === 'martial' && mv.fp_cost > 0 && entry.level >= mv.unlock_level) {
-        if (minSpecialFpCost === 0 || mv.fp_cost < minSpecialFpCost) minSpecialFpCost = mv.fp_cost;
-      }
-    }
-  }
+  const hasActiveSectForce = isActiveSectForce(d.slots.force);
   const needsSpecialFp = minSpecialFpCost > 0 && p.maxfp < minSpecialFpCost;
   const spLead = needsSpecialFp ? '绝招需内力，' : '';
 
@@ -2227,56 +2066,41 @@ export function selectNextStepHint(
     const forceTeacher = findStarterForceTeacher(effectiveState, reg);
     if (forceTeacher) {
       const lead = spLead || '尚未学会门派内功，';
-      return forceTeacher.node.id === effectiveState.currentNodeId
-        ? `提示：${lead}点「${forceTeacher.npc.name}」学「${forceTeacher.skill.name}」即可开启打坐修内`
-        : `提示：${lead}可去「${forceTeacher.node.name}」找${forceTeacher.npc.name}学「${forceTeacher.skill.name}」开启打坐修内`;
+      return tip(
+        forceTeacher.node.id === effectiveState.currentNodeId
+          ? `${lead}点「${forceTeacher.npc.name}」学「${forceTeacher.skill.name}」即可开启打坐修内`
+          : `${lead}可去「${forceTeacher.node.name}」找${forceTeacher.npc.name}学「${forceTeacher.skill.name}」开启打坐修内`,
+      );
     }
-    if (needsSpecialFp) return `提示：${spLead}先学门派内功再打坐修内`;
+    if (needsSpecialFp) return tip(`${spLead}先学门派内功再打坐修内`);
   }
 
   if (learnedNonBasicForce && !hasActiveSectForce) {
-    return `提示：${spLead}已学门派内功【${learnedNonBasicForce.name}】，点「武学」装配后即可在「休整」免费打坐修出内力`;
+    return tip(`${spLead}已学门派内功【${learnedNonBasicForce.name}】，点「武学」装配后即可在「休整」免费打坐修出内力`);
   }
 
   if (hasActiveSectForce) {
     if (p.maxfp < d.fullFp) {
-      if (curNode?.safe_zone === true) {
-        return `提示：${spLead}点右下「休整 → 打坐修内」免费拉满内力与血上限`;
-      }
-      if (needsSpecialFp) {
-        return `提示：${spLead}回安全区点右下「休整 → 打坐修内」即可修出内力`;
-      }
+      if (curNode?.safe_zone === true) return tip(`${spLead}点右下「休整 → 打坐修内」免费拉满内力与血上限`);
+      if (needsSpecialFp) return tip(`${spLead}回安全区点右下「休整 → 打坐修内」即可修出内力`);
     } else if (needsSpecialFp) {
-      return `提示：${spLead}先升内功再打坐修内`;
+      return tip(`${spLead}先升内功再打坐修内`);
     }
   }
 
   // 6) Unaffiliated player with solid starter foundation on multi-region world -> guide out of town to join sects
-  const isUnaffiliated =
-    p.sectId === null || p.sectId === reg.naming.unaffiliated_sect_id;
-  if (isUnaffiliated && reg.regions.length > 1) {
-    let maxMartialLv = 0;
-    for (const [id, entry] of Object.entries(p.skills)) {
-      const def = reg.getSkill(id);
-      if (def && def.slot_category !== 'knowledge' && entry.level > maxMartialLv) {
-        maxMartialLv = entry.level;
-      }
-    }
-    if (effExp >= 800 || maxMartialLv >= 20) {
-      const starterRegionId = reg.getRegionForNode(reg.balance.character.starter_node_id)?.region_id;
-      const curRegionId = reg.getRegionForNode(effectiveState.currentNodeId)?.region_id;
-      const leavePrefix =
-        starterRegionId !== undefined && curRegionId === starterRegionId ? '出镇' : '';
-      return `提示：根基已成，可${leavePrefix}前往中原各处寻访门派拜师，或研读秘籍成散人（点左上地名可看江湖总览）`;
-    }
+  const isUnaffiliated = p.sectId === null || p.sectId === reg.naming.unaffiliated_sect_id;
+  if (isUnaffiliated && reg.regions.length > 1 && (effExp >= 800 || maxMartialLv >= 20)) {
+    const starterRegionId = reg.getRegionForNode(reg.balance.character.starter_node_id)?.region_id;
+    const curRegionId = reg.getRegionForNode(effectiveState.currentNodeId)?.region_id;
+    const leavePrefix = starterRegionId !== undefined && curRegionId === starterRegionId ? '出镇' : '';
+    return tip(`根基已成，可${leavePrefix}前往中原各处寻访门派拜师，或研读秘籍成散人（点左上地名可看江湖总览）`);
   }
 
   // 7) Latest unresolved rumor
   for (let i = effectiveState.rumors.length - 1; i >= 0; i -= 1) {
     const rumor = effectiveState.rumors[i];
-    if (rumor && rumor.status !== 'resolved') {
-      return `传闻：${rumor.text}`;
-    }
+    if (rumor && rumor.status !== 'resolved') return `传闻：${rumor.text}`;
   }
 
   return null;

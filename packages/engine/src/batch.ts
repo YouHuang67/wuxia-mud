@@ -1,10 +1,13 @@
 import type { ContentRegistry } from '@wuxia/content-schema';
 import {
+  BATCH_CAP_NOTICE,
   MAX_STUDY_TICKS,
   accumulateCultivationTime,
+  applyFullHpGrowth,
   learnSkillInPlace,
   meditateFpInPlace,
   practiceSkillInPlace,
+  runSkillCultivationBatchInPlace,
   studyPotSkillInPlace,
   type CultivationTickOutcome,
 } from './cultivation.js';
@@ -20,12 +23,12 @@ import type {
   TextBlock,
 } from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { cloneState, createTextBlock, pushRecentLog } from './state-utils.js';
-import { derivePlayerStats } from './stats.js';
+import { cloneState, createNoticeBlock, pushRecentLog, rejectOutcome } from './state-utils.js';
+import { derivePlayerStats, isActiveSectForce } from './stats.js';
 
 export const CULTIVATE_REPLACE_KEY = 'cultivate_live';
 export const WALK_REPLACE_KEY = 'walk_live';
-export const MAX_BATCH_TICKS = 50_000;
+export const MAX_BATCH_TICKS = 1_500_000;
 
 function checkStopPolicyBeforeTick(
   state: GameState,
@@ -105,49 +108,44 @@ function buildCultivationBatchSummary(
   return `${verb}【${skillName}】${executedSteps} 次（当前 ${endLv} 级）。`;
 }
 
+function resolveEffectiveMaxSteps(plan: BatchPlan): number {
+  const hardCap = plan.kind === 'study_pot' ? MAX_STUDY_TICKS : MAX_BATCH_TICKS;
+  return plan.granularity === 'single'
+    ? 1
+    : Math.min(hardCap, Math.max(1, Math.floor(plan.maxSteps ?? hardCap)));
+}
+
+function makeBatchNoticeBlock(
+  state: GameState,
+  text: string,
+  kind: 'plain' | 'emphasis' | 'warning',
+  replaceKey: string,
+): TextBlock {
+  return createNoticeBlock(state, text, kind, kind === 'warning' ? { severity: 'warn' } : undefined, {
+    replaceKey,
+  });
+}
+
 function runSingleCultivationTickInPlace(
   workState: GameState,
   plan: BatchPlan,
   reg: ContentRegistry,
 ): CultivationTickOutcome {
+  const bad = (r: string): CultivationTickOutcome => ({ ...rejectOutcome(r), breakthrough: false, summary: '' });
   if (plan.kind === 'learn') {
-    if (!plan.npcId || !plan.skillId) {
-      return {
-        accepted: false,
-        rejectReason: '缺少请教对象或武学目标。',
-        breakthrough: false,
-        summary: '',
-        events: [],
-        textBlocks: [],
-      };
-    }
-    return learnSkillInPlace(workState, plan.npcId, plan.skillId, reg, { silentLog: true });
+    return !plan.npcId || !plan.skillId
+      ? bad('缺少请教对象或武学目标。')
+      : learnSkillInPlace(workState, plan.npcId, plan.skillId, reg, { silentLog: true });
   }
   if (plan.kind === 'practice') {
-    if (!plan.skillId) {
-      return {
-        accepted: false,
-        rejectReason: '缺少练功目标武学。',
-        breakthrough: false,
-        summary: '',
-        events: [],
-        textBlocks: [],
-      };
-    }
-    return practiceSkillInPlace(workState, plan.skillId, reg, { silentLog: true });
+    return !plan.skillId
+      ? bad('缺少练功目标武学。')
+      : practiceSkillInPlace(workState, plan.skillId, reg, { silentLog: true });
   }
   if (plan.kind === 'study_pot') {
-    if (!plan.skillId) {
-      return {
-        accepted: false,
-        rejectReason: '缺少耗潜能练目标武学。',
-        breakthrough: false,
-        summary: '',
-        events: [],
-        textBlocks: [],
-      };
-    }
-    return studyPotSkillInPlace(workState, plan.skillId, reg, { silentLog: true });
+    return !plan.skillId
+      ? bad('缺少耗潜能练目标武学。')
+      : studyPotSkillInPlace(workState, plan.skillId, reg, { silentLog: true });
   }
   return meditateFpInPlace(workState, reg, {
     silentLog: true,
@@ -155,11 +153,6 @@ function runSingleCultivationTickInPlace(
   });
 }
 
-/**
- * Interruptible foreground batch stepper (supports single / one_step / until_stop).
- * Every cultivation tick writes a TextBlock with shared `replaceKey: 'cultivate_live'`
- * so the UI updates one line cleanly in place and the player can stop on any tick.
- */
 export function createBatchStepper(
   initialState: GameState,
   plan: BatchPlan,
@@ -174,11 +167,7 @@ export function createBatchStepper(
 
   const isCultivation = plan.kind !== 'walk_path';
   const replaceKey = isCultivation ? CULTIVATE_REPLACE_KEY : WALK_REPLACE_KEY;
-  const hardCap = plan.kind === 'study_pot' ? MAX_STUDY_TICKS : MAX_BATCH_TICKS;
-  const effectiveMaxSteps =
-    plan.granularity === 'single'
-      ? 1
-      : Math.min(hardCap, Math.max(1, Math.floor(plan.maxSteps)));
+  const effectiveMaxSteps = resolveEffectiveMaxSteps(plan);
 
   const startMaxFp = initialState.player.maxfp;
   const startFp = initialState.player.fp;
@@ -200,103 +189,58 @@ export function createBatchStepper(
     return summary;
   };
 
+  const emit = (
+    text: string,
+    kind: 'plain' | 'emphasis' | 'warning',
+    done: boolean,
+    stoppedBy?: BatchStopReason,
+    events: GameEvent[] = [],
+  ): BatchTickResult => ({
+    nextState: cloneState(currentState),
+    events,
+    textBlock: makeBatchNoticeBlock(currentState, text, kind, replaceKey),
+    executedSteps,
+    done,
+    ...(stoppedBy ? { stoppedBy } : {}),
+  });
+
+  const emitStop = (stop: BatchStopReason, notice: string): BatchTickResult => {
+    finished = true;
+    lastStopReason = stop;
+    const summary = commitBatchSummaryLog();
+    const combined = summary ? mergeBatchSummaryWithStop(summary, notice) : notice;
+    return emit(combined, summary ? 'emphasis' : 'warning', true, stop, [
+      { type: 'SYSTEM_NOTICE', text: combined, severity: 'warn' },
+    ]);
+  };
+
   return {
     nextStep(): BatchTickResult {
-      if (finished) {
-        const msg = '本次连续修炼已结束。';
-        return {
-          nextState: cloneState(currentState),
-          events: [],
-          textBlock: createTextBlock(currentState, 'system_notice', [{ kind: 'plain', text: msg }], {
-            replaceKey,
-          }),
-          executedSteps,
-          done: true,
-          stoppedBy: lastStopReason,
-        };
-      }
-
+      if (finished) return emit('本次连续修炼已结束。', 'plain', true, lastStopReason);
       if (executedSteps >= effectiveMaxSteps) {
         finished = true;
         lastStopReason = 'completed';
-        const msg = `已完成预定 ${executedSteps} 步行动。`;
-        return {
-          nextState: cloneState(currentState),
-          events: [],
-          textBlock: createTextBlock(currentState, 'system_notice', [{ kind: 'emphasis', text: msg }], {
-            replaceKey,
-          }),
-          executedSteps,
-          done: true,
-          stoppedBy: 'completed',
-        };
+        return emit(`已完成预定 ${executedSteps} 步行动。`, 'emphasis', true, 'completed');
       }
 
       const preCheck = checkStopPolicyBeforeTick(currentState, stopPolicy, reg);
-      if (preCheck) {
-        finished = true;
-        lastStopReason = preCheck.stop;
-        const summary = commitBatchSummaryLog();
-        const combinedText = summary ? mergeBatchSummaryWithStop(summary, preCheck.notice) : preCheck.notice;
-        return {
-          nextState: cloneState(currentState),
-          events: [{ type: 'SYSTEM_NOTICE', text: combinedText, severity: 'warn' }],
-          textBlock: createTextBlock(
-            currentState,
-            'system_notice',
-            [
-              summary
-                ? { kind: 'emphasis', text: combinedText }
-                : { kind: 'warning', text: combinedText, meta: { severity: 'warn' } },
-            ],
-            { replaceKey },
-          ),
-          executedSteps,
-          done: true,
-          stoppedBy: preCheck.stop,
-        };
-      }
+      if (preCheck) return emitStop(preCheck.stop, preCheck.notice);
 
-      // Walk path mode
       if (plan.kind === 'walk_path') {
         const path = plan.pathNodeIds ?? [];
         const targetNodeId = path[executedSteps];
         if (!targetNodeId) {
           finished = true;
           lastStopReason = 'completed';
-          const msg = `赶路完成，共行进 ${executedSteps} 步。`;
-          return {
-            nextState: cloneState(currentState),
-            events: [],
-            textBlock: createTextBlock(currentState, 'system_notice', [{ kind: 'emphasis', text: msg }], {
-              replaceKey,
-            }),
-            executedSteps,
-            done: true,
-            stoppedBy: 'completed',
-          };
+          return emit(`赶路完成，共行进 ${executedSteps} 步。`, 'emphasis', true, 'completed');
         }
-
         const res = step(currentState, { type: 'MOVE', targetNodeId }, reg);
         currentState = res.nextState;
         if (!res.accepted) {
           finished = true;
           lastStopReason = executedSteps === 0 ? 'rejected' : 'bottleneck';
-          return {
-            nextState: cloneState(currentState),
-            events: res.events,
-            textBlock: createTextBlock(
-              currentState,
-              'system_notice',
-              [{ kind: 'warning', text: res.rejectReason ?? '去路受阻，已停止赶路。' }],
-              { replaceKey },
-            ),
-            executedSteps,
-            done: true,
-            stoppedBy: lastStopReason,
-          };
+          return emit(res.rejectReason ?? '去路受阻，已停止赶路。', 'warning', true, lastStopReason, res.events);
         }
-
         executedSteps += 1;
         const hitEnd = executedSteps >= path.length || executedSteps >= effectiveMaxSteps;
         if (hitEnd) {
@@ -304,46 +248,22 @@ export function createBatchStepper(
           lastStopReason = 'completed';
         }
         const nodeName = reg.getNode(currentState.currentNodeId)?.name ?? currentState.currentNodeId;
-        const walkText = `赶路中（第 ${executedSteps}/${path.length} 步）：抵达【${nodeName}】。`;
-        return {
-          nextState: cloneState(currentState),
-          events: res.events,
-          textBlock: createTextBlock(currentState, 'system_notice', [{ kind: 'plain', text: walkText }], {
-            replaceKey,
-          }),
-          executedSteps,
-          done: hitEnd,
-          ...(hitEnd ? { stoppedBy: 'completed' as const } : {}),
-        };
+        return emit(
+          `赶路中（第 ${executedSteps}/${path.length} 步）：抵达【${nodeName}】。`,
+          'plain',
+          hitEnd,
+          hitEnd ? 'completed' : undefined,
+          res.events,
+        );
       }
 
-      // Cultivation modes: learn / practice / study_pot / meditate_fp (AUD-03: silent per-tick logs)
       const workState = cloneState(currentState);
       const outcome = runSingleCultivationTickInPlace(workState, plan, reg);
-
       if (!outcome.accepted) {
-        finished = true;
-        lastStopReason = executedSteps === 0 ? 'rejected' : 'bottleneck';
-        const summary = commitBatchSummaryLog();
-        const reason = outcome.rejectReason ?? '修炼达到瓶颈，已自动停止。';
-        const combinedText = summary ? mergeBatchSummaryWithStop(summary, reason) : reason;
-        return {
-          nextState: cloneState(currentState),
-          events: [{ type: 'SYSTEM_NOTICE', text: combinedText, severity: 'warn' }],
-          textBlock: createTextBlock(
-            currentState,
-            'system_notice',
-            [
-              summary
-                ? { kind: 'emphasis', text: combinedText }
-                : { kind: 'warning', text: combinedText, meta: { severity: 'warn' } },
-            ],
-            { replaceKey },
-          ),
-          executedSteps,
-          done: true,
-          stoppedBy: lastStopReason,
-        };
+        return emitStop(
+          executedSteps === 0 ? 'rejected' : 'bottleneck',
+          outcome.rejectReason ?? '修炼达到瓶颈，已自动停止。',
+        );
       }
 
       currentState = workState;
@@ -374,25 +294,11 @@ export function createBatchStepper(
         lastStopReason = stoppedBy;
         finalBatchSummary = commitBatchSummaryLog();
       }
-
-      const baseLiveText =
-        done && executedSteps > 1 && finalBatchSummary
-          ? finalBatchSummary
-          : outcome.summary;
-      const liveText = mergeBatchSummaryWithStop(baseLiveText, postStopNotice);
-      return {
-        nextState: cloneState(currentState),
-        events: outcome.events,
-        textBlock: createTextBlock(
-          currentState,
-          'system_notice',
-          [{ kind: outcome.breakthrough ? 'emphasis' : 'plain', text: liveText }],
-          { replaceKey },
-        ),
-        executedSteps,
-        done,
-        ...(stoppedBy ? { stoppedBy } : {}),
-      };
+      const liveText = mergeBatchSummaryWithStop(
+        done && executedSteps > 1 && finalBatchSummary ? finalBatchSummary : outcome.summary,
+        postStopNotice,
+      );
+      return emit(liveText, outcome.breakthrough ? 'emphasis' : 'plain', done, stoppedBy, outcome.events);
     },
   };
 }
@@ -410,36 +316,47 @@ export function stepBatch(
   stopPolicy: StopPolicy,
   reg: ContentRegistry,
 ): BatchStepResult {
-  // Walk path keeps per-step room events via createBatchStepper
+  const workState = cloneState(state);
+  const effectiveMaxSteps = resolveEffectiveMaxSteps(plan);
+
   if (plan.kind === 'walk_path') {
-    const stepper = createBatchStepper(state, plan, stopPolicy, reg);
+    const path = plan.pathNodeIds ?? [];
+    let cur = workState;
     const allEvents: GameEvent[] = [];
     const allBlocks: TextBlock[] = [];
-    let latest: BatchTickResult;
-    const safetyCap = Math.max(1, plan.maxSteps) + 2;
-    let guard = 0;
-    do {
-      latest = stepper.nextStep();
-      allEvents.push(...latest.events);
-      allBlocks.push(latest.textBlock);
-      guard += 1;
-    } while (!latest.done && guard < safetyCap);
-
-    return {
-      nextState: latest.nextState,
-      events: allEvents,
-      textBlocks: allBlocks,
-      executedSteps: latest.executedSteps,
-      stoppedBy: latest.stoppedBy ?? 'completed',
+    let walkSteps = 0;
+    let walkStop: BatchStopReason = 'completed';
+    const pushWalk = (text: string, kind: 'plain' | 'emphasis' | 'warning'): void => {
+      allBlocks.push(makeBatchNoticeBlock(cur, text, kind, WALK_REPLACE_KEY));
     };
+    while (walkSteps < effectiveMaxSteps) {
+      const pre = checkStopPolicyBeforeTick(cur, stopPolicy, reg);
+      if (pre) {
+        walkStop = pre.stop;
+        allEvents.push({ type: 'SYSTEM_NOTICE', text: pre.notice, severity: 'warn' });
+        pushWalk(pre.notice, 'warning');
+        break;
+      }
+      const targetNodeId = path[walkSteps];
+      if (!targetNodeId) {
+        pushWalk(`赶路完成，共行进 ${walkSteps} 步。`, 'emphasis');
+        break;
+      }
+      const res = step(cur, { type: 'MOVE', targetNodeId }, reg);
+      cur = res.nextState;
+      allEvents.push(...res.events);
+      if (!res.accepted) {
+        walkStop = walkSteps === 0 ? 'rejected' : 'bottleneck';
+        pushWalk(res.rejectReason ?? '去路受阻，已停止赶路。', 'warning');
+        break;
+      }
+      walkSteps += 1;
+      const nodeName = reg.getNode(cur.currentNodeId)?.name ?? cur.currentNodeId;
+      pushWalk(`赶路中（第 ${walkSteps}/${path.length} 步）：抵达【${nodeName}】。`, 'plain');
+      if (walkSteps >= path.length) break;
+    }
+    return { nextState: cur, events: allEvents, textBlocks: allBlocks, executedSteps: walkSteps, stoppedBy: walkStop };
   }
-
-  const workState = cloneState(state);
-  const hardCap = plan.kind === 'study_pot' ? MAX_STUDY_TICKS : MAX_BATCH_TICKS;
-  const effectiveMaxSteps =
-    plan.granularity === 'single'
-      ? 1
-      : Math.min(hardCap, Math.max(1, Math.floor(plan.maxSteps)));
 
   const startMaxFp = state.player.maxfp;
   const startFp = state.player.fp;
@@ -451,119 +368,174 @@ export function stepBatch(
   let lastTickSummary = '';
   let stopNotice: string | null = null;
   const lastEventKind: 'learn' | 'practice' | 'study_pot' | 'meditate_fp' = plan.kind;
+  const stopOnBreak = stopPolicy.stopOnBreakthrough || plan.granularity === 'one_step';
 
-  const isAnalyticalBreakthroughMed =
-    plan.kind === 'meditate_fp' &&
-    (plan.meditateMode === undefined || plan.meditateMode === 'breakthrough') &&
-    !(stopPolicy.minHpRatio !== undefined && stopPolicy.minHpRatio > 0);
+  const capNotice = (): string | null =>
+    plan.granularity === 'until_stop' || (plan.granularity === 'one_step' && !anyBreakthrough)
+      ? BATCH_CAP_NOTICE
+      : null;
 
-  while (executedSteps < effectiveMaxSteps) {
-    const preCheck = checkStopPolicyBeforeTick(workState, stopPolicy, reg);
-    if (preCheck) {
-      stoppedBy = preCheck.stop;
-      stopNotice = preCheck.notice;
-      break;
+  if (plan.kind === 'learn' || plan.kind === 'practice' || plan.kind === 'study_pot') {
+    const [exec, bt, hitCap, stopReason, policyStop, lastSum] = runSkillCultivationBatchInPlace(
+      workState,
+      plan.kind,
+      plan.npcId,
+      plan.skillId,
+      effectiveMaxSteps,
+      stopOnBreak,
+      reg,
+      () => checkStopPolicyBeforeTick(workState, stopPolicy, reg),
+    );
+    executedSteps = exec;
+    anyBreakthrough = bt;
+    lastTickSummary = lastSum;
+    if (policyStop) {
+      stoppedBy = policyStop.stop;
+      stopNotice = policyStop.notice;
+    } else if (stopReason) {
+      stoppedBy = executedSteps === 0 ? 'rejected' : 'bottleneck';
+      stopNotice = stopReason;
+    } else if (anyBreakthrough && stopOnBreak) {
+      stoppedBy = 'breakthrough';
+    } else {
+      stoppedBy = 'completed';
+      if (hitCap) stopNotice = capNotice();
+    }
+  } else {
+    const isAnalyticalBreakthroughMed =
+      (plan.meditateMode === undefined || plan.meditateMode === 'breakthrough') &&
+      !(stopPolicy.minHpRatio !== undefined && stopPolicy.minHpRatio > 0);
+    let handledAnalytical = false;
+
+    if (isAnalyticalBreakthroughMed && workState.activeCombat === null) {
+      const preCheck = checkStopPolicyBeforeTick(workState, stopPolicy, reg);
+      if (preCheck) {
+        stoppedBy = preCheck.stop;
+        stopNotice = preCheck.notice;
+        handledAnalytical = true;
+      } else {
+        const derived = derivePlayerStats(workState.player, reg);
+        const forceSlot = derived.slots.force;
+        if (
+          isActiveSectForce(forceSlot) &&
+          derived.fullFp > 0 &&
+          workState.player.maxfp < derived.fullFp &&
+          reg.getNode(workState.currentNodeId)?.safe_zone &&
+          workState.player.maxhp >= derived.fullHp
+        ) {
+          handledAnalytical = true;
+          const unlimitedVirtualTicks =
+            plan.granularity !== 'single' && (plan.maxSteps === undefined || plan.maxSteps >= MAX_BATCH_TICKS);
+          const gain = Math.max(5, Math.floor(forceSlot.effectiveLevel / 2) + Math.floor(derived.bon / 2));
+          const breakMult = reg.balance.cultivation.meditate_breakthrough_multiplier;
+          const perCapSec = reg.balance.clock.meditate_10cap_sec / 10;
+          const fillOnlySec = reg.balance.clock.meditate_fill_only_sec;
+          const targetFullFp = derived.fullFp;
+          let totalDeltaSec = 0;
+          let realIters = 0;
+          let hitPartialCap = false;
+
+          while (workState.player.maxfp < targetFullFp && realIters < MAX_BATCH_TICKS) {
+            const oldFp = workState.player.fp;
+            const oldMaxFp = workState.player.maxfp;
+            const targetBreakthrough = Math.max(10, oldMaxFp * breakMult);
+            const ticksToBreak = Math.max(1, Math.ceil(Math.max(0, targetBreakthrough - oldFp) / gain));
+            const remainingTicks = unlimitedVirtualTicks ? ticksToBreak : effectiveMaxSteps - executedSteps;
+            const fillNeed = Math.max(0, oldMaxFp - oldFp);
+            const breakSpan = Math.max(10, targetBreakthrough - oldMaxFp);
+            const remainingBreak = Math.max(0, targetBreakthrough - Math.max(oldFp, oldMaxFp));
+            const reached = ticksToBreak <= remainingTicks;
+            const usedTicks = reached ? ticksToBreak : remainingTicks;
+            const fillUsed = reached ? fillNeed : Math.min(usedTicks * gain, fillNeed);
+            const creditedBreak = reached ? remainingBreak : Math.min(Math.max(0, usedTicks * gain - fillUsed), remainingBreak);
+            totalDeltaSec += (oldMaxFp > 0 ? (fillOnlySec * fillUsed) / oldMaxFp : 0) + (perCapSec * creditedBreak) / breakSpan;
+            executedSteps += usedTicks;
+
+            if (reached) {
+              workState.player.maxfp = Math.min(targetFullFp, oldMaxFp + 1);
+              workState.player.fp = workState.player.maxfp;
+              realIters += 1;
+              anyBreakthrough = true;
+              if (stopOnBreak) {
+                stoppedBy = 'breakthrough';
+                break;
+              }
+              if (!unlimitedVirtualTicks && executedSteps >= effectiveMaxSteps) {
+                stoppedBy = 'completed';
+                hitPartialCap = workState.player.maxfp < targetFullFp;
+                break;
+              }
+            } else {
+              workState.player.fp += usedTicks * gain;
+              lastTickSummary = `打坐聚气：已蓄 ${workState.player.fp}/${targetBreakthrough}，满后上限 +1。`;
+              stoppedBy = 'completed';
+              hitPartialCap = true;
+              break;
+            }
+          }
+
+          if (anyBreakthrough) {
+            applyFullHpGrowth(workState, derived.fullHp, reg);
+            if (executedSteps === 1) {
+              lastTickSummary = `打坐修内完成：内力上限 ${startMaxFp} → ${workState.player.maxfp}，气血上限升至 ${workState.player.fullHp}！`;
+            }
+          }
+          if (totalDeltaSec > 0) accumulateCultivationTime(workState, totalDeltaSec, reg);
+          if (realIters >= MAX_BATCH_TICKS && workState.player.maxfp < targetFullFp) {
+            stoppedBy = 'completed';
+            hitPartialCap = true;
+          }
+          if (hitPartialCap) {
+            stopNotice = capNotice();
+          } else if (!stopOnBreak && workState.player.maxfp >= targetFullFp) {
+            const capCheck = meditateFpInPlace(workState, reg, { silentLog: true, mode: 'breakthrough' });
+            if (!capCheck.accepted) {
+              stoppedBy = 'bottleneck';
+              stopNotice = capCheck.rejectReason ?? '修炼达到瓶颈，已自动停止。';
+            }
+          }
+        }
+      }
     }
 
-    // Analytical +1 maxfp breakthrough stepping with remainingTicks budget
-    if (isAnalyticalBreakthroughMed && workState.activeCombat === null) {
-      const derived = derivePlayerStats(workState.player, reg);
-      const forceSlot = derived.slots.force;
-      const curNode = reg.getNode(workState.currentNodeId);
-      const canFastBreak =
-        Boolean(forceSlot.activeSkill && !forceSlot.activeSkill.is_basic && forceSlot.specialLevel > 0) &&
-        derived.fullFp > 0 &&
-        workState.player.maxfp < derived.fullFp &&
-        Boolean(curNode?.safe_zone) &&
-        workState.player.maxhp >= derived.fullHp;
-
-      if (canFastBreak) {
-        const gain = Math.max(5, Math.floor(forceSlot.effectiveLevel / 2) + Math.floor(derived.bon / 2));
-        const oldFp = workState.player.fp;
-        const oldMaxFp = workState.player.maxfp;
-        const targetBreakthrough = Math.max(
-          10,
-          oldMaxFp * reg.balance.cultivation.meditate_breakthrough_multiplier,
-        );
-        const fpNeeded = Math.max(0, targetBreakthrough - oldFp);
-        const ticksToBreak = Math.max(1, Math.ceil(fpNeeded / gain));
-        const remainingTicks = effectiveMaxSteps - executedSteps;
-        const perCapSec = reg.balance.clock.meditate_10cap_sec / 10;
-        const fillNeed = Math.max(0, oldMaxFp - oldFp);
-        const breakSpan = Math.max(10, targetBreakthrough - oldMaxFp);
-        const remainingBreak = Math.max(0, targetBreakthrough - Math.max(oldFp, oldMaxFp));
-
-        if (ticksToBreak <= remainingTicks) {
-          const fillSec =
-            oldMaxFp > 0
-              ? (reg.balance.clock.meditate_fill_only_sec * fillNeed) / oldMaxFp
-              : 0;
-          const breakSec = (perCapSec * remainingBreak) / breakSpan;
-          const oldFullHp = derived.fullHp;
-          workState.player.maxfp = Math.min(derived.fullFp, oldMaxFp + 1);
-          workState.player.fp = workState.player.maxfp;
-          const newFullHp = derivePlayerStats(workState.player, reg).fullHp;
-          const hpGrowth = Math.max(0, newFullHp - oldFullHp);
-          if (hpGrowth > 0) {
-            workState.player.fullHp = newFullHp;
-            workState.player.maxhp = Math.min(newFullHp, workState.player.maxhp + hpGrowth);
-            workState.player.hp = Math.min(workState.player.maxhp, workState.player.hp + hpGrowth);
-          }
-          accumulateCultivationTime(workState, fillSec + breakSec, reg);
-          executedSteps += ticksToBreak;
+    if (!handledAnalytical) {
+      while (executedSteps < effectiveMaxSteps) {
+        const preCheck = checkStopPolicyBeforeTick(workState, stopPolicy, reg);
+        if (preCheck) {
+          stoppedBy = preCheck.stop;
+          stopNotice = preCheck.notice;
+          break;
+        }
+        const outcome = meditateFpInPlace(workState, reg, {
+          silentLog: true,
+          ...(plan.meditateMode ? { mode: plan.meditateMode } : {}),
+        });
+        if (!outcome.accepted) {
+          stoppedBy = executedSteps === 0 ? 'rejected' : 'bottleneck';
+          stopNotice = outcome.rejectReason ?? '修炼达到瓶颈，已自动停止。';
+          break;
+        }
+        executedSteps += 1;
+        lastTickSummary = outcome.summary;
+        if (outcome.breakthrough) {
           anyBreakthrough = true;
-          lastTickSummary = `打坐修内完成：内力上限 ${oldMaxFp} → ${workState.player.maxfp}，气血上限升至 ${workState.player.fullHp}！`;
-          if (stopPolicy.stopOnBreakthrough || plan.granularity === 'one_step') {
+          if (stopOnBreak) {
             stoppedBy = 'breakthrough';
             break;
           }
-          continue;
         }
-
-        // Not enough ticks remaining to reach breakthrough -> advance exact remainingTicks cleanly
-        const totalGain = remainingTicks * gain;
-        const fillUsed = Math.min(totalGain, fillNeed);
-        const breakGain = Math.max(0, totalGain - fillUsed);
-        const creditedBreak = Math.min(breakGain, remainingBreak);
-        const fillSec =
-          oldMaxFp > 0
-            ? (reg.balance.clock.meditate_fill_only_sec * fillUsed) / oldMaxFp
-            : 0;
-        const breakSec = (perCapSec * creditedBreak) / breakSpan;
-        workState.player.fp += totalGain;
-        accumulateCultivationTime(workState, fillSec + breakSec, reg);
-        executedSteps += remainingTicks;
-        lastTickSummary = `打坐聚气：已蓄 ${workState.player.fp}/${targetBreakthrough}，满后上限 +1。`;
-        stoppedBy = 'completed';
-        break;
+        if (executedSteps >= effectiveMaxSteps) {
+          stoppedBy = 'completed';
+          stopNotice = capNotice();
+          break;
+        }
+        const postCheck = checkStopPolicyBeforeTick(workState, stopPolicy, reg);
+        if (postCheck) {
+          stoppedBy = postCheck.stop;
+          stopNotice = postCheck.notice;
+          break;
+        }
       }
-    }
-
-    const outcome = runSingleCultivationTickInPlace(workState, plan, reg);
-    if (!outcome.accepted) {
-      stoppedBy = executedSteps === 0 ? 'rejected' : 'bottleneck';
-      stopNotice = outcome.rejectReason ?? '修炼达到瓶颈，已自动停止。';
-      break;
-    }
-
-    executedSteps += 1;
-    lastTickSummary = outcome.summary;
-    if (outcome.breakthrough) {
-      anyBreakthrough = true;
-      if (stopPolicy.stopOnBreakthrough || plan.granularity === 'one_step') {
-        stoppedBy = 'breakthrough';
-        break;
-      }
-    }
-    if (executedSteps >= effectiveMaxSteps) {
-      stoppedBy = 'completed';
-      break;
-    }
-    const postCheck = checkStopPolicyBeforeTick(workState, stopPolicy, reg);
-    if (postCheck) {
-      stoppedBy = postCheck.stop;
-      stopNotice = postCheck.notice;
-      break;
     }
   }
 
@@ -576,14 +548,7 @@ export function stepBatch(
     return {
       nextState: workState,
       events,
-      textBlocks: [
-        createTextBlock(
-          workState,
-          'system_notice',
-          [{ kind: 'warning', text: finalText, meta: { severity: 'warn' } }],
-          { replaceKey: CULTIVATE_REPLACE_KEY },
-        ),
-      ],
+      textBlocks: [makeBatchNoticeBlock(workState, finalText, 'warning', CULTIVATE_REPLACE_KEY)],
       executedSteps: 0,
       stoppedBy,
     };
@@ -617,11 +582,11 @@ export function stepBatch(
     nextState: workState,
     events,
     textBlocks: [
-      createTextBlock(
+      makeBatchNoticeBlock(
         workState,
-        'system_notice',
-        [{ kind: anyBreakthrough || executedSteps > 1 ? 'emphasis' : 'plain', text: finalText }],
-        { replaceKey: CULTIVATE_REPLACE_KEY },
+        finalText,
+        anyBreakthrough || executedSteps > 1 ? 'emphasis' : 'plain',
+        CULTIVATE_REPLACE_KEY,
       ),
     ],
     executedSteps,

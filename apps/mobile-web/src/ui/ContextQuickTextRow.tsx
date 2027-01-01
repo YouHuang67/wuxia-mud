@@ -1,5 +1,6 @@
 import type { ContentRegistry, WeaponType } from '@wuxia/content-schema';
 import {
+  buildEnergyPlusCycle,
   derivePlayerStats,
   formatCompactNumber,
   formatCustomWeaponSummary,
@@ -104,7 +105,7 @@ function formatShortLearnBlockTag(sk: NpcTextVM['teachableSkills'][number]): str
 }
 
 function fmtSpCost(sp: CombatTextDeckVM['specials'][number]): string {
-  return [sp.fpCost ? `${sp.fpCost}内` : '', sp.costTag === '·免' ? '免' : '', sp.selfStunRounds ? `停${sp.selfStunRounds}` : '']
+  return [sp.fpCost ? `${sp.fpCost}内` : '', sp.costTag === '·免' ? '免合' : '', sp.selfStunRounds ? `自定${sp.selfStunRounds}合` : '']
     .filter(Boolean)
     .join('·');
 }
@@ -151,6 +152,7 @@ export function ContextQuickTextRow({
     });
   const [forgeWeaponType, setForgeWeaponType] = useState<WeaponType>('sword');
   const [forgeBaseName, setForgeBaseName] = useState('');
+  const [showSparPicker, setShowSparPicker] = useState(false);
 
   const p = state.player;
   const eq = p.equippedSkills;
@@ -165,6 +167,7 @@ export function ContextQuickTextRow({
 
   useEffect(() => {
     setPendingConfirm(null);
+    setShowSparPicker(false);
     setForgeBaseName('');
     setForgeWeaponType(currentCustomWeaponType ?? 'sword');
   }, [activeNpcDrawerId, currentCustomWeaponType, hasPendingCustomWeapon]);
@@ -178,12 +181,34 @@ export function ContextQuickTextRow({
   if (state.activeDialogue !== null) return null;
 
   const closeDrawer = () => onToggleDrawer(null);
+  const sr = s.sparRun;
+  const sparWl = (r: NonNullable<typeof sr>) => `胜${r.wins} 负${r.losses}${r.draws ? ` 平${r.draws}` : ''}`;
+  const stopBtn = (label: string, onClick: () => void, tid: string, active = true) =>
+    pb(label, onClick, tid, { a: active, c: 's-b' });
+  const barSec = (al: string, tid: string, rowTid: string | undefined, text: string, ...btns: React.ReactNode[]) => (
+    <section className="cdk" aria-label={al} data-testid={tid}>
+      {rowTid ? dvt('cdr', rowTid, sn('sn sh-inf nsh', text), ...btns) : dv('cdr', sn('sn sh-inf nsh', text), ...btns)}
+    </section>
+  );
 
-  if (state.activeCombat === null && isPlayingBeats && pMeta !== null) {
-    return (
-      <section className="cdk" aria-label="招式播放中" data-testid="combat-finishing-deck">
-        {dv('cdr', sn('sn', '招式播放中…'), pb('跳过动画', s.fastForwardBeats))}
-      </section>
+  if ((state.activeCombat === null || state.activeCombat.phase === 'post_combat_choice') && isPlayingBeats && pMeta !== null) {
+    return barSec(
+      '招式播放中',
+      'combat-finishing-deck',
+      undefined,
+      '招式播放中…',
+      stopBtn('跳过动画', s.fastForwardBeats, 'combat-skip-beats-btn', false),
+      sr ? stopBtn('停止连磋', () => s.stopContinuousSpar(), 'combat-stop-spar-btn') : null,
+    );
+  }
+
+  if (state.activeCombat === null && sr !== null) {
+    return barSec(
+      '连磋衔接中',
+      'combat-command-deck',
+      'combat-spar-between-bar',
+      `连磋 ${sr.done}/${sr.target} · ${sparWl(sr)} · 准备下场…`,
+      stopBtn('停止连磋', () => s.stopContinuousSpar(), 'combat-stop-spar-btn'),
     );
   }
 
@@ -191,18 +216,21 @@ export function ContextQuickTextRow({
     const deck = selectCombatTextDeck(state, registry);
     if (!deck) return null;
 
-    if (deck.phase === 'post_combat_choice' && !isPlayingBeats) {
+    if (deck.phase === 'post_combat_choice') {
       return dv('context-dock', dvt('cq-r', 'post-combat-footer-hint', sn('sn', '对手已败，请选饶命/击杀')));
     }
 
     if (autoCombatActive && deck.phase === 'active') {
-      return (
-        <section className="cdk" aria-label="自动战斗托管中" data-testid="combat-command-deck">
-          <div className="cdr" style={{ alignItems: 'center' }} data-testid="combat-auto-bar">
-            {sn('sn sh-inf', `托管出招中 · 第 ${pMeta?.round ?? deck.round} 合`)}
-            {pb('停止自动', () => s.stopAutoCombat(), 'combat-stop-auto-btn', { a: true, s: { flex: '0 0 auto', padding: '0 14px' } })}
-          </div>
-        </section>
+      return barSec(
+        sr ? '连磋进行中' : '自动战斗托管中',
+        'combat-command-deck',
+        'combat-auto-bar',
+        sr
+          ? `连磋 ${sr.current}/${sr.target} · ${sr.done > 0 ? sparWl(sr) : '自动出招中'}`
+          : `托管出招中 · 第 ${pMeta?.round ?? deck.round} 合`,
+        sr
+          ? stopBtn('停止连磋', () => s.stopContinuousSpar(), 'combat-stop-spar-btn')
+          : stopBtn('停止自动', () => s.stopAutoCombat(), 'combat-stop-auto-btn'),
       );
     }
 
@@ -226,7 +254,7 @@ export function ContextQuickTextRow({
     const needsRow2 = hasFpPlus || combatItems.length > 0 || hasSwitchSkills;
     const toggleCombatSub = (kind: 'combat_items' | 'combat_switch') =>
       onToggleDrawer(qk === kind ? null : { kind });
-    const fleeBtn = pb(fleeAction.label, () => send(fleeAction.command), 'combat-flee-btn', { d: !fleeAction.enabled, t: fleeAction.disabledReason });
+    const fleeBtn = pb(fleeAction.label, () => send(fleeAction.command), 'combat-flee-btn', { ad: !fleeAction.enabled, t: fleeAction.disabledReason });
 
     let combatHelpNode: React.JSX.Element | null = null;
     if (qk === 'combat_help') {
@@ -238,11 +266,11 @@ export function ContextQuickTextRow({
           hasFpPlus && ['加力', '增伤耗内，长按归0'],
           combatItems.length > 0 && ['吃药', `疗伤·${isBal ? '每合限1' : '免合'}`],
           hasSwitchSkills && ['换招', '战中切招·免合'],
-          [fleeAction.label, isSparMode ? '收手回满' : '脱战(首领/定身禁)'],
+          [fleeAction.label, isSparMode ? '收手复原' : '脱战(首领/定身禁)'],
           [`${isPlayingBeats ? '快进/' : ''}回放/速度`, '战报/切速'],
         ] as Array<false | readonly [string, string]>
       ).filter((x): x is readonly [string, string] => Boolean(x));
-      const statusNotes = collectCombatStatusItems(ac, deck.enemyName, '停手');
+      const statusNotes = collectCombatStatusItems(ac, deck.enemyName, '定身', isPlayingBeats && s.pFrame ? s.pFrame.activeStatusLabels : null);
       combatHelpNode = drawerBox(
         'combat-help-drawer',
         bd('战斗说明'),
@@ -354,7 +382,7 @@ export function ContextQuickTextRow({
           'combat-deck-row-1',
           pb(attackAction.label, () => send(attackAction.command), 'combat-attack-btn'),
           hasFp
-            ? pb(deck.inhaleAction.label, () => send(deck.inhaleAction.command), 'combat-inhale-btn', { d: !deck.inhaleAction.enabled, t: deck.inhaleAction.disabledReason })
+            ? pb(deck.inhaleAction.label, () => send(deck.inhaleAction.command), 'combat-inhale-btn', { ad: !deck.inhaleAction.enabled, t: deck.inhaleAction.disabledReason })
             : null,
           pb('自动', s.startAutoCombat, 'combat-auto-btn'),
           !needsRow2 ? fleeBtn : null,
@@ -386,7 +414,7 @@ export function ContextQuickTextRow({
   const { exp: liveExp, pot: livePot, gold: liveGold, overrides: liveOverrides } = buildLiveResources(p, idle);
 
   const roomSummary = selectRoomQuickSummary(state, registry);
-  const restVm = selectRestMenuPreview(state, registry);
+  const restVm = selectRestMenuPreview(state, registry, liveOverrides);
   const nextStepHint = selectNextStepHint(state, registry, liveOverrides);
   const npcSheet = quickDrawer?.kind === 'npc' ? selectNpcTextSheet(state, quickDrawer.npcId, registry, liveOverrides) : null;
   const hasAnyInjury = p.hp < p.maxhp || p.maxhp < derived.fullHp;
@@ -482,7 +510,7 @@ export function ContextQuickTextRow({
             : `上限 ${md.maxFp}→${md.fullFp} · 增血限`
           : (md.disabledReason ?? ''),
       hasForce && md.enabled,
-      () => s.runInstantBatch({ kind: 'meditate_fp', meditateMode: isMeditateRefill ? 'refill' : 'breakthrough', maxSteps: 50000, granularity: 'until_stop' }),
+      () => s.runInstantBatch({ kind: 'meditate_fp', meditateMode: isMeditateRefill ? 'refill' : 'breakthrough', granularity: 'until_stop' }),
     ],
   ];
 
@@ -497,9 +525,8 @@ export function ContextQuickTextRow({
     ]);
   }
 
-  const maxFp = Math.max(0, Math.min(p.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2)));
   const restFpPlusOptions = p.maxfp > 0
-    ? [...new Set([0, Math.floor(maxFp / 3), Math.floor((maxFp * 2) / 3), maxFp])].slice(0, 4).map((v) => ({ label: v === 0 ? '0' : `+${v}`, value: v }))
+    ? buildEnergyPlusCycle(p.fpPlus, Math.min(p.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2)), 'SET_FP_PLUS', '').options
     : [];
 
   const npcSecs: React.JSX.Element[] = [];
@@ -511,12 +538,11 @@ export function ContextQuickTextRow({
       left: React.ReactNode,
       right: React.ReactNode,
       body: React.ReactNode,
-      wrapHeader = false,
     ) => {
       const focused = activeNpcFocusSection === key;
       const el = (
         <div key={key} className={`it${focused ? ' npc-fc' : ''}`} data-testid={testId}>
-          <div ref={focused ? npcFocusSectionRef : undefined} className={wrapHeader ? 'rb rw gb' : 'rb'}>
+          <div ref={focused ? npcFocusSectionRef : undefined} className="rb">
             {left}
             {right}
           </div>
@@ -542,14 +568,37 @@ export function ContextQuickTextRow({
       wrapSec(
         'learn',
         'npc-learn-section',
-        snt(
-          'ms span-emphasis',
-          'npc-learn-pot-line',
-          `向师父学武（实战经验 ${fcn(liveExp)} · 潜能 ${fcn(livePot)}${hasTuition ? ` · 银两 ${fcn(liveGold)}两` : ''} · 已学 ${learnedCount}/${maxLearned} 门）`,
-        ),
+        sn('ms span-emphasis', '向师父学武'),
         seg(LEARN_GRANULARITY_OPTIONS, batchGranularity, s.setBatchGranularity, 'npc-learn-granularity', '学武方式', true, 'npc-learn-granularity-toggle'),
         fr(
-          learnedCount >= 12 ? dvt('ds', 'npc-learn-cap-hint', `已学 ${learnedCount}/${maxLearned} 门`) : null,
+          dvt(
+            'nsh',
+            'npc-learn-pot-line',
+            `实战经验 ${fcn(liveExp)} · 潜能 ${fcn(livePot)}${hasTuition ? ` · 银两 ${fcn(liveGold)}两` : ''} · 已学 ${learnedCount}/${maxLearned} 门`,
+          ),
+          dv(
+            'rs-ls',
+            teachableSkills.map((sk) =>
+              bn(
+                'rcr',
+                fr(
+                  sn('rs-tt', `${sk.canLearn ? '学 · ' : ''}${sk.skillName} ${sk.currentLevel}/${sk.maxLevel}`),
+                  sn(
+                    'rs-mt',
+                    sk.canLearn
+                      ? (sk.tuitionGoldCost ?? 0) > 0
+                        ? `${fcn(sk.tuitionGoldCost!)}两`
+                        : '可学'
+                      : formatShortLearnBlockTag(sk),
+                  ),
+                ),
+                () => s.runInstantBatch({ kind: 'learn', npcId, skillId: sk.skillId }),
+                `learn-skill-${sk.skillId}`,
+                { d: !sk.canLearn, t: sk.disabledReason, k: sk.skillId },
+              ),
+            ),
+          ),
+          learnedCount >= 12 ? dvt('ds gt', 'npc-learn-cap-hint', `已学 ${learnedCount}/${maxLearned} 门`) : null,
           showExpDeficitBanner
             ? dvt(
                 'npc-eb',
@@ -557,22 +606,9 @@ export function ContextQuickTextRow({
                 `实战经验不足（当前 ${fcn(liveExp)}，下级需 ${fcn(npcSheet.blockedByExpMinReq!)}）：交谈、义工、除恶或自动增长（约 +${Math.max(1, Math.round((idle?.expPerHour ?? restVm.idleRates.expPerHour) / 60))}/分）`,
               )
             : null,
-          livePot === 0 ? dvt('ds', 'npc-learn-zero-pot-hint', '潜能不足：等待自动增长、做日常义工或击败野外恶徒均可获得潜能') : null,
-          rw(
-            teachableSkills.map((sk) =>
-              pb(
-                sk.canLearn
-                  ? `学 · ${sk.skillName} ${sk.currentLevel}/${sk.maxLevel}${(sk.tuitionGoldCost ?? 0) > 0 ? ` (${fcn(sk.tuitionGoldCost!)}两)` : ''}`
-                  : `${sk.skillName} ${sk.currentLevel}/${sk.maxLevel}${formatShortLearnBlockTag(sk) ? ` · ${formatShortLearnBlockTag(sk)}` : ''}`,
-                () => s.runInstantBatch({ kind: 'learn', npcId, skillId: sk.skillId, maxSteps: 5000 }),
-                `learn-skill-${sk.skillId}`,
-                { d: !sk.canLearn, t: sk.disabledReason, c: 'npc-sk', k: sk.skillId },
-              ),
-            ),
-          ),
+          livePot === 0 ? dvt('ds gt', 'npc-learn-zero-pot-hint', '潜能不足：等待自动增长、做日常义工或击败野外恶徒均可获得潜能') : null,
           condFootnotes.length > 0 ? dm(`解锁条件：${condFootnotes.join('；')}`) : null,
         ),
-        true,
       );
     }
 
@@ -607,13 +643,13 @@ export function ContextQuickTextRow({
               dm(`${isInit ? '初铸：' : '重铸（'}实战经验 ≥ ${fcn(minExp)} · ${fcn(goldCost)} 两${isInit ? '（2~4汉字）' : '）'}`),
               dv(
                 'rw gt gb',
-                seg(FORGE_WEAPON_TYPE_OPTIONS, forgeWeaponType, setForgeWeaponType, 'forge-weapon-type', '神兵兵种', true),
+                seg(FORGE_WEAPON_TYPE_OPTIONS, forgeWeaponType, (v) => { clrConfirm(); setForgeWeaponType(v); }, 'forge-weapon-type', '神兵兵种', true),
                 <input
                   type="text"
                   className="fni"
                   maxLength={4}
                   value={forgeBaseName}
-                  onChange={(e) => setForgeBaseName(e.target.value)}
+                  onChange={(e) => { clrConfirm(); setForgeBaseName(e.target.value); }}
                   placeholder={isInit ? '如：青霜' : `留空沿用「${curW.baseName}」`}
                   aria-label="神兵名"
                   data-testid="forge-name-input"
@@ -633,7 +669,7 @@ export function ContextQuickTextRow({
                 isInit ? 'forge-submit-btn' : 'forge-reforge-btn',
                 { d: !canAction },
               ),
-              !isInit && pendingConfirm?.[0] === 1
+              !isInit && canAction && pendingConfirm?.[0] === 1
                 ? confirmBox(
                     'forge-reforge-confirm',
                     [
@@ -668,8 +704,12 @@ export function ContextQuickTextRow({
               it.itemId,
               fr(dv('', bd(it.name), ' ', sn('ds', it.effectBrief)), it.disabledReason ? dm(it.disabledReason) : null),
               cb(`${it.unitPrice}两·买`, () => buy(it.itemId, 1), `shop-buy-${it.itemId}`, { d: !it.canBuy }),
-              it.stackable && it.canBuy && liveGold >= it.unitPrice * 5
-                ? cb('×5', () => buy(it.itemId, 5), `shop-buy5-${it.itemId}`, { c: 'ms' })
+              it.stackable
+                ? cb('×5', () => buy(it.itemId, 5), `shop-buy5-${it.itemId}`, {
+                    c: 'ms',
+                    d: !it.canBuyFive,
+                    t: it.canBuyFive ? undefined : it.disabledReason ?? (liveGold < it.unitPrice * 5 ? '银两不足' : '背包已满'),
+                  })
                 : null,
             ),
           ),
@@ -694,7 +734,6 @@ export function ContextQuickTextRow({
                   return shopRow(
                     it.itemId,
                     fr(bd(it.name), it.quantity > 1 ? ` ×${it.quantity}` : ''),
-                    cb(`当1(+${fcn(it.unitSellPrice)}两)`, () => sell(it.itemId, 1), `shop-sell-${it.itemId}`),
                     it.quantity > 1
                       ? cb(
                           `全当(+${fcn(total)}两)`,
@@ -706,6 +745,7 @@ export function ContextQuickTextRow({
                           { c: 'ms' },
                         )
                       : null,
+                    cb(`当1(+${fcn(it.unitSellPrice)}两)`, () => { clrConfirm(); sell(it.itemId, 1); }, `shop-sell-${it.itemId}`),
                   );
                 }),
               ),
@@ -720,6 +760,9 @@ export function ContextQuickTextRow({
       );
     }
   }
+
+  const npcSparAct = npcSheet?.actions.find((act) => act.command.type === 'START_COMBAT' && act.command.mode === 'spar');
+  const canContSpar = Boolean(npcSparAct && !npcSparAct.disabledReason);
 
   return fr(
     qk === 'npc' && npcSheet
@@ -738,9 +781,10 @@ export function ContextQuickTextRow({
                 className={activeNpcFocusSection === 'bounty' ? 'npc-fc' : undefined}
               >
                 {rw(
-                  npcSheet.actions.map((act, idx) =>
-                    pb(
-                      act.command.type === 'START_COMBAT' && act.command.mode === 'spar' ? '切磋(不掉血)' : act.label,
+                  npcSheet.actions.flatMap((act, idx) => {
+                    const isSparAct = act === npcSparAct;
+                    const btn = pb(
+                      isSparAct ? '切磋(不掉血)' : act.label,
                       () => {
                         if (act.confirmSpec) setPendingConfirm([0, act.command, act.confirmSpec]);
                         else { clrConfirm(); send(act.command); }
@@ -752,13 +796,33 @@ export function ContextQuickTextRow({
                         t: act.disabledReason,
                         k: idx,
                       },
-                    ),
-                  ),
+                    );
+                    return isSparAct && canContSpar
+                      ? [
+                          btn,
+                          pb('连磋', () => setShowSparPicker((v) => !v), 'npc-continuous-spar-toggle', {
+                            k: 'cspar',
+                            a: showSparPicker,
+                            e: showSparPicker,
+                          }),
+                        ]
+                      : [btn];
+                  }),
                 )}
+                {showSparPicker && canContSpar
+                  ? dvt(
+                      'cdr gt',
+                      'npc-continuous-spar-picker',
+                      sn('dr-l', '连磋'),
+                      ([3, 5, 10, 20] as const).map((n) =>
+                        pb(`${n}场`, () => s.startContinuousSpar(npcSheet.npcId, n), `npc-spar-count-${n}`, { k: n }),
+                      ),
+                    )
+                  : null}
                 {npcSheet.actions.map((act, idx) =>
                   act.disabledReason ? dvk('ds', idx, snt('', `npc-action-reason-${act.command.type}`, `${act.label}：${act.disabledReason}`)) : null,
                 )}
-                {npcSheet.actions.some((act) => act.command.type === 'START_COMBAT' && act.command.mode === 'spar')
+                {npcSparAct
                   ? dvt('ds', 'npc-spar-growth-hint', '切磋可获少量实战经验与武功进度；决斗恶徒奖励更丰厚')
                   : null}
               </div>
@@ -788,13 +852,13 @@ export function ContextQuickTextRow({
                 bn(
                   'rcr',
                   fr(sn('rs-tt', title), sn('rs-mt', meta)),
-                  () => { closeDrawer(); onRun(); },
+                  onRun,
                   testId,
                   { d: !enabled, k: testId },
                 ),
               ),
             ),
-            p.maxfp > 0
+            restFpPlusOptions.length > 1
               ? dvt(
                   'rs-fp',
                   'rest-fp-plus-section',
@@ -805,7 +869,7 @@ export function ContextQuickTextRow({
                   dm('每次出招多耗内力换额外伤害'),
                 )
               : null,
-            dvt('ds gt', 'rest-idle-rate-note', formatIdleRateSummary(restVm.idleRates, registry.balance.clock.offline_cap_sec, registry.balance.clock.offline_advances_age)),
+            dvt('ds gt', 'rest-idle-rate-note', formatIdleRateSummary(restVm.idleRates, registry.balance.clock)),
           ),
           closeDrawer,
           undefined,

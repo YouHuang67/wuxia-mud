@@ -444,7 +444,7 @@ describe('v1.0.3 Wave 2 Full-Page Human-Clarity & Anti-Trap UI Overhaul', () => 
     const bafangBtn = screen.getByTestId('combat-special-item-act_bagua_bafang');
     expect(bafangBtn.textContent).toContain('绝');
     expect(bafangBtn.textContent).toContain('八方连斩');
-    expect(bafangBtn.textContent).toContain('75内·停1');
+    expect(bafangBtn.textContent).toContain('75内·自定1合');
 
     fireEvent.click(screen.getByTestId('combat-items-btn'));
     expect(screen.getByTestId('combat-item-item_jinchuang_yao').textContent).toContain('疗内');

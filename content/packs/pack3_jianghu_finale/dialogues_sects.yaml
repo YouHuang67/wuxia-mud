@@ -194,6 +194,7 @@ dialogues:
             visibility_condition:
               all:
                 - { type: teacher, op: "!=", value: npc_p3_huajian_su_wanci }
+                - { type: teacher, op: "!=", value: npc_p3_huajian_sang_feihong }
                 - { type: teacher, op: "!=", value: npc_p3_huajian_li_qingyi }
                 - any:
                     - { type: sect, op: "==", value: sect_huajian }
@@ -254,6 +255,7 @@ dialogues:
             visibility_condition:
               all:
                 - { type: teacher, op: "!=", value: npc_p3_huajian_sang_feihong }
+                - { type: teacher, op: "!=", value: npc_p3_huajian_su_wanci }
                 - { type: teacher, op: "!=", value: npc_p3_huajian_li_qingyi }
                 - any:
                     - { type: sect, op: "==", value: sect_huajian }
@@ -373,11 +375,15 @@ dialogues:
             effects:
               - { type: start_combat, npc_id: npc_p3_huajian_li_qingyi, mode: spar }
           - id: duel_li
-            label: 以实战全力印证夺碑（不伤性命）
+            label: 以实战全力印证夺碑（决斗·败则重伤/遣返）
             visibility_condition:
               all:
                 - not: { type: flag, key: flag_p3_stele_huajian_claimed, value: true }
                 - not: { type: has_key_item, item_id: key_p3_stele_huajian }
+            requires_confirm: true
+            confirm_warning: "此为实战决斗，落败可能身负内伤甚至魂游幽冥遣返安平小院；选择无损「切磋」胜出同样可获托玄岳古碑。确认发起决斗？"
+            confirm_label: 确认全力决斗
+            cancel_label: 改选无损切磋
             end: true
             effects:
               - { type: start_combat, npc_id: npc_p3_huajian_li_qingyi, mode: duel }
@@ -472,6 +478,10 @@ dialogues:
                 - { type: flag, key: flag_p3_xuanying_chest_opened, value: true }
                 - not: { type: flag, key: flag_p3_q10_armor_done, value: true }
                 - not: { type: has_item, item_id: item_med_peiyuan_pill, count: 1 }
+            requires_confirm: true
+            confirm_warning: "请先检查行囊与「临时存放」（满包开启铁箱时丹药可能暂存于此）。确认坦言已自服后，将永久放弃【金纹细鳞甲】兑换！"
+            confirm_label: 确认已自服
+            cancel_label: 先查行囊暂存
             next_node: peiyuan_self_used_done
             effects:
               - { type: set_flag, key: flag_p3_q10_armor_done, value: true }
@@ -721,7 +731,6 @@ dialogues:
             enable_condition:
               all:
                 - { type: flag, key: flag_grad_cur, value: true }
-                - { type: flag, key: flag_p3_chilian_trial_done, value: true }
                 - { type: skill, skill_id: skill_chilian_jifeng_staff, op: ">=", value: 100 }
                 - { type: stat, key: exp, op: ">=", value: 120000 }
                 - { type: stat, key: maxfp, op: ">=", value: 900 }
@@ -760,11 +769,15 @@ dialogues:
             effects:
               - { type: start_combat, npc_id: npc_p3_chilian_yu_canglan, mode: spar }
           - id: duel_yu
-            label: 以实战全力印证夺碑（不伤性命）
+            label: 以实战全力印证夺碑（决斗·败则重伤/遣返）
             visibility_condition:
               all:
                 - not: { type: flag, key: flag_p3_stele_chilian_claimed, value: true }
                 - not: { type: has_key_item, item_id: key_p3_stele_chilian }
+            requires_confirm: true
+            confirm_warning: "此为实战决斗，落败可能身负内伤甚至魂游幽冥遣返安平小院；选择无损「切磋」胜出同样可获托玄岳古碑。确认发起决斗？"
+            confirm_label: 确认全力决斗
+            cancel_label: 改选无损切磋
             end: true
             effects:
               - { type: start_combat, npc_id: npc_p3_chilian_yu_canglan, mode: duel }
@@ -1089,11 +1102,15 @@ dialogues:
             effects:
               - { type: start_combat, npc_id: npc_p3_xuanying_xie_wuying, mode: spar }
           - id: duel_xie
-            label: 以实战全力印证夺碑（不伤性命）
+            label: 以实战全力印证夺碑（决斗·败则重伤/遣返）
             visibility_condition:
               all:
                 - not: { type: flag, key: flag_p3_stele_xuanying_claimed, value: true }
                 - not: { type: has_key_item, item_id: key_p3_stele_xuanying }
+            requires_confirm: true
+            confirm_warning: "此为实战决斗，落败可能身负内伤甚至魂游幽冥遣返安平小院；选择无损「切磋」胜出同样可获托玄岳古碑。确认发起决斗？"
+            confirm_label: 确认全力决斗
+            cancel_label: 改选无损切磋
             end: true
             effects:
               - { type: start_combat, npc_id: npc_p3_xuanying_xie_wuying, mode: duel }

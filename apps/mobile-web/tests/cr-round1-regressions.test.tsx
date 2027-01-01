@@ -479,17 +479,17 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
 
     // committedState already recorded playerStunRounds = 1, yet Beat 1 & Beat 2 MUST NOT leak it!
     expect(store.getState().committedState?.activeCombat?.playerStunRounds).toBe(1);
-    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('停手');
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('定身');
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('停手');
+    expect(screen.getByTestId('combat-self-line').textContent).not.toContain('定身');
 
-    // After finishing playback, pinned self line truthfully displays prominent 停手 1合 · 无法出招 pill
+    // After finishing playback, pinned self line truthfully displays prominent 定身 1合 · 无法出招 pill
     act(() => {
       store.getState().fastForwardBeats();
     });
-    expect(screen.getByTestId('combat-self-line').textContent).toContain('停手 1合');
+    expect(screen.getByTestId('combat-self-line').textContent).toContain('定身 1合');
     expect(screen.getByTestId('combat-self-status-badges').textContent).toContain('无法出招');
 
     // Part B: Move to 北郊林道 and deliver finishing spar blow against 疤面恶徒 (85 HP)

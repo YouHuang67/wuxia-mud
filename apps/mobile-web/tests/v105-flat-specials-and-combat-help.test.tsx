@@ -119,7 +119,7 @@ describe('v1.0.5 Wave 2: Flat Combat Specials Grid, Dynamic Combat Help Drawer &
     const sp1Btn = screen.getByTestId('combat-special-item-act_liuyun_jici');
     expect(sp1Btn.querySelector('.special-tag')?.textContent).toBe('绝');
     expect(sp1Btn.textContent).toContain('流云疾刺');
-    expect(sp1Btn.textContent).toContain('20内·停1');
+    expect(sp1Btn.textContent).toContain('20内·自定1合');
     expect(sp1Btn).not.toBeDisabled();
     expect(sp1Btn).not.toHaveAttribute('aria-disabled', 'true');
 
@@ -198,8 +198,8 @@ describe('v1.0.5 Wave 2: Flat Combat Specials Grid, Dynamic Combat Help Drawer &
     expect(screen.getByTestId('combat-special-item-act_huajian_luoxia')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('combat-special-item-act_huajian_luoxia')).not.toBeDisabled();
     expect(screen.getByTestId('combat-special-item-act_huajian_luoxia').textContent).toContain('需120级');
-    expect(screen.getByTestId('combat-special-item-act_huajian_nichang').textContent).toContain('35内·免');
-    expect(screen.getByTestId('combat-special-item-act_taihe_guiyuan').textContent).toContain('42内·免');
+    expect(screen.getByTestId('combat-special-item-act_huajian_nichang').textContent).toContain('35内·免合');
+    expect(screen.getByTestId('combat-special-item-act_taihe_guiyuan').textContent).toContain('42内·免合');
 
     // Inject cooldown + low FP + active statuses (disarm + pdef debuff + enemy stun) to verify disabled tags & help status block
     const stMod = cloneState(store.getState().committedState!);

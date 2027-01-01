@@ -249,7 +249,7 @@ describe('v1.0.4 Wave 2 Minimalist 2-Block Skills, Character/Bag Dedup & Combat 
     const helpText = screen.getByTestId('help-guide-body').textContent ?? '';
     expect(helpText).toContain('向师父请教不卡基本功');
     expect(helpText).toContain('半数加战力与血内上限');
-    expect(helpText).toContain('战后回满且涨经验与武功进度，越级破防感悟更深');
+    expect(helpText).toContain('战后复原且涨经验与武功进度，越级破防感悟更深');
 
     // 4. NPC drawer retains 切磋(不掉血), shows spar growth hint, and combat Row 2 加力 uses unified is-pill style
     fireEvent.click(screen.getByTestId('tab-jianghu'));

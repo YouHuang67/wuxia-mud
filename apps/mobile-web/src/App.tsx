@@ -3,7 +3,7 @@ import type React from 'react';
 import type { StoreApi } from 'zustand';
 import { ev, probeAppUpdateInBackground, reloadForAppUpdate } from './platform/updateCheck.js';
 import type { GameStoreState } from './store/gameStore.js';
-import { AppViewportShell } from './ui/AppViewportShell.js';
+import { AppViewportShell, SUB_TABS_UNDER_MORE } from './ui/AppViewportShell.js';
 import { CharacterCreateView } from './ui/CharacterCreateView.js';
 import { ContextQuickTextRow } from './ui/ContextQuickTextRow.js';
 import { fr } from './ui/CyclingTextControl.js';
@@ -49,13 +49,16 @@ export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
       if (cur.screen === 'playing' && cur.committedState !== null) cur.settleIdleNow();
       void probeAppUpdateInBackground();
     };
-    const pause = (reason: string) => {
-      if (store.getState().autoCombatActive) store.getState().stopAutoCombat(reason);
+    const pause = (tag: string) => {
+      const cur = store.getState();
+      if (cur.sparRun) cur.stopContinuousSpar(tag);
+      else if (cur.autoCombatActive) cur.stopAutoCombat(`${tag}自动战斗。`);
+      void cur.flushPendingSaveNow();
     };
     const binds: ReadonlyArray<readonly [EventTarget, string, EventListener]> = [
-      [document, 'visibilitychange', () => (document.visibilityState === 'visible' ? settle() : pause('后台暂停自动战斗。'))],
+      [document, 'visibilitychange', () => (document.visibilityState === 'visible' ? settle() : pause('后台暂停'))],
       [window, 'pageshow', settle],
-      [window, 'pagehide', () => pause('离页暂停自动战斗。')],
+      [window, 'pagehide', () => pause('离页暂停')],
     ];
     void probeAppUpdateInBackground();
     const set = (on?: boolean) => binds.forEach(([t, n, f]) => ev(t, n, f, on));
@@ -77,11 +80,15 @@ export function App({ store, onReloadApp }: AppProps): React.JSX.Element {
   return (
     <AppViewportShell
       s={s}
-      tabs={shouldPollLiveIdle}
+      tabs={shouldPollLiveIdle && !s.sparRun}
       ov={ov}
       open={ov !== null || (isPlaying && s.quickDrawer !== null)}
       onEsc={() => {
         if (!isPlaying) return false;
+        if (!isCombatDisplayActive && s.activeOverlay !== null && SUB_TABS_UNDER_MORE.has(s.activeOverlay)) {
+          s.setActiveOverlay('more');
+          return true;
+        }
         if (s.activeOverlay !== null) return (s.setActiveOverlay(null), true);
         if (s.quickDrawer !== null) return (s.toggleQuickDrawer(null), true);
         return false;

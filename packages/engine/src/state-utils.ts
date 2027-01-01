@@ -2,6 +2,7 @@ import type { GenderId, WeaponType } from '@wuxia/content-schema';
 import type {
   CombatBeat,
   CombatFrameSnapshot,
+  GameEvent,
   TextBlock,
   TextBlockKind,
   TextSpan,
@@ -34,38 +35,19 @@ export const MAX_RECENT_LOGS = 50;
 
 export function cloneState(state: GameState): GameState {
   const skillsCopy: Record<string, LearnedSkillState> = {};
-  for (const [k, v] of Object.entries(state.player.skills)) {
-    skillsCopy[k] = {
-      level: v.level,
-      progress: v.progress,
-      ...(v.tuitionPaidLevel !== undefined ? { tuitionPaidLevel: v.tuitionPaidLevel } : {}),
-    };
-  }
-
+  for (const [k, v] of Object.entries(state.player.skills)) skillsCopy[k] = { ...v };
   const npcOverridesCopy: Record<string, NpcRuntimeOverride> = {};
-  for (const [k, v] of Object.entries(state.npcOverrides)) {
-    npcOverridesCopy[k] = { ...v };
-  }
+  for (const [k, v] of Object.entries(state.npcOverrides)) npcOverridesCopy[k] = { ...v };
+  const ac = state.activeCombat;
 
   return {
-    schemaVersion: state.schemaVersion,
-    rngState: [state.rngState[0], state.rngState[1], state.rngState[2], state.rngState[3]],
-    virtualTimeSec: state.virtualTimeSec,
-    digestClockRemSec: state.digestClockRemSec,
-    cultivationClockRemSec: state.cultivationClockRemSec,
-    cultivationTimeFracSec: state.cultivationTimeFracSec,
-    ...(state.restCooldownUntilSec !== undefined
-      ? { restCooldownUntilSec: state.restCooldownUntilSec }
-      : {}),
+    ...state,
+    rngState: [...state.rngState] as [number, number, number, number],
     ...(state.cooldowns !== undefined ? { cooldowns: { ...state.cooldowns } } : {}),
-    currentNodeId: state.currentNodeId,
-    previousNodeId: state.previousNodeId,
-    homeNodeId: state.homeNodeId,
     visitedNodeIds: [...state.visitedNodeIds],
     inspectedOnceIds: [...state.inspectedOnceIds],
     player: {
       ...state.player,
-      ...(state.player.teacherId !== undefined ? { teacherId: state.player.teacherId } : {}),
       ...(state.player.customWeapon !== undefined
         ? { customWeapon: state.player.customWeapon ? { ...state.player.customWeapon } : null }
         : {}),
@@ -89,38 +71,24 @@ export function cloneState(state: GameState): GameState {
     rumors: state.rumors.map((r) => ({ ...r })),
     recentLogs: [...state.recentLogs],
     activeDialogue: state.activeDialogue ? { ...state.activeDialogue } : null,
-    activeCombat: state.activeCombat
+    activeCombat: ac
       ? {
-          ...state.activeCombat,
-          playerCooldowns: { ...state.activeCombat.playerCooldowns },
-          ...(state.activeCombat.enemyCooldowns !== undefined
-            ? { enemyCooldowns: { ...state.activeCombat.enemyCooldowns } }
-            : {}),
-          ...(state.activeCombat.activeStatuses !== undefined
-            ? { activeStatuses: state.activeCombat.activeStatuses.map((st) => ({ ...st })) }
-            : {}),
-          ...(state.activeCombat.preSpar
-            ? { preSpar: { ...state.activeCombat.preSpar } }
-            : {}),
-          ...(state.activeCombat.growthTrack !== undefined
-            ? {
-                growthTrack: {
-                  ...state.activeCombat.growthTrack,
-                  usedSkills: { ...state.activeCombat.growthTrack.usedSkills },
-                },
-              }
+          ...ac,
+          playerCooldowns: { ...ac.playerCooldowns },
+          ...(ac.enemyCooldowns !== undefined ? { enemyCooldowns: { ...ac.enemyCooldowns } } : {}),
+          ...(ac.activeStatuses !== undefined ? { activeStatuses: ac.activeStatuses.map((st) => ({ ...st })) } : {}),
+          ...(ac.preSpar ? { preSpar: { ...ac.preSpar } } : {}),
+          ...(ac.growthTrack !== undefined
+            ? { growthTrack: { ...ac.growthTrack, usedSkills: { ...ac.growthTrack.usedSkills } } }
             : {}),
         }
       : null,
     ...(state.activeBounty !== undefined
       ? { activeBounty: state.activeBounty ? { ...state.activeBounty } : null }
       : {}),
-    ...(state.completedEndings !== undefined
-      ? { completedEndings: [...state.completedEndings] }
-      : {}),
+    ...(state.completedEndings !== undefined ? { completedEndings: [...state.completedEndings] } : {}),
     offlineSession: state.offlineSession ? { ...state.offlineSession } : null,
     config: { ...state.config },
-    eventSeq: state.eventSeq,
     extensions: { ...state.extensions },
   };
 }
@@ -128,6 +96,15 @@ export function cloneState(state: GameState): GameState {
 export function allocateSeq(state: GameState): number {
   state.eventSeq += 1;
   return state.eventSeq;
+}
+
+export function rejectOutcome(rejectReason: string): {
+  accepted: false;
+  rejectReason: string;
+  events: GameEvent[];
+  textBlocks: TextBlock[];
+} {
+  return { accepted: false, rejectReason, events: [], textBlocks: [] };
 }
 
 export function createTextBlock(
@@ -144,31 +121,23 @@ export function createTextBlock(
   },
 ): TextBlock {
   const seq = allocateSeq(state);
-  const block: TextBlock = {
-    id: `blk_${seq}`,
-    seq,
-    kind,
-    spans,
-  };
-  if (opts?.replaceKey !== undefined) {
-    block.replaceKey = opts.replaceKey;
-  }
-  if (opts?.beats !== undefined) {
-    block.beats = opts.beats;
-  }
-  if (opts?.frameSnapshot !== undefined) {
-    block.frameSnapshot = opts.frameSnapshot;
-  }
-  if (opts?.gridRows !== undefined) {
-    block.gridRows = opts.gridRows;
-  }
-  if (opts?.asciiHeader !== undefined) {
-    block.asciiHeader = opts.asciiHeader;
-  }
-  if (opts?.asciiLegend !== undefined) {
-    block.asciiLegend = opts.asciiLegend;
+  const block: TextBlock = { id: `blk_${seq}`, seq, kind, spans };
+  if (opts) {
+    for (const [k, v] of Object.entries(opts)) {
+      if (v !== undefined) (block as unknown as Record<string, unknown>)[k] = v;
+    }
   }
   return block;
+}
+
+export function createNoticeBlock(
+  state: GameState,
+  text: string,
+  kind: TextSpan['kind'] = 'plain',
+  meta?: TextSpan['meta'],
+  opts?: Parameters<typeof createTextBlock>[3],
+): TextBlock {
+  return createTextBlock(state, 'system_notice', [meta ? { kind, text, meta } : { kind, text }], opts);
 }
 
 export function pushRecentLog(state: GameState, line: string): void {
@@ -181,15 +150,11 @@ export function pushRecentLog(state: GameState, line: string): void {
 }
 
 export function genderCodeToId(code: GenderCode): GenderId {
-  if (code === 0) return 'male';
-  if (code === 1) return 'female';
-  return 'unknown';
+  return code === 0 ? 'male' : code === 1 ? 'female' : 'unknown';
 }
 
 export function genderCodeToLabel(code: GenderCode): string {
-  if (code === 0) return '男';
-  if (code === 1) return '女';
-  return '隐匿';
+  return code === 0 ? '男' : code === 1 ? '女' : '隐匿';
 }
 
 export function markNodeVisited(state: GameState, nodeId: string): boolean {

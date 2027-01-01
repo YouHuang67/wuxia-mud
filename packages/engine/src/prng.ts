@@ -37,7 +37,10 @@ export function createRngState(seed: number): RngState {
   return state;
 }
 
-export function nextUint32(state: RngState): { value: number; next: RngState } {
+/**
+ * Zero-allocation in-place Xoshiro128** step for hot loops (bit-identical to nextUint32).
+ */
+export function nextUint32InPlace(state: [number, number, number, number]): number {
   let s0 = state[0] >>> 0;
   let s1 = state[1] >>> 0;
   let s2 = state[2] >>> 0;
@@ -58,7 +61,28 @@ export function nextUint32(state: RngState): { value: number; next: RngState } {
   s2 = (s2 ^ t) >>> 0;
   s3 = rotl32(s3, 11);
 
-  return { value, next: [s0, s1, s2, s3] };
+  state[0] = s0;
+  state[1] = s1;
+  state[2] = s2;
+  state[3] = s3;
+  return value;
+}
+
+export function nextIntInPlace(
+  state: [number, number, number, number],
+  maxExclusive: number,
+): number {
+  const bound = Math.floor(maxExclusive);
+  if (!Number.isFinite(bound) || bound <= 1) {
+    return 0;
+  }
+  return nextUint32InPlace(state) % bound;
+}
+
+export function nextUint32(state: RngState): { value: number; next: RngState } {
+  const next: [number, number, number, number] = [state[0], state[1], state[2], state[3]];
+  const value = nextUint32InPlace(next);
+  return { value, next };
 }
 
 export function nextFloat(state: RngState): { value: number; next: RngState } {

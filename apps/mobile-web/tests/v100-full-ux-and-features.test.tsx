@@ -384,7 +384,7 @@ describe('v1.0.0 Full Plain-Language Mobile UI (Wave D)', () => {
       '敌方',
       true,
     );
-    expect(badges).toEqual(['[停手1合]', '[缴械2合]', '+2']);
+    expect(badges).toEqual(['[定身1合]', '[缴械2合]', '+2']);
 
     const enemyBadges = formatCompactStatusBadges(
       ['自身缴械(2合)', '黑风悍匪定身(1合)', '黑风悍匪破防(2合)'],

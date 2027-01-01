@@ -294,7 +294,7 @@ describe('v1.0.8: Prominent Wuxia Guide, 5 zero-clutter entries & combat versus 
     expect(critSelfCard.querySelector('.vs-hp')?.className).toContain('span-damage');
     expect(screen.getByTestId('combat-self-hp-bar').className).toContain('is-d');
     const selfBadges = screen.getByTestId('combat-self-status-badges');
-    expect(selfBadges.textContent).toContain('停手 2合 · 无法出招');
+    expect(selfBadges.textContent).toContain('定身 2合 · 无法出招');
     expect(selfBadges.textContent).toContain('中毒 3合');
     expect(selfBadges.textContent).toContain('破防 2合');
     expect(selfBadges.textContent).toContain('内伤(满709)');

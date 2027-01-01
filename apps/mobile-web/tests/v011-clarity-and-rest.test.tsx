@@ -155,11 +155,9 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     expect(afterRest.player.maxhp).toBe(afterRest.player.fullHp);
     expect(afterRest.player.hp).toBe(afterRest.player.fullHp);
 
-    // Now uninjured in safe zone -> 打坐修内 (0 potential, 1-tap full breakthrough to fullFp!)
+    // Now uninjured in safe zone -> rest drawer stays open in place for seamless 打坐修内 (0 potential, 1-tap full breakthrough to fullFp!)
     const prevPot = afterRest.player.potential;
-    act(() => {
-      store.getState().toggleQuickDrawer({ kind: 'cultivate' });
-    });
+    expect(screen.getByTestId('quick-cultivate-drawer')).toBeInTheDocument();
     expect(screen.getByTestId('quick-meditate-fp-btn').textContent).toContain('打坐修内');
     fireEvent.click(screen.getByTestId('quick-meditate-fp-btn'));
     const afterMeditate = store.getState().committedState!;

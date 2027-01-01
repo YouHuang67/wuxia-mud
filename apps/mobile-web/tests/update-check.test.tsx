@@ -428,7 +428,6 @@ describe('PureTextOverlaySheet more tab version & update control', () => {
       openReplay: () => {},
       openEndingSummary: () => {},
       openNpcFromDialogue: () => {},
-      studyManualBatch: () => {},
       dispatchCommand: () => {},
       setBatchGranularity: () => {},
       runInstantBatch: () => {},

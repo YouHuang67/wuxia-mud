@@ -19,8 +19,8 @@ nodes:
       min_dodge_efflv: 30
       fp_cost: 200
     desc: |
-      官道南北纵横，车马络绎不绝。路畔凉亭悬着迎风招展的【茶棚招幌】，石墩旁立着一块朱漆斑驳的【暗榜木牌】。北行返安平南郊，东去则入云台山麓。
-    brief_desc: 南北商旅汇集的中原驿道，北回安平南郊，东通云台山麓。
+      官道南北纵横，车马络绎不绝。路畔凉亭悬着迎风招展的【茶棚招幌】，石墩旁立着一块朱漆斑驳的【暗榜木牌】。北行返安平南郊，东去入云台山麓，南往南疆驿道，东南可达海雾渡口。
+    brief_desc: 南北商旅汇集的中原驿道，北回安平南郊，东通云台山麓，南往南疆驿道，东南赴海雾渡口。
     inline_inspectables:
       - keyword: 茶棚招幌
         action_id: inspect_crossroads_tea
@@ -50,16 +50,16 @@ nodes:
     safe_zone: false
     fly_anchor: null
     desc: |
-      北境山风呼啸，黄土古道在此分成三岔，路心矗立着饱经风霜的【三岔路碑】。往南可退回安平北郊，向西通镇远堡门，正北则直上寒玉山门。
-    brief_desc: 通往北境与雪岭的三岔古道，南返北郊，西去镇远堡，北上寒玉山。
+      北境山风呼啸，黄土古道在此四方交汇，路心矗立着饱经风霜的【北境路碑】。往南可退回安平北郊，向西通镇远堡门，正北直上寒玉山门，向东则入剑炉谷口。
+    brief_desc: 通往北境、雪岭与剑炉的四岔古道，南返北郊，西去镇远堡，北上寒玉山，东通剑炉谷口。
     inline_inspectables:
-      - keyword: 三岔路碑
+      - keyword: 北境路碑
         action_id: inspect_north_pass_stele
         once: false
         visibility_condition: null
         enable_condition: null
         effects:
-          - { type: narrative, text: "石碑三面分别刻着「西往北境镇远堡·八卦门」「北赴寒玉山寨·凌雪剑派」「南归安平镇北郊」，字迹苍劲有力。" }
+          - { type: narrative, text: "石碑四面分别刻着「西往北境镇远堡·八卦门」「北赴寒玉山寨·凌雪剑派」「东入剑炉山谷·铸兵绝地」「南归安平镇北郊」，字迹苍劲有力。" }
     exits:
       - { dir: south, target: anping_north_road, label: 北郊林道 }
       - { dir: west,  target: zhenyuan_gate,     label: 镇远堡门 }

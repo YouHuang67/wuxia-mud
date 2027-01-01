@@ -2,6 +2,7 @@ import type { ContentRegistry, SkillActiveMoveDef, SkillDef } from '@wuxia/conte
 import { resolveCombatNpc } from './bounty.js';
 import {
   collectPlayerCombatActives,
+  hasActiveCombatStatus,
   resolveCombatAttackInPlace,
   resolveCombatEffectivePlayerProfile,
   resolveCombatInhaleInPlace,
@@ -12,11 +13,12 @@ import {
 import {
   clampInt,
   computeEffectiveSkillLevel,
+  computeInhaleOutcome,
   computeInhaleRecoveryCost,
 } from './formulas.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
 import type { GameState, SkillSlotKey } from './state-types.js';
-import { createTextBlock, pushRecentLog } from './state-utils.js';
+import { SKILL_SLOT_LABELS_ZH, createNoticeBlock, pushRecentLog, rejectOutcome } from './state-utils.js';
 import {
   derivePlayerStats,
   isSkillAllowedInSlot,
@@ -44,14 +46,6 @@ export type AutoCombatDecision =
   | { kind: 'special'; activeId: string; fpPlusOverride: number }
   | { kind: 'attack'; fpPlusOverride: number };
 
-const SLOT_LABELS_ZH: Record<AutoEquipSlotKey, string> = {
-  unarmed: '拳脚',
-  weapon: '兵刃',
-  dodge: '轻功',
-  force: '内功',
-  parry: '招架',
-};
-
 const AUTO_SLOTS_ORDER: readonly AutoEquipSlotKey[] = [
   'unarmed',
   'weapon',
@@ -72,14 +66,7 @@ export function hasAnyEquippableSpecialSkill(
   for (const [skillId, learned] of Object.entries(state.player.skills)) {
     if (learned.level < 1) continue;
     const def = reg.getSkill(skillId);
-    if (!def || def.is_basic) continue;
-    if (
-      def.slot_category === 'unarmed' ||
-      def.slot_category === 'weapon' ||
-      def.slot_category === 'dodge' ||
-      def.slot_category === 'force' ||
-      def.slot_category === 'parry'
-    ) {
+    if (def && !def.is_basic && AUTO_SLOTS_ORDER.includes(def.slot_category as AutoEquipSlotKey)) {
       return true;
     }
   }
@@ -154,83 +141,54 @@ export function selectBestLoadout(
   const derived = derivePlayerStats(state.player, reg);
   const specials = getLearnedSpecialSkills(state, reg);
 
-  // 1) Best unarmed special
-  const unarmedCandidates: ScoredCandidate[] = [];
-  for (const { skill, level } of specials) {
-    if (skill.slot_category !== 'unarmed') continue;
-    const basicLv = getBasicLevelForSkill(state, skill, 'unarmed', reg);
-    const effLv = computeEffectiveSkillLevel(basicLv, level);
-    const mod = skill.combat_modifiers;
-    const activeBonus = hasUnlockedMartialActive(skill, level) ? 35 : 0;
-    const score = effLv * 100 + mod.kf_ap + mod.kf_damage + mod.kf_force + activeBonus;
-    unarmedCandidates.push({ skill, level, score });
-  }
-  const bestUnarmed = pickTopCandidate(unarmedCandidates);
-
-  // 2) Best weapon special matching currently equipped weapon (null when unarmed or no matching weapon skill)
-  const weaponCandidates: ScoredCandidate[] = [];
-  if (derived.hasWeapon && derived.weaponType) {
+  const pickBest = (
+    slot: AutoEquipSlotKey,
+    accept: (s: SkillDef) => boolean,
+    bonusFn: (s: SkillDef, lv: number) => number,
+  ): SkillDef | null => {
+    const cands: ScoredCandidate[] = [];
     for (const { skill, level } of specials) {
-      if (skill.slot_category !== 'weapon' || skill.weapon_type !== derived.weaponType) {
-        continue;
-      }
-      const basicLv = getBasicLevelForSkill(state, skill, 'weapon', reg);
-      const effLv = computeEffectiveSkillLevel(basicLv, level);
-      const mod = skill.combat_modifiers;
-      const activeBonus = hasUnlockedMartialActive(skill, level) ? 35 : 0;
-      const score = effLv * 100 + mod.kf_ap + mod.kf_damage + mod.kf_force + activeBonus;
-      weaponCandidates.push({ skill, level, score });
+      if (!accept(skill)) continue;
+      const effLv = computeEffectiveSkillLevel(getBasicLevelForSkill(state, skill, slot, reg), level);
+      cands.push({ skill, level, score: effLv * 100 + bonusFn(skill, level) });
     }
-  }
-  const bestWeapon = pickTopCandidate(weaponCandidates);
+    return pickTopCandidate(cands);
+  };
+  const atkBonus = (s: SkillDef, lv: number): number =>
+    s.combat_modifiers.kf_ap + s.combat_modifiers.kf_damage + s.combat_modifiers.kf_force + (hasUnlockedMartialActive(s, lv) ? 35 : 0);
 
-  // Determine the resulting active attack skill ID to prevent parry mismatch degradation
+  const bestUnarmed = pickBest('unarmed', (s) => s.slot_category === 'unarmed', atkBonus);
+  const bestWeapon =
+    derived.hasWeapon && derived.weaponType
+      ? pickBest('weapon', (s) => s.slot_category === 'weapon' && s.weapon_type === derived.weaponType, atkBonus)
+      : null;
+
   const resultingAttackSkillId = derived.hasWeapon
     ? (bestWeapon?.id ??
         (derived.weaponType ? reg.getBasicSkillForSlot('weapon', derived.weaponType)?.id ?? null : null))
     : (bestUnarmed?.id ?? reg.getBasicSkillForSlot('unarmed')?.id ?? null);
 
-  // 3) Best non-degrading parry special
-  const parryCandidates: ScoredCandidate[] = [];
-  for (const { skill, level } of specials) {
-    if (!isSkillAllowedInSlot(skill, 'parry')) continue;
-    if (skill.parry_requires_matching_attack) {
-      const needsUnarmed = skill.weapon_type === null;
-      if (needsUnarmed && derived.hasWeapon) continue;
-      if (!needsUnarmed && (!derived.hasWeapon || skill.weapon_type !== derived.weaponType)) {
-        continue;
+  const bestParry = pickBest(
+    'parry',
+    (s) => {
+      if (!isSkillAllowedInSlot(s, 'parry')) return false;
+      if (s.parry_requires_matching_attack) {
+        const needsUnarmed = s.weapon_type === null;
+        if (needsUnarmed ? derived.hasWeapon : !derived.hasWeapon || s.weapon_type !== derived.weaponType) {
+          return false;
+        }
+        if (resultingAttackSkillId !== s.id) return false;
       }
-      if (resultingAttackSkillId !== skill.id) continue;
-    }
-    const basicParryLv = getBasicLevelForSkill(state, skill, 'parry', reg);
-    const effLv = computeEffectiveSkillLevel(basicParryLv, level);
-    const score = effLv * 100 + skill.combat_modifiers.kf_pp;
-    parryCandidates.push({ skill, level, score });
-  }
-  const bestParry = pickTopCandidate(parryCandidates);
-
-  // 4) Best dodge special
-  const dodgeCandidates: ScoredCandidate[] = [];
-  for (const { skill, level } of specials) {
-    if (skill.slot_category !== 'dodge') continue;
-    const basicLv = getBasicLevelForSkill(state, skill, 'dodge', reg);
-    const effLv = computeEffectiveSkillLevel(basicLv, level);
-    const score = effLv * 100 + skill.combat_modifiers.kf_dp;
-    dodgeCandidates.push({ skill, level, score });
-  }
-  const bestDodge = pickTopCandidate(dodgeCandidates);
-
-  // 5) Best force special (balances effective level, combat force modifier, and idle rate bonus)
-  const forceCandidates: ScoredCandidate[] = [];
-  for (const { skill, level } of specials) {
-    if (skill.slot_category !== 'force') continue;
-    const basicLv = getBasicLevelForSkill(state, skill, 'force', reg);
-    const effLv = computeEffectiveSkillLevel(basicLv, level);
-    const idleBonusScore = Math.round((skill.idle_rate_bonus ?? 0) * 120);
-    const score = effLv * 100 + skill.combat_modifiers.kf_force + idleBonusScore;
-    forceCandidates.push({ skill, level, score });
-  }
-  const bestForce = pickTopCandidate(forceCandidates);
+      return true;
+    },
+    (s) => s.combat_modifiers.kf_pp,
+  );
+  const bestDodge = pickBest('dodge', (s) => s.slot_category === 'dodge', (s) => s.combat_modifiers.kf_dp);
+  const bestForce = pickBest(
+    'force',
+    (s) => s.slot_category === 'force',
+    (s) => s.combat_modifiers.kf_force + Math.round((s.idle_rate_bonus ?? 0) * 120),
+  );
 
   const slots: Record<AutoEquipSlotKey, string | null> = {
     unarmed: bestUnarmed?.id ?? null,
@@ -244,9 +202,7 @@ export function selectBestLoadout(
   for (const slot of AUTO_SLOTS_ORDER) {
     const curId = state.player.equippedSkills[slot];
     const nextId = slots[slot];
-    if (curId !== nextId) {
-      changes.push({ slot, fromSkillId: curId, toSkillId: nextId });
-    }
+    if (curId !== nextId) changes.push({ slot, fromSkillId: curId, toSkillId: nextId });
   }
 
   let weaponBlindSpotWarning: string | undefined;
@@ -272,12 +228,7 @@ export function applyAutoEquipBestInPlace(
   textBlocks: TextBlock[];
 } {
   if (state.activeCombat?.phase === 'post_combat_choice') {
-    return {
-      accepted: false,
-      rejectReason: '胜负已分，请先决定饶命或击杀。',
-      events: [],
-      textBlocks: [],
-    };
+    return rejectOutcome('胜负已分，请先决定饶命或击杀。');
   }
 
   const plan = selectBestLoadout(state, reg);
@@ -289,7 +240,7 @@ export function applyAutoEquipBestInPlace(
       accepted: true,
       plan,
       events: [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }],
-      textBlocks: [createTextBlock(state, 'system_notice', [{ kind: 'plain', text: msg }])],
+      textBlocks: [createNoticeBlock(state, msg)],
     };
   }
 
@@ -302,9 +253,8 @@ export function applyAutoEquipBestInPlace(
   syncPlayerDerivedCaps(state, reg);
 
   const changeDescs = plan.changes.map((ch) => {
-    const slotLabel = SLOT_LABELS_ZH[ch.slot];
     const targetName = ch.toSkillId ? `【${reg.getSkill(ch.toSkillId)?.name ?? ch.toSkillId}】` : '默认基本功';
-    return `${slotLabel}→${targetName}`;
+    return `${SKILL_SLOT_LABELS_ZH[ch.slot]}→${targetName}`;
   });
   const msg = `自动配招完成：${changeDescs.join('、')}。${warningSuffix}`;
   pushRecentLog(state, msg);
@@ -313,7 +263,7 @@ export function applyAutoEquipBestInPlace(
     accepted: true,
     plan,
     events: [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }],
-    textBlocks: [createTextBlock(state, 'system_notice', [{ kind: 'emphasis', text: msg }])],
+    textBlocks: [createNoticeBlock(state, msg, 'emphasis')],
   };
 }
 
@@ -350,7 +300,7 @@ export function chooseBestCombatDecision(
   const weaponFpDivisor = Math.max(1, reg.balance.combat.weapon_fp_divisor);
   const isBalanced = state.config.combatFreeActionMode === 'balanced';
 
-  const hpRatio = p.hp / Math.max(1, p.maxhp);
+  const hpRatio = Math.min(p.hp / Math.max(1, p.maxhp), p.hp / Math.max(1, d.fullHp));
   const missingHp = Math.max(0, p.maxhp - p.hp);
 
   // 1) Duel survival check (spar restores exact preSpar vitals automatically, so NEVER waste turns inhaling!)
@@ -364,23 +314,22 @@ export function chooseBestCombatDecision(
     }
 
     const canInhaleNow = missingHp > 0 && p.fp > 0 && !(isBalanced && c.playerStunRounds > 0);
-    const fullInhaleCost = missingHp > 0 ? computeInhaleRecoveryCost(missingHp, forceEffLv) : 0;
-    const inhaleRecover = !canInhaleNow
-      ? 0
-      : p.fp >= fullInhaleCost
-        ? missingHp
-        : Math.max(1, Math.min(missingHp, Math.floor((missingHp * p.fp) / Math.max(1, fullInhaleCost))));
+    const inhaleRecover = canInhaleNow ? computeInhaleOutcome(missingHp, p.fp, forceEffLv)[1] : 0;
+    const minUsefulHeal = Math.max(5, Math.floor(p.maxhp * 0.1));
+    const viableInhale =
+      canInhaleNow &&
+      inhaleRecover >= minUsefulHeal &&
+      (hpRatio > 0.3 || (p.hp + inhaleRecover) / Math.max(1, d.fullHp) > 0.32);
 
     // Critical low HP without viable inhale -> mandatory soft-pause handoff to player!
-    if (hpRatio < 0.3 && (!canInhaleNow || inhaleRecover <= 0)) {
+    if (hpRatio <= 0.3 && !viableInhale) {
       return {
         kind: 'soft_pause',
         reason: '气血危急且无法吸气回血，已暂停自动战斗，请亲自吃药或逃跑！',
       };
     }
 
-    const minUsefulHeal = Math.min(missingHp, Math.max(5, Math.floor(p.maxhp * 0.1)));
-    if (hpRatio < 0.45 && canInhaleNow && inhaleRecover >= minUsefulHeal) {
+    if (hpRatio < 0.45 && viableInhale) {
       return { kind: 'inhale' };
     }
   }
@@ -449,9 +398,8 @@ export function chooseBestCombatDecision(
   let chosenMoveHits = 1;
   let chosenMoveLethal = false;
 
-  const activePlayerStatuses = c.activeStatuses ?? [];
-  const playerHasStatusKind = (kind: string): boolean =>
-    activePlayerStatuses.some((st) => st.side === 'player' && st.kind === kind && st.remainingRounds > 0);
+  const hasMatchingStatus = (side: 'player' | 'enemy', kind: string, delta = 0): boolean =>
+    hasActiveCombatStatus(c.activeStatuses, side, kind, delta);
 
   if (!normalCanFinish) {
     const candidateActives = collectPlayerCombatActives(state, reg);
@@ -470,10 +418,12 @@ export function chooseBestCombatDecision(
 
       if (isPosture) {
         if (c.mode === 'duel' && p.fp - move.fp_cost < fpReserve) continue;
-        const grantsFreshSelfBuff = (move.status_effects ?? []).some(
-          (se) => se.target === 'self' && !playerHasStatusKind(se.kind),
+        const grantsFreshEffect = (move.status_effects ?? []).some(
+          (se) =>
+            (se.target === 'self' && !hasMatchingStatus('player', se.kind, se.delta)) ||
+            (se.target === 'enemy' && !hasMatchingStatus('enemy', se.kind, se.delta)),
         );
-        if (!grantsFreshSelfBuff) continue;
+        if (!grantsFreshEffect) continue;
 
         let postureScore = Math.max(baseNormalDmg0 * 1.25, 160);
         if (!move.consumes_turn) postureScore += 140;
@@ -500,6 +450,17 @@ export function chooseBestCombatDecision(
         continue;
       }
 
+      // Duel low-HP self-HP-cost restraint (avoid burning HP down to <= 30% unless likely lethal)
+      const selfHpCostPct = move.self_hp_cost_pct ?? 0;
+      if (c.mode === 'duel' && selfHpCostPct > 0 && !moveLikelyLethal) {
+        const hpCost = Math.floor(d.fullHp * selfHpCostPct);
+        const selfLoss = hpCost > 0 ? Math.min(Math.max(0, p.hp - 1), hpCost) : 0;
+        const hpAfter = p.hp - selfLoss;
+        if (Math.min(hpAfter / Math.max(1, p.maxhp), hpAfter / Math.max(1, d.fullHp)) <= 0.3) {
+          continue;
+        }
+      }
+
       // Duel low-HP self-stun restraint (avoid self-stunning below 55% HP unless lethal or enemy already stunned)
       if (
         c.mode === 'duel' &&
@@ -514,7 +475,7 @@ export function chooseBestCombatDecision(
       const grantsControl = (move.target_stun_rounds ?? 0) > 0 && c.enemyStunRounds === 0;
       const addsMeaningfulDmg = estMoveDmg > baseNormalDmg0 * 1.15;
       const addsUsefulStatus = (move.status_effects ?? []).some(
-        (se) => se.target === 'enemy' || (se.target === 'self' && !playerHasStatusKind(se.kind)),
+        (se) => se.target === 'enemy' || (se.target === 'self' && !hasMatchingStatus('player', se.kind, se.delta)),
       );
       if (!grantsControl && !addsMeaningfulDmg && !addsUsefulStatus && move.consumes_turn) {
         continue;
@@ -572,22 +533,18 @@ export function chooseBestCombatDecision(
   const fpBudgetForPlus = Math.max(0, fpAfterMoveCost - effectiveReserve);
   const maxSafeFpPlus = Math.min(maxAllowedFpPlus, Math.floor(fpBudgetForPlus / strikeHits));
 
-  const rawCandidates = [
-    0,
-    1,
-    weaponFpDivisor,
-    Math.floor(maxSafeFpPlus / 3),
-    Math.floor((maxSafeFpPlus * 2) / 3),
-    maxSafeFpPlus,
-  ];
-  const candidates: number[] = [];
-  for (const val of rawCandidates) {
-    const clamped = clampInt(val, 0, maxSafeFpPlus);
-    if (!candidates.includes(clamped)) {
-      candidates.push(clamped);
-    }
-  }
-  candidates.sort((a, b) => a - b);
+  const candidates = [
+    ...new Set(
+      [
+        0,
+        1,
+        weaponFpDivisor,
+        Math.floor(maxSafeFpPlus / 3),
+        Math.floor((maxSafeFpPlus * 2) / 3),
+        maxSafeFpPlus,
+      ].map((val) => clampInt(val, 0, maxSafeFpPlus)),
+    ),
+  ].sort((a, b) => a - b);
 
   const dmgAtZero = estimateDamage(0, fpAfterMoveCost, strikeHits, moveMult, moveFlat);
   let chosenFpPlus = 0;
@@ -644,12 +601,7 @@ export function resolveCombatAutoTurnInPlace(
   const decision = chooseBestCombatDecision(state, reg);
   switch (decision.kind) {
     case 'soft_pause':
-      return {
-        accepted: false,
-        rejectReason: decision.reason,
-        events: [],
-        textBlocks: [],
-      };
+      return rejectOutcome(decision.reason);
     case 'inhale':
       return resolveCombatInhaleInPlace(state, reg);
     case 'special':

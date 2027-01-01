@@ -221,7 +221,7 @@ export type GameCommand =
   | { type: 'CLAIM_OVERFLOW' }
   | { type: 'TELEPORT'; targetNodeId: string }
   | { type: 'FLY_TO_ANCHOR'; anchorId: string }
-  | { type: 'STUDY_MANUAL'; itemId: string; skillId?: string; maxSteps?: number }
+  | { type: 'STUDY_MANUAL'; itemId: string; skillId?: string; maxSteps?: number; mode?: 'one_step' | 'until_stop' }
   | { type: 'ACCEPT_BOUNTY'; npcId: string }
   | { type: 'ABANDON_BOUNTY' }
   | { type: 'CLAIM_BOUNTY'; npcId: string }
@@ -275,7 +275,7 @@ export type BatchGranularity = 'single' | 'one_step' | 'until_stop';
 export interface BatchPlan {
   kind: BatchKind;
   granularity: BatchGranularity;
-  maxSteps: number;
+  maxSteps?: number;
   npcId?: string;
   skillId?: string;
   meditateMode?: MeditateFpMode;
@@ -394,6 +394,7 @@ export interface NpcShopBuyItemVM {
   unitPrice: number;
   stackable: boolean;
   canBuy: boolean;
+  canBuyFive: boolean;
   disabledReason?: string;
 }
 

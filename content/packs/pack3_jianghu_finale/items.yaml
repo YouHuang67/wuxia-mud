@@ -341,27 +341,6 @@ items:
       eva: 5
       agi: 1
 
-  - id: item_rod_frost_jade
-    name: 寒玉钓叟竿
-    desc: 东海名匠以韧竹嵌寒玉制成的长竿，挂于钓具槽既便垂钓，又增身法护持。
-    type: misc
-    key_item: false
-    stackable: false
-    price: 4500
-    droppable: true
-    sellable: true
-    burnable: false
-    usable_in_combat: false
-    usable_out_of_combat: false
-    consumable: false
-    equip_slot: rod
-    weapon_type: null
-    equip_stats:
-      pdef: 3
-      hit: 3
-      eva: 4
-      bon: 2
-
   # ============================================================================
   # 终局奇珍丹药与奇遇信物道具（零 food/water）
   # ============================================================================

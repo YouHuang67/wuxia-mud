@@ -2,7 +2,7 @@
 
 # Workspace Board — wuxia-mud
 
-**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 59
+**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 63
 
 ## Active Tasks
 
@@ -16,13 +16,13 @@ _None._
 
 | ID | Resolution | Sealed At | Outcome |
 |---|---|---|---|
+| `20270101_v110_release_and_verify` | done | 2027-01-01T12:22:24+08:00 | done |
+| `20270101_v110_deep_bugfix_and_engine_slim` | done | 2027-01-01T12:07:01+08:00 | done |
+| `20270101_v1011_ui_stability_and_combat_sync` | done | 2027-01-01T12:07:00+08:00 | done |
+| `20270101_v1011_engine_batch_and_combat_fixes` | done | 2027-01-01T09:52:11+08:00 | done |
 | `20270101_v1010_force_terminology_and_release` | done | 2027-01-01T01:36:46+08:00 | done |
 | `20270101_v109_release_and_verify` | done | 2027-01-01T00:39:48+08:00 | done |
 | `20261231_v109_sect_graduation_and_transfer` | done | 2027-01-01T00:24:18+08:00 | v1.0.9 Wave 1 sect graduation (flag_grad_cur, 19-master 3-tier prereqs & cross-sect transfer/re-join, max_learned_skills=50 w/ anping-demo byte-frozen, Gate-M5E 610/610 balance OK, code_gzip9=184141B<184320B net -153B) passed Dual-Model CR (cr-domain-v2 #819 + cr-engineering-v2 #820 PASS, P0=0 P1=0 P2=0, 46/266 tests, VIEWPORT_SMOKE_OK) |
 | `20261231_v108_release_and_verify` | done | 2026-12-31T22:56:05+08:00 | v1.0.8 unified release (Wave 1+2+2.5) passed Dual-Model Release CR (cr-domain-v2 #801 + pm-checker #802 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (45/261 tests, code_gzip9=184294B<184320B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.8 and GitHub Pages deploy |
 | `20261231_v108_combat_status_hierarchy` | done | 2026-12-31T22:41:13+08:00 | v1.0.8 Wave 2.5 combat visual hierarchy (elevated [我]/[敌] cards w/ 20x20 stamps, 18px HP/%, 10px 3-color HP bars, 6px FP bar, standalone high-contrast status pills, secondary 13px/1.48 compact combat log, 3-theme safe, code_gzip9=184294B<184320B) passed Dual-Model CR (cr-domain-v2 #795 + cr-engineering-v2 #797 PASS, P0=0 P1=0, 45/261 tests, VIEWPORT_SMOKE_OK, 3 real-state 360x780 screenshots) |
 | `20261231_v108_engine_active_pot_incentive` | done | 2026-12-31T21:26:32+08:00 | v1.0.8 Wave 2 engine active combat pot incentive (spar/non-win 0.45x, duel_win max(pot_reward, 0.65x exp) single-exit no double-grant, early bounty pot +18*tierLv aligning Lv30..240 1h active = 5.68..11.47h idle) passed Dual-Model CR (cr-domain-v2 #786 + cr-engineering-v2 #787 PASS, P0=0 P1=0 P2=0, 45/261 tests, code_gzip9=184172B<184320B, VIEWPORT_SMOKE_OK) |
-| `20261231_v108_prominent_wuxia_guide` | done | 2026-12-31T20:40:01+08:00 | v1.0.8 Wave 1+2 combined delivery (6-card 17-formula classic-wuxia guide + 5 zero-clutter entries, combat dual [我]/[敌] cards with 3px CSS HP bars, turn borders & no orphan digit wraps, code_gzip9=184128B<=184150B) passed Dual-Model CR (cr-domain-v2 #774 + cr-engineering-v2 #775 PASS, P0=0 P1=0, 44/257 tests, VIEWPORT_SMOKE_OK, 4 real 360x780 screenshots) |
-| `20261231_v107_release_and_verify` | done | 2026-12-31T16:33:52+08:00 | v1.0.7 passed Dual-Model Release CR (cr-domain-v2 #751 + pm-checker #752 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (43/254 tests, code_gzip9=183650B<=183750B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.7 and GitHub Pages deploy |
-| `20261231_v107_update_notice_and_basic_clarity` | done | 2026-12-31T16:20:40+08:00 | v1.0.7 Wave 1 proactive update prompt banner, post-reload updated confirmation, basic-skill half-power/cap clarity, removal of repetitive 免耗潜能 wording & Round 2 span-emphasis P1 fix passed Dual-Model CR (cr-domain-v2 #741 + cr-engineering-v2 Round 2 #746 PASS, P0=0 P1=0, 43/254 tests, code_gzip9=183650B<=183750B, VIEWPORT_SMOKE_OK) |
-| `20261231_v106_release_and_verify` | done | 2026-12-31T14:11:02+08:00 | v1.0.6 passed 3-Way Release CR (pm-v106-director #729 + cr-domain-v2 #730 + pm-checker #731 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (42/248 tests, code_gzip9=183491B<=183500B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.6 and GitHub Pages deploy |

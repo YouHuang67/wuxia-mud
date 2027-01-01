@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "task_id": "20270101_v110_release_and_verify",
+  "rev": 3,
+  "title": "v110_release_and_verify",
+  "goal": "v1.1.0 Wave 3: 十进制逢十进位升版1.1.0、更新CHANGELOG/README/DEVELOPMENT与v110验收总报告、实跑12项WSL全量门禁并移交双审",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T12:07:01+08:00",
+  "updated_at": "2027-01-01T12:22:24+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "packages/engine/src/save.ts",
+    "packages/engine/tests",
+    "CHANGELOG.md",
+    "README.md",
+    "docs/DEVELOPMENT.md",
+    "docs/reviews/v1.1.0"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270101_v110_release_and_verify",
+  "progress": {
+    "step": "",
+    "next_action": "Final Release Dual-Model CR by pm-checker and cr-domain-v2",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "release-v101-mgr",
+    "to": "pm-checker",
+    "handed_off_at": "2027-01-01T12:14:21+08:00",
+    "summary": "v1.1.0 Wave 3 freeze complete: decimal rollover 1.0.10->1.1.0 (5x package.json + save.ts + 3 engine tests), CHANGELOG/README/DEVELOPMENT (decimal rule codified) + v110-acceptance-report.md, all 12 WSL gates PASS (50/50 files 308/308 tests, 610 bouts, code_gzip9=184107B < 184320B, 6/6 SRI, VIEWPORT_SMOKE_OK, 1.1.0x2/1.0.10x0/0 banned terms), ready for Dual-Model Release CR",
+    "next_action": "Final Release Dual-Model CR by pm-checker and cr-domain-v2",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "81bcfd6969d53bf70f02616427308c8e4d99b8c2",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T12:22:24+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "done",
+    "evidence": [],
+    "artifacts": [],
+    "git_head": "81bcfd6969d53bf70f02616427308c8e4d99b8c2",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T12:07:01+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "release-v101-mgr",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-01T12:14:21+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "release-v101-mgr",
+      "note": "handoff -> pm-checker (pending_review): v1.1.0 Wave 3 freeze complete: decimal rollover 1.0.10->1.1.0 (5x package.json + save.ts + 3 engine tests), CHANGELOG/README/DEVELOPMENT (decimal rule codified) + v110-acceptance-report.md, all 12 WSL gates PASS (50/50 files 308/308 tests, 610 bouts, code_gzip9=184107B < 184320B, 6/6 SRI, VIEWPORT_SMOKE_OK, 1.1.0x2/1.0.10x0/0 banned terms), ready for Dual-Model Release CR"
+    },
+    {
+      "ts": "2027-01-01T12:22:24+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: done"
+    }
+  ],
+  "extensions": {}
+}

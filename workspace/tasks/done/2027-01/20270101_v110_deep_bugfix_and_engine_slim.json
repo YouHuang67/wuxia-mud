@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "task_id": "20270101_v110_deep_bugfix_and_engine_slim",
+  "rev": 6,
+  "title": "v110_deep_bugfix_and_engine_slim",
+  "goal": "v1.1.0 Wave 2.5: 根治 bug-hunt-engine (#868) 与 bug-hunt-content (#869) 全量 P0/P1/P2，严守 anping-demo 字节冻结，并完成 packages/engine/src 纯等价瘦身释放 >= 2,500 B gzip",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T10:28:32+08:00",
+  "updated_at": "2027-01-01T12:07:01+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/engine/src",
+    "packages/engine/tests",
+    "content/packs/anping_town",
+    "content/packs/pack2_sects",
+    "content/packs/pack3_jianghu_finale",
+    "packages/content-schema/dist/wuxia-world.bundle.json",
+    "docs/reviews/v1.0.11"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270101_v110_deep_bugfix_and_engine_slim",
+  "progress": {
+    "step": "",
+    "next_action": "Run Round 2 verification sign-off on Wave 2.5 R2 engine hardening.",
+    "evidence": [
+      "content:lint+build OK; anping-demo.bundle.json git diff empty (sha256 bbe50409...038cb6)",
+      "typecheck (4/4) + eslint PASS; content-schema 5/5 (30/30), engine 23/23 (167/167), cli-runner 3/3 (7/7) PASS",
+      "content:balance-check 610 bouts, 0 draws, 0 anomalies; check:cleanroom 160/0; check:zero-graphics 96/0",
+      "Engine mobile-web subset terser gz9: 83260 B -> 80176 B (-3084 B net vs baseline, -3570 B vs post-bugfix); merged PWA code_gzip9=183571 B (< 184320 B, sw_sri=6/6, zod_leaks=0)",
+      "content-schema 5/5 (30/30), engine 23/23 (168/168), cli-runner 3/3 (7/7), typecheck 4/4, eslint PASS",
+      "content:balance-check 610/0/0, cleanroom 160/0, zero-graphics 96/0, anping-demo SHA-256 frozen (0 diff)",
+      "Engine terser-min gz9=80384 B (-2876 B vs baseline); merged build:pwa+cap check:pwa-artifacts code_gzip9=184109 B (<184320 B, sw_sri=6/6, zod_leaks=0)"
+    ],
+    "artifacts": [
+      "packages/engine/tests/v110-deep-bugfixes.test.ts",
+      "packages/content-schema/dist/wuxia-world.bundle.json"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "engine-content-v110-dev",
+    "to": "cr-engineering-v2",
+    "handed_off_at": "2027-01-01T11:55:34+08:00",
+    "summary": "Wave 2.5 R2 closed all 1xP1 + 5xP2 CR findings (bounty.ts unarmed/unlearned weapon filter, parser+forge prototype guard, clock.ts empty-parens fix, effects.ts negative-only status clear, save.ts all-phase hp>=1 + queries.ts export buildEnergyPlusCycle, plus 6 regression tests in v110-deep-bugfixes.test.ts). Merged PWA code_gzip9=184109 B (<184320 B).",
+    "next_action": "Run Round 2 verification sign-off on Wave 2.5 R2 engine hardening.",
+    "evidence": [
+      "content-schema 5/5 (30/30), engine 23/23 (168/168), cli-runner 3/3 (7/7), typecheck 4/4, eslint PASS",
+      "content:balance-check 610/0/0, cleanroom 160/0, zero-graphics 96/0, anping-demo SHA-256 frozen (0 diff)",
+      "Engine terser-min gz9=80384 B (-2876 B vs baseline); merged build:pwa+cap check:pwa-artifacts code_gzip9=184109 B (<184320 B, sw_sri=6/6, zod_leaks=0)"
+    ],
+    "artifacts": [
+      "packages/engine/tests/v110-deep-bugfixes.test.ts"
+    ],
+    "open_questions": [],
+    "git_head": "81bcfd6969d53bf70f02616427308c8e4d99b8c2",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T12:07:01+08:00",
+    "sealed_by": "release-v101-mgr",
+    "resolution": "done",
+    "outcome": "done",
+    "evidence": [
+      "content:lint+build OK; anping-demo.bundle.json git diff empty (sha256 bbe50409...038cb6)",
+      "typecheck (4/4) + eslint PASS; content-schema 5/5 (30/30), engine 23/23 (167/167), cli-runner 3/3 (7/7) PASS",
+      "content:balance-check 610 bouts, 0 draws, 0 anomalies; check:cleanroom 160/0; check:zero-graphics 96/0",
+      "Engine mobile-web subset terser gz9: 83260 B -> 80176 B (-3084 B net vs baseline, -3570 B vs post-bugfix); merged PWA code_gzip9=183571 B (< 184320 B, sw_sri=6/6, zod_leaks=0)",
+      "content-schema 5/5 (30/30), engine 23/23 (168/168), cli-runner 3/3 (7/7), typecheck 4/4, eslint PASS",
+      "content:balance-check 610/0/0, cleanroom 160/0, zero-graphics 96/0, anping-demo SHA-256 frozen (0 diff)",
+      "Engine terser-min gz9=80384 B (-2876 B vs baseline); merged build:pwa+cap check:pwa-artifacts code_gzip9=184109 B (<184320 B, sw_sri=6/6, zod_leaks=0)"
+    ],
+    "artifacts": [
+      "packages/engine/tests/v110-deep-bugfixes.test.ts",
+      "packages/content-schema/dist/wuxia-world.bundle.json"
+    ],
+    "git_head": "81bcfd6969d53bf70f02616427308c8e4d99b8c2",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T10:28:32+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "youhu",
+      "note": "created; shared_scope: Shares docs/reviews/v1.0.11 with Wave 2 for review artifacts; zero source path overlap with apps/mobile-web"
+    },
+    {
+      "ts": "2027-01-01T10:29:27+08:00",
+      "rev": 2,
+      "op": "claim",
+      "actor": "engine-content-v110-dev",
+      "note": "shared_scope: parallel wave 2.5 engine+content scope; non-overlapping with wave 2 apps/mobile-web"
+    },
+    {
+      "ts": "2027-01-01T11:16:27+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "engine-content-v110-dev",
+      "note": "handoff -> cr-engineering-v2 (pending_review): Fixed all 10 engine bugs (#868) and 9 content bugs (#869, skipping P2-1 to keep anping-demo byte-frozen), rebuilt wuxia-world.bundle.json, added 17-case regression suite v110-deep-bugfixes.test.ts, and slimmed packages/engine/src by -3084 B gz9 isolated (merged PWA code_gzip9=183571 B < 184320 B)."
+    },
+    {
+      "ts": "2027-01-01T11:55:34+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "engine-content-v110-dev",
+      "note": "shared_scope: wave 2.5 R2 surgical hardening update"
+    },
+    {
+      "ts": "2027-01-01T11:55:34+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "engine-content-v110-dev",
+      "note": "handoff -> cr-engineering-v2 (pending_review): Wave 2.5 R2 closed all 1xP1 + 5xP2 CR findings (bounty.ts unarmed/unlearned weapon filter, parser+forge prototype guard, clock.ts empty-parens fix, effects.ts negative-only status clear, save.ts all-phase hp>=1 + queries.ts export buildEnergyPlusCycle, plus 6 regression tests in v110-deep-bugfixes.test.ts). Merged PWA code_gzip9=184109 B (<184320 B)."
+    },
+    {
+      "ts": "2027-01-01T12:07:01+08:00",
+      "rev": 6,
+      "op": "seal",
+      "actor": "release-v101-mgr",
+      "note": "done: done"
+    }
+  ],
+  "extensions": {}
+}

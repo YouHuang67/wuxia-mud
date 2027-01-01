@@ -249,84 +249,78 @@ export function explainConditions(
   }
 
   const met = evaluateCondition(state, cond, reg);
+  let label: string;
   switch (cond.type) {
-    case 'stat': {
-      const cur = readStatValue(state, cond.key, reg);
-      return [{ met, label: `${STAT_LABELS[cond.key]}需${OP_LABELS[cond.op]}${cond.value}（当前${cur}）` }];
-    }
-    case 'stat_ratio': {
-      const curPct = Math.round(readStatRatio(state, cond.key, reg) * 100);
-      const targetPct = Math.round(cond.value * 100);
-      return [{ met, label: `${STAT_RATIO_LABELS[cond.key]}需${OP_LABELS[cond.op]}${targetPct}%（当前${curPct}%）` }];
-    }
-    case 'skill': {
-      const skillName = reg.getSkill(cond.skill_id)?.name ?? cond.skill_id;
-      const cur = state.player.skills[cond.skill_id]?.level ?? 0;
-      return [{ met, label: `【${skillName}】需${OP_LABELS[cond.op]}${cond.value}级（当前${cur}级）` }];
-    }
-    case 'has_item': {
-      const itemName = reg.getItem(cond.item_id)?.name ?? cond.item_id;
-      const need = cond.count ?? 1;
-      const cur = countItemInInventory(state, cond.item_id);
-      return [{ met, label: `需持有【${itemName}】×${need}（当前${cur}）` }];
-    }
-    case 'has_key_item': {
-      const itemName = reg.getItem(cond.item_id)?.name ?? cond.item_id;
-      return [{ met, label: `需携有关键信物【${itemName}】` }];
-    }
-    case 'flag': {
+    case 'stat':
+      label = `${STAT_LABELS[cond.key]}需${OP_LABELS[cond.op]}${cond.value}（当前${readStatValue(state, cond.key, reg)}）`;
+      break;
+    case 'stat_ratio':
+      label = `${STAT_RATIO_LABELS[cond.key]}需${OP_LABELS[cond.op]}${Math.round(cond.value * 100)}%（当前${Math.round(readStatRatio(state, cond.key, reg) * 100)}%）`;
+      break;
+    case 'skill':
+      label = `【${reg.getSkill(cond.skill_id)?.name ?? cond.skill_id}】需${OP_LABELS[cond.op]}${cond.value}级（当前${state.player.skills[cond.skill_id]?.level ?? 0}级）`;
+      break;
+    case 'has_item':
+      label = `需持有【${reg.getItem(cond.item_id)?.name ?? cond.item_id}】×${cond.count ?? 1}（当前${countItemInInventory(state, cond.item_id)}）`;
+      break;
+    case 'has_key_item':
+      label = `需携有关键信物【${reg.getItem(cond.item_id)?.name ?? cond.item_id}】`;
+      break;
+    case 'flag':
       if (cond.key === 'flag_grad_cur' && cond.value !== false) {
         const masterName = state.player.teacherId
           ? (reg.getNpc(state.player.teacherId)?.name ?? state.player.teacherId)
           : '现任师父';
-        return [{ met, label: `需先切磋胜过现任师父【${masterName}】出师` }];
+        label = `需先切磋胜过现任师父【${masterName}】出师`;
+      } else {
+        label = cond.value === false ? '尚未触发前置剧情' : '需先完成前置试炼/剧情';
       }
-      return [{ met, label: cond.value === false ? '尚未触发前置剧情' : '需先完成前置试炼/剧情' }];
-    }
+      break;
     case 'var':
-      return [{ met, label: `历练条件需${OP_LABELS[cond.op]}${String(cond.value)}` }];
-    case 'sect': {
-      if (cond.value === reg.naming.unaffiliated_sect_id) {
-        return [{ met, label: cond.op === '==' ? '需尚未拜入门派' : '需已拜入门派' }];
-      }
-      const sectName = reg.getSectMeta(cond.value)?.name ?? cond.value;
-      return [{ met, label: cond.op === '==' ? `需拜入【${sectName}】` : `不可属于【${sectName}】` }];
-    }
-    case 'teacher': {
-      if (cond.value === 'none') {
-        return [{ met, label: cond.op === '==' ? '需尚未拜师' : '需已有师承' }];
-      }
-      const teacherName = reg.getNpc(cond.value)?.name ?? cond.value;
-      return [{ met, label: cond.op === '==' ? `需拜【${teacherName}】为师` : `师父不可为【${teacherName}】` }];
-    }
-    case 'gender': {
-      const gLabel = cond.value === 'male' ? '男' : cond.value === 'female' ? '女' : '隐匿';
-      return [{ met, label: `性别需${OP_LABELS[cond.op]}${gLabel}` }];
-    }
+      label = `历练条件需${OP_LABELS[cond.op]}${String(cond.value)}`;
+      break;
+    case 'sect':
+      label =
+        cond.value === reg.naming.unaffiliated_sect_id
+          ? cond.op === '=='
+            ? '需尚未拜入门派'
+            : '需已拜入门派'
+          : `${cond.op === '==' ? '需拜入' : '不可属于'}【${reg.getSectMeta(cond.value)?.name ?? cond.value}】`;
+      break;
+    case 'teacher':
+      label =
+        cond.value === 'none'
+          ? cond.op === '=='
+            ? '需尚未拜师'
+            : '需已有师承'
+          : cond.op === '=='
+            ? `需拜【${reg.getNpc(cond.value)?.name ?? cond.value}】为师`
+            : `师父不可为【${reg.getNpc(cond.value)?.name ?? cond.value}】`;
+      break;
+    case 'gender':
+      label = `性别需${OP_LABELS[cond.op]}${cond.value === 'male' ? '男' : cond.value === 'female' ? '女' : '隐匿'}`;
+      break;
     case 'npc_killed': {
       const npcName = reg.getNpc(cond.npc_id)?.name ?? cond.npc_id;
-      return [{ met, label: cond.value === false ? `${npcName}仍在世` : `已击杀${npcName}` }];
+      label = cond.value === false ? `${npcName}仍在世` : `已击杀${npcName}`;
+      break;
     }
     case 'has_rumor':
-      return [
-        {
-          met,
-          label: cond.status === 'resolved' ? '需先完成对应江湖传闻' : '需先打听到相关江湖传闻',
-        },
-      ];
+      label = cond.status === 'resolved' ? '需先完成对应江湖传闻' : '需先打听到相关江湖传闻';
+      break;
     case 'npc_defeated': {
-      const npcName = reg.getNpc(cond.npc_id)?.name ?? cond.npc_id;
-      const need = cond.min_count ?? 1;
       const ov = state.npcOverrides[cond.npc_id];
       const cur = Math.max(ov?.defeatedCount ?? 0, ov?.killed ? 1 : 0);
-      return [{ met, label: `需击败【${npcName}】至少 ${need} 次（当前 ${cur} 次）` }];
+      label = `需击败【${reg.getNpc(cond.npc_id)?.name ?? cond.npc_id}】至少 ${cond.min_count ?? 1} 次（当前 ${cur} 次）`;
+      break;
     }
     case 'cooldown_ready': {
-      const until = state.cooldowns?.[cond.key] ?? 0;
-      const remain = Math.max(0, until - state.virtualTimeSec);
-      return [{ met, label: remain > 0 ? `冷却中，还需等待 ${remain} 秒` : '冷却已就绪' }];
+      const remain = Math.max(0, (state.cooldowns?.[cond.key] ?? 0) - state.virtualTimeSec);
+      label = remain > 0 ? `冷却中，还需等待 ${remain} 秒` : '冷却已就绪';
+      break;
     }
   }
+  return [{ met, label }];
 }
 
 export function formatUnmetReason(

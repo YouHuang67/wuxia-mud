@@ -490,7 +490,7 @@ skills:
     actives:
       - id: act_lingxue_dianxing
         name: 寒梅点星
-        desc: 凌空连刺五剑如雪中寒梅绽放；若携【寒梅玉简】更可化出第六剑连击。
+        desc: 凌空连刺五剑如雪中寒梅绽放，收招露破绽定身一合；若携【寒梅玉简】更可化出第六剑连击。
         kind: martial
         consumes_turn: true
         unlock_level: 100

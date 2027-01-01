@@ -230,21 +230,35 @@ export function formatRoomHeaderBlock(
   return createTextBlock(state, 'room_header', spans);
 }
 
-const FULLWIDTH_DIGITS = ['０', '１', '２', '３', '４', '５', '６', '７', '８', '９'] as const;
-
 function toFullwidthDigits(num: number): string {
-  return String(Math.max(0, Math.floor(num)))
-    .split('')
-    .map((ch) => FULLWIDTH_DIGITS[Number(ch)] ?? '０')
-    .join('');
+  return String(Math.max(0, Math.floor(num))).replace(/\d/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) + 0xfee0),
+  );
 }
 
 function padFullwidthRow(text: string, cols: number): string[] {
   const chars = Array.from(text).slice(0, cols);
-  while (chars.length < cols) {
-    chars.push(FULLWIDTH_SPACE);
-  }
+  while (chars.length < cols) chars.push(FULLWIDTH_SPACE);
   return chars;
+}
+
+const trimRow = (row: string[]): string => row.join('').replace(/\u3000+$/, '');
+
+function buildAsciiGridResult(header: string, legend: string, gridRows: string[][]): RenderedAsciiGrid {
+  return {
+    header,
+    legend,
+    gridRows,
+    plainText: [header, ...gridRows.map(trimRow), legend].join('\n'),
+  };
+}
+
+function makeAsciiBoxBlock(state: GameState, g: RenderedAsciiGrid): TextBlock {
+  return createTextBlock(state, 'ascii_box', [{ kind: 'plain', text: g.plainText }], {
+    gridRows: g.gridRows,
+    asciiHeader: g.header,
+    asciiLegend: g.legend,
+  });
 }
 
 export interface RenderedAsciiGrid {
@@ -268,14 +282,7 @@ export function renderRegionAsciiMapGrid(
   const header = `【${region.region_name}地图】`;
   const layout = region.ascii_layout;
   if (!layout || layout.cells.length === 0) {
-    const fallbackRow = padFullwidthRow('（本区域暂无简图绘制）', 14);
-    const legend = '【当前所在】　［已探之地］';
-    return {
-      header,
-      legend,
-      gridRows: [fallbackRow],
-      plainText: [header, fallbackRow.join('').replace(/\u3000+$/, ''), legend].join('\n'),
-    };
+    return buildAsciiGridResult(header, '【当前所在】　［已探之地］', [padFullwidthRow('（本区域暂无简图绘制）', 14)]);
   }
 
   const maxCols = Math.min(14, Math.max(1, layout.max_cols));
@@ -287,13 +294,7 @@ export function renderRegionAsciiMapGrid(
   );
 
   if (visibleCells.length === 0) {
-    const emptyRow = padFullwidthRow('（尚未探明此地路径）', maxCols);
-    return {
-      header,
-      legend: layout.legend,
-      gridRows: [emptyRow],
-      plainText: [header, emptyRow.join('').replace(/\u3000+$/, ''), layout.legend].join('\n'),
-    };
+    return buildAsciiGridResult(header, layout.legend, [padFullwidthRow('（尚未探明此地路径）', maxCols)]);
   }
 
   const cellById = new Map(visibleCells.map((c) => [c.node_id, c]));
@@ -361,13 +362,7 @@ export function renderRegionAsciiMapGrid(
     }
   }
 
-  const bodyLines = grid.map((row) => row.join('').replace(/\u3000+$/, ''));
-  return {
-    header,
-    legend: layout.legend,
-    gridRows: grid,
-    plainText: [header, ...bodyLines, layout.legend].join('\n'),
-  };
+  return buildAsciiGridResult(header, layout.legend, grid);
 }
 
 export function renderRegionAsciiMap(
@@ -384,57 +379,29 @@ export function formatAsciiMapBlock(
 ): TextBlock {
   if (scope === 'world') {
     const currentRegion = reg.getRegionForNode(state.currentNodeId);
-    const header = '【九州江湖地图】';
-    const legend = '【今】所在区域　［录］已录区域';
-    const gridRows: string[][] = [];
-    const bodyLines: string[] = [];
-
-    for (const region of reg.regions) {
+    const gridRows: string[][] = reg.regions.map((region) => {
       const visitedInRegion = region.nodes.filter((n) => state.visitedNodeIds.includes(n.id)).length;
-      const isHere = currentRegion?.region_id === region.region_id;
-      const tag = isHere ? '【今】' : '［录］';
+      const tag = currentRegion?.region_id === region.region_id ? '【今】' : '［录］';
       const countPart = `${toFullwidthDigits(visitedInRegion)}／${toFullwidthDigits(region.nodes.length)}`;
-      const maxNameCols = Math.max(1, 14 - 3 - 1 - Array.from(countPart).length);
-      const shortName = Array.from(region.region_name).slice(0, maxNameCols).join('');
-      const rowText = `${tag}${shortName}${FULLWIDTH_SPACE}${countPart}`;
-      const padded = padFullwidthRow(rowText, 14);
-      gridRows.push(padded);
-      bodyLines.push(padded.join('').replace(/\u3000+$/, ''));
-    }
-
-    if (gridRows.length === 0) {
-      const empty = padFullwidthRow('（尚未录得九州地图）', 14);
-      gridRows.push(empty);
-      bodyLines.push(empty.join('').replace(/\u3000+$/, ''));
-    }
-
-    const fullText = [header, ...bodyLines, legend].join('\n');
-    return createTextBlock(state, 'ascii_box', [{ kind: 'plain', text: fullText }], {
-      gridRows,
-      asciiHeader: header,
-      asciiLegend: legend,
+      const shortName = Array.from(region.region_name)
+        .slice(0, Math.max(1, 10 - Array.from(countPart).length))
+        .join('');
+      return padFullwidthRow(`${tag}${shortName}${FULLWIDTH_SPACE}${countPart}`, 14);
     });
-  }
-
-  const region = reg.getRegionForNode(state.currentNodeId);
-  if (!region) {
-    const header = '【地图】';
-    const legend = '【当前所在】　［已探之地］';
-    const row = padFullwidthRow('（当前之地未编入地图）', 14);
-    return createTextBlock(
+    if (gridRows.length === 0) gridRows.push(padFullwidthRow('（尚未录得九州地图）', 14));
+    return makeAsciiBoxBlock(
       state,
-      'ascii_box',
-      [{ kind: 'plain', text: `${header}\n${row.join('').replace(/\u3000+$/, '')}\n${legend}` }],
-      { gridRows: [row], asciiHeader: header, asciiLegend: legend },
+      buildAsciiGridResult('【九州江湖地图】', '【今】所在区域　［录］已录区域', gridRows),
     );
   }
 
-  const rendered = renderRegionAsciiMapGrid(state, region);
-  return createTextBlock(state, 'ascii_box', [{ kind: 'plain', text: rendered.plainText }], {
-    gridRows: rendered.gridRows,
-    asciiHeader: rendered.header,
-    asciiLegend: rendered.legend,
-  });
+  const region = reg.getRegionForNode(state.currentNodeId);
+  return makeAsciiBoxBlock(
+    state,
+    region
+      ? renderRegionAsciiMapGrid(state, region)
+      : buildAsciiGridResult('【地图】', '【当前所在】　［已探之地］', [padFullwidthRow('（当前之地未编入地图）', 14)]),
+  );
 }
 
 export function formatDialogueBlock(

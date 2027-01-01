@@ -75,16 +75,23 @@ export function PureTextScrollStage({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const t = useRef<ScrollTrack>([0, 0, 0, false, 0, false, false, false, null]).current;
   t[5] = isReviewing;
-  t[6] = Boolean(hidden);
 
   const isPostCombatChoice = committedState?.activeCombat?.phase === 'post_combat_choice';
 
   useLayoutEffect(() => {
+    const wasHidden = t[6];
+    t[6] = Boolean(hidden);
     const forcePin = isPostCombatChoice && !t[7];
     t[7] = isPostCombatChoice;
     if (forcePin && t[5]) onSetReviewing(false);
     const el = containerRef.current;
-    if (el && !hidden && (!isReviewing || forcePin)) pinEl(el, t);
+    if (el && !hidden) {
+      if (!isReviewing || forcePin) pinEl(el, t);
+      else {
+        if (wasHidden && t[0] > 0) el.scrollTop = t[0];
+        if (el.clientHeight > 0 && el.scrollHeight - el.scrollTop - el.clientHeight <= REVIEW_SCROLL_THRESHOLD_PX) onSetReviewing(false);
+      }
+    }
   }, [blocks, beatProgress, isReviewing, hidden, isPostCombatChoice, onSetReviewing, t]);
 
   useEffect(() => {

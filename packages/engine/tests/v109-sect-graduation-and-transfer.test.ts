@@ -320,7 +320,8 @@ describe('v1.0.9: Sect Graduation by Sparring Master, Same-Sect Promotion & Cros
     expect(hj.player.teacherId).toBe('npc_p3_huajian_su_wanci');
     expect(hj.flags['flag_grad_cur']).toBeUndefined();
 
-    // Cannot laterally transfer to 桑飞虹 until defeating 苏晚词
+    // [v1.1.0 P1-3] Huajian dual elders (苏晚词 / 桑飞虹) share teachable skills and are mutually exclusive for promotion,
+    // so graduating from 苏晚词 cannot accidentally re-promote to 桑飞虹 and wipe flag_grad_cur.
     expect(talkAndChoose(hj, 'npc_p3_huajian_sang_feihong', 'promote_sang', reg).accepted).toBe(false);
     const beatSu = defeatNpcInCombat(hj, 'npc_p3_huajian_su_wanci', 'spar', reg);
     expect(beatSu.won).toBe(true);
@@ -328,9 +329,15 @@ describe('v1.0.9: Sect Graduation by Sparring Master, Same-Sect Promotion & Cros
     expect(hj.flags['flag_grad_cur']).toBe(true);
 
     const lateral = talkAndChoose(hj, 'npc_p3_huajian_sang_feihong', 'promote_sang', reg);
-    expect(lateral.accepted).toBe(true);
-    expect(lateral.nextState.player.teacherId).toBe('npc_p3_huajian_sang_feihong');
-    expect(lateral.nextState.flags['flag_grad_cur']).toBeUndefined();
+    expect(lateral.accepted).toBe(false);
+    expect(hj.player.teacherId).toBe('npc_p3_huajian_su_wanci');
+    expect(hj.flags['flag_grad_cur']).toBe(true);
+    const learnWhipFromSang = step(
+      hj,
+      { type: 'LEARN_SKILL', npcId: 'npc_p3_huajian_sang_feihong', skillId: 'skill_huajian_liuxia_whip' },
+      reg,
+    );
+    expect(learnWhipFromSang.accepted).toBe(true);
   });
 
   it('blocks cross-sect tier skipping, preserves old skills, stops old mentors from teaching, supports >20 learned skills (cap=50), and allows returning alumni re-apprenticeship', () => {

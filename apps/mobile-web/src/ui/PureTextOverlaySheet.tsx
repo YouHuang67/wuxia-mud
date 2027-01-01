@@ -3,6 +3,7 @@ import {
   derivePlayerStats,
   formatCompactNumber,
   formatShichen,
+  resolveCombatNpc,
   resolvePlayerItemDef,
   selectAsciiMap,
   selectCharacterTextSheet,
@@ -20,7 +21,7 @@ import {
   type SkillTeacherHint,
   type SkillTextItem,
 } from '@wuxia/engine';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import {
   triggerJsonDownload,
@@ -140,39 +141,32 @@ export function PureTextOverlaySheet({
   idle = null,
   onReloadApp = reloadForAppUpdate,
 }: PureTextOverlaySheetProps): React.JSX.Element {
-  const { registry, prefs, slotSummaries, combatReplays } = s;
-  const send = s.dispatchCommand;
-  const onSelectOverlayTab = s.setActiveOverlay;
-  const onClose = () => s.setActiveOverlay(null);
+  const { registry, prefs, slotSummaries, combatReplays, setActiveOverlay: onSelectOverlayTab, batchGranularity, setBatchGranularity } = s;
+  const oshRef = useRef<HTMLElement | null>(null);
+  const onClose = () => onSelectOverlayTab(null);
   const [mapScope, setMapScope] = useState<'region' | 'world'>('region');
   const [showResolvedRumors, setShowResolvedRumors] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<OverlayPendingConfirm>(null);
   const [exportedCode, setExportedCode] = useState<string | null>(null);
   const [showImportPanel, setShowImportPanel] = useState(false);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const send: typeof s.dispatchCommand = (cmd, opts) => {
+    setLocalNotice(null);
+    s.dispatchCommand(cmd, opts);
+  };
 
-  useEffect(() => setPendingConfirm(null), [tab]);
+  useEffect(() => {
+    if (oshRef.current) oshRef.current.scrollTop = 0;
+    setPendingConfirm(null);
+    setLocalNotice(null);
+    setExportedCode(null);
+    setShowImportPanel(false);
+  }, [tab]);
 
   const p = state.player;
   const clrConfirm = () => setPendingConfirm(null);
-  const confirmBox = (
-    pfx: string,
-    warn: string,
-    cancel: string,
-    ok: string,
-    onOk: () => void,
-    details?: readonly string[],
-  ) =>
-    renderDirectConfirm(
-      pfx,
-      [warn, cancel, ok],
-      clrConfirm,
-      () => {
-        clrConfirm();
-        onOk();
-      },
-      details,
-    );
+  const confirmBox = (pfx: string, spec: readonly [string, string, string], onOk: () => void, details?: readonly string[]) =>
+    renderDirectConfirm(pfx, spec, clrConfirm, () => { clrConfirm(); onOk(); }, details);
   const charVm = selectCharacterTextSheet(state, registry);
   const locationText = registry.getNode(state.currentNodeId)?.name ?? state.currentNodeId;
   const { pot: displayPot, overrides: liveOverrides } = buildLiveResources(p, idle);
@@ -180,10 +174,13 @@ export function PureTextOverlaySheet({
   const targetReplay =
     (s.selectedReplayBattleId ? combatReplays.find((r) => r.battleId === s.selectedReplayBattleId) : undefined) ??
     combatReplays[0];
+  const replayEnemyName =
+    targetReplay?.enemyName ??
+    (state.activeCombat ? resolveCombatNpc(state, state.activeCombat.enemyId, registry)?.name : undefined);
   const headerTitle =
     tab === 'replay'
-      ? (targetReplay?.enemyName ?? (state.activeCombat ? registry.getNpc(state.activeCombat.enemyId)?.name : undefined))
-        ? `战报回放 · 对阵${targetReplay?.enemyName ?? registry.getNpc(state.activeCombat!.enemyId)?.name}`
+      ? replayEnemyName
+        ? `战报回放 · 对阵${replayEnemyName}`
         : '战报回放'
       : TAB_TITLES[tab];
 
@@ -293,7 +290,7 @@ export function PureTextOverlaySheet({
           charVm.maxfp > 0 || charVm.fullFp > 0
             ? dv('', `内力 ${charVm.fp} / ${charVm.maxfp}${p.fpPlus > 0 ? `（加力 +${p.fpPlus}）` : ''}`)
             : null,
-          dvt('ds', 'char-idle-rate-line', formatIdleRateSummary(restVm.idleRates, registry.balance.clock.offline_cap_sec, registry.balance.clock.offline_advances_age)),
+          dvt('ds', 'char-idle-rate-line', formatIdleRateSummary(restVm.idleRates, registry.balance.clock)),
         ),
         sl('角色属性'),
         sc(
@@ -354,7 +351,7 @@ export function PureTextOverlaySheet({
       };
 
       const renderLearnBtn = (sk: SkillTextItem) =>
-        ib('请教', () => runBatch({ kind: 'learn', npcId: sk.teacherHint!.npcId, skillId: sk.skillId, maxSteps: 5000 }), `inline-learn-${sk.skillId}`, { c: 'nowrap' });
+        ib('请教', () => runBatch({ kind: 'learn', npcId: sk.teacherHint!.npcId, skillId: sk.skillId }), `inline-learn-${sk.skillId}`, { c: 'nowrap' });
 
       const injuryNote = p.maxhp < derived.fullHp ? dv('span-damage ms', '身负内伤：吃金创药、客栈休息或运功疗伤。') : null;
       if (!allSkills.length) return dv('dn', dv('', '尚未学武，去武馆找师父。'), teacherNode, injuryNote);
@@ -397,12 +394,12 @@ export function PureTextOverlaySheet({
                     }),
                     equippedSlotRows.length < SKILL_SLOTS.length ? dvt('cl-row ds', 'skills-empty-slots-summary', '其余槽位暂按基本功应敌') : null,
                   )
-                : null,
+                : dv('soft-card ds', '未配门派招式，当前暂按基本功应敌'),
             ),
         rb(
           snt('sc-l', 'skills-list-header', `已学武功（${allSkills.length}）`),
           allSkills.some((sk) => sk.canPractice || sk.canStudyPot || Boolean(sk.teacherHint?.canLearnNow))
-            ? seg(BATCH_GRANULARITY_OPTIONS, s.batchGranularity, s.setBatchGranularity, 'skills-batch', '练功方式', true, 'skills-batch-toggle')
+            ? seg(BATCH_GRANULARITY_OPTIONS, batchGranularity, setBatchGranularity, 'skills-batch', '练功方式', true, 'skills-batch-toggle')
             : null,
         ),
         teacherNode,
@@ -416,12 +413,15 @@ export function PureTextOverlaySheet({
                 const isParry = eq.parry === sk.skillId;
                 const showParry = (slot === 'weapon' || slot === 'unarmed') && parryCapableCount >= 2 && !isParry;
                 const forceNote = sk.slotCategory === 'force' ? '装后可在「休整」免费打坐涨内力' : '';
+                const canPot = !sk.hardBlockedReason && sk.allowPractice && !sk.canPractice && sk.canStudyPot;
+                const canLearn = Boolean(sk.teacherHint?.canLearnNow);
+                const isCapBlk = Boolean(sk.allowPractice && sk.hardBlockedReason?.startsWith('已追平'));
 
                 return dvk(
                   'soft-card',
                   sk.skillId,
                   rb(
-                    dv('', bd(sk.name), ` ${sk.level}级 `, sn('ds', `[${getSkillCategoryTag(def, sk.slotCategory)}]`), isEq || isParry ? sn('span-heal ds', ' [已装配]') : null),
+                    dv('', bd(sk.name), ` ${sk.level}级 `, sn('ds nowrap', `[${getSkillCategoryTag(def, sk.slotCategory)}]`), isEq || isParry ? fr(' ', sn('span-heal ds nowrap', '[已装配]')) : null),
                     sn('ms nowrap', `进度 ${sk.progress}/${sk.nextThreshold}`),
                   ),
                   sk.actives?.length
@@ -451,22 +451,40 @@ export function PureTextOverlaySheet({
                         showParry ? ib('设为招架', () => equipSkill('parry', sk.skillId), `equip-parry-${sk.skillId}`) : null,
                       )
                     : null,
-                  sk.hardBlockedReason
-                    ? dvt('ds', `skill-hard-blocked-${sk.skillId}`, `${sk.hardBlockedReason}${!sk.allowPractice && forceNote ? ` · ${forceNote}` : ''}`)
-                    : sk.allowPractice
-                      ? sk.canPractice
-                        ? ib('免费自练', () => runBatch({ kind: 'practice', skillId: sk.skillId, maxSteps: 20000 }), `practice-skill-${sk.skillId}`)
-                        : rb(
-                            rw(
+                  dv(
+                    'sk-a',
+                    sk.hardBlockedReason
+                      ? dvt(
+                          'ds sh-inf',
+                          `skill-hard-blocked-${sk.skillId}`,
+                          `${isCapBlk ? '自练：' : ''}${sk.hardBlockedReason}${
+                            isCapBlk && !canLearn && sk.teacherHint
+                              ? ` · 请教：${fmtTeacherShort(sk.teacherHint)}`
+                              : !sk.allowPractice && forceNote
+                                ? ` · ${forceNote}`
+                                : ''
+                          }`,
+                        )
+                      : sk.allowPractice
+                        ? sk.canPractice
+                          ? ib('免费自练', () => runBatch({ kind: 'practice', skillId: sk.skillId }), `practice-skill-${sk.skillId}`)
+                          : rw(
                               snt('ds', `practice-reason-${sk.skillId}`, `免费自练：${sk.practiceBlockedReason}`),
                               slot === 'weapon' && sk.weaponType && (!derived.hasWeapon || derived.weaponType !== sk.weaponType) ? renderWeaponBtn(sk.weaponType, `sect-${sk.skillId}`) : null,
-                            ),
-                            sk.canStudyPot ? ib('耗潜能练', () => runBatch({ kind: 'study_pot', skillId: sk.skillId, maxSteps: 20000 }), `study-pot-skill-${sk.skillId}`, { c: 'sn nowrap' }) : null,
-                          )
-                      : rb(
-                          sn('ds', sk.teacherHint?.canLearnNow ? forceNote || '师父在场可请教' : `${fmtTeacherShort(sk.teacherHint, '需找师父学')}${forceNote ? ` · ${forceNote}` : ''}`),
-                          sk.teacherHint?.canLearnNow ? renderLearnBtn(sk) : null,
-                        ),
+                            )
+                        : sn(
+                            'ds sh-inf',
+                            canLearn
+                              ? forceNote || '师父在场可请教'
+                              : `${fmtTeacherShort(sk.teacherHint, '需找师父学')}${forceNote ? ` · ${forceNote}` : ''}`,
+                          ),
+                    canPot || canLearn
+                      ? ir(
+                          canPot ? ib('耗潜能练', () => runBatch({ kind: 'study_pot', skillId: sk.skillId }), `study-pot-skill-${sk.skillId}`, { c: 'sn nowrap' }) : null,
+                          canLearn ? renderLearnBtn(sk) : null,
+                        )
+                      : null,
+                  ),
                 );
               }),
             )
@@ -474,7 +492,7 @@ export function PureTextOverlaySheet({
         (
           [
             ['基本功 · 半数加威力 · 定自练上限', basicSkills, 'skills-basic-group-card', 'basic-skill-row'],
-            ['学识', knowledgeSkills, 'skills-knowledge-group-card', 'knowledge-skill-row'],
+            ['学识与被动', knowledgeSkills, 'skills-knowledge-group-card', 'knowledge-skill-row'],
           ] as const
         ).map(([title, list, gid, rpfx]) =>
           list.length > 0
@@ -485,21 +503,23 @@ export function PureTextOverlaySheet({
                 dvt(
                   'soft-card pf-cd',
                   gid,
-                  list.map((sk) =>
-                    dvkt(
+                  list.map((sk) => {
+                    const canLearn = Boolean(sk.teacherHint?.canLearnNow && !sk.hardBlockedReason);
+                    const rawReason = sk.hardBlockedReason ?? sk.teacherHint?.blockedReason;
+                    const shortTag = sk.hardBlockedReason ? shortenSkillBlockReason(sk.hardBlockedReason) : fmtTeacherShort(sk.teacherHint);
+                    const isLong = !canLearn && (Array.from(shortTag).length > 7 || shortTag.endsWith('…'));
+                    return dvkt(
                       'cl-row',
                       sk.skillId,
                       `${rpfx}-${sk.skillId}`,
-                      dv('sh-inf', bd(sk.name), ` ${sk.level}级 `, sn('ds nowrap', `· 进度 ${sk.progress}/${sk.nextThreshold}`)),
-                      sk.teacherHint?.canLearnNow && !sk.hardBlockedReason ? (
-                        renderLearnBtn(sk)
-                      ) : (
-                        <span className="ds nowrap" title={sk.hardBlockedReason ?? sk.teacherHint?.blockedReason}>
-                          {sk.hardBlockedReason ? shortenSkillBlockReason(sk.hardBlockedReason) : fmtTeacherShort(sk.teacherHint)}
-                        </span>
+                      dv(
+                        'sh-inf',
+                        dv('', bd(sk.name), ` ${sk.level}级 `, sn('ds nowrap', `· 进度 ${sk.progress}/${sk.nextThreshold}`)),
+                        isLong ? dm(rawReason ?? shortTag) : null,
                       ),
-                    ),
-                  ),
+                      canLearn ? renderLearnBtn(sk) : isLong ? null : <span className="ds nowrap" title={rawReason}>{shortTag}</span>,
+                    );
+                  }),
                 ),
               )
             : null,
@@ -511,7 +531,13 @@ export function PureTextOverlaySheet({
     if (tab === 'inventory') {
       const { overflowStash, equippedEntries = [], items, usedSlots, capacity, keyCollectibles } = selectInventoryTextList(state, registry, liveOverrides);
       const hasManuals = items.some((it) => (it.manualActions?.length ?? 0) > 0);
-      const studyManual = (m: ManualStudyActionVM) => s.studyManualBatch(m.itemId, m.skillId);
+      const studyManual = (m: ManualStudyActionVM) =>
+        send({
+          type: 'STUDY_MANUAL',
+          itemId: m.itemId,
+          ...(m.skillId ? { skillId: m.skillId } : {}),
+          mode: batchGranularity === 'one_step' ? 'one_step' : 'until_stop',
+        });
 
       return fr(
         overflowStash.length > 0
@@ -527,7 +553,7 @@ export function PureTextOverlaySheet({
           : null,
         rb(
           sn('sc-l', `背包物品（${usedSlots} / ${capacity}）`, hasManuals ? snt('ds', 'inventory-manual-pot-line', ` · 潜能 ${displayPot}`) : null),
-          hasManuals ? seg(LEARN_GRANULARITY_OPTIONS, s.batchGranularity, s.setBatchGranularity, 'inventory-manual-granularity', '研读方式', true, 'inventory-manual-granularity-toggle') : null,
+          hasManuals ? seg(LEARN_GRANULARITY_OPTIONS, batchGranularity, setBatchGranularity, 'inventory-manual-granularity', '研读方式', true, 'inventory-manual-granularity-toggle') : null,
         ),
         items.length === 0
           ? dv('dn', '行囊空空。')
@@ -578,14 +604,12 @@ export function PureTextOverlaySheet({
                   ),
                 ),
                 pendingConfirm?.[0] === 1 && pendingConfirm[1] === it.itemId
-                  ? confirmBox('drop-item-confirm', `丢弃【${pendingConfirm[2]}】×1？（可去当铺换银）`, '保留', '确认丢弃', () => send({ type: 'DROP_ITEM', itemId: pendingConfirm[1], count: 1 }))
+                  ? confirmBox('drop-item-confirm', [`丢弃【${pendingConfirm[2]}】×1？（可去当铺换银）`, '保留', '确认丢弃'], () => send({ type: 'DROP_ITEM', itemId: pendingConfirm[1], count: 1 }))
                   : null,
                 pendingConfirm?.[0] === 0 && pendingConfirm[1].itemId === it.itemId
                   ? confirmBox(
                       'study-manual-xiaoyao',
-                      `未拜师研读《${pendingConfirm[1].skillName}》将自立「逍遥散人」（日后仍可拜入六派），确认？`,
-                      '取消',
-                      '确认研读',
+                      [`未拜师研读《${pendingConfirm[1].skillName}》将自立「逍遥散人」（日后仍可拜入六派），确认？`, '取消', '确认研读'],
                       () => studyManual(pendingConfirm[1]),
                     )
                   : null,
@@ -615,7 +639,7 @@ export function PureTextOverlaySheet({
                     fr(sn('cp-d', `${COMPASS_DIR_LABELS[ex.dir] ?? ex.dir}·`), ex.label),
                     () => send({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir }),
                     `map-exit-${ex.targetNodeId}`,
-                    { d: !ex.enabled, c: 'compass-btn', k: `${ex.dir}_${ex.targetNodeId}_${idx}` },
+                    { d: !ex.enabled, t: ex.disabledReason, c: 'compass-btn', k: `${ex.dir}_${ex.targetNodeId}_${idx}` },
                   ),
                 ),
               ),
@@ -688,7 +712,7 @@ export function PureTextOverlaySheet({
               sb(`地点：${registry.getRegionForNode(bounty.targetNodeId)?.region_name ? `${registry.getRegionForNode(bounty.targetNodeId)!.region_name}·` : ''}${bounty.targetNodeName} · ${bounty.status === 'completed' ? `已击败，回【${registry.getNpc(bounty.issuerNpcId)?.name ?? bounty.issuerNpcId}】领赏` : '追缉中'}`),
               dm(`奖励：银两 ${bounty.rewardGold} 两 · 实战经验 ${bounty.rewardExp} · 潜能 ${bounty.rewardPot}`),
               pendingConfirm?.[0] === 2
-                ? confirmBox('abandon-bounty', `放弃【${bounty.targetName}】悬赏？（${bounty.status === 'completed' ? '将失奖励！' : '可重接'}）`, '继续', '确认放弃', () => send({ type: 'ABANDON_BOUNTY' }))
+                ? confirmBox('abandon-bounty', [`放弃【${bounty.targetName}】悬赏？（${bounty.status === 'completed' ? '将失奖励！' : '可重接'}）`, '继续', '确认放弃'], () => send({ type: 'ABANDON_BOUNTY' }))
                 : null,
             )
           : null,
@@ -744,7 +768,7 @@ export function PureTextOverlaySheet({
               ),
               dv('ed-act', bn('pi-b', '继续游历江湖', onClose, 'ending-continue-btn'), pb('再开一局', () => setPendingConfirm([3]), 'ending-restart-btn')),
               pendingConfirm?.[0] === 3
-                ? confirmBox('ending-restart-confirm', '返回登录页开新局？', '留下', '确认重开', () => void s.returnToCreateScreen())
+                ? confirmBox('ending-restart-confirm', ['返回登录页开新局？', '留下', '确认重开'], () => void s.returnToCreateScreen())
                 : null,
             ),
       );
@@ -763,7 +787,8 @@ export function PureTextOverlaySheet({
             dv('', bd(slotLabel), isCurrent ? snt('span-heal ds', `active-slot-badge-${slotId}`, ' 当前使用中') : null),
             sb(st === 'empty' ? sn('dn', '空') : st === 'ok' ? formatSlotSummaryLine(slot, true) : sn('span-damage', slot.warningMessage)),
           ),
-          ir(
+          dv(
+            'ir sl-a',
             st === 'ok' && !isCurrent ? ib('切换', () => noticeOf(s.loadFromSlot(slotId)), `load-slot-${slotId}`) : null,
             st === 'empty' || isCurrent ? ib('保存', () => noticeOf(s.saveToManualSlot(slotId)), `save-slot-${slotId}`) : null,
             st !== 'empty' && !isCurrent
@@ -778,15 +803,13 @@ export function PureTextOverlaySheet({
       pendingConfirm?.[0] === 4
         ? confirmBox(
             'overwrite-slot',
-            `覆盖${pendingConfirm[1].slotLabel}，请核对：`,
-            '取消',
-            '确认覆盖',
+            [`覆盖${pendingConfirm[1].slotLabel}，请核对：`, '取消', '确认覆盖'],
             () => noticeOf(s.saveToManualSlot(pendingConfirm[1].slotId)),
-            [`原：${pendingConfirm[1].playerName ?? '未知'} · ${pendingConfirm[1].realmName ?? ''}`, `新：${charVm.name} · ${charVm.realmName}`],
+            [`原：${[pendingConfirm[1].playerName ?? '未知', pendingConfirm[1].realmName].filter(Boolean).join(' · ')}`, `新：${charVm.name} · ${charVm.realmName}`],
           )
         : null,
       pendingConfirm?.[0] === 5
-        ? confirmBox('delete-slot', formatSlotConfirmText('删除', pendingConfirm[1]), '取消', '确认删除', () => noticeOf(s.deleteSlot(pendingConfirm[1].slotId)))
+        ? confirmBox('delete-slot', [formatSlotConfirmText('删除', pendingConfirm[1]), '取消', '确认删除'], () => noticeOf(s.deleteSlot(pendingConfirm[1].slotId)))
         : null,
       sl('跨设备备份'),
       rw(
@@ -832,20 +855,24 @@ export function PureTextOverlaySheet({
 
   return (
     <section
+      ref={oshRef}
       className="osh"
       style={{ ['--font-size-body' as string]: `${prefs.fontSizeBody}px` }}
       aria-label={headerTitle}
       data-testid={`overlay-sheet-${tab}`}
     >
       {dv(
-        'shh',
-        ir( !isCombatDisplayActive && SUB_TABS_UNDER_MORE.has(tab) ? cb('← 更多', () => onSelectOverlayTab('more'), 'back-to-more-btn') : null, sn('sht', headerTitle)),
-        ir(
-          tab === 'skills' || tab === 'character' ? cb('指南', () => onSelectOverlayTab('help'), 'sheet-guide-btn', { c: 'gd-b' }) : null,
-          cb(tab === 'replay' && isCombatDisplayActive ? '返回战局' : '返回', onClose, 'close-overlay-btn'),
+        'osh-hd',
+        dv(
+          'shh',
+          ir(!isCombatDisplayActive && SUB_TABS_UNDER_MORE.has(tab) ? cb('← 更多', () => onSelectOverlayTab('more'), 'back-to-more-btn') : null, sn('sht', headerTitle)),
+          ir(
+            tab === 'skills' || tab === 'character' ? cb('指南', () => onSelectOverlayTab('help'), 'sheet-guide-btn', { c: 'gd-b' }) : null,
+            cb(tab === 'replay' && isCombatDisplayActive ? '返回战局' : '返回', onClose, 'close-overlay-btn'),
+          ),
         ),
+        feedbackMessage && tab !== 'replay' && tab !== 'ending' ? dvt('ofb', 'overlay-feedback-banner', feedbackMessage) : null,
       )}
-      {feedbackMessage && tab !== 'replay' && tab !== 'ending' ? dvt('sn', 'overlay-feedback-banner', feedbackMessage) : null}
       {renderBody()}
     </section>
   );

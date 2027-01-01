@@ -31,11 +31,7 @@ export function computeFullFp(fpKfLv: number, exp: number, age: number, baseBon:
   return clampInt(raw, 0, MAX_ENERGY);
 }
 
-export function computeFullMp(mpKfLv: number, exp: number, age: number, baseBon: number): number {
-  const ageTerm = (Math.min(Math.max(Math.floor(age), 14), 60) - 14) * Math.max(0, baseBon);
-  const raw = Math.max(0, mpKfLv) * 10 + Math.floor(Math.max(0, exp) / 1000) + ageTerm;
-  return clampInt(raw, 0, MAX_ENERGY);
-}
+export const computeFullMp = computeFullFp;
 
 export function computeMaxFood(baseStr: number): number {
   return (Math.max(1, Math.floor(baseStr)) + 5) * 15;
@@ -196,7 +192,7 @@ export function computePhysicalDamage(
     if (input.hasWeapon) {
       internalInjury = candidate;
     } else {
-      const probScale = Math.round(clampNumber(input.unarmedInternalInjuryProb, 0, 1) * 100);
+      const probScale = Math.round(Math.min(1, Math.max(0, input.unarmedInternalInjuryProb)) * 100);
       const r4 = nextInt(rng, 100);
       rng = r4.next;
       if (r4.value < probScale) {
@@ -206,10 +202,6 @@ export function computePhysicalDamage(
   }
 
   return { hpDamage, internalInjury, fpSpent, rng };
-}
-
-function clampNumber(v: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, v));
 }
 
 /**
@@ -250,9 +242,6 @@ export function computeInjuryTierIndex(hp: number, fullHp: number): number {
   return 10;
 }
 
-/**
- * Damage prose tier index (0..7) aligned with 01 §5.4 thresholds.
- */
 export function computeDamageProseTierIndex(damage: number): number {
   if (damage < 10) return 0;
   if (damage < 20) return 1;
@@ -278,31 +267,26 @@ export function formatCompactNumber(value: number): string {
 /**
  * Traditional 12-branch Shichen clock derived from virtualTimeSec (1 game day = 3,600s, 300s per shichen).
  */
-const SHICHEN_LABELS = [
-  '子时',
-  '丑时',
-  '寅时',
-  '卯时',
-  '辰时',
-  '巳时',
-  '午时',
-  '未时',
-  '申时',
-  '酉时',
-  '戌时',
-  '亥时',
-] as const;
-
 export function formatShichen(virtualTimeSec: number): string {
   const safeSec = Math.max(0, Math.floor(virtualTimeSec));
   // Start morning at 辰时 (index 4) when virtualTimeSec == 0 for classic opening feel
-  const idx = (Math.floor(safeSec / 300) + 4) % 12;
-  return SHICHEN_LABELS[idx] ?? '辰时';
+  return `${'子丑寅卯辰巳午未申酉戌亥'[(Math.floor(safeSec / 300) + 4) % 12] ?? '辰'}时`;
 }
 
 export function computeInhaleRecoveryCost(missingHp: number, fpKfLv: number): number {
   if (missingHp <= 0) return 0;
   return Math.floor((missingHp * 20) / (10 + Math.floor(Math.max(0, fpKfLv) / 15))) + 1;
+}
+
+export function computeInhaleOutcome(
+  missingHp: number,
+  fp: number,
+  fpKfLv: number,
+): [spentFp: number, recoveredHp: number, partial: boolean] {
+  if (missingHp <= 0 || fp <= 0) return [0, 0, false];
+  const fullCost = computeInhaleRecoveryCost(missingHp, fpKfLv);
+  if (fp >= fullCost) return [fullCost, missingHp, false];
+  return [fp, Math.max(1, Math.min(missingHp, Math.floor((missingHp * fp) / Math.max(1, fullCost)))), true];
 }
 
 /**
@@ -356,6 +340,16 @@ export function formatAgelessAuraTag(
     return '驻颜有术';
   }
   return null;
+}
+
+export function computeEffectiveAgeRealmIndex(realmIndex: number, facePassiveBonus: number): number {
+  return facePassiveBonus > 0
+    ? Math.max(realmIndex, Math.min(AGELESS_LOCK_REALM_INDEX, realmIndex + facePassiveBonus))
+    : realmIndex;
+}
+
+export function formatMoralsLabel(morals: number): string {
+  return morals >= 160 ? '侠肝义胆' : morals >= MORALS_MIDLINE ? '行侠仗义' : morals >= 100 ? '亦正亦邪' : '心狠手辣';
 }
 
 export function formatAgeDisplayText(actualAge: number, realmIndex: number): string {

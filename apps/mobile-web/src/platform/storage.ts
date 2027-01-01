@@ -167,8 +167,18 @@ function openDb(c: Ctx): Promise<IDBDatabase> {
         if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = db.onversionchange = () => {
+        c[1] = null;
+        db.close();
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error ?? new Error('存档异常'));
+  }).catch((e) => {
+    c[1] = null;
+    throw e;
   }));
 }
 
@@ -178,9 +188,16 @@ async function runTx<T>(
   mode: IDBTransactionMode,
   setup: (tx: IDBTransaction, finish: (val: T) => void, fail: (err: Error) => void) => void,
 ): Promise<T> {
-  const db = await openDb(c);
+  let db = await openDb(c);
+  let tx: IDBTransaction;
+  try {
+    tx = db.transaction(stores, mode);
+  } catch {
+    c[1] = null;
+    db = await openDb(c);
+    tx = db.transaction(stores, mode);
+  }
   return new Promise<T>((resolve, reject) => {
-    const tx = db.transaction(stores, mode);
     let result!: T;
     let err: Error | null = null;
     setup(tx, (v) => { result = v; }, (e) => { err = e; tx.abort(); });
@@ -210,7 +227,7 @@ function withSlotWrite(
     };
     bReq.onsuccess = () => {
       const pSt = inspect(pReq.result);
-      if (pSt < 0 || (pSt === 0 && inspect(bReq.result) < 0)) return;
+      if (pSt < 0 || inspect(bReq.result) < 0) return;
       fn(pStore, bStore, pReq.result, pSt === 1);
       finish();
     };
@@ -232,8 +249,9 @@ export class WebPlatformAdapter implements PlatformAdapter {
     c[3] = true;
     while (c[2].size > 0) await Promise.allSettled([...c[2]]);
     if (c[1]) {
-      (await c[1]).close();
+      const p = c[1];
       c[1] = null;
+      await p.then((d) => d.close(), () => {});
     }
   }
 
@@ -299,7 +317,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
       if (pRes.ok) return { status: 'ok', envelope: pRes.envelope, recoveredFromBackup: false };
       if (pRes.code !== FUTURE_VER_CODE && isStr(bRaw)) {
         const bak = tryBak('异常');
-        if (bak.status === 'ok') return bak;
+        if (bak.status === 'ok' || (bak.status === 'error' && bak.error.code === FUTURE_VER_CODE)) return bak;
       }
       return { status: 'error', error: pRes };
     });
@@ -372,7 +390,7 @@ export function triggerJsonDownload(filename: string, jsonContent: string): void
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const defaultPlatformAdapter = new WebPlatformAdapter();

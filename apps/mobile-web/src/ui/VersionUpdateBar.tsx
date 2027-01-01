@@ -153,8 +153,13 @@ export function Wxm1ImportBox({
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                onFile(await file.text());
-                e.target.value = '';
+                try {
+                  onFile(file.size > 2_097_152 ? '' : await file.text());
+                } catch {
+                  onFile('');
+                } finally {
+                  e.target.value = '';
+                }
               }}
             />
           </label>,
@@ -200,7 +205,7 @@ const GUIDE_RAW = `一 · 四维属性与资历
 五 · 战斗、疗伤与挂机
 绝招与说明|绝招带「绝」标，点虚线招看缺项，顶栏「说明」查本战招式
 外伤与内伤|血少外伤（休整/吃药）；血限降内伤（运功疗伤、金创药或客栈）
-切磋与决斗|切磋战后回满且涨经验与武功进度，越级破防感悟更深，亦涨潜能；决斗分生死、胜恶徒赏丰
+切磋与决斗|切磋战后复原且涨经验与武功进度，越级破防感悟更深，亦涨潜能；决斗分生死、胜恶徒赏丰
 挂机增长|在线离线真时涨经验潜能银两，装内功与高悟性加速（离线不限时）
 
 六 · 多档存档与热更新

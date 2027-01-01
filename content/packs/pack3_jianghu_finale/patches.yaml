@@ -69,11 +69,15 @@ dialogue_patches:
             - { type: add_rumor, rumor_id: rumor_p3_stele_xuanzhen, text: "玄真观掌门玄微真人愿以切磋印证托付【两仪玄岳碑】，胜出后回殿拜请即可收入信物匣。" }
             - { type: resolve_rumor, rumor_id: rumor_p3_stele_xuanzhen }
         - id: p3_duel_xuanwei
-          label: 以实战全力印证夺碑（不伤性命）
+          label: 以实战全力印证夺碑（决斗·败则重伤/遣返）
           visibility_condition:
             all:
               - not: { type: flag, key: flag_p3_stele_xuanzhen_claimed, value: true }
               - not: { type: has_key_item, item_id: key_p3_stele_xuanzhen }
+          requires_confirm: true
+          confirm_warning: "此为实战决斗，落败可能身负内伤甚至魂游幽冥遣返安平小院；选择无损「切磋」胜出同样可获托玄岳古碑。确认发起决斗？"
+          confirm_label: 确认全力决斗
+          cancel_label: 改选无损切磋
           end: true
           effects:
             - { type: start_combat, npc_id: npc_p2_yuntai_xuanwei, mode: duel }
@@ -126,11 +130,15 @@ dialogue_patches:
             - { type: add_rumor, rumor_id: rumor_p3_stele_bagua, text: "八卦门堡主严紫电言，不论男女出身，凡在正堂切磋胜出者皆可获托【镇远玄岳碑】。" }
             - { type: resolve_rumor, rumor_id: rumor_p3_stele_bagua }
         - id: p3_duel_yan
-          label: 以实战全力印证夺碑（不伤性命）
+          label: 以实战全力印证夺碑（决斗·败则重伤/遣返）
           visibility_condition:
             all:
               - not: { type: flag, key: flag_p3_stele_bagua_claimed, value: true }
               - not: { type: has_key_item, item_id: key_p3_stele_bagua }
+          requires_confirm: true
+          confirm_warning: "此为实战决斗，落败可能身负内伤甚至魂游幽冥遣返安平小院；选择无损「切磋」胜出同样可获托玄岳古碑。确认发起决斗？"
+          confirm_label: 确认全力决斗
+          cancel_label: 改选无损切磋
           end: true
           effects:
             - { type: start_combat, npc_id: npc_p2_bagua_yan_zidian, mode: duel }
@@ -183,11 +191,15 @@ dialogue_patches:
             - { type: add_rumor, rumor_id: rumor_p3_stele_lingxue, text: "凌雪剑派掌门白沉霜言，凡在剑殿以剑术印证胜出者，皆可获托本派所守【寒梅玄岳碑】。" }
             - { type: resolve_rumor, rumor_id: rumor_p3_stele_lingxue }
         - id: p3_duel_bai
-          label: 以实战全力印证夺碑（不伤性命）
+          label: 以实战全力印证夺碑（决斗·败则重伤/遣返）
           visibility_condition:
             all:
               - not: { type: flag, key: flag_p3_stele_lingxue_claimed, value: true }
               - not: { type: has_key_item, item_id: key_p3_stele_lingxue }
+          requires_confirm: true
+          confirm_warning: "此为实战决斗，落败可能身负内伤甚至魂游幽冥遣返安平小院；选择无损「切磋」胜出同样可获托玄岳古碑。确认发起决斗？"
+          confirm_label: 确认全力决斗
+          cancel_label: 改选无损切磋
           end: true
           effects:
             - { type: start_combat, npc_id: npc_p2_lingxue_bai_chenshuang, mode: duel }
