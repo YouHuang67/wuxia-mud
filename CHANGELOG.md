@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.3] - 2027-01-01
+
+### Changed
+
+- **累计有效总伤害与回合拉扯受击结算（轨道 A · 方案 A，`SaveEnvelope v1` / `WXM1` 100% 兼容）**：
+  - `CombatGrowthTracker` 仅新增 3 个可选字段（`totalDamageDealt?` / `enemyAttacksEndured?` / `fpSpent?`，`WXM1` 浅拷贝省略 `0` 值且不污染入参，`CURRENT_SAVE_SCHEMA_VERSION = 1` 不变）；建立唯一记账入口 `addTrackedDamage`，按 `preEnemyHp - c.enemyHp` 累加普攻、绝招、招架余震（`chipDamage > 1`）与回合末敌毒发 DOT，严格排除斩杀溢出与敌方 `self_hp_cost_pct` 自损，分母锁死 `enemyFullHp`；超出 `1.0×` 满血后走 $C^0$ 连续有界斜率凹递减 `overDmgFrac = min(0.5, 1 - 1/d)`（`2.0×` 硬顶封口、`r < 0.7` 归零），如实褒奖打穿回血与吸血强敌的额外输出；
+  - `enemyAttacksEndured` 仅在 `!isP` 敌方真实出招判定（命中/招架/闪避）时 `+1`（敌方定身跳过与 0 段架势严格 `+0`，结算严格按 `?? 0` 读取绝不回退 `roundsFought`），同步收口免回合 0 段架势虚增 `playerActions`；以三重防空转耦合 `effEx`、双曲凹饱和 `sEnd`（`effEx ∈ [6, 30]`）与实力比门控将长回合拉扯历练统一纳入胜/败结算，全矩阵严守 `0 <= effort <= glancing <= penetrated < modeWinExp <= effectiveWinExp`、`spar < duel` 与 `N = 6..200` `EXP/合` 严格递减。
+- **战斗武功进度重塑与攻/内/轻/架主次纠偏（轨道 B · 方案 1 `k = 0.52`）**：
+  - 基于升级阈值 `threshold = (L+1)^2` 引入二次锚定 `lScale`（`Lv <= 30` 恒 `1.0`，平滑反虐菜 `uG` 同步含 `isGmSk` 保护消除 `Lv 251..254` 对 9 位掌门级强敌倒跌）、角色权重 `roleW`（`1.0 / 0.85 / 0.75 / 0.65`）、`uses` 凹展至 `28` 及正交复用 `M_fight ∈ [1.00, 1.38]`（经共享 `fightGate` 与 `uG2` 平滑护卫消除断崖并封死高修带副功养弱回血怪）；
+  - 通过单一入口 `addForceUseWeight(..., fpSpent)` 覆盖普攻/绝招/战中吸气全口径耗内，结算按 `nbForceUses` 占比守恒分摊并受 `Math.min(uses, fpShare)` 自限，彻底封死战中切换多门内功克隆与首合耗内收手速刷；共享上移 `stats.ts` `hasCrossSectCatchup` 为战中同系副功同步赋予 `+35%` 追赶并受当档唯一 `cap` 二次截断（`Lv 1..255` `effort` 零击穿、4 模式培养 `Xoshiro128**` 比特等价）；`Lv 190` 16 合胜掌门主力武功涨幅由 `< 1.15%` 升至 **`4.53% ~ 5.70%` 级**（常规单派全 7 门仅占同场潜能 `~3.3% ~ 3.6%`，守住 4 道硬门槛与连磋 `0.75×`），彻底终结「轻功反超主剑法」倒挂。
+- **跨 17 份引擎文件纯等价瘦身、7,150 场混沌压测与十进制升版 `1.1.3`**：
+  - 落地 `OPT-113-01..07c` 跨 17 份引擎源码纯等价结构去重（零前端 UI/CSS 与内容包改动），终版 **`code_gzip9 = 184,106 B <= 184,120 B < 184,320 B`**（余量 `+214 B`，较 `v1.1.2` 净增 `+140 B`）；仅校准 `v104:L289` 无回血夹具（`700 -> 680`）并新增 `v113` 12 组硬回归测试，全仓 **`56/56` 文件 `348/348` 用例全绿**、`content:balance-check` **`786` 场 `0` 平 `0` 异**，通过独立 **`7,150` 场混沌对抗模糊测试**（`142,386` 回合、`3,256` 次战中双通道存取档往返、`8/8` 硬不变量 `0` 违例）；按十进制规范将 5 份 `package.json`、`ENGINE_VERSION` 及引擎版本单测同步升至 **`1.1.3`**（`pnpm-lock.yaml`、`content/**` 与 `anping-demo.bundle.json` 严格 `0` 改动）。
+
 ## [1.1.2] - 2027-01-01
 
 ### Added

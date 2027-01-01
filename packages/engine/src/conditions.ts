@@ -198,6 +198,16 @@ export function bfsReachableNodes(
   return stopAtId ? [] : results;
 }
 
+export function findLivingStaticRoomNpc(
+  state: GameState,
+  npcId: string,
+  reg: ContentRegistry,
+): NpcDef | undefined {
+  const node = reg.getNode(state.currentNodeId);
+  const npc = reg.getNpc(npcId);
+  return node && npc && node.npcs.includes(npcId) && !isNpcKilled(state, npcId) ? npc : undefined;
+}
+
 export function getLivingStaticNodeNpcs(
   state: GameState,
   node: NodeDef,

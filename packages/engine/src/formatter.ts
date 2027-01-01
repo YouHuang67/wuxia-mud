@@ -388,18 +388,13 @@ export function formatDialogueChoicesBlock(
     const ch = vm.choices[i];
     if (!ch) continue;
     if (i > 0) spans.push({ kind: 'plain', text: '\n' });
-    const span: TextSpan = {
+    spans.push({
       kind: ch.confirmSpec ? 'warning' : 'entity_link',
       text: `［${ch.label}］`,
       command: ch.command,
-    };
-    if (ch.disabledReason) {
-      span.disabledReason = ch.disabledReason;
-    }
-    if (ch.confirmSpec) {
-      span.confirmSpec = ch.confirmSpec;
-    }
-    spans.push(span);
+      ...(ch.disabledReason ? { disabledReason: ch.disabledReason } : {}),
+      ...(ch.confirmSpec ? { confirmSpec: ch.confirmSpec } : {}),
+    });
   }
 
   if (spans.length === 0) {

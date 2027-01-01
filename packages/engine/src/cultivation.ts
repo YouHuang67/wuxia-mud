@@ -1,7 +1,7 @@
 import type { ContentRegistry, SkillDef } from '@wuxia/content-schema';
 import { advanceVirtualTime, formatIdleDurationZh } from './clock.js';
-import { evaluateCondition, formatUnmetReason, getLivingStaticNodeNpcs } from './conditions.js';
-import { executeRestAtSpotInPlace } from './effects.js';
+import { evaluateCondition, findLivingStaticRoomNpc, formatUnmetReason, getLivingStaticNodeNpcs } from './conditions.js';
+import { executeRestAtSpotInPlace, hasInventoryItem } from './effects.js';
 import { resolvePlayerItemDef } from './forge.js';
 import {
   computeExpGateForSkillLevel,
@@ -14,7 +14,6 @@ import type { GameState, PlayerState } from './state-types.js';
 import {
   WEAPON_TYPE_LABELS_ZH,
   createNoticeBlock,
-  isNpcKilled,
   pushRecentLog,
   rejectOutcome,
 } from './state-utils.js';
@@ -22,7 +21,9 @@ import {
   applyFullHpGrowth,
   autoEquipNewSkillIfSlotEmpty,
   derivePlayerStats,
+  hasCrossSectCatchup,
   isActiveSectForce,
+  isUnaffiliatedSect,
   syncPlayerDerivedCaps,
 } from './stats.js';
 
@@ -69,14 +70,7 @@ function catchupFlag(
   oldLevel: number,
   reg: ContentRegistry,
 ): number {
-  const cat = skillDef.slot_category;
-  if (skillDef.is_basic || (cat !== 'force' && cat !== 'dodge' && cat !== 'unarmed' && cat !== 'weapon')) return 0;
-  for (const [sid, learned] of Object.entries(player.skills)) {
-    if (learned.level <= oldLevel) continue;
-    const other = reg.getSkill(sid);
-    if (other && !other.is_basic && other.slot_category === cat) return F_CATCHUP;
-  }
-  return 0;
+  return hasCrossSectCatchup(player, skillDef, oldLevel, reg) ? F_CATCHUP : 0;
 }
 
 type LevelStepPrep =
@@ -451,11 +445,8 @@ function prepareLearnLevel(
   reg: ContentRegistry,
 ): LevelStepPrep {
   if (state.activeCombat) return '战斗中无法请教武学。';
-  const node = reg.getNode(state.currentNodeId);
-  const npc = reg.getNpc(npcId);
-  if (!node || !npc || !node.npcs.includes(npcId) || isNpcKilled(state, npcId)) {
-    return '此处并无此位师长可请教。';
-  }
+  const npc = findLivingStaticRoomNpc(state, npcId, reg);
+  if (!npc) return '此处并无此位师长可请教。';
   const teachEntry = npc.teachable_skills.find((t) => t.skill_id === skillId);
   const skillDef = reg.getSkill(skillId);
   if (!teachEntry || !skillDef) return `【${npc.name}】并不传授该门技艺。`;
@@ -638,6 +629,10 @@ export function studyPotSkillInPlace(
   return runSingleSkillTick(state, 'study_pot', () => prepareStudyPotLevel(state, skillId, reg), reg, options);
 }
 
+export function stripTrailingPunctuation(text: string): string {
+  return text.trim().replace(/[。！!]+$/, '');
+}
+
 function finishMultiStudyInPlace(
   state: GameState,
   kind: 'learn' | 'study_pot',
@@ -653,7 +648,7 @@ function finishMultiStudyInPlace(
   noCapStop = true,
   emphasizeOnJoin = false,
 ): CultivationTickOutcome {
-  const cleanStop = stopReason ? stopReason.trim().replace(/[。！!]+$/, '') : '';
+  const cleanStop = stopReason ? stripTrailingPunctuation(stopReason) : '';
   const skillName = skillId ? (reg.getSkill(skillId)?.name ?? skillId) : '武功';
   const endLv = skillId ? (state.player.skills[skillId]?.level ?? startLv) : startLv;
   const stopSemi = cleanStop ? `；${cleanStop}` : '';
@@ -1094,6 +1089,16 @@ export function findSkillTeacherLocation(
   return null;
 }
 
+export function getLiteracyHintInfo(
+  state: GameState,
+  reg: ContentRegistry,
+): [litName: string, curLit: number, whereHint: string] {
+  const litSkill = findLiteracySkillDef(reg);
+  const curLit = litSkill ? (state.player.skills[litSkill.id]?.level ?? 0) : 0;
+  const litLoc = litSkill ? findSkillTeacherLocation(state, litSkill.id, reg) : null;
+  return [litSkill?.name ?? '读书识字', curLit, litLoc ? `，可去${litLoc.nodeName}找${litLoc.npcName}学习` : ''];
+}
+
 function prepareStudyManualLevel(
   state: GameState,
   itemId: string,
@@ -1101,9 +1106,8 @@ function prepareStudyManualLevel(
   reg: ContentRegistry,
 ): LevelStepPrep {
   if (state.activeCombat) return '战斗中无法静心研读秘籍。';
-  const hasItem = state.inventory.some((e) => e.itemId === itemId && e.quantity > 0);
   const itemDef = resolvePlayerItemDef(state.player, reg, itemId);
-  if (!hasItem || !itemDef) return '行囊中未找到该秘籍。';
+  if (!hasInventoryItem(state, itemId) || !itemDef) return '行囊中未找到该秘籍。';
   const manualEntries = itemDef.manual_skills ?? [];
   if (manualEntries.length === 0) return `【${itemDef.name}】并非可研读的武学秘籍。`;
   const entry = skillId
@@ -1115,13 +1119,9 @@ function prepareStudyManualLevel(
   const skillDef = reg.getSkill(entry.skill_id);
   if (!skillDef) return '秘籍记载的武学数据缺失。';
 
-  const litSkill = findLiteracySkillDef(reg);
+  const [litName, curLit, whereHint] = getLiteracyHintInfo(state, reg);
   const minLit = Math.max(1, entry.min_literacy ?? 1);
-  const curLit = litSkill ? (state.player.skills[litSkill.id]?.level ?? 0) : 0;
   if (curLit < minLit) {
-    const litName = litSkill?.name ?? '读书识字';
-    const litLoc = litSkill ? findSkillTeacherLocation(state, litSkill.id, reg) : null;
-    const whereHint = litLoc ? `，可去${litLoc.nodeName}找${litLoc.npcName}学习` : '';
     return `研读【${itemDef.name}】需【${litName}】≥ ${minLit} 级（当前 ${curLit} 级${whereHint}）。`;
   }
   if (entry.condition && !evaluateCondition(state, entry.condition, reg)) {
@@ -1143,8 +1143,7 @@ function prepareStudyManualLevel(
 
   const learned = existing ?? { level: 0, progress: 0 };
   const derived = derivePlayerStats(state.player, reg);
-  const isUnaffiliated =
-    state.player.sectId === null || state.player.sectId === reg.naming.unaffiliated_sect_id;
+  const isUnaffiliated = isUnaffiliatedSect(state.player.sectId, reg);
 
   return [
     entry.skill_id,

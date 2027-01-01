@@ -66,6 +66,9 @@ export interface CombatGrowthTracker {
   directDamageDealt: number;
   internalInjuryDealt: number;
   usedSkills: Record<string, number>;
+  totalDamageDealt?: number;
+  enemyAttacksEndured?: number;
+  fpSpent?: number;
 }
 
 export interface ActiveCombatState {

@@ -70,6 +70,17 @@ export function allocateSeq(state: GameState): number {
   return state.eventSeq;
 }
 
+export function okNotice(
+  state: GameState,
+  msg: string,
+  events: GameEvent[] = [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }],
+  kind: TextSpan['kind'] = 'emphasis',
+  logLine = msg,
+): { accepted: true; events: GameEvent[]; textBlocks: TextBlock[] } {
+  pushRecentLog(state, logLine);
+  return { accepted: true, events, textBlocks: [createNoticeBlock(state, msg, kind)] };
+}
+
 export function rejectOutcome(rejectReason: string): {
   accepted: false;
   rejectReason: string;

@@ -3,7 +3,6 @@ import type {
   ContentRegistry,
   EffectExpr,
   ItemDef,
-  MaxStatRefKey,
   NodeRestSpot,
   SkillDef,
 } from '@wuxia/content-schema';
@@ -89,6 +88,17 @@ export interface GiveItemResult {
   deduplicated: boolean;
 }
 
+export function hasInventoryItem(state: GameState, itemId: string): boolean {
+  return state.inventory.some((e) => e.itemId === itemId && e.quantity > 0);
+}
+
+export function isOnlyPoisonStatus(
+  status?: CombatStatusKind | 'all_negative',
+  statuses?: readonly CombatStatusKind[],
+): boolean {
+  return status === 'poison' || (statuses?.length === 1 && statuses[0] === 'poison');
+}
+
 export function giveItemInPlace(
   state: GameState,
   itemId: string,
@@ -103,15 +113,11 @@ export function giveItemInPlace(
 
   // Key items go directly to keyCollectibles (never consume 20-slot inventory) with dedup_key guard.
   if (itemDef.key_item) {
-    const alreadyHasExact = state.keyCollectibles.includes(itemId);
-    const alreadyHasDedup =
-      itemDef.dedup_key != null &&
-      state.keyCollectibles.some((existingId) => {
-        const existingDef = reg.getItem(existingId);
-        return existingDef?.dedup_key === itemDef.dedup_key;
-      });
-
-    if (alreadyHasExact || alreadyHasDedup) {
+    if (
+      state.keyCollectibles.some(
+        (id) => id === itemId || (itemDef.dedup_key != null && reg.getItem(id)?.dedup_key === itemDef.dedup_key),
+      )
+    ) {
       return { added: 0, toOverflow: 0, keyCollected: false, deduplicated: true };
     }
     state.keyCollectibles.push(itemId);
@@ -206,8 +212,7 @@ export function equipItemInPlace(
   if (!itemDef || !itemDef.equip_slot) {
     return { ok: false, message: '该物品无法穿戴或装备。' };
   }
-  const hasItem = state.inventory.some((e) => e.itemId === itemId && e.quantity > 0);
-  if (!hasItem) {
+  if (!hasInventoryItem(state, itemId)) {
     return { ok: false, message: `行囊中未找到【${itemDef.name}】。` };
   }
 
@@ -267,10 +272,6 @@ export function claimOverflowInPlace(
   return { movedCount, remainingEntries: state.overflowStash.length };
 }
 
-function resolveMaxStatRef(state: GameState, ref: MaxStatRefKey, reg: ContentRegistry): number {
-  return readStatValue(state, ref, reg);
-}
-
 export interface ApplyEffectsOutcome {
   narrations: string[];
   recoveryNotes: string[];
@@ -317,16 +318,8 @@ export function checkItemUseEffectiveness(
   const p = state.player;
   const d = derivePlayerStats(p, reg);
   const energyCap = reg.balance.character.max_energy_cap;
-  const sim = {
-    hp: p.hp,
-    maxhp: p.maxhp,
-    fp: p.fp,
-    maxfp: p.maxfp,
-    mp: p.mp,
-    maxmp: p.maxmp,
-    food: p.food,
-    water: p.water,
-  };
+  const { hp, maxhp, fp, maxfp, mp, maxmp, food, water } = p;
+  const sim = { hp, maxhp, fp, maxfp, mp, maxmp, food, water };
   type SimKey = keyof typeof sim;
   type TargetKind = 'hp' | 'fp' | 'mp' | 'food' | 'water';
 
@@ -385,7 +378,7 @@ export function checkItemUseEffectiveness(
       if (isSet) hasRecoveryEffect = true;
       const rawVal = isSet
         ? eff.value_ref !== undefined
-          ? resolveMaxStatRef(state, eff.value_ref, reg)
+          ? readStatValue(state, eff.value_ref, reg)
           : (eff.value ?? 0)
         : Math.trunc(eff.delta);
       if (!isSet && rawVal <= 0) return { effective: true };
@@ -537,7 +530,7 @@ export function consumeUsableItemInPlace(
   if (inCombat && c && state.config.combatFreeActionMode === 'balanced' && c.usedItemThisRound) {
     return '本回合已服药一次（平衡模式每回合限免费 1 次），请出招或下回合再用。';
   }
-  if (!state.inventory.some((e) => e.itemId === itemId && e.quantity > 0)) {
+  if (!hasInventoryItem(state, itemId)) {
     return `行囊中已无【${item.name}】。`;
   }
   const effCheck = checkItemUseEffectiveness(state, item, reg);
@@ -579,7 +572,7 @@ export function applyEffectsInPlace(
         const d = derivePlayerStats(p, reg);
         const val = isSet
           ? eff.value_ref !== undefined
-            ? resolveMaxStatRef(state, eff.value_ref, reg)
+            ? readStatValue(state, eff.value_ref, reg)
             : (eff.value ?? 0)
           : Math.trunc(eff.delta);
         const k = eff.key;
@@ -598,34 +591,15 @@ export function applyEffectsInPlace(
           }
           return diff;
         };
+        const energyMax = (cur: number, max: number, full: number): number =>
+          isSet ? Math.max(max * 2, max) : val > 0 ? Math.max(cur, max) : Math.max(full > 0 ? 10 : 0, max * 2, max);
         let actualDelta = val;
         if (k === 'hp') actualDelta = applyBounded('hp', 0, p.maxhp, '气血');
         else if (k === 'maxhp') {
           actualDelta = applyBounded('maxhp', 1, d.fullHp, 'maxhp');
           p.hp = Math.min(p.hp, p.maxhp);
-        } else if (k === 'fp') {
-          actualDelta = applyBounded(
-            'fp',
-            0,
-            isSet
-              ? Math.max(p.maxfp * 2, p.maxfp)
-              : val > 0
-                ? Math.max(p.fp, p.maxfp)
-                : Math.max(d.fullFp > 0 ? 10 : 0, p.maxfp * 2, p.maxfp),
-            '内力',
-          );
-        } else if (k === 'mp') {
-          actualDelta = applyBounded(
-            'mp',
-            0,
-            isSet
-              ? Math.max(p.maxmp * 2, p.maxmp)
-              : val > 0
-                ? Math.max(p.mp, p.maxmp)
-                : Math.max(d.fullMp > 0 ? 10 : 0, p.maxmp * 2, p.maxmp),
-            '法力',
-          );
-        } else if (k === 'food') actualDelta = applyBounded('food', 0, d.maxFood, '饱食');
+        } else if (k === 'fp') actualDelta = applyBounded('fp', 0, energyMax(p.fp, p.maxfp, d.fullFp), '内力');
+        else if (k === 'mp') actualDelta = applyBounded('mp', 0, energyMax(p.mp, p.maxmp, d.fullMp), '法力'); else if (k === 'food') actualDelta = applyBounded('food', 0, d.maxFood, '饱食');
         else if (k === 'water') actualDelta = applyBounded('water', 0, d.maxWater, '饮水');
         else if (!isSet) {
           if (k === 'maxfp') {
@@ -767,10 +741,7 @@ export function applyEffectsInPlace(
       case 'mark_cooldown': {
         const pace = reg.balance.pace_presets[state.config.paceMode];
         const scaledSec = Math.max(1, Math.round(eff.duration_sec * pace.cooldown_scale));
-        if (!state.cooldowns) {
-          state.cooldowns = {};
-        }
-        state.cooldowns[eff.key] = state.virtualTimeSec + scaledSec;
+        (state.cooldowns ??= {})[eff.key] = state.virtualTimeSec + scaledSec;
         break;
       }
       case 'advance_time': {
@@ -837,9 +808,7 @@ export function applyEffectsInPlace(
           );
           const cleared = beforeCount - c.activeStatuses.length;
           if (cleared > 0) {
-            const label = eff.status === 'poison' || (eff.statuses?.length === 1 && eff.statuses[0] === 'poison')
-              ? '解除中毒'
-              : '清除负面状态';
+            const label = isOnlyPoisonStatus(eff.status, eff.statuses) ? '解除中毒' : '清除负面状态';
             recoveryNotes.push(label);
             outEvents.push({ type: 'STAT_CHANGED', summary: label });
           }
@@ -847,13 +816,9 @@ export function applyEffectsInPlace(
         break;
       }
       case 'trigger_ending': {
-        if (!state.completedEndings) {
-          state.completedEndings = [];
-        }
-        const isFirstClear = !state.completedEndings.includes(eff.ending_id);
-        if (isFirstClear) {
-          state.completedEndings.push(eff.ending_id);
-        }
+        const endings = (state.completedEndings ??= []);
+        const isFirstClear = !endings.includes(eff.ending_id);
+        if (isFirstClear) endings.push(eff.ending_id);
         const epitaph = computeEndingEpitaph(state, reg);
         const meta = resolveEndingTitleAndSummary(eff.ending_id, {
           ...(eff.title !== undefined ? { title: eff.title } : {}),

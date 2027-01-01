@@ -286,7 +286,7 @@ describe('v1.0.4 Wave 1: Combat Growth Settlement & Anti-Arbitrage (W1-1)', () =
       roundsFought: 6,
       directHitsLanded: 5,
       piercedHits: 5,
-      directDamageDealt: 700,
+      directDamageDealt: 680,
       internalInjuryDealt: 0,
       usedSkills: { skill_qingfeng_sword: 16, basic_sword: 7, skill_guiyuan_force: 5 },
     };

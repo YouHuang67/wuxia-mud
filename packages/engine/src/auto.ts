@@ -2,6 +2,7 @@ import type { ContentRegistry, SkillActiveMoveDef, SkillDef } from '@wuxia/conte
 import { resolveCombatNpc } from './bounty.js';
 import {
   collectPlayerCombatActives,
+  computeActualSelfHpCost,
   guardCombatSkillSwitch,
   hasActiveCombatStatus,
   resolveCombatAttackInPlace,
@@ -16,12 +17,14 @@ import {
   computeEffectiveSkillLevel,
   computeInhaleOutcome,
   computeInhaleRecoveryCost,
+  computeMaxFpPlus,
 } from './formulas.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
 import type { GameState, SkillSlotKey } from './state-types.js';
 import { SKILL_SLOT_LABELS_ZH, createNoticeBlock, pushRecentLog, rejectOutcome } from './state-utils.js';
 import {
   derivePlayerStats,
+  isParryWeaponMatched,
   isSkillAllowedInSlot,
   resolvePerceivedNpcRealm,
   syncPlayerDerivedCaps,
@@ -96,9 +99,7 @@ function getBasicLevelForSkill(
   const basicId =
     slot === 'parry'
       ? reg.getBasicSkillForSlot('parry')?.id
-      : (skill.required_basic ??
-          (slot === 'weapon' ? reg.getBasicSkillForSlot('weapon', skill.weapon_type) : reg.getBasicSkillForSlot(slot))
-            ?.id);
+      : (skill.required_basic ?? reg.getBasicSkillForSlot(slot, skill.weapon_type)?.id);
   return basicId ? (state.player.skills[basicId]?.level ?? 0) : 0;
 }
 
@@ -150,23 +151,15 @@ export function selectBestLoadout(
       : null;
 
   const resultingAttackSkillId = derived.hasWeapon
-    ? (bestWeapon?.id ??
-        (derived.weaponType ? reg.getBasicSkillForSlot('weapon', derived.weaponType)?.id ?? null : null))
+    ? (bestWeapon?.id ?? reg.getBasicSkillForSlot('weapon', derived.weaponType)?.id ?? null)
     : (bestUnarmed?.id ?? reg.getBasicSkillForSlot('unarmed')?.id ?? null);
 
   const bestParry = pickBest(
     'parry',
-    (s) => {
-      if (!isSkillAllowedInSlot(s, 'parry')) return false;
-      if (s.parry_requires_matching_attack) {
-        const needsUnarmed = s.weapon_type === null;
-        if (needsUnarmed ? derived.hasWeapon : !derived.hasWeapon || s.weapon_type !== derived.weaponType) {
-          return false;
-        }
-        if (resultingAttackSkillId !== s.id) return false;
-      }
-      return true;
-    },
+    (s) =>
+      isSkillAllowedInSlot(s, 'parry') &&
+      (!s.parry_requires_matching_attack ||
+        (isParryWeaponMatched(s, derived.hasWeapon, derived.weaponType) && resultingAttackSkillId === s.id)),
     (s) => s.combat_modifiers.kf_pp,
   );
   const bestDodge = pickBest('dodge', (s) => s.slot_category === 'dodge', (s) => s.combat_modifiers.kf_dp);
@@ -278,7 +271,7 @@ export function chooseBestCombatDecision(
   const d = playerEff.derived;
   const perceivedEnemy = resolvePerceivedNpcRealm(p, npc, reg);
   const forceEffLv = d.slots.force.effectiveLevel;
-  const maxAllowedFpPlus = Math.max(0, Math.min(p.maxfp, Math.floor(forceEffLv / 2)));
+  const maxAllowedFpPlus = computeMaxFpPlus(p.maxfp, forceEffLv);
   const weaponFpDivisor = Math.max(1, reg.balance.combat.weapon_fp_divisor);
   const isBalanced = state.config.combatFreeActionMode === 'balanced';
   const isDuel = c.mode === 'duel';
@@ -402,10 +395,8 @@ export function chooseBestCombatDecision(
     const fpAfter = Math.max(0, p.fp - mv.fp_cost);
     return estimateDamage(evalFpFor(fpAfter, hits), fpAfter, hits, mv.damage_multiplier, mv.flat_damage_bonus, sk.combat_modifiers);
   };
-  const hpAfterSelfCost = (move: SkillActiveMoveDef): number => {
-    const hpCost = move.self_hp_cost_pct ? Math.floor(d.fullHp * move.self_hp_cost_pct) : 0;
-    return p.hp - (hpCost > 0 ? Math.min(Math.max(0, p.hp - 1), hpCost) : 0) - poisonDmg;
-  };
+  const hpAfterSelfCost = (move: SkillActiveMoveDef): number =>
+    p.hp - computeActualSelfHpCost(p.hp, d.fullHp, move.self_hp_cost_pct) - poisonDmg;
 
   const baseNormalDmgEval = estimateDamage(evalFpFor(p.fp, 1), p.fp, 1, 1, 0);
   const normalCanFinish = kills(baseNormalDmgEval);

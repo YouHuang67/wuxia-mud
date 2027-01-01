@@ -11,10 +11,10 @@ import {
 } from './hash.js';
 import type { GameState, GearSlotKey, SaveEnvelope, SkillSlotKey } from './state-types.js';
 import { GEAR_SLOT_LABELS_ZH, SKILL_SLOT_LABELS_ZH, cloneState, markNodeVisited } from './state-utils.js';
-import { applyFullHpGrowth, syncPlayerDerivedCaps } from './stats.js';
+import { applyFullHpGrowth, isUnaffiliatedSect, syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.1.2';
+export const ENGINE_VERSION = '1.1.3';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -88,7 +88,7 @@ function finishEnvelopeLoad(
   verifyChecksum: boolean,
 ): SaveLoadResult {
   const version = record['schema_version'];
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+  if (!isNonNegInt(version) || version < 1) {
     return failSave('INVALID_ENVELOPE', '存档缺少版本号，无法读取。');
   }
 
@@ -173,7 +173,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 function isFiniteNumber(v: unknown): v is number {
-  return typeof v === 'number' && Number.isFinite(v);
+  return Number.isFinite(v);
 }
 
 function isNonNegNum(v: unknown): v is number {
@@ -181,7 +181,7 @@ function isNonNegNum(v: unknown): v is number {
 }
 
 function isNonNegInt(v: unknown): v is number {
-  return typeof v === 'number' && Number.isInteger(v) && v >= 0;
+  return Number.isInteger(v) && (v as number) >= 0;
 }
 
 function isBool(v: unknown): v is boolean {
@@ -316,6 +316,9 @@ function isValidActiveCombat(v: unknown): boolean {
       (gt) =>
         isPlainObject(gt) &&
         hasKeys(gt, 'playerActions roundsFought directHitsLanded piercedHits directDamageDealt internalInjuryDealt', isNonNegNum) &&
+        isOpt(gt['totalDamageDealt'], isNonNegNum) &&
+        isOpt(gt['enemyAttacksEndured'], isNonNegInt) &&
+        isOpt(gt['fpSpent'], isNonNegNum) &&
         isNumberRecord(gt['usedSkills'], true),
     )
   );
@@ -333,7 +336,7 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
     !isOpt(raw['cooldowns'], (x) => isNumberRecord(x, true)) ||
     !Array.isArray(rng) ||
     rng.length !== 4 ||
-    !rng.every((n) => typeof n === 'number' && Number.isInteger(n)) ||
+    !rng.every(Number.isInteger) ||
     !hasKeys(raw, 'currentNodeId homeNodeId', isNonEmptyString) ||
     !isStringOrNull(raw['previousNodeId']) ||
     !hasKeys(raw, 'visitedNodeIds inspectedOnceIds keyCollectibles recentLogs', isValidStringArray) ||
@@ -469,18 +472,28 @@ export function encodeSaveCode(
   }
   if (compactState.activeCombat) {
     const ac = { ...compactState.activeCombat };
-    for (const k of [
-      'playerStunImmunityRounds',
-      'enemyStunImmunityRounds',
-      'playerStunFromTarget',
-      'enemyStunFromTarget',
-    ] as const) {
+    for (const k of 'playerStunImmunityRounds enemyStunImmunityRounds playerStunFromTarget enemyStunFromTarget'.split(
+      ' ',
+    ) as Array<
+      'playerStunImmunityRounds' | 'enemyStunImmunityRounds' | 'playerStunFromTarget' | 'enemyStunFromTarget'
+    >) {
       if (!ac[k]) delete ac[k];
+    }
+    if (ac.growthTrack) {
+      const gt = { ...ac.growthTrack };
+      for (const k of 'totalDamageDealt enemyAttacksEndured fpSpent'.split(' ') as Array<
+        'totalDamageDealt' | 'enemyAttacksEndured' | 'fpSpent'
+      >) {
+        if (!gt[k]) delete gt[k];
+      }
+      ac.growthTrack = gt;
     }
     compactState.activeCombat = ac;
   }
   const compactPlayer = { ...compactState.player };
-  for (const k of ['teacherId', 'customWeapon', 'pendingCustomWeapon'] as const) {
+  for (const k of 'teacherId customWeapon pendingCustomWeapon'.split(' ') as Array<
+    'teacherId' | 'customWeapon' | 'pendingCustomWeapon'
+  >) {
     if (compactPlayer[k] === null) delete compactPlayer[k];
   }
   compactState.player = compactPlayer;
@@ -541,7 +554,7 @@ export function decodeSaveCode(
   if (!isPlainObject(payload)) return failSave('INVALID_ENVELOPE', '存档码格式无效，无法读取。');
   const ver = payload['v'];
   const rawState = payload['s'];
-  if (typeof ver !== 'number' || !Number.isInteger(ver) || !isPlainObject(rawState)) {
+  if (!Number.isInteger(ver) || !isPlainObject(rawState)) {
     return failSave('INVALID_ENVELOPE', '存档码缺少版本或进度数据，无法读取。');
   }
   return finishEnvelopeLoad(
@@ -569,10 +582,11 @@ export function reconcileStateWithRegistry(
   reg: ContentRegistry,
 ): GameState {
   const next = cloneState(state);
+  const p = next.player;
 
   // Normalize optional ageProgressSec for legacy saves
-  if (!isFiniteNumber(next.player.ageProgressSec) || next.player.ageProgressSec < 0) {
-    next.player.ageProgressSec = 0;
+  if (!isFiniteNumber(p.ageProgressSec) || p.ageProgressSec < 0) {
+    p.ageProgressSec = 0;
   }
 
   // Facet 1: Nodes & navigation history
@@ -635,7 +649,6 @@ export function reconcileStateWithRegistry(
   }
 
   // Facet 5: Skills, equipped skills, inventory, keyCollectibles, overflowStash, equippedGear, sect, teacher, customWeapon
-  const p = next.player;
   pruneKeys(p.skills, (id) => reg.getSkill(id));
   for (const slot of REQUIRED_SKILL_SLOTS) {
     const eqId = p.equippedSkills[slot];
@@ -658,10 +671,10 @@ export function reconcileStateWithRegistry(
     }
   }
 
-  if (p.sectId !== null && p.sectId !== reg.naming.unaffiliated_sect_id && !reg.getSectMeta(p.sectId)) p.sectId = null;
+  if (!isUnaffiliatedSect(p.sectId, reg) && !reg.getSectMeta(p.sectId!)) p.sectId = null;
   if (p.teacherId && !reg.getNpc(p.teacherId)) p.teacherId = null;
 
-  const oldFullHp = next.player.fullHp;
+  const oldFullHp = p.fullHp;
   if (oldFullHp > 0 && next.activeCombat === null) {
     applyFullHpGrowth(next, oldFullHp, reg);
   }

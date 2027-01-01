@@ -52,7 +52,7 @@ import {
   getVisibleNodeExits,
   getVisibleNodeNpcs,
 } from './formatter.js';
-import { clampInt, computeFullHp, computeMaxFood, computeMaxWater } from './formulas.js';
+import { clampInt, computeFullHp, computeMaxFood, computeMaxFpPlus, computeMaxWater } from './formulas.js';
 import { createRngState, nextInt } from './prng.js';
 import type {
   CreateGameOptions,
@@ -531,12 +531,9 @@ export function step(
     case 'SET_MP_PLUS': {
       const isFp = command.type === 'SET_FP_PLUS';
       const derived = derivePlayerStats(next.player, reg);
-      const maxAllowed = Math.max(
-        0,
-        Math.min(
-          isFp ? next.player.maxfp : next.player.maxmp,
-          Math.floor((isFp ? derived.slots.force : derived.slots.magic).effectiveLevel / 2),
-        ),
+      const maxAllowed = computeMaxFpPlus(
+        isFp ? next.player.maxfp : next.player.maxmp,
+        (isFp ? derived.slots.force : derived.slots.magic).effectiveLevel,
       );
       const v = clampInt(command.value, 0, maxAllowed);
       if (isFp) next.player.fpPlus = v;

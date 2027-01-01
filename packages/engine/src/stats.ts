@@ -18,6 +18,7 @@ import {
   computeHitWeightIndex,
   computeKfPower,
   computeMaxFood,
+  computeMaxFpPlus,
   computeMaxWater,
   computeRealmIndex,
 } from './formulas.js';
@@ -50,6 +51,22 @@ export function deriveSkillTier(def: SkillDef): SkillTier {
 const MASTERY_DECAY = [1, 0.75, 0.55, 0.4, 0.3, 0.2, 0.15, 0.1];
 const MASTERY_TIER_W = [0, 0.6, 0.85, 1];
 const MASTERY_CATS = 'force dodge unarmed weapon'.split(' ');
+
+export function hasCrossSectCatchup(
+  player: PlayerState,
+  skillDef: SkillDef,
+  oldLevel: number,
+  reg: ContentRegistry,
+): boolean {
+  const cat = skillDef.slot_category;
+  if (skillDef.is_basic || !MASTERY_CATS.includes(cat)) return false;
+  for (const [sid, learned] of Object.entries(player.skills)) {
+    if (learned.level <= oldLevel) continue;
+    const other = reg.getSkill(sid);
+    if (other && !other.is_basic && other.slot_category === cat) return true;
+  }
+  return false;
+}
 
 export function computeCrossSectMastery(player: PlayerState, reg: ContentRegistry): CrossSectMasterySummary {
   const buckets: number[][] = [[], [], [], []];
@@ -145,6 +162,10 @@ export interface NpcCombatProfile {
   realmTitle: string;
 }
 
+export function isUnaffiliatedSect(sectId: string | null, reg: ContentRegistry): boolean {
+  return sectId === null || sectId === reg.naming.unaffiliated_sect_id;
+}
+
 export function isActiveSectForce(
   slot: EffectiveSlotSkill,
 ): slot is EffectiveSlotSkill & { activeSkill: SkillDef } {
@@ -168,6 +189,14 @@ export function isSkillAllowedInSlot(skill: SkillDef, slot: SkillSlotKey): boole
   return skill.slot_category === slot;
 }
 
+export function isParryWeaponMatched(
+  skill: SkillDef,
+  hasWeapon: boolean,
+  weaponType: WeaponType | null,
+): boolean {
+  return skill.weapon_type === null ? !hasWeapon : hasWeapon && skill.weapon_type === weaponType;
+}
+
 export function resolveEffectiveSlotSkill(
   player: PlayerState,
   slot: SkillSlotKey,
@@ -179,10 +208,7 @@ export function resolveEffectiveSlotSkill(
   const equippedSkill = equippedSkillId ? (reg.getSkill(equippedSkillId) ?? null) : null;
   const hasWeapon = weaponType !== null;
 
-  const basicSkill =
-    slot === 'weapon'
-      ? (weaponType ? (reg.getBasicSkillForSlot('weapon', weaponType) ?? null) : null)
-      : (reg.getBasicSkillForSlot(slot) ?? null);
+  const basicSkill = reg.getBasicSkillForSlot(slot, weaponType) ?? null;
 
   const basicLevel = basicSkill ? (player.skills[basicSkill.id]?.level ?? 0) : 0;
   const mk = (
@@ -485,7 +511,7 @@ export function syncPlayerDerivedCaps(state: GameState, reg: ContentRegistry): P
   ): void => {
     p[maxKey] = clampInt(p[maxKey], 0, energyCap);
     p[curKey] = clampInt(p[curKey], 0, Math.max(fullVal > 0 ? 10 : 0, p[maxKey] * breakthroughMult, p[maxKey]));
-    p[plusKey] = clampInt(p[plusKey], 0, Math.max(0, Math.min(p[maxKey], Math.floor(effLv / 2))));
+    p[plusKey] = clampInt(p[plusKey], 0, computeMaxFpPlus(p[maxKey], effLv));
   };
   clampEnergy('maxfp', 'fp', 'fpPlus', derived.fullFp, derived.slots.force.effectiveLevel);
   clampEnergy('maxmp', 'mp', 'mpPlus', derived.fullMp, derived.slots.magic.effectiveLevel);
@@ -556,12 +582,7 @@ export function deriveNpcCombatProfile(
   ): [number, SkillDef | null] => {
     const eqId = cs.equipped_skills[slot] ?? null;
     const eqSkill = eqId ? (reg.getSkill(eqId) ?? null) : null;
-    const basicSkill =
-      slot === 'weapon'
-        ? weaponType
-          ? (reg.getBasicSkillForSlot('weapon', weaponType) ?? null)
-          : null
-        : (reg.getBasicSkillForSlot(slot) ?? null);
+    const basicSkill = reg.getBasicSkillForSlot(slot, weaponType) ?? null;
     const basicLv = basicSkill ? (cs.skill_levels[basicSkill.id] ?? 0) : 0;
     const fb = (): [number, SkillDef | null] => [computeEffectiveSkillLevel(basicLv, 0), basicSkill];
 
@@ -575,9 +596,12 @@ export function deriveNpcCombatProfile(
     if (slot === 'weapon' && (!hasWeapon || eqSkill.weapon_type !== weaponType)) return fb();
     if (slot === 'parry') {
       if (eqSkill.parry_requires_matching_attack) {
-        const weaponMatches =
-          eqSkill.weapon_type === null ? !hasWeapon : hasWeapon && eqSkill.weapon_type === weaponType;
-        if (!weaponMatches || (activeAttackSkill !== undefined && activeAttackSkill?.id !== eqSkill.id)) return fb();
+        if (
+          !isParryWeaponMatched(eqSkill, hasWeapon, weaponType) ||
+          (activeAttackSkill !== undefined && activeAttackSkill?.id !== eqSkill.id)
+        ) {
+          return fb();
+        }
       }
       return [computeEffectiveSkillLevel(basicLv, lv), eqSkill];
     }

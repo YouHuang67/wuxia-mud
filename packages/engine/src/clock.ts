@@ -97,16 +97,10 @@ export function advanceVirtualTime(
 export function formatIdleDurationZh(totalSec: number): string {
   const sec = Math.max(0, Math.floor(totalSec));
   if (sec < 60) return `${sec}秒`;
-  const days = Math.floor(sec / 86400);
-  const hours = Math.floor((sec % 86400) / 3600);
-  const mins = Math.floor((sec % 3600) / 60);
-  if (days > 0) {
-    return `${days}日${hours > 0 ? `${hours}时` : ''}${mins > 0 ? `${mins}分` : ''}`;
-  }
-  if (hours > 0) {
-    return `${hours}时${mins > 0 ? `${mins}分` : ''}`;
-  }
-  return `${mins}分`;
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return `${d > 0 ? `${d}日` : ''}${h > 0 ? `${h}时` : ''}${m > 0 ? `${m}分` : ''}`;
 }
 
 /**
@@ -180,12 +174,9 @@ export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRa
 }
 
 function sanitizeCarry(carry?: IdleCarryTuple): [number, number, number] {
-  if (!carry || carry.length !== 3) return [0, 0, 0];
-  return [
-    clampInt(carry[0], 0, IDLE_DENOMINATOR - 1),
-    clampInt(carry[1], 0, IDLE_DENOMINATOR - 1),
-    clampInt(carry[2], 0, IDLE_DENOMINATOR - 1),
-  ];
+  return carry?.length === 3
+    ? (carry.map((v) => clampInt(v, 0, IDLE_DENOMINATOR - 1)) as [number, number, number])
+    : [0, 0, 0];
 }
 
 /**
@@ -220,18 +211,12 @@ export function computeIdleTick(
   const cappedSec = Math.min(rawSec, effectiveCapSec);
   const reachedCap = rawSec > 0 && capSec > 0 && rawSec >= capSec;
 
-  const accPot = safeCarry[0] + effectiveRates[0] * cappedSec;
-  const accExp = safeCarry[1] + effectiveRates[1] * cappedSec;
-  const accGold = safeCarry[2] + effectiveRates[2] * cappedSec;
-
-  const deltaPot = Math.floor(accPot / IDLE_DENOMINATOR);
-  const deltaExp = Math.floor(accExp / IDLE_DENOMINATOR);
-  const deltaGold = Math.floor(accGold / IDLE_DENOMINATOR);
-  const nextCarry: [number, number, number] = [
-    accPot % IDLE_DENOMINATOR,
-    accExp % IDLE_DENOMINATOR,
-    accGold % IDLE_DENOMINATOR,
-  ];
+  const nextCarry: [number, number, number] = [0, 0, 0];
+  const [deltaPot, deltaExp, deltaGold] = [0, 1, 2].map((i) => {
+    const acc = safeCarry[i]! + effectiveRates[i]! * cappedSec;
+    nextCarry[i] = acc % IDLE_DENOMINATOR;
+    return Math.floor(acc / IDLE_DENOMINATOR);
+  }) as [number, number, number];
 
   return {
     rawSec,
@@ -299,14 +284,13 @@ export function previewPendingIdle(
   const lastMsRaw = options?.lastWallClockMs;
   const maxSeen = options?.maxSeenWallMs;
   if (
-    lastMsRaw === undefined ||
     !Number.isFinite(lastMsRaw) ||
-    lastMsRaw < 0 ||
+    lastMsRaw! < 0 ||
     (maxSeen !== undefined && (!Number.isFinite(maxSeen) || maxSeen < 0 || safeNowMs < Math.floor(maxSeen)))
   ) {
     return previewSec(0);
   }
-  return previewSec(Math.max(0, Math.floor((safeNowMs - Math.floor(lastMsRaw)) / 1000)));
+  return previewSec(Math.max(0, Math.floor((safeNowMs - Math.floor(lastMsRaw!)) / 1000)));
 }
 
 export interface ResolveIdleOptions {
@@ -359,8 +343,8 @@ export function resolveWallIdleInPlace(
     if (clk.offline_advances_age) {
       const yearSec = Math.max(1, clk.real_age_year_sec ?? DEFAULT_REAL_AGE_YEAR_SEC);
       const prevProgress =
-        typeof p.ageProgressSec === 'number' && Number.isFinite(p.ageProgressSec) && p.ageProgressSec >= 0
-          ? Math.floor(p.ageProgressSec)
+        Number.isFinite(p.ageProgressSec) && (p.ageProgressSec as number) >= 0
+          ? Math.floor(p.ageProgressSec as number)
           : 0;
       const totalAgeSec = prevProgress + tick.cappedSec;
       agedYears = Math.floor(totalAgeSec / yearSec);

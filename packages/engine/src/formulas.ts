@@ -20,8 +20,12 @@ export function clampInt(value: number, min: number, max: number): number {
   return floored;
 }
 
+export function computeMaxFpPlus(maxEnergy: number, effLv: number): number {
+  return Math.max(0, Math.min(maxEnergy, Math.floor(effLv / 2)));
+}
+
 export function computeFullHp(maxfp: number, age: number, sectBonus = 0): number {
-  const ageTerm = (Math.min(Math.max(Math.floor(age), 14), 29) - 14) * 20;
+  const ageTerm = (clampInt(age, 14, 29) - 14) * 20;
   return Math.max(100, 100 + Math.floor(Math.max(0, maxfp) / 4) + ageTerm + Math.floor(sectBonus));
 }
 
@@ -32,7 +36,7 @@ export function computeFullFp(
   baseBon: number,
   masteryFpBonus = 0,
 ): number {
-  const ageTerm = (Math.min(Math.max(Math.floor(age), 14), 60) - 14) * Math.max(0, baseBon);
+  const ageTerm = (clampInt(age, 14, 60) - 14) * Math.max(0, baseBon);
   const raw = Math.max(0, fpKfLv) * 10 + Math.floor(Math.max(0, exp) / 1000) + ageTerm;
   const bonus = fpKfLv > 0 ? Math.max(0, Math.floor(masteryFpBonus)) : 0;
   return clampInt(raw + bonus, 0, MAX_ENERGY);
@@ -66,8 +70,7 @@ export function computeFaceLevel(face: number, age: number): { level: number; is
   if (age < 16) {
     return { level: 0, isChild: true };
   }
-  const clamped = Math.min(Math.max(Math.floor(face) - 10, 0), 21);
-  return { level: Math.floor(clamped / 3), isChild: false };
+  return { level: Math.floor(clampInt(face - 10, 0, 21) / 3), isChild: false };
 }
 
 export function computeEffectiveSkillLevel(basicLv: number, specialLv: number): number {

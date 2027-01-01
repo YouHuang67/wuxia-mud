@@ -9,6 +9,7 @@ import {
   meditateFpInPlace,
   practiceSkillInPlace,
   runSkillCultivationBatchInPlace,
+  stripTrailingPunctuation,
   studyPotSkillInPlace,
   type CultivationTickOutcome,
 } from './cultivation.js';
@@ -51,10 +52,6 @@ function checkStopPolicyBeforeTick(
   }
 
   return null;
-}
-
-function stripTrailingPunctuation(text: string): string {
-  return text.trim().replace(/[。！!]+$/, '');
 }
 
 function mergeBatchSummaryWithStop(summary: string, stopNotice: string | null): string {
@@ -415,14 +412,15 @@ export function stepBatch(
         stopNotice = preCheck.notice;
         handledAnalytical = true;
       } else {
-        const derived = derivePlayerStats(workState.player, reg);
+        const p = workState.player;
+        const derived = derivePlayerStats(p, reg);
         const forceSlot = derived.slots.force;
         if (
           isActiveSectForce(forceSlot) &&
           derived.fullFp > 0 &&
-          workState.player.maxfp < derived.fullFp &&
+          p.maxfp < derived.fullFp &&
           reg.getNode(workState.currentNodeId)?.safe_zone &&
-          workState.player.maxhp >= derived.fullHp
+          p.maxhp >= derived.fullHp
         ) {
           handledAnalytical = true;
           const unlimitedVirtualTicks =
@@ -436,9 +434,9 @@ export function stepBatch(
           let realIters = 0;
           let hitPartialCap = false;
 
-          while (workState.player.maxfp < targetFullFp && realIters < MAX_BATCH_TICKS) {
-            const oldFp = workState.player.fp;
-            const oldMaxFp = workState.player.maxfp;
+          while (p.maxfp < targetFullFp && realIters < MAX_BATCH_TICKS) {
+            const oldFp = p.fp;
+            const oldMaxFp = p.maxfp;
             const targetBreakthrough = Math.max(10, oldMaxFp * breakMult);
             const ticksToBreak = Math.max(1, Math.ceil(Math.max(0, targetBreakthrough - oldFp) / gain));
             const remainingTicks = unlimitedVirtualTicks ? ticksToBreak : effectiveMaxSteps - executedSteps;
@@ -456,8 +454,8 @@ export function stepBatch(
             executedSteps += usedTicks;
 
             if (reached) {
-              workState.player.maxfp = Math.min(targetFullFp, oldMaxFp + 1);
-              workState.player.fp = workState.player.maxfp;
+              p.maxfp = Math.min(targetFullFp, oldMaxFp + 1);
+              p.fp = p.maxfp;
               realIters += 1;
               anyBreakthrough = true;
               if (stopOnBreak) {
@@ -466,12 +464,12 @@ export function stepBatch(
               }
               if (!unlimitedVirtualTicks && executedSteps >= effectiveMaxSteps) {
                 stoppedBy = 'completed';
-                hitPartialCap = workState.player.maxfp < targetFullFp;
+                hitPartialCap = p.maxfp < targetFullFp;
                 break;
               }
             } else {
-              workState.player.fp += usedTicks * gain;
-              lastTickSummary = `打坐聚气：已蓄 ${workState.player.fp}/${targetBreakthrough}，满后上限 +1。`;
+              p.fp += usedTicks * gain;
+              lastTickSummary = `打坐聚气：已蓄 ${p.fp}/${targetBreakthrough}，满后上限 +1。`;
               stoppedBy = 'completed';
               hitPartialCap = true;
               break;
@@ -481,17 +479,17 @@ export function stepBatch(
           if (anyBreakthrough) {
             applyFullHpGrowth(workState, derived.fullHp, reg);
             if (executedSteps === 1) {
-              lastTickSummary = `打坐修内完成：内力上限 ${startMaxFp} → ${workState.player.maxfp}，气血上限升至 ${workState.player.fullHp}！`;
+              lastTickSummary = `打坐修内完成：内力上限 ${startMaxFp} → ${p.maxfp}，气血上限升至 ${p.fullHp}！`;
             }
           }
           if (totalDeltaSec > 0) accumulateCultivationTime(workState, totalDeltaSec, reg);
-          if (realIters >= MAX_BATCH_TICKS && workState.player.maxfp < targetFullFp) {
+          if (realIters >= MAX_BATCH_TICKS && p.maxfp < targetFullFp) {
             stoppedBy = 'completed';
             hitPartialCap = true;
           }
           if (hitPartialCap) {
             stopNotice = capNotice();
-          } else if (!stopOnBreak && workState.player.maxfp >= targetFullFp) {
+          } else if (!stopOnBreak && p.maxfp >= targetFullFp) {
             const capCheck = meditateFpInPlace(workState, reg, { silentLog: true, mode: 'breakthrough' });
             if (!capCheck.accepted) {
               stoppedBy = 'bottleneck';

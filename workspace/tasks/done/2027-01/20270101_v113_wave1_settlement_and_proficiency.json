@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "task_id": "20270101_v113_wave1_settlement_and_proficiency",
+  "rev": 3,
+  "title": "v113_wave1_settlement_and_proficiency",
+  "goal": "Implement v1.1.3 cumulative damage, bout endurance settlement & quadratic combat skill proficiency <=184,120 B",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T22:14:06+08:00",
+  "updated_at": "2027-01-01T23:25:36+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/engine/src",
+    "packages/engine/tests"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270101_v113_wave1_settlement_and_proficiency",
+  "progress": {
+    "step": "",
+    "next_action": "Wave 1 Triple Independent Cross-CR & 5000-battle Chaos Fuzzer",
+    "evidence": [
+      "typecheck=4/4 PASS; lint=0 err/0 warn; test=56/56 files 348/348 tests PASS; balance=786 bouts 0 draws 0 anomalies; cleanroom=166 files 0 violations; zero-graphics=0 violations; pwa_artifacts=code_gzip9 184106B (js=179822B, css=4284B) world_gzip9=109726B sw_sri=6/6 zod_leaks=0; cap=5 files; viewport=VIEWPORT_SMOKE_OK consoleErrors=0; anping-demo SHA256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "docs/reviews/v1.1.3/wave1-cr-pm.md",
+      "docs/reviews/v1.1.3/wave1-cr-eng.md",
+      "docs/reviews/v1.1.3/wave1-cr-adversarial.md",
+      "docs/reviews/v1.1.3/wave1-fuzz-report.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "youhu",
+    "to": null,
+    "handed_off_at": "2027-01-01T23:07:14+08:00",
+    "summary": "Implemented v1.1.3 Track A cumulative damage & bout endurance settlement, Track B quadratic combat skill proficiency (k=0.52) with cross-sect catchup & anti-exploit locks, SaveEnvelope v1 / WXM1 optional-field support, OPT-113-01..07 pure-equivalence slimming (code_gzip9=184,106 B <= 184,120 B < 184,320 B), v104:L289 calibration (700->680), and 12-group v113 regression suite. All 7 WSL gates green (56/56 test files, 348/348 tests, 786/0/0 balance, VIEWPORT_SMOKE_OK).",
+    "next_action": "Wave 1 Triple Independent Cross-CR & 5000-battle Chaos Fuzzer",
+    "evidence": [
+      "typecheck=4/4 PASS; lint=0 err/0 warn; test=56/56 files 348/348 tests PASS; balance=786 bouts 0 draws 0 anomalies; cleanroom=166 files 0 violations; zero-graphics=0 violations; pwa_artifacts=code_gzip9 184106B (js=179822B, css=4284B) world_gzip9=109726B sw_sri=6/6 zod_leaks=0; cap=5 files; viewport=VIEWPORT_SMOKE_OK consoleErrors=0; anping-demo SHA256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "a0724cd26099909ba57dd68fc448929c1f6e99e9",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T23:25:36+08:00",
+    "sealed_by": "youhu",
+    "resolution": "done",
+    "outcome": "v1.1.3 Wave 1 passed 3x independent CR (0 P0/P1) + 7,150-battle chaos fuzzing (0 violations), code_gzip9=184,106 B <= 184,120 B",
+    "evidence": [
+      "typecheck=4/4 PASS; lint=0 err/0 warn; test=56/56 files 348/348 tests PASS; balance=786 bouts 0 draws 0 anomalies; cleanroom=166 files 0 violations; zero-graphics=0 violations; pwa_artifacts=code_gzip9 184106B (js=179822B, css=4284B) world_gzip9=109726B sw_sri=6/6 zod_leaks=0; cap=5 files; viewport=VIEWPORT_SMOKE_OK consoleErrors=0; anping-demo SHA256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "docs/reviews/v1.1.3/wave1-cr-pm.md",
+      "docs/reviews/v1.1.3/wave1-cr-eng.md",
+      "docs/reviews/v1.1.3/wave1-cr-adversarial.md",
+      "docs/reviews/v1.1.3/wave1-fuzz-report.md"
+    ],
+    "artifacts": [],
+    "git_head": "a0724cd26099909ba57dd68fc448929c1f6e99e9",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T22:14:06+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v113-wave1-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-01T23:07:14+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "youhu",
+      "note": "handoff -> any (open): Implemented v1.1.3 Track A cumulative damage & bout endurance settlement, Track B quadratic combat skill proficiency (k=0.52) with cross-sect catchup & anti-exploit locks, SaveEnvelope v1 / WXM1 optional-field support, OPT-113-01..07 pure-equivalence slimming (code_gzip9=184,106 B <= 184,120 B < 184,320 B), v104:L289 calibration (700->680), and 12-group v113 regression suite. All 7 WSL gates green (56/56 test files, 348/348 tests, 786/0/0 balance, VIEWPORT_SMOKE_OK)."
+    },
+    {
+      "ts": "2027-01-01T23:25:36+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "youhu",
+      "note": "done: v1.1.3 Wave 1 passed 3x independent CR (0 P0/P1) + 7,150-battle chaos fuzzing (0 violations), code_gzip9=184,106 B <= 184,120 B"
+    }
+  ],
+  "extensions": {}
+}

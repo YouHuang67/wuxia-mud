@@ -6,7 +6,7 @@ import type {
   ItemEquipStatsDef,
   WeaponType,
 } from '@wuxia/content-schema';
-import { evaluateCondition, formatUnmetReason } from './conditions.js';
+import { evaluateCondition, findLivingStaticRoomNpc, formatUnmetReason } from './conditions.js';
 import { clampInt } from './formulas.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
 import type {
@@ -16,7 +16,7 @@ import type {
   GameState,
   PlayerState,
 } from './state-types.js';
-import { createNoticeBlock, isNpcKilled, pushRecentLog, rejectOutcome, rollInt, unpackMap } from './state-utils.js';
+import { okNotice, rejectOutcome, rollInt, unpackMap } from './state-utils.js';
 
 export const CUSTOM_WEAPON_ITEM_ID = 'custom_weapon_player';
 export const FORGE_MIN_EXP = 150_000;
@@ -172,13 +172,14 @@ function rollCustomWeaponSpec(
     Math.min(6, reforgeCount * 2);
   const randSpan = Math.min(6, Math.floor(effectiveLuck / 25)) + 5; // rolls 0..(luckTier + 4)
 
-  const prefixIndex = clampInt(baseIdx + rollInt(state, randSpan), 0, FORGE_PREFIXES.length - 1);
+  const lastIdx = FORGE_PREFIXES.length - 1;
+  const prefixIndex = clampInt(baseIdx + rollInt(state, randSpan), 0, lastIdx);
   const prefixName = FORGE_PREFIXES[prefixIndex] ?? '青锋';
-  const atk = clampInt(55 + Math.round((prefixIndex / (FORGE_PREFIXES.length - 1)) * 90), 55, 145);
+  const atk = clampInt(55 + Math.round((prefixIndex / lastIdx) * 90), 55, 145);
 
   const [infixKind, infixName, minVal, maxVal] = INFIX_DEFS[rollInt(state, INFIX_DEFS.length)] ?? INFIX_DEFS[0]!;
   const infixRange = Math.max(1, maxVal - minVal + 1);
-  const qualityBias = Math.floor((prefixIndex / (FORGE_PREFIXES.length - 1)) * Math.floor(infixRange / 3));
+  const qualityBias = Math.floor((prefixIndex / lastIdx) * Math.floor(infixRange / 3));
   const infixValue = clampInt(minVal + rollInt(state, infixRange) + qualityBias, minVal, maxVal);
 
   const suffixStat = SUFFIX_STATS[rollInt(state, SUFFIX_STATS.length)] ?? 'str';
@@ -227,27 +228,13 @@ function findForgeSmithInRoom(
   npcId: string,
   reg: ContentRegistry,
 ): string | ForgeActionOutcome {
-  const curNode = reg.getNode(state.currentNodeId);
-  const npc = reg.getNpc(npcId);
-  if (!curNode || !npc || !curNode.npcs.includes(npcId) || isNpcKilled(state, npcId)) {
-    return rejectOutcome('此处并无铸剑名师可开炉锻兵。');
-  }
+  const npc = findLivingStaticRoomNpc(state, npcId, reg);
+  if (!npc) return rejectOutcome('此处并无铸剑名师可开炉锻兵。');
   if (!npc.forge_smith) return rejectOutcome(`【${npc.name}】不谙神兵锻造之法。`);
   if (npc.forge_condition && !evaluateCondition(state, npc.forge_condition, reg)) {
     return rejectOutcome(formatForgeConditionUnmetReason(state, npc.forge_condition, reg) ?? FORGE_TRIAL_HINT);
   }
   return npc.name;
-}
-
-function okForge(
-  state: GameState,
-  msg: string,
-  events: GameEvent[],
-  kind: 'plain' | 'emphasis' = 'emphasis',
-  logLine = msg,
-): ForgeActionOutcome {
-  pushRecentLog(state, logLine);
-  return { accepted: true, events, textBlocks: [createNoticeBlock(state, msg, kind)] };
 }
 
 function checkForgeCost(
@@ -256,11 +243,12 @@ function checkForgeCost(
   goldCost: number,
   label: string,
 ): ForgeActionOutcome | null {
-  if (state.player.exp < minExp) {
-    return rejectOutcome(`实战经验不足（${label}需实战经验 ≥ ${minExp}，当前 ${state.player.exp}）。`);
+  const p = state.player;
+  if (p.exp < minExp) {
+    return rejectOutcome(`实战经验不足（${label}需实战经验 ≥ ${minExp}，当前 ${p.exp}）。`);
   }
-  if (state.player.gold < goldCost) {
-    return rejectOutcome(`银两不足（${label}需 ${goldCost} 两，现有 ${state.player.gold} 两）。`);
+  if (p.gold < goldCost) {
+    return rejectOutcome(`银两不足（${label}需 ${goldCost} 两，现有 ${p.gold} 两）。`);
   }
   return null;
 }
@@ -280,17 +268,18 @@ export function forgeCustomWeaponInPlace(
   if (state.activeCombat) return rejectOutcome('战斗中无法开炉铸兵。');
   const smithName = findForgeSmithInRoom(state, npcId, reg);
   if (typeof smithName !== 'string') return smithName;
-  if (state.player.customWeapon) return rejectOutcome('你已拥有本命神兵，想换属性请改用「重铸」。');
+  const p = state.player;
+  if (p.customWeapon) return rejectOutcome('你已拥有本命神兵，想换属性请改用「重铸」。');
   if (!isValidWeaponType(weaponType)) return rejectOutcome('不支持的兵刃类型，请选剑、刀、棍或鞭。');
   const nameCheck = validateCustomWeaponBaseName(rawBaseName);
   if (!nameCheck.ok) return rejectOutcome(nameCheck.reason ?? '神兵本名不合规范。');
   const costErr = checkForgeCost(state, FORGE_MIN_EXP, FORGE_BASE_GOLD_COST, '初铸神兵');
   if (costErr) return costErr;
 
-  state.player.gold -= FORGE_BASE_GOLD_COST;
+  p.gold -= FORGE_BASE_GOLD_COST;
   const spec = rollCustomWeaponSpec(state, weaponType, nameCheck.normalized, 0, reg);
-  state.player.customWeapon = spec;
-  state.player.pendingCustomWeapon = null;
+  p.customWeapon = spec;
+  p.pendingCustomWeapon = null;
 
   const alreadyInInv = state.inventory.some((e) => e.itemId === CUSTOM_WEAPON_ITEM_ID);
   let toOverflow = false;
@@ -302,13 +291,13 @@ export function forgeCustomWeaponInPlace(
       toOverflow = true;
     }
   }
-  if (!toOverflow && state.player.equippedGear.weapon === null) {
-    state.player.equippedGear.weapon = CUSTOM_WEAPON_ITEM_ID;
+  if (!toOverflow && p.equippedGear.weapon === null) {
+    p.equippedGear.weapon = CUSTOM_WEAPON_ITEM_ID;
   }
   syncCaps(state, reg);
 
   const overflowNote = toOverflow ? '（背包已满，已暂存于临时存放，请腾位领回）' : '';
-  return okForge(
+  return okNotice(
     state,
     `炉火冲天，【${smithName}】为你淬炼出本命神兵 ${formatCustomWeaponSummary(spec)}！${overflowNote}`,
     [
@@ -328,9 +317,10 @@ export function reforgeCustomWeaponInPlace(
   if (state.activeCombat) return rejectOutcome('战斗中无法重铸神兵。');
   const smithName = findForgeSmithInRoom(state, npcId, reg);
   if (typeof smithName !== 'string') return smithName;
-  const current = state.player.customWeapon;
+  const p = state.player;
+  const current = p.customWeapon;
   if (!current) return rejectOutcome('尚未铸造本命神兵，请先初铸。');
-  if (state.player.pendingCustomWeapon) return rejectOutcome('炉中还有一把重铸新兵待你选择（保留旧兵或换用新兵）。');
+  if (p.pendingCustomWeapon) return rejectOutcome('炉中还有一把重铸新兵待你选择（保留旧兵或换用新兵）。');
 
   const effWeaponType = weaponType ?? current.weaponType;
   if (!isValidWeaponType(effWeaponType)) return rejectOutcome('不支持的兵刃类型，请选剑、刀、棍或鞭。');
@@ -346,13 +336,13 @@ export function reforgeCustomWeaponInPlace(
   const costErr = checkForgeCost(state, req.minExp, req.goldCost, '本次重铸');
   if (costErr) return costErr;
 
-  state.player.gold -= req.goldCost;
+  p.gold -= req.goldCost;
   const candidate = rollCustomWeaponSpec(state, effWeaponType, nextName, current.reforgeCount + 1, reg);
-  state.player.pendingCustomWeapon = candidate;
+  p.pendingCustomWeapon = candidate;
 
   const candSum = formatCustomWeaponSummary(candidate);
   const msg = `【${smithName}】回炉重炼完毕（花费 ${req.goldCost} 两），请对比旧兵与新兵后选择：\n· 旧兵：${formatCustomWeaponSummary(current)}\n· 新兵：${candSum}`;
-  return okForge(
+  return okNotice(
     state,
     msg,
     [{ type: 'STAT_CHANGED', summary: `gold -${req.goldCost}` }],
@@ -368,22 +358,27 @@ export function resolveReforgeInPlace(
   syncCaps: (st: GameState, r: ContentRegistry) => void,
 ): ForgeActionOutcome {
   if (state.activeCombat) return rejectOutcome('战斗中无法选择重铸神兵。');
-  const pending = state.player.pendingCustomWeapon;
-  const current = state.player.customWeapon;
+  const p = state.player;
+  const pending = p.pendingCustomWeapon;
+  const current = p.customWeapon;
   if (!pending || !current) return rejectOutcome('当前没有待选择的重铸神兵。');
 
-  state.player.pendingCustomWeapon = null;
+  p.pendingCustomWeapon = null;
   if (decision === 'use_new') {
-    state.player.customWeapon = pending;
+    p.customWeapon = pending;
     syncCaps(state, reg);
-    return okForge(
+    return okNotice(
       state,
       `你收下新铸神兵 ${formatCustomWeaponSummary(pending)}，旧兵归炉化去。`,
       [{ type: 'STAT_CHANGED', summary: `customWeapon=${formatCustomWeaponDisplayName(pending)}` }],
     );
   }
 
-  state.player.customWeapon = { ...current, reforgeCount: pending.reforgeCount };
-  const msg = `你决定保留旧兵 ${formatCustomWeaponSummary(current)}，放弃本次新铸神兵。`;
-  return okForge(state, msg, [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }], 'plain');
+  p.customWeapon = { ...current, reforgeCount: pending.reforgeCount };
+  return okNotice(
+    state,
+    `你决定保留旧兵 ${formatCustomWeaponSummary(current)}，放弃本次新铸神兵。`,
+    undefined,
+    'plain',
+  );
 }

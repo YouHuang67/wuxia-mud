@@ -1,13 +1,11 @@
 import type { ContentRegistry, NpcDef, WeaponType } from '@wuxia/content-schema';
-import { bfsReachableNodes } from './conditions.js';
+import { bfsReachableNodes, findLivingStaticRoomNpc } from './conditions.js';
 import { resolvePlayerItemDef } from './forge.js';
 import { clampInt, computeCompositeRealmScore } from './formulas.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
 import type { ActiveBountyState, GameState, GearSlotKey } from './state-types.js';
 import {
-  createNoticeBlock,
-  isNpcKilled,
-  pushRecentLog,
+  okNotice,
   rejectOutcome,
   rollFloat,
   rollInt,
@@ -177,18 +175,17 @@ export function acceptBountyInPlace(
   reg: ContentRegistry,
 ): BountyActionOutcome {
   if (state.activeCombat) return rejectOutcome('战斗中无法接取悬赏。');
+  const npc = findLivingStaticRoomNpc(state, npcId, reg);
   const curNode = reg.getNode(state.currentNodeId);
-  const npc = reg.getNpc(npcId);
-  if (!curNode || !npc || !curNode.npcs.includes(npcId) || isNpcKilled(state, npcId)) {
-    return rejectOutcome('此处并无发榜之人。');
-  }
+  if (!curNode || !npc) return rejectOutcome('此处并无发榜之人。');
   if (!npc.bounty_board) return rejectOutcome(`【${npc.name}】不负责发榜悬赏。`);
 
   const elig = getBountyEligibility(state, npc, reg);
   if (!elig.canAccept) return rejectOutcome(elig.disabledReason ?? '当前无法接取该悬赏。');
 
+  const p = state.player;
   const track = npc.bounty_board;
-  const d = derivePlayerStats(state.player, reg);
+  const d = derivePlayerStats(p, reg);
 
   const reachableNodeIds = new Set<string>([
     curNode.id,
@@ -207,9 +204,9 @@ export function acceptBountyInPlace(
   // Dynamic scaling strictly within 70%..125% of player's experience & combat capability (zero divide-by-zero!)
   const scale = 0.7 + rollFloat(state) * 0.55;
 
-  const baseExp = Math.max(100, state.player.exp);
+  const baseExp = Math.max(100, p.exp);
   const scaledExp = Math.max(70, Math.floor(baseExp * scale));
-  const [bestAtkEff, bestDodgeEff, bestParryEff] = computeBestLearnedCombatEffLevels(state.player, d, reg);
+  const [bestAtkEff, bestDodgeEff, bestParryEff] = computeBestLearnedCombatEffLevels(p, d, reg);
   const bestComp = computeCompositeRealmScore(bestAtkEff, bestDodgeEff, bestParryEff);
   const expLv = Math.cbrt(10 * Math.max(100, scaledExp));
   const tierLv = Math.max(10, expLv, bestComp * Math.cbrt(scale));
@@ -226,11 +223,11 @@ export function acceptBountyInPlace(
   // so pure-unarmed builds carrying an undroppable forged weapon or unlearned heavy loot are never penalized.
   let bestUnarmedEff = 0;
   const bestWeaponEffByType: Partial<Record<WeaponType, number>> = {};
-  for (const [skillId, learned] of Object.entries(state.player.skills)) {
+  for (const [skillId, learned] of Object.entries(p.skills)) {
     if (learned.level <= 0) continue;
     const sk = reg.getSkill(skillId);
     if (!sk) continue;
-    const eff = getLearnedSkillEffLv(state.player.skills, sk, learned.level);
+    const eff = getLearnedSkillEffLv(p.skills, sk, learned.level);
     if (sk.slot_category === 'unarmed') {
       if (eff > bestUnarmedEff) bestUnarmedEff = eff;
     } else if (sk.slot_category === 'weapon' && sk.weapon_type) {
@@ -240,7 +237,7 @@ export function acceptBountyInPlace(
   const bestSlotAtk: Partial<Record<GearSlotKey, number>> = {};
   const bestSlotPdef: Partial<Record<GearSlotKey, number>> = {};
   for (const entry of state.inventory) {
-    const def = resolvePlayerItemDef(state.player, reg, entry.itemId);
+    const def = resolvePlayerItemDef(p, reg, entry.itemId);
     const slot = def?.equip_slot;
     if (!slot || !def.equip_stats) continue;
     if (slot === 'weapon') {
@@ -268,7 +265,7 @@ export function acceptBountyInPlace(
   // Safe integer rewards with zero divide-by-zero & hard gold cap <= 15,000
   const sqrtExp = Math.sqrt(Math.max(1, scaledExp));
   let rawGold = Math.floor((60 + sqrtExp * 18) * scale);
-  if (track === 'righteous' && state.player.morals >= 160) {
+  if (track === 'righteous' && p.morals >= 160) {
     rawGold = Math.floor(rawGold * 1.15);
   }
   const rewardGold = clampInt(rawGold, 40, BOUNTY_GOLD_CAP);
@@ -307,14 +304,10 @@ export function acceptBountyInPlace(
   };
 
   const boardLabel = track === 'righteous' ? '正道悬赏' : '邪道暗榜';
-  const msg = `你从【${npc.name}】处接下${boardLabel}：前往【${targetNode.name}】缉拿「${targetTitle}·${targetName}」（赏银 ${rewardGold} 两 · 实战经验 ${rewardExp} · 潜能 ${rewardPot}，无时限催迫）。`;
-  pushRecentLog(state, msg);
-
-  return {
-    accepted: true,
-    events: [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }],
-    textBlocks: [createNoticeBlock(state, msg, 'emphasis')],
-  };
+  return okNotice(
+    state,
+    `你从【${npc.name}】处接下${boardLabel}：前往【${targetNode.name}】缉拿「${targetTitle}·${targetName}」（赏银 ${rewardGold} 两 · 实战经验 ${rewardExp} · 潜能 ${rewardPot}，无时限催迫）。`,
+  );
 }
 
 export function abandonBountyInPlace(state: GameState): BountyActionOutcome {
@@ -322,13 +315,7 @@ export function abandonBountyInPlace(state: GameState): BountyActionOutcome {
   if (!state.activeBounty) return rejectOutcome('当前并未接取任何悬赏。');
   const name = state.activeBounty.targetName;
   state.activeBounty = null;
-  const msg = `你已放弃追缉【${name}】的悬赏榜文。`;
-  pushRecentLog(state, msg);
-  return {
-    accepted: true,
-    events: [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }],
-    textBlocks: [createNoticeBlock(state, msg)],
-  };
+  return okNotice(state, `你已放弃追缉【${name}】的悬赏榜文。`, undefined, 'plain');
 }
 
 export function claimBountyInPlace(
@@ -339,11 +326,8 @@ export function claimBountyInPlace(
   if (state.activeCombat) return rejectOutcome('战斗中无法交付悬赏领赏。');
   const active = state.activeBounty;
   if (!active) return rejectOutcome('当前并无在身悬赏可领赏。');
-  const curNode = reg.getNode(state.currentNodeId);
-  const npc = reg.getNpc(npcId);
-  if (!curNode || !npc || !curNode.npcs.includes(npcId) || isNpcKilled(state, npcId)) {
-    return rejectOutcome('发榜人并不在此处。');
-  }
+  const npc = findLivingStaticRoomNpc(state, npcId, reg);
+  if (!npc) return rejectOutcome('发榜人并不在此处。');
   if (active.issuerNpcId !== npc.id) {
     const issuerName = reg.getNpc(active.issuerNpcId)?.name ?? active.issuerNpcId;
     return rejectOutcome(`请返回发榜人【${issuerName}】处交付悬赏领赏。`);
@@ -352,11 +336,12 @@ export function claimBountyInPlace(
     return rejectOutcome(`尚未击败目标【${active.targetName}】（出没于【${active.targetNodeName}】）。`);
   }
 
+  const p = state.player;
   const goldGain = clampInt(active.rewardGold, 0, BOUNTY_GOLD_CAP);
-  state.player.gold += goldGain;
-  state.player.exp += active.rewardExp;
-  state.player.potential += active.rewardPot;
-  state.player.morals = clampInt(state.player.morals + active.moralsDelta, 0, 255);
+  p.gold += goldGain;
+  p.exp += active.rewardExp;
+  p.potential += active.rewardPot;
+  p.morals = clampInt(p.morals + active.moralsDelta, 0, 255);
 
   const incVar = (k: string): void => {
     const cur = state.vars[k];
@@ -368,17 +353,9 @@ export function claimBountyInPlace(
   syncPlayerDerivedCaps(state, reg);
 
   const moralsStr = `道德 ${active.moralsDelta >= 0 ? '+' : ''}${active.moralsDelta}`;
-  const msg = `你向【${npc.name}】交付【${active.targetName}】悬赏，领得赏银 ${goldGain} 两、实战经验 +${active.rewardExp}、潜能 +${active.rewardPot}（${moralsStr}）！`;
-  pushRecentLog(state, msg);
-
-  return {
-    accepted: true,
-    events: [
-      {
-        type: 'STAT_CHANGED',
-        summary: `bounty claimed: gold +${goldGain}, exp +${active.rewardExp}, pot +${active.rewardPot}`,
-      },
-    ],
-    textBlocks: [createNoticeBlock(state, msg, 'emphasis')],
-  };
+  return okNotice(
+    state,
+    `你向【${npc.name}】交付【${active.targetName}】悬赏，领得赏银 ${goldGain} 两、实战经验 +${active.rewardExp}、潜能 +${active.rewardPot}（${moralsStr}）！`,
+    [{ type: 'STAT_CHANGED', summary: `bounty claimed: gold +${goldGain}, exp +${active.rewardExp}, pot +${active.rewardPot}` }],
+  );
 }

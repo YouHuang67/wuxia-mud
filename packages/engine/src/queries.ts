@@ -23,12 +23,17 @@ import {
 } from './conditions.js';
 import {
   computeLearnTuitionCost,
-  findLiteracySkillDef,
-  findSkillTeacherLocation,
   formatForceCapMsg,
   getHealInjuryGate,
+  getLiteracyHintInfo,
 } from './cultivation.js';
-import { canFitInInventory, checkRestSpotState, computePawnSellPrice, isItemPawnable } from './effects.js';
+import {
+  canFitInInventory,
+  checkRestSpotState,
+  computePawnSellPrice,
+  isItemPawnable,
+  isOnlyPoisonStatus,
+} from './effects.js';
 import {
   FORGE_BASE_GOLD_COST,
   FORGE_MIN_EXP,
@@ -50,6 +55,7 @@ import {
   computeExpGateForSkillLevel,
   computeFaceLevel,
   computeInhaleOutcome,
+  computeMaxFpPlus,
   computeSingleSkillRealmIndex,
   computeSkillUpgradeThreshold,
   formatAgeDisplayText,
@@ -95,9 +101,22 @@ import type {
 } from './protocol-types.js';
 import type { GameState, InnateStats, SkillSlotKey } from './state-types.js';
 import { GEAR_SLOT_LABELS_ZH, WEAPON_TYPE_LABELS_ZH, genderCodeToLabel, isNpcKilled, unpackMap, unpackPairs } from './state-utils.js';
-import { derivePlayerStats, deriveSkillTier, isActiveSectForce, resolvePerceivedNpcRealm } from './stats.js';
+import { derivePlayerStats, deriveSkillTier, isActiveSectForce, isUnaffiliatedSect, resolvePerceivedNpcRealm } from './stats.js';
 
 export { deriveSkillTier } from './stats.js';
+
+const dis = (disabledReason?: string) => (disabledReason ? { disabledReason } : {});
+const opt = <T extends Record<string, unknown>>(o: T): Partial<T> => {
+  const r: Record<string, unknown> = {};
+  for (const k in o) if (o[k]) r[k] = o[k];
+  return r as Partial<T>;
+};
+const mkConfirm = (warningText: string, confirmLabel: string, cancelLabel: string): ConfirmSpec => ({
+  warningText,
+  confirmLabel,
+  cancelLabel,
+  cooldownMs: 400,
+});
 
 const NON_BASIC_SLOTS = 'weapon unarmed force dodge parry knowledge'.split(' ');
 const BASIC_SKILL_ORDER =
@@ -164,15 +183,14 @@ export function selectStatusHeader(state: GameState, reg: ContentRegistry): Stat
 
   const showMp = p.maxmp > 0 || d.fullMp > 0;
   const injuredTag = p.maxhp < d.fullHp ? '(伤)' : '';
-  const fpPlusTag = p.fpPlus > 0 ? `(+${p.fpPlus})` : '';
-  const mpPlusTag = p.mpPlus > 0 ? `(+${p.mpPlus})` : '';
+  const plusTag = (v: number): string => (v > 0 ? `(+${v})` : '');
 
   // V11-W1-E-02: Each resource compacts independently at >= 10000 and ALWAYS preserves /max denominator.
   const fmtRes = (k: string, cur: number, max: number, suf = ''): string =>
     `${k}${max >= 10000 ? `${formatCompactNumber(cur)}/${formatCompactNumber(max)}` : `${cur}/${max}`}${suf}`;
   const hpText = fmtRes('血', p.hp, p.maxhp, injuredTag);
-  const fpText = fmtRes('内', p.fp, p.maxfp, fpPlusTag);
-  const mpText = showMp ? fmtRes('法', p.mp, p.maxmp, mpPlusTag) : undefined;
+  const fpText = fmtRes('内', p.fp, p.maxfp, plusTag(p.fpPlus));
+  const mpText = showMp ? fmtRes('法', p.mp, p.maxmp, plusTag(p.mpPlus)) : undefined;
 
   const alerts = [
     ...(p.maxhp < d.fullHp ? ['内伤'] : []),
@@ -223,13 +241,12 @@ export function selectRoomQuickSummary(state: GameState, reg: ContentRegistry): 
 
   const exits: RoomQuickExitItem[] = getVisibleNodeExits(state, node, reg).map((ex) => {
     const enabled = evaluateCondition(state, ex.enable_condition, reg);
-    const disabledReason = enabled ? undefined : formatUnmetReason(state, ex.enable_condition, reg);
     return {
       dir: ex.dir,
       targetNodeId: ex.target,
       label: ex.label,
       enabled,
-      ...(disabledReason ? { disabledReason } : {}),
+      ...dis(enabled ? undefined : formatUnmetReason(state, ex.enable_condition, reg)),
     };
   });
 
@@ -243,8 +260,7 @@ export function selectRoomQuickSummary(state: GameState, reg: ContentRegistry): 
       threatLevel: perceived.threatLevel,
       killed: isNpcKilled(state, npc.id),
       roleGroup: classifyNpcRoleGroup(npc),
-      ...(npc.title ? { title: npc.title } : {}),
-      ...(perceived.detailHint ? { realmHint: perceived.detailHint } : {}),
+      ...opt({ title: npc.title, realmHint: perceived.detailHint }),
     };
   });
 
@@ -354,18 +370,16 @@ export function selectFlyAnchorsTextList(
     const check = evaluateFlyToAnchorEligibility(state, anchor.anchor_id, reg);
     const regionName = reg.getRegionForNode(nodeId)?.region_name;
 
-    const item: FlyAnchorTextItem = {
+    list.push({
       anchorId: anchor.anchor_id,
       nodeId,
       label: anchor.label,
-      ...(regionName ? { regionName } : {}),
       isCurrent: nodeId === state.currentNodeId,
       fpCost: anchor.fp_cost,
       minDodgeEffLv: anchor.min_dodge_efflv,
       enabled: check.allowed,
-    };
-    if (!check.allowed && check.reason) item.disabledReason = check.reason;
-    list.push(item);
+      ...opt({ regionName, disabledReason: !check.allowed ? check.reason : undefined }),
+    });
   }
   return list;
 }
@@ -396,8 +410,7 @@ function formatConsumableEffectBrief(item: ItemDef): string {
     } else if (eff.type === 'add_stat' && eff.delta > 0) {
       acc[eff.key] = (acc[eff.key] ?? 0) + eff.delta;
     } else if (eff.type === 'clear_combat_status') {
-      const onlyPoison = eff.status === 'poison' || (eff.statuses?.length === 1 && eff.statuses[0] === 'poison');
-      clearMode = Math.max(clearMode, onlyPoison ? 1 : 2);
+      clearMode = Math.max(clearMode, isOnlyPoisonStatus(eff.status, eff.statuses) ? 1 : 2);
     }
   }
   const parts: string[] = [];
@@ -408,12 +421,7 @@ function formatConsumableEffectBrief(item: ItemDef): string {
     if (pMhp > 0) parts.push(`疗内伤${Math.round(pMhp * 100)}%`);
     if (pHp > 0) parts.push(`气血+${Math.round(pHp * 100)}%`);
   }
-  for (const [k, label] of [
-    ['maxhp', '疗内伤'],
-    ['hp', '气血+'],
-    ['maxfp', '内力上限+'],
-    ['fp', '内力+'],
-  ] as const) {
+  for (const [k, label] of unpackPairs('maxhp:疗内伤 hp:气血+ maxfp:内力上限+ fp:内力+')) {
     if ((acc[k] ?? 0) > 0) parts.push(`${label}${acc[k]}`);
   }
   if (clearMode) parts.push(clearMode === 2 ? '解负面' : '解毒');
@@ -463,7 +471,7 @@ function buildNpcShopVM(
           itemDef.stackable &&
           state.player.gold >= unitPrice * 5 &&
           canFitInInventory(state, itemDef, 5, reg),
-        ...(disabledReason ? { disabledReason } : {}),
+        ...dis(disabledReason),
       });
     }
   }
@@ -534,11 +542,10 @@ function buildNpcForgeVM(
     canForge: !forgeDisabledReason,
     forgeMinExp: FORGE_MIN_EXP,
     forgeGoldCost: FORGE_BASE_GOLD_COST,
-    ...(forgeDisabledReason ? { forgeDisabledReason } : {}),
     canReforge: !reforgeDisabledReason,
     reforgeMinExp: reforgeReq.minExp,
     reforgeGoldCost: reforgeReq.goldCost,
-    ...(reforgeDisabledReason ? { reforgeDisabledReason } : {}),
+    ...opt({ forgeDisabledReason, reforgeDisabledReason }),
   };
 }
 
@@ -610,7 +617,7 @@ export function evaluateTeachableSkill(
     tuitionGoldCost,
     canLearn: blockedBy === null,
     blockedBy,
-    ...(blockedReason ? { blockedReason } : {}),
+    ...opt({ blockedReason }),
   };
 }
 
@@ -627,12 +634,7 @@ export function selectNpcTextSheet(
   const perceived = resolvePerceivedNpcRealm(effectiveState.player, npc, reg);
   const duelConfirmSpec: ConfirmSpec | undefined =
     !perceived.known && perceived.duelWarning
-      ? {
-          warningText: perceived.duelWarning,
-          confirmLabel: '仍要决斗',
-          cancelLabel: '暂且作罢',
-          cooldownMs: 400,
-        }
+      ? mkConfirm(perceived.duelWarning, '仍要决斗', '暂且作罢')
       : undefined;
 
   const actions: NpcTextVM['actions'] = [];
@@ -646,22 +648,19 @@ export function selectNpcTextSheet(
     actions.push({
       label: effectiveState.config.npcCombatEntryMode === 'dual' ? '决斗' : '战斗',
       command: { type: 'START_COMBAT', npcId: npc.id, mode: 'duel' },
-      ...(duelConfirmSpec ? { confirmSpec: duelConfirmSpec } : {}),
+      ...opt({ confirmSpec: duelConfirmSpec }),
     });
     if (npc.bounty_board) {
       const elig = getBountyEligibility(effectiveState, npc, reg);
-      if (elig.canClaim) {
-        actions.push({
-          label: '领赏',
-          command: { type: 'CLAIM_BOUNTY', npcId: npc.id },
-        });
-      } else {
-        actions.push({
-          label: npc.bounty_board === 'righteous' ? '接悬赏' : '接暗榜',
-          command: { type: 'ACCEPT_BOUNTY', npcId: npc.id },
-          ...(!elig.canAccept && elig.disabledReason ? { disabledReason: elig.disabledReason } : {}),
-        });
-      }
+      actions.push(
+        elig.canClaim
+          ? { label: '领赏', command: { type: 'CLAIM_BOUNTY', npcId: npc.id } }
+          : {
+              label: npc.bounty_board === 'righteous' ? '接悬赏' : '接暗榜',
+              command: { type: 'ACCEPT_BOUNTY', npcId: npc.id },
+              ...dis(!elig.canAccept ? elig.disabledReason : undefined),
+            },
+      );
     }
   }
 
@@ -704,11 +703,13 @@ export function selectNpcTextSheet(
     effectiveExp: effExp,
     effectivePotential: effPotential,
     blockedByExpMinReq,
-    ...(npc.title ? { title: npc.title } : {}),
-    ...(perceived.detailHint ? { realmHint: perceived.detailHint } : {}),
-    ...(shop ? { shop } : {}),
-    ...(forge ? { forge } : {}),
-    ...(npc.bounty_board && !killed ? { bountyBoard: npc.bounty_board } : {}),
+    ...opt({
+      title: npc.title,
+      realmHint: perceived.detailHint,
+      shop,
+      forge,
+      bountyBoard: !killed ? npc.bounty_board : undefined,
+    }),
   };
 }
 
@@ -744,17 +745,16 @@ export function selectDialogueTextFrame(
         enabled,
         explanations: explainConditions(state, ch.enable_condition, reg),
         command: { type: 'CHOOSE_DIALOGUE', choiceId: ch.id },
-        ...(disabledReason ? { disabledReason } : {}),
-        ...(ch.requires_confirm
-          ? {
-              confirmSpec: {
-                warningText: ch.confirm_warning ?? `是否确认执行【${ch.label}】？此决定影响深远。`,
-                confirmLabel: ch.confirm_label ?? '确认',
-                cancelLabel: ch.cancel_label ?? '取消',
-                cooldownMs: 400,
-              },
-            }
-          : {}),
+        ...opt({
+          disabledReason,
+          confirmSpec: ch.requires_confirm
+            ? mkConfirm(
+                ch.confirm_warning ?? `是否确认执行【${ch.label}】？此决定影响深远。`,
+                ch.confirm_label ?? '确认',
+                ch.cancel_label ?? '取消',
+              )
+            : undefined,
+        }),
       });
     }
   }
@@ -768,7 +768,7 @@ export function selectDialogueTextFrame(
     visibleLines,
     hasMoreLines,
     choices,
-    ...(npc.title ? { speakerTitle: npc.title } : {}),
+    ...opt({ speakerTitle: npc.title }),
   };
 }
 
@@ -846,7 +846,7 @@ export function selectCombatTextDeck(
       selfStunRounds: move.self_stun_rounds,
       enabled: !disabledReason,
       command: { type: 'COMBAT_SPECIAL', activeId: move.id },
-      ...(disabledReason ? { disabledReason } : {}),
+      ...dis(disabledReason),
     });
   }
 
@@ -888,7 +888,7 @@ export function selectCombatTextDeck(
       costTag: isBalanced ? '耗合' : '·免',
       enabled: !inhaleDisabledReason,
       command: { type: 'COMBAT_INHALE' },
-      ...(inhaleDisabledReason ? { disabledReason: inhaleDisabledReason } : {}),
+      ...dis(inhaleDisabledReason),
     },
     itemActionCostTag: limTag,
     switchActionCostTag: limTag,
@@ -897,17 +897,20 @@ export function selectCombatTextDeck(
       costTag: '耗合',
       enabled: !fleeDisabledReason,
       command: { type: 'COMBAT_FLEE' },
-      ...(fleeDisabledReason ? { disabledReason: fleeDisabledReason } : {}),
+      ...dis(fleeDisabledReason),
     },
     fpPlusCycle: buildEnergyPlusCycle(
       p.fpPlus,
-      Math.min(p.maxfp, Math.floor(d.slots.force.effectiveLevel / 2)),
+      computeMaxFpPlus(p.maxfp, d.slots.force.effectiveLevel),
       'SET_FP_PLUS',
       '加力',
     ),
-    ...(c.phase === 'post_combat_choice'
-      ? { postCombatChoices: buildPostCombatChoiceBlock({ ...state, eventSeq: state.eventSeq }, npc) }
-      : {}),
+    ...opt({
+      postCombatChoices:
+        c.phase === 'post_combat_choice'
+          ? buildPostCombatChoiceBlock({ ...state, eventSeq: state.eventSeq }, npc)
+          : undefined,
+    }),
   };
 }
 
@@ -998,8 +1001,7 @@ export function selectCharacterTextSheet(
     teacherId,
     teacherName,
     sectPassives: [...d.passiveSummaries],
-    ...(masteryLines.length > 0 ? { masteryLines } : {}),
-    ...(masterySkillLine ? { masterySkillLine } : {}),
+    ...opt({ masteryLines: masteryLines.length > 0 ? masteryLines : undefined, masterySkillLine }),
     moralsHint,
     morals: p.morals,
     moralsLabel,
@@ -1102,7 +1104,7 @@ export function selectSkillsTextList(
           nodeName: node.name,
           inCurrentRoom,
           canLearnNow,
-          ...(blockedReason ? { blockedReason } : {}),
+          ...opt({ blockedReason }),
         };
       }
     }
@@ -1183,23 +1185,24 @@ export function selectSkillsTextList(
       canPractice: !practiceBlockedReason,
       canStudyPot: !studyPotBlockedReason,
       ...(requiredBasicName !== undefined ? { requiredBasicName, requiredBasicLevel: reqBasicLv } : {}),
-      ...(mismatchWarning ? { mismatchWarning } : {}),
-      ...(practiceBlockedReason ? { practiceBlockedReason } : {}),
-      ...(studyPotBlockedReason ? { studyPotBlockedReason } : {}),
-      ...(hardBlockedReason ? { hardBlockedReason } : {}),
-      ...(teacherHint ? { teacherHint } : {}),
-      ...(martialActives.length > 0
-        ? {
-            actives: martialActives.map((a) => ({
-              id: a.id,
-              name: a.name,
-              fpCost: a.fp_cost,
-              cooldownRounds: a.cooldown_rounds,
-              unlockLevel: a.unlock_level,
-              unlocked: learned.level >= a.unlock_level,
-            })),
-          }
-        : {}),
+      ...opt({
+        mismatchWarning,
+        practiceBlockedReason,
+        studyPotBlockedReason,
+        hardBlockedReason,
+        teacherHint,
+        actives:
+          martialActives.length > 0
+            ? martialActives.map((a) => ({
+                id: a.id,
+                name: a.name,
+                fpCost: a.fp_cost,
+                cooldownRounds: a.cooldown_rounds,
+                unlockLevel: a.unlock_level,
+                unlocked: learned.level >= a.unlock_level,
+              }))
+            : undefined,
+      }),
     });
   }
 
@@ -1242,13 +1245,8 @@ export function selectInventoryTextList(
   const equippedSet = new Set(
     Object.values(effectiveState.player.equippedGear).filter((v): v is string => v !== null),
   );
-  const litSkill = findLiteracySkillDef(reg);
-  const curLit = litSkill ? (effectiveState.player.skills[litSkill.id]?.level ?? 0) : 0;
-  const litLoc = litSkill ? findSkillTeacherLocation(effectiveState, litSkill.id, reg) : null;
-  const litWhereHint = litLoc ? `，可去${litLoc.nodeName}找${litLoc.npcName}学习` : '';
-  const isUnaffiliated =
-    effectiveState.player.sectId === null ||
-    effectiveState.player.sectId === reg.naming.unaffiliated_sect_id;
+  const [litName, curLit, litWhereHint] = getLiteracyHintInfo(effectiveState, reg);
+  const isUnaffiliated = isUnaffiliatedSect(effectiveState.player.sectId, reg);
 
   // [ENG-V100-03] Unified equipped gear entries resolved through resolvePlayerItemDef (covers custom_weapon_player)
   const equippedEntries: EquippedGearEntryVM[] = [];
@@ -1277,7 +1275,7 @@ export function selectInventoryTextList(
         const disabledReason = effectiveState.activeCombat
           ? '战中不可研读'
           : curLit < minLit
-            ? `需${litSkill?.name ?? '读书识字'} ${minLit} 级（当前 ${curLit} 级${litWhereHint}）`
+            ? `需${litName} ${minLit} 级（当前 ${curLit} 级${litWhereHint}）`
             : ms.condition && !evaluateCondition(effectiveState, ms.condition, reg)
               ? (formatUnmetReason(effectiveState, ms.condition, reg) ?? '条件未达')
               : currentLevel >= ms.max_level
@@ -1296,7 +1294,7 @@ export function selectInventoryTextList(
           maxLevel: ms.max_level,
           canStudy: !disabledReason,
           willJoinFreePractitioner: isUnaffiliated,
-          ...(disabledReason ? { disabledReason } : {}),
+          ...dis(disabledReason),
         };
       });
     }
@@ -1312,10 +1310,12 @@ export function selectInventoryTextList(
       usableInCombat: def?.usable_in_combat ?? false,
       usableOutOfCombat: def?.usable_out_of_combat ?? false,
       equippable: Boolean(def?.equip_slot),
-      ...(diff?.length ? { equipDiff: diff } : {}),
-      ...(equipStatsBrief ? { equipStatsBrief } : {}),
-      ...(effectBrief ? { effectBrief } : {}),
-      ...(manualActions?.length ? { manualActions } : {}),
+      ...opt({
+        equipDiff: diff?.length ? diff : undefined,
+        equipStatsBrief,
+        effectBrief,
+        manualActions: manualActions?.length ? manualActions : undefined,
+      }),
     };
   });
 
@@ -1505,7 +1505,6 @@ export function selectRestMenuPreview(
   } else if (p.fp < p.maxfp && p.maxfp > 0) recommendedMode = 'refill';
   else meditateDisabledReason = formatForceCapMsg(p.maxfp, d.fullFp, false);
 
-  const dis = (r?: string) => (r ? { disabledReason: r } : {});
   return {
     inCombat,
     hasActiveSectForce,
@@ -1652,11 +1651,11 @@ export function selectNextStepHint(
     const issuerName = reg.getNpc(issuerNpcId)?.name ?? '发榜人';
     const issuerNode = reg.nodes.find((n) => n.npcs.includes(issuerNpcId));
     return tip(
-      issuerNode?.id === es.currentNodeId
-        ? `悬赏已完成，点「${issuerName}」交付领赏`
-        : issuerNode
-          ? `悬赏已完成，回「${issuerNode.name}」找${issuerName}交付领赏`
-          : `悬赏已完成，回去找${issuerName}交付领赏`,
+      `悬赏已完成，${
+        issuerNode?.id === es.currentNodeId
+          ? `点「${issuerName}」`
+          : `${issuerNode ? `回「${issuerNode.name}」` : '回去'}找${issuerName}`
+      }交付领赏`,
     );
   }
 
@@ -1682,16 +1681,18 @@ export function selectNextStepHint(
 
   if (learnedSkillCount === 0) {
     let teacherInfo: [NodeDef, NpcDef] | null = null;
+    let foundMartial = false;
     for (const node of reg.nodes) {
       for (const npc of getLivingStaticNodeNpcs(es, node, reg)) {
         if (npc.role_tag !== 'teacher') continue;
         if (npc.teachable_skills.some((ts) => (reg.getSkill(ts.skill_id)?.slot_category ?? 'knowledge') !== 'knowledge')) {
           teacherInfo = [node, npc];
+          foundMartial = true;
           break;
         }
         teacherInfo ??= [node, npc];
       }
-      if (teacherInfo && teacherInfo[1].teachable_skills.some((ts) => (reg.getSkill(ts.skill_id)?.slot_category ?? 'knowledge') !== 'knowledge')) break;
+      if (foundMartial) break;
     }
     if (teacherInfo) {
       const [tNode, tNpc] = teacherInfo;
@@ -1822,11 +1823,9 @@ export function selectNextStepHint(
         for (const ts of npc.teachable_skills) {
           const sk = reg.getSkill(ts.skill_id);
           if (sk && sk.slot_category === 'force' && !sk.is_basic && evCond(ts.condition)) {
-            const lead = spLead || '尚未学会门派内功，';
+            const same = node.id === es.currentNodeId;
             return tip(
-              node.id === es.currentNodeId
-                ? `${lead}点「${npc.name}」学「${sk.name}」即可开启打坐修内`
-                : `${lead}可去「${node.name}」找${npc.name}学「${sk.name}」开启打坐修内`,
+              `${spLead || '尚未学会门派内功，'}${same ? `点「${npc.name}」` : `可去「${node.name}」找${npc.name}`}学「${sk.name}」${same ? '即可' : ''}开启打坐修内`,
             );
           }
         }
@@ -1850,7 +1849,7 @@ export function selectNextStepHint(
 
   // 6) Unaffiliated player with solid starter foundation on multi-region world -> guide out of town to join sects
   if (
-    (p.sectId === null || p.sectId === reg.naming.unaffiliated_sect_id) &&
+    isUnaffiliatedSect(p.sectId, reg) &&
     reg.regions.length > 1 &&
     (effExp >= 800 || maxMartialLv >= 20)
   ) {
