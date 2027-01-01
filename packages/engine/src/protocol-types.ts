@@ -150,6 +150,8 @@ export interface LiveResourceOverrides {
   gold?: number;
 }
 
+export type SkillTier = 0 | 1 | 2 | 3;
+
 export type TeachableSkillBlockKind =
   | 'condition'
   | 'max_level'
@@ -446,6 +448,7 @@ export interface NpcTextVM {
   teachableSkills: Array<{
     skillId: string;
     skillName: string;
+    tier: SkillTier;
     currentLevel: number;
     maxLevel: number;
     canLearn: boolean;
@@ -596,6 +599,7 @@ export interface SkillActiveSummaryItem {
 export interface SkillTextItem {
   skillId: string;
   name: string;
+  tier: SkillTier;
   slotCategory: string;
   weaponType?: WeaponType | null;
   level: number;

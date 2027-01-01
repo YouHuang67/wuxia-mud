@@ -82,6 +82,10 @@ export interface ActiveCombatState {
   enemyFpPlus: number;
   playerStunRounds: number;
   enemyStunRounds: number;
+  playerStunImmunityRounds?: number;
+  enemyStunImmunityRounds?: number;
+  playerStunFromTarget?: boolean;
+  enemyStunFromTarget?: boolean;
   playerCooldowns: Record<string, number>;
   enemyCooldowns?: Record<string, number>;
   activeStatuses?: CombatStatusEntry[];

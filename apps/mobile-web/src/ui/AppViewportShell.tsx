@@ -1,23 +1,21 @@
+import { unpackMap } from '@wuxia/engine';
 import { useEffect, useRef } from 'react';
 import type React from 'react';
 import type { ThemeId } from '../platform/storage.js';
+import { ev } from '../platform/updateCheck.js';
 import type { GameStoreState, OverlayTab } from '../store/gameStore.js';
-import { cb } from './CyclingTextControl.js';
+import { cb, fr, sn } from './CyclingTextControl.js';
 
-const THEME_META_COLOR: Record<ThemeId, string> = {
-  paper: '#F6F2E9',
-  night: '#141615',
-  terminal: '#0F1310',
-};
+const THEME_META_COLOR = unpackMap('paper:#F6F2E9 night:#141615 terminal:#0F1310') as Record<ThemeId, string>;
 
 export const SUB_TABS_UNDER_MORE = new Set<OverlayTab | null>(['map', 'journal', 'help', 'settings']);
 
-const NAV_ITEMS: ReadonlyArray<readonly [OverlayTab | null, string, string]> = [
-  [null, '江湖', 'tab-jianghu'],
-  ['character', '人物', 'tab-character'],
-  ['skills', '武学', 'tab-skills'],
-  ['inventory', '行囊', 'tab-inventory'],
-  ['more', '更多', 'tab-more'],
+const NAV_ITEMS: ReadonlyArray<readonly [OverlayTab | null, string]> = [
+  [null, '江湖'],
+  ['character', '人物'],
+  ['skills', '武学'],
+  ['inventory', '行囊'],
+  ['more', '更多'],
 ];
 
 export interface AppViewportShellProps {
@@ -75,12 +73,14 @@ export function useOverlayBackLayer(open: boolean, onBack: () => boolean, dep?: 
       fromPopRef.current = true;
       closeRef.current();
     };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('popstate', onPop);
+    const bind = (on?: boolean) => {
+      ev(window, 'keydown', onKey as EventListener, on);
+      ev(window, 'popstate', onPop as EventListener, on);
+    };
+    bind(true);
     return () => {
       openRef.current = false;
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('popstate', onPop);
+      bind();
     };
   }, []);
 
@@ -117,13 +117,13 @@ export function AppViewportShell({
       const h = window.visualViewport?.height ?? window.innerHeight;
       if (h > 0) document.documentElement.style.setProperty('--app-vh', `${Math.round(h)}px`);
     };
-    syncVh();
-    window.addEventListener('resize', syncVh);
-    window.visualViewport?.addEventListener('resize', syncVh);
-    return () => {
-      window.removeEventListener('resize', syncVh);
-      window.visualViewport?.removeEventListener('resize', syncVh);
+    const bind = (on?: boolean) => {
+      ev(window, 'resize', syncVh, on);
+      ev(window.visualViewport, 'resize', syncVh, on);
     };
+    syncVh();
+    bind(true);
+    return () => bind();
   }, []);
 
   useEffect(() => {
@@ -137,10 +137,17 @@ export function AppViewportShell({
       {children}
       {tabs ? (
         <nav className="btn" aria-label="主视图页签" data-testid="bottom-tab-nav">
-          {NAV_ITEMS.map(([key, label, testId]) => {
+          {NAV_ITEMS.map(([key, label]) => {
+            const testId = `tab-${key ?? 'jianghu'}`;
             const isActive =
               key === 'more' ? ov === 'more' || SUB_TABS_UNDER_MORE.has(ov) : ov === key;
-            return cb(label, () => s.setActiveOverlay(key !== null && isActive && ov === key ? null : key), testId, { a: isActive, k: testId });
+            const showNew = key === 'skills' && ov !== 'skills' && s.newSkills.length > 0;
+            return cb(
+              showNew ? fr(label, sn('sk-new', '新')) : label,
+              () => s.setActiveOverlay(key !== null && isActive && ov === key ? null : key),
+              testId,
+              { a: isActive, k: testId },
+            );
           })}
         </nav>
       ) : null}

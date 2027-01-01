@@ -91,6 +91,24 @@ skills:
     parry_prose:
       - "{target}挽出两仪剑圈，以剑脊顺势一引，轻巧荡开{attacker}攻势。"
     actives:
+      - id: act_liangyi_chanfeng
+        name: 柔剑缠锋
+        desc: 以绵柔剑圈黏缠敌锋，命中后令对手受制定身一合并降攻两合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 55
+        fp_cost: 40
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 1
+        hit_bonus: 22
+        damage_multiplier: 1.22
+        flat_damage_bonus: 15
+        status_effects:
+          - { target: enemy, kind: atk, delta: -12, duration_rounds: 2 }
+        self_stun_rounds: 0
+        target_stun_rounds: 1
+        cast_prose: "{attacker}轻挽剑圈，手中{weapon}施出「柔剑缠锋」，绵密剑影直缠{target}{part}！"
       - id: act_liangyi_yunshui
         name: 云水连环剑
         desc: 剑走圆弧连绵递出三剑，如行云流水防不胜防，收剑之际略有停顿。
@@ -133,7 +151,24 @@ skills:
       - "{attacker}滑步欺近，{weapon}反手一式「秋霜斩露」削向{target}{part}！"
     parry_prose:
       - "{target}横刃斜架，稳稳将{attacker}锋芒卸向一侧。"
-    actives: []
+    actives:
+      - id: act_qingshuang_zhanlu
+        name: 秋霜断势
+        desc: 短刀斜斩截断敌方架势，命中后破开对手防御三合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 35
+        fp_cost: 26
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 1
+        hit_bonus: 16
+        damage_multiplier: 1.4
+        flat_damage_bonus: 14
+        status_effects:
+          - { target: enemy, kind: pdef, delta: -12, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}沉腕滑步，手中{weapon}施出「秋霜断势」，凛冽刀锋直斩{target}{part}！"
 
   - id: skill_xuanzhen_tayun_step
     name: 踏云借风步
@@ -159,7 +194,25 @@ skills:
     dodge_prose:
       - "{target}足尖借风轻点，身形如浮云掠过半丈，避开了{attacker}来招。"
       - "{target}衣袖微荡间斜飘三尺，顺风滑开，令{attacker}这一击尽数落空。"
-    actives: []
+    actives:
+      - id: act_xuanzhen_yufeng
+        name: 御风随势
+        desc: 不占出招回合，借风势踏定守御步位三合，同时提升闪避与出招命中。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 45
+        fp_cost: 30
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: eva, delta: 16, duration_rounds: 3 }
+          - { target: self, kind: hit, delta: 10, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}衣袖随风轻摆，施出「御风随势」，步位游走圆转间已占尽先机！"
 
   - id: skill_xuanzhen_liangyi_force
     name: 两仪归元功
@@ -276,7 +329,41 @@ skills:
       - "{attacker}双掌合推如闸，浑厚刚劲排山倒海般直震{target}{part}！"
     parry_prose:
       - "{target}扎稳八方桩，双臂如铁柱横封，岿然不动地挡住{attacker}强攻。"
-    actives: []
+    actives:
+      - id: act_bagua_lieshi
+        name: 裂石崩掌
+        desc: 刚掌透甲无视敌四成护甲，命中后更震裂对手护体防御三合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 65
+        fp_cost: 45
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 1
+        hit_bonus: 14
+        damage_multiplier: 1.6
+        flat_damage_bonus: 24
+        ignore_pdef_pct: 0.4
+        status_effects:
+          - { target: enemy, kind: pdef, delta: -16, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}踏定八方桩，一式「裂石崩掌」挟刚猛掌风轰向{target}{part}！"
+      - id: act_bagua_zhenshan
+        name: 定岳双推
+        desc: 双掌连环叠推两次重击，雄浑掌力命中后震慑对手定身一合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 105
+        fp_cost: 62
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 2
+        hit_bonus: 12
+        damage_multiplier: 1.05
+        flat_damage_bonus: 20
+        self_stun_rounds: 0
+        target_stun_rounds: 1
+        cast_prose: "{attacker}双掌合推如闸，使出「定岳双推」，两重沉雄掌劲连震{target}{part}！"
 
   - id: skill_bagua_kaishan_blade
     name: 开山劈风刀
@@ -360,7 +447,25 @@ skills:
     dodge_prose:
       - "{target}脚走八方斜位，错步旋身绕开正面锋芒，避过{attacker}一击。"
       - "{target}下盘沉稳滑移，瞬间换位至侧翼，叫{attacker}攻势劈空。"
-    actives: []
+    actives:
+      - id: act_bagua_cuobu
+        name: 踏罡抢位
+        desc: 不占出招回合，错步抢占八卦侧翼方位三合，提升命中与身法敏捷。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 50
+        fp_cost: 28
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: hit, delta: 14, duration_rounds: 3 }
+          - { target: self, kind: agi, delta: 10, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}脚踏八方奇位，施出「踏罡抢位」，身步疾转间气机陡然提速！"
 
   - id: skill_bagua_zhenyue_force
     name: 镇岳吐纳功
@@ -384,7 +489,25 @@ skills:
       allow_practice: false
       require_no_internal_injury: true
       require_maxfp_ratio: 0
-    actives: []
+    actives:
+      - id: act_bagua_tiebi
+        name: 镇岳刚气
+        desc: 不占出招回合，鼓荡浑厚刚气护体三合，大幅提升防御与臂力。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 40
+        fp_cost: 32
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: pdef, delta: 20, duration_rounds: 3 }
+          - { target: self, kind: str, delta: 10, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}沉腰吐气开声，施出「镇岳刚气」，浑厚刚劲顿如铁壁护身！"
 
   # ============================================================================
   # 寒玉山寨 · 凌雪剑派（sect_lingxue · 5 门纯武侠武学）
@@ -459,7 +582,22 @@ skills:
       - "{attacker}踏步前送，{weapon}划出冷冽弧光疾刺{target}{part}！"
     parry_prose:
       - "{target}斜剑轻挑，叮的一声荡开{attacker}来招。"
-    actives: []
+    actives:
+      - id: act_chuxue_luoyin
+        name: 飞雪斜点
+        desc: 清冽剑势斜点连刺两剑，出招迅捷稳健且收剑无破绽。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 35
+        fp_cost: 25
+        mp_cost: 0
+        cooldown_rounds: 2
+        hits: 2
+        hit_bonus: 16
+        damage_multiplier: 0.85
+        flat_damage_bonus: 10
+        self_stun_rounds: 0
+        cast_prose: "{attacker}腕振清寒，手中{weapon}使出「飞雪斜点」，两道冷芒连点{target}{part}！"
 
   - id: skill_lingxue_hanmei_sword
     name: 寒梅剑法
@@ -488,6 +626,24 @@ skills:
     parry_prose:
       - "{target}剑花急卷如风雪护身，将{attacker}锋芒尽数封在三尺之外。"
     actives:
+      - id: act_hanmei_ninghan
+        name: 寒锋侵脉
+        desc: 凝寒剑锋直刺要害，加重内伤并令敌身形迟缓、闪避大降三合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 60
+        fp_cost: 42
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 1
+        hit_bonus: 22
+        damage_multiplier: 1.45
+        flat_damage_bonus: 18
+        internal_injury_mode: enhanced
+        status_effects:
+          - { target: enemy, kind: eva, delta: -16, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}剑指如冰，手中{weapon}施出「寒锋侵脉」，凛冽剑气直侵{target}{part}！"
       - id: act_lingxue_dianxing
         name: 寒梅点星
         desc: 凌空连刺五剑如雪中寒梅绽放，收招露破绽定身一合；若携【寒梅玉简】更可化出第六剑连击。
@@ -531,7 +687,25 @@ skills:
     dodge_prose:
       - "{target}足尖一点即逝，身姿如惊鸿掠雪飘开半丈，躲过{attacker}急攻。"
       - "{target}轻盈折身疾退，雪风拂过衣角之际已令{attacker}一招落空。"
-    actives: []
+    actives:
+      - id: act_jinghong_luexue
+        name: 掠雪惊鸿
+        desc: 不占出招回合，雪原极速身法提速三合，同步提升敏捷与闪避。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 50
+        fp_cost: 30
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: agi, delta: 12, duration_rounds: 3 }
+          - { target: self, kind: eva, delta: 14, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}足尖轻点如雪燕掠空，施出「掠雪惊鸿」，身形霎时疾如流光！"
 
   - id: skill_lingxue_hanyu_force
     name: 寒玉心经
@@ -601,7 +775,25 @@ skills:
     dodge_prose:
       - "{target}身法如流风卷雪般轻旋让开，令{attacker}攻势擦袖而过。"
       - "{target}随势斜退两步，衣袂飘举间从容避开了{attacker}这一招。"
-    actives: []
+    actives:
+      - id: act_xiaoyao_huixue
+        name: 回雪折身
+        desc: 不占出招回合，流风折身步位绵延三合，显著提升闪避与身法敏捷。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 50
+        fp_cost: 30
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: eva, delta: 18, duration_rounds: 3 }
+          - { target: self, kind: agi, delta: 10, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}轻旋衣袂随风折转，施出「回雪折身」，步影飘忽难测！"
 
   - id: skill_xiaoyao_pojun_fist
     name: 破军刚拳
@@ -630,6 +822,22 @@ skills:
     parry_prose:
       - "{target}双臂交叉如盾硬架，震得{attacker}攻势微微一滞。"
     actives:
+      - id: act_pojun_chongzhen
+        name: 破军冲阵
+        desc: 双拳冲阵连轰两记，刚猛透劲无视对手三成护甲，收势稳健。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 55
+        fp_cost: 40
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 2
+        hit_bonus: 14
+        damage_multiplier: 0.88
+        flat_damage_bonus: 12
+        ignore_pdef_pct: 0.3
+        self_stun_rounds: 0
+        cast_prose: "{attacker}大步前踏，双拳齐进施出「破军冲阵」，两记重拳连捣{target}{part}！"
       - id: act_pojun_zhenyue
         name: 破军震岳
         desc: 蓄满劲力轰出震岳重拳，势大力沉并可震慑对手定身一合。
@@ -701,6 +909,24 @@ skills:
     parry_prose:
       - "{target}反爪疾格，借阴柔暗劲磕偏了{attacker}攻势。"
     actives:
+      - id: act_chisha_shigu
+        name: 赤煞蚀脉
+        desc: 阴狠爪劲破开对手防御三合，并有极高概率附带烈毒持续损血。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 55
+        fp_cost: 38
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 1
+        hit_bonus: 20
+        damage_multiplier: 1.3
+        flat_damage_bonus: 16
+        status_effects:
+          - { target: enemy, kind: poison, delta: 28, duration_rounds: 3, chance: 0.85 }
+          - { target: enemy, kind: pdef, delta: -12, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}十指凝煞疾探，施出「赤煞蚀脉」，阴寒爪风直扣{target}{part}！"
       - id: act_chisha_ranmai
         name: 血煞燃脉
         desc: 自损少许气血（满血 8%）以催发血煞猛爪，威力倍增并汲回半数伤势气血。

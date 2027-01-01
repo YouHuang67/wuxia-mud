@@ -672,13 +672,15 @@ async function main() {
     await clickSelector(cdp, '[data-testid="dialogue-shortcut-learn"]');
     await waitForSelector(cdp, '[data-testid="npc-learn-section"]');
     const learnDrawer17 = await cdp.evalJson(`
+      const firstBtn = document.querySelector('[data-testid="npc-learn-section"] .rs-ls > button');
+      const qingfengBtn = document.querySelector('[data-testid="learn-skill-skill_qingfeng_sword"]');
       const swordBtn = document.querySelector('[data-testid="learn-skill-basic_sword"]');
       const drawer = document.querySelector('[data-testid="quick-npc-sheet"]');
       const learnSec = document.querySelector('[data-testid="npc-learn-section"]');
       const granToggle = document.querySelector('[data-testid="npc-learn-granularity-toggle"]');
       const potLine = document.querySelector('[data-testid="npc-learn-pot-line"]');
       const stage = document.querySelector('[data-testid="pure-text-scroll-stage"]');
-      const sr = swordBtn?.getBoundingClientRect();
+      const qr = qingfengBtn?.getBoundingClientRect();
       const dr = drawer?.getBoundingClientRect();
       const drawerStyle = drawer ? getComputedStyle(drawer) : null;
       const secStyle = learnSec ? getComputedStyle(learnSec) : null;
@@ -687,9 +689,11 @@ async function main() {
         dockHidden: !document.querySelector('.context-dock'),
         stageHeightWithDrawer: stage ? Math.round(stage.getBoundingClientRect().height) : 0,
         hasTabChar: Boolean(document.querySelector('[data-testid="tab-character"]')),
+        firstIsQingfeng: firstBtn === qingfengBtn,
+        qingfengText: qingfengBtn?.textContent ?? '',
         swordText: swordBtn?.textContent ?? '',
         potLineText: potLine?.textContent ?? '',
-        swordVisibleInDrawer: Boolean(sr && dr && sr.top >= dr.top && sr.bottom <= dr.bottom + 2),
+        qingfengVisibleInDrawer: Boolean(qr && dr && qr.top >= dr.top && qr.bottom <= dr.bottom + 2),
         focusedPaddingLeft: secStyle?.paddingLeft ?? '',
         drawerScrollPaddingTop: drawerStyle?.scrollPaddingTop ?? '',
         focusedScrollMarginTop: secStyle?.scrollMarginTop ?? '',
@@ -701,10 +705,12 @@ async function main() {
         learnDrawer17.dockHidden &&
         learnDrawer17.stageHeightWithDrawer >= 160 &&
         learnDrawer17.hasTabChar &&
+        learnDrawer17.firstIsQingfeng &&
+        learnDrawer17.qingfengText.includes('学 入·清风剑法') &&
         learnDrawer17.swordText.includes('学 · 基本剑法') &&
         learnDrawer17.potLineText.includes('实战经验') &&
         learnDrawer17.potLineText.includes('潜能') &&
-        learnDrawer17.swordVisibleInDrawer &&
+        learnDrawer17.qingfengVisibleInDrawer &&
         learnDrawer17.focusedPaddingLeft === '10px' &&
         learnDrawer17.drawerScrollPaddingTop === '56px' &&
         learnDrawer17.focusedScrollMarginTop === '56px' &&

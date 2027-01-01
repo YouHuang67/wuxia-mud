@@ -254,21 +254,21 @@ export function previewPendingIdle(
   nowMs: number,
   options?: PendingIdlePreviewOptions,
 ): PendingIdlePreview {
-  const toPreview = (tick: IdleTickComputation): PendingIdlePreview => ({
-    deltaPot: tick.deltaPot,
-    deltaExp: tick.deltaExp,
-    deltaGold: tick.deltaGold,
-    potPerHour: tick.effectiveRates[0],
-    expPerHour: tick.effectiveRates[1],
-    goldPerHour: tick.effectiveRates[2],
-    elapsedSeconds: tick.cappedSec,
-    nextCarry: tick.nextCarry,
-    reachedCap: tick.reachedCap,
-    hasAnyGain: tick.hasAnyGain,
-  });
-
-  const previewSec = (sec: number, carry = options?.carry, maxR = options?.maxRates): PendingIdlePreview =>
-    toPreview(computeIdleTick(state, reg, sec, carry, maxR));
+  const previewSec = (sec: number, carry = options?.carry, maxR = options?.maxRates): PendingIdlePreview => {
+    const tick = computeIdleTick(state, reg, sec, carry, maxR);
+    return {
+      deltaPot: tick.deltaPot,
+      deltaExp: tick.deltaExp,
+      deltaGold: tick.deltaGold,
+      potPerHour: tick.effectiveRates[0],
+      expPerHour: tick.effectiveRates[1],
+      goldPerHour: tick.effectiveRates[2],
+      elapsedSeconds: tick.cappedSec,
+      nextCarry: tick.nextCarry,
+      reachedCap: tick.reachedCap,
+      hasAnyGain: tick.hasAnyGain,
+    };
+  };
 
   if (state.activeCombat !== null || !Number.isFinite(nowMs)) return previewSec(0);
   const safeNowMs = Math.floor(nowMs);
@@ -276,18 +276,16 @@ export function previewPendingIdle(
     return previewSec(resolveLegacyOfflineSessionSec(state, safeNowMs) ?? 0, [0, 0, 0], undefined);
   }
   const lastMsRaw = options?.lastWallClockMs;
-  if (lastMsRaw === undefined || !Number.isFinite(lastMsRaw) || lastMsRaw < 0) return previewSec(0);
-  const safeLastMs = Math.floor(lastMsRaw);
+  const maxSeen = options?.maxSeenWallMs;
   if (
-    options?.maxSeenWallMs !== undefined &&
-    (!Number.isFinite(options.maxSeenWallMs) ||
-      options.maxSeenWallMs < 0 ||
-      safeNowMs < Math.floor(options.maxSeenWallMs))
+    lastMsRaw === undefined ||
+    !Number.isFinite(lastMsRaw) ||
+    lastMsRaw < 0 ||
+    (maxSeen !== undefined && (!Number.isFinite(maxSeen) || maxSeen < 0 || safeNowMs < Math.floor(maxSeen)))
   ) {
     return previewSec(0);
   }
-  const rawSec = safeNowMs > safeLastMs ? Math.floor((safeNowMs - safeLastMs) / 1000) : 0;
-  return previewSec(rawSec > 0 ? rawSec : 0);
+  return previewSec(Math.max(0, Math.floor((safeNowMs - Math.floor(lastMsRaw)) / 1000)));
 }
 
 export interface ResolveIdleOptions {
@@ -328,57 +326,43 @@ export function resolveWallIdleInPlace(
     options.maxRates,
   );
 
-  state.player.potential += tick.deltaPot;
-  state.player.exp += tick.deltaExp;
-  state.player.gold += tick.deltaGold;
+  const p = state.player;
+  const clk = reg.balance.clock;
+  p.potential += tick.deltaPot;
+  p.exp += tick.deltaExp;
+  p.gold += tick.deltaGold;
 
   let agedYears = 0;
   if (tick.cappedSec > 0) {
-    advanceVirtualTime(
-      state,
-      tick.cappedSec,
-      {
-        consumeSurvival: false,
-        advanceAge: false,
-      },
-      reg,
-    );
-
-    // Real-time O(1) aging exclusively anchored to RESOLVE_IDLE (1 week = 100 years => 6,048s = +1 year)
-    if (reg.balance.clock.offline_advances_age) {
-      const yearSec = Math.max(1, reg.balance.clock.real_age_year_sec ?? DEFAULT_REAL_AGE_YEAR_SEC);
+    advanceVirtualTime(state, tick.cappedSec, { consumeSurvival: false, advanceAge: false }, reg);
+    if (clk.offline_advances_age) {
+      const yearSec = Math.max(1, clk.real_age_year_sec ?? DEFAULT_REAL_AGE_YEAR_SEC);
       const prevProgress =
-        typeof state.player.ageProgressSec === 'number' &&
-        Number.isFinite(state.player.ageProgressSec) &&
-        state.player.ageProgressSec >= 0
-          ? Math.floor(state.player.ageProgressSec)
+        typeof p.ageProgressSec === 'number' && Number.isFinite(p.ageProgressSec) && p.ageProgressSec >= 0
+          ? Math.floor(p.ageProgressSec)
           : 0;
       const totalAgeSec = prevProgress + tick.cappedSec;
       agedYears = Math.floor(totalAgeSec / yearSec);
-      state.player.ageProgressSec = totalAgeSec % yearSec;
-
+      p.ageProgressSec = totalAgeSec % yearSec;
       if (agedYears > 0) {
-        const oldFullHp = derivePlayerStats(state.player, reg).fullHp;
-        state.player.age += agedYears;
+        const oldFullHp = derivePlayerStats(p, reg).fullHp;
+        p.age += agedYears;
         applyFullHpGrowth(state, oldFullHp, reg);
       }
     }
   }
 
-  const allowVitals = options.allowVitalRecovery ?? tick.cappedSec >= 60;
   let vitalsRecovered = false;
-  if (allowVitals && tick.cappedSec > 0) {
-    const hpBefore = state.player.hp;
-    const fpBefore = state.player.fp;
-    // Restore ONLY outer HP (hp = maxhp) and current FP (fp = max(fp, maxfp)); NEVER cure internal injury!
-    state.player.hp = state.player.maxhp;
-    state.player.fp = Math.max(state.player.fp, state.player.maxfp);
-    vitalsRecovered = state.player.hp > hpBefore || state.player.fp > fpBefore;
+  if ((options.allowVitalRecovery ?? tick.cappedSec >= 60) && tick.cappedSec > 0) {
+    const hpBefore = p.hp;
+    const fpBefore = p.fp;
+    p.hp = p.maxhp;
+    p.fp = Math.max(p.fp, p.maxfp);
+    vitalsRecovered = p.hp > hpBefore || p.fp > fpBefore;
   }
 
   const derivedAfter = syncPlayerDerivedCaps(state, reg);
   const quiet = options.quiet ?? tick.cappedSec < 60;
-
   const events: GameEvent[] = [
     {
       type: 'IDLE_SETTLED',
@@ -396,32 +380,16 @@ export function resolveWallIdleInPlace(
   const textBlocks: TextBlock[] = [];
   if (!quiet && (tick.hasAnyGain || vitalsRecovered || agedYears > 0)) {
     const metaParts: string[] = [];
-    const rateNotCappedBelowCurrent = tick.effectiveRates[0] >= tick.rates.potPerHour;
-    if (
-      rateNotCappedBelowCurrent &&
-      tick.rates.hasActiveSectForce &&
-      tick.rates.activeForceName &&
-      tick.rates.bonusPct > 0
-    ) {
-      metaParts.push(`${tick.rates.activeForceName} +${tick.rates.bonusPct}%`);
+    const r = tick.rates;
+    if (tick.effectiveRates[0] >= r.potPerHour && r.hasActiveSectForce && r.activeForceName && r.bonusPct > 0) {
+      metaParts.push(`${r.activeForceName} +${r.bonusPct}%`);
     }
-    if (tick.reachedCap) {
-      metaParts.push(`已达 ${Math.floor(tick.capSec / 3600)} 小时封顶`);
-    } else if (tick.capSec <= 0) {
-      metaParts.push('离线不限时');
-    }
-    if (agedYears > 0) {
-      metaParts.push(`年长 +${agedYears} 岁`);
-    }
+    if (tick.reachedCap) metaParts.push(`已达 ${Math.floor(tick.capSec / 3600)} 小时封顶`);
+    else if (tick.capSec <= 0) metaParts.push('离线不限时');
+    if (agedYears > 0) metaParts.push(`年长 +${agedYears} 岁`);
 
-    const vitalTail = vitalsRecovered
-      ? state.player.maxhp < derivedAfter.fullHp
-        ? ' · 气血内力已回满 · 尚有内伤'
-        : ' · 气血内力已回满'
-      : '';
-
-    const metaPart = metaParts.length > 0 ? `（${metaParts.join(' · ')}）` : '';
-    const summary = `挂机收益（${formatIdleDurationZh(tick.cappedSec)}）：潜能 +${tick.deltaPot} · 经验 +${tick.deltaExp} · 银两 +${tick.deltaGold}两${metaPart}${vitalTail}`;
+    const vitalTail = vitalsRecovered ? ` · 气血内力已回满${p.maxhp < derivedAfter.fullHp ? ' · 尚有内伤' : ''}` : '';
+    const summary = `挂机收益（${formatIdleDurationZh(tick.cappedSec)}）：潜能 +${tick.deltaPot} · 经验 +${tick.deltaExp} · 银两 +${tick.deltaGold}两${metaParts.length > 0 ? `（${metaParts.join(' · ')}）` : ''}${vitalTail}`;
     pushRecentLog(state, summary);
     textBlocks.push(createNoticeBlock(state, summary, 'emphasis'));
   }

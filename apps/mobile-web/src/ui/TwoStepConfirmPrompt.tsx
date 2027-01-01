@@ -44,13 +44,28 @@ export function renderDirectConfirm(
   );
 }
 
+type PendingTuple = readonly [string | number, string, ConfirmSpec | readonly [string, string, string], () => void, (readonly string[])?];
+
+export function useDirectConfirm() {
+  const [p, setP] = useState<PendingTuple | null>(null);
+  const clr = () => setP(null);
+  const ask = (
+    tag: string | number,
+    pfx: string,
+    spec: ConfirmSpec | readonly [string, string, string],
+    onOk: () => void,
+    details?: readonly string[],
+  ) => setP([tag, pfx, spec, onOk, details]);
+  const cf = (tag: string | number) =>
+    p?.[0] === tag
+      ? renderDirectConfirm(p[1], p[2], clr, () => { const fn = p[3]; clr(); fn(); }, p[4])
+      : null;
+  return [ask, clr, cf] as const;
+}
+
 export function stripOuterBrackets(raw: string): string {
   const t = raw.trim();
-  return (t.startsWith('[') && t.endsWith(']')) ||
-    (t.startsWith('［') && t.endsWith('］')) ||
-    (t.startsWith('【') && t.endsWith('】'))
-    ? t.slice(1, -1).trim()
-    : t;
+  return ['[]', '［］', '【】'].some(([a, b]) => t.startsWith(a!) && t.endsWith(b!)) ? t.slice(1, -1).trim() : t;
 }
 
 export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JSX.Element {
@@ -84,7 +99,7 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
     fn?.();
   };
 
-  const renderConfirmBox = (
+  const renderBox = (
     spec: ConfirmSpec,
     onCancel: () => void,
     onAccept: () => void,
@@ -97,7 +112,7 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
       onClick={(e) => stop(e)}
     >
       <p className="cf-msg">{spec.warningText}</p>
-      {details && details.length > 0 ? dv('ms gb', details.map((line, idx) => dvk('', idx, line))) : null}
+      {details?.length ? dv('ms gb', details.map((line, idx) => dvk('', idx, line))) : null}
       {dvt(
         'cf-row',
         `${prefix}-actions-row`,
@@ -108,11 +123,11 @@ export function TwoStepConfirmPrompt(props: TwoStepConfirmPromptProps): React.JS
   );
 
   if (props.mode === 'direct') {
-    return renderConfirmBox(props.confirmSpec, props.onCancel, props.onConfirm, props.detailLines);
+    return renderBox(props.confirmSpec, props.onCancel, props.onConfirm, props.detailLines);
   }
 
   if (activeConfirm) {
-    return renderConfirmBox(activeConfirm.spec, () => setActiveConfirm(null), () => {
+    return renderBox(activeConfirm.spec, () => setActiveConfirm(null), () => {
       const cmd = activeConfirm.command;
       setActiveConfirm(null);
       props.onExecuteCommand(cmd);

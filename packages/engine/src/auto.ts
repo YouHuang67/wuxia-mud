@@ -2,6 +2,7 @@ import type { ContentRegistry, SkillActiveMoveDef, SkillDef } from '@wuxia/conte
 import { resolveCombatNpc } from './bounty.js';
 import {
   collectPlayerCombatActives,
+  guardCombatSkillSwitch,
   hasActiveCombatStatus,
   resolveCombatAttackInPlace,
   resolveCombatEffectivePlayerProfile,
@@ -73,32 +74,15 @@ export function hasAnyEquippableSpecialSkill(
   return false;
 }
 
-interface ScoredCandidate {
-  skill: SkillDef;
-  level: number;
-  score: number;
-}
-
-function pickTopCandidate(candidates: ScoredCandidate[]): SkillDef | null {
-  if (candidates.length === 0) return null;
-  candidates.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    if (b.level !== a.level) return b.level - a.level;
-    return a.skill.id.localeCompare(b.skill.id);
-  });
-  return candidates[0]?.skill ?? null;
-}
-
 function getLearnedSpecialSkills(
   state: GameState,
   reg: ContentRegistry,
-): Array<{ skill: SkillDef; level: number }> {
-  const out: Array<{ skill: SkillDef; level: number }> = [];
+): Array<[SkillDef, number]> {
+  const out: Array<[SkillDef, number]> = [];
   for (const [skillId, learned] of Object.entries(state.player.skills)) {
     if (learned.level < 1) continue;
     const skill = reg.getSkill(skillId);
-    if (!skill || skill.is_basic) continue;
-    out.push({ skill, level: learned.level });
+    if (skill && !skill.is_basic) out.push([skill, learned.level]);
   }
   return out;
 }
@@ -109,22 +93,13 @@ function getBasicLevelForSkill(
   slot: AutoEquipSlotKey,
   reg: ContentRegistry,
 ): number {
-  if (slot === 'parry') {
-    const basicParry = reg.getBasicSkillForSlot('parry');
-    return basicParry ? (state.player.skills[basicParry.id]?.level ?? 0) : 0;
-  }
-  if (skill.required_basic) {
-    return state.player.skills[skill.required_basic]?.level ?? 0;
-  }
-  const fallbackBasic =
-    slot === 'weapon'
-      ? reg.getBasicSkillForSlot('weapon', skill.weapon_type)
-      : reg.getBasicSkillForSlot(slot);
-  return fallbackBasic ? (state.player.skills[fallbackBasic.id]?.level ?? 0) : 0;
-}
-
-function hasUnlockedMartialActive(skill: SkillDef, level: number): boolean {
-  return skill.actives.some((m) => m.kind === 'martial' && level >= m.unlock_level);
+  const basicId =
+    slot === 'parry'
+      ? reg.getBasicSkillForSlot('parry')?.id
+      : (skill.required_basic ??
+          (slot === 'weapon' ? reg.getBasicSkillForSlot('weapon', skill.weapon_type) : reg.getBasicSkillForSlot(slot))
+            ?.id);
+  return basicId ? (state.player.skills[basicId]?.level ?? 0) : 0;
 }
 
 /**
@@ -146,16 +121,27 @@ export function selectBestLoadout(
     accept: (s: SkillDef) => boolean,
     bonusFn: (s: SkillDef, lv: number) => number,
   ): SkillDef | null => {
-    const cands: ScoredCandidate[] = [];
-    for (const { skill, level } of specials) {
+    let best: [SkillDef, number, number] | null = null;
+    for (const [skill, level] of specials) {
       if (!accept(skill)) continue;
-      const effLv = computeEffectiveSkillLevel(getBasicLevelForSkill(state, skill, slot, reg), level);
-      cands.push({ skill, level, score: effLv * 100 + bonusFn(skill, level) });
+      const score =
+        computeEffectiveSkillLevel(getBasicLevelForSkill(state, skill, slot, reg), level) * 100 +
+        bonusFn(skill, level);
+      if (
+        !best ||
+        score > best[2] ||
+        (score === best[2] && (level > best[1] || (level === best[1] && skill.id < best[0].id)))
+      ) {
+        best = [skill, level, score];
+      }
     }
-    return pickTopCandidate(cands);
+    return best ? best[0] : null;
   };
   const atkBonus = (s: SkillDef, lv: number): number =>
-    s.combat_modifiers.kf_ap + s.combat_modifiers.kf_damage + s.combat_modifiers.kf_force + (hasUnlockedMartialActive(s, lv) ? 35 : 0);
+    s.combat_modifiers.kf_ap +
+    s.combat_modifiers.kf_damage +
+    s.combat_modifiers.kf_force +
+    (s.actives.some((m) => m.kind === 'martial' && lv >= m.unlock_level) ? 35 : 0);
 
   const bestUnarmed = pickBest('unarmed', (s) => s.slot_category === 'unarmed', atkBonus);
   const bestWeapon =
@@ -227,8 +213,9 @@ export function applyAutoEquipBestInPlace(
   events: GameEvent[];
   textBlocks: TextBlock[];
 } {
-  if (state.activeCombat?.phase === 'post_combat_choice') {
-    return rejectOutcome('胜负已分，请先决定饶命或击杀。');
+  const switchErr = guardCombatSkillSwitch(state);
+  if (switchErr) {
+    return rejectOutcome(switchErr);
   }
 
   const plan = selectBestLoadout(state, reg);
@@ -278,18 +265,13 @@ export function chooseBestCombatDecision(
   state: GameState,
   reg: ContentRegistry,
 ): AutoCombatDecision {
+  const pause = (reason: string): AutoCombatDecision => ({ kind: 'soft_pause', reason });
   const c = state.activeCombat;
-  if (!c) {
-    return { kind: 'soft_pause', reason: '当前不在战斗中。' };
-  }
-  if (c.phase === 'post_combat_choice') {
-    return { kind: 'soft_pause', reason: '已击败对手，请亲自选择饶命或击杀。' };
-  }
+  if (!c) return pause('当前不在战斗中。');
+  if (c.phase === 'post_combat_choice') return pause('已击败对手，请亲自选择饶命或击杀。');
 
   const npc = resolveCombatNpc(state, c.enemyId, reg);
-  if (!npc) {
-    return { kind: 'soft_pause', reason: '对手信息缺失，已暂停自动战斗。' };
-  }
+  if (!npc) return pause('对手信息缺失，已暂停自动战斗。');
 
   const p = state.player;
   const playerEff = resolveCombatEffectivePlayerProfile(state, reg);
@@ -299,299 +281,360 @@ export function chooseBestCombatDecision(
   const maxAllowedFpPlus = Math.max(0, Math.min(p.maxfp, Math.floor(forceEffLv / 2)));
   const weaponFpDivisor = Math.max(1, reg.balance.combat.weapon_fp_divisor);
   const isBalanced = state.config.combatFreeActionMode === 'balanced';
+  const isDuel = c.mode === 'duel';
 
-  const hpRatio = Math.min(p.hp / Math.max(1, p.maxhp), p.hp / Math.max(1, d.fullHp));
+  const pStun = c.playerStunRounds;
+  const eStun = c.enemyStunRounds;
+  const fullHp = Math.max(1, d.fullHp);
+  const maxHp = Math.max(1, p.maxhp);
+  const hpRatio = Math.min(p.hp / maxHp, p.hp / fullHp);
+  const enemyHpRatio = c.enemyHp / Math.max(1, c.enemyFullHp);
   const missingHp = Math.max(0, p.maxhp - p.hp);
+  const poisonDmg = playerEff.status.poisonDamagePerRound;
+  const canInhaleNow = missingHp > 0 && p.fp > 0 && !(isBalanced && pStun > 0);
+  const [inhaleCost, inhaleRecover] = canInhaleNow
+    ? computeInhaleOutcome(missingHp, p.fp, forceEffLv)
+    : [0, 0];
+  const minUsefulHeal = Math.max(5, Math.floor(p.maxhp * 0.1));
+  const viableInhale =
+    canInhaleNow &&
+    inhaleRecover >= minUsefulHeal &&
+    (hpRatio > 0.3 || (p.hp + inhaleRecover) / fullHp > 0.32);
 
-  // 1) Duel survival check (spar restores exact preSpar vitals automatically, so NEVER waste turns inhaling!)
-  // [V1-REC-04] Strictly zero automatic medicine/pill consumption: hand control back on critical low HP or poison danger!
-  if (c.mode === 'duel') {
-    if (playerEff.status.poisonDamagePerRound > 0 && hpRatio < 0.5) {
-      return {
-        kind: 'soft_pause',
-        reason: '身中剧毒且气血偏低，已暂停自动战斗，请亲自服用解毒丹或回血！',
-      };
+  const fpReserve =
+    isDuel && p.maxfp > 0
+      ? Math.min(Math.floor(p.maxfp * 0.3), computeInhaleRecoveryCost(Math.ceil(p.maxhp * 0.45), forceEffLv))
+      : 0;
+  const belowReserve = (cost: number): boolean => isDuel && p.fp - cost < fpReserve;
+
+  const unknownOrHigher =
+    !perceivedEnemy.known || (perceivedEnemy.perceivedRealmIndex ?? 0) > d.realmIndex;
+  const killFactor = unknownOrHigher ? 0.65 : 0.85;
+  const kills = (dmg: number): boolean => Math.floor(dmg * killFactor) >= c.enemyHp;
+  const hasSt = (side: 'player' | 'enemy', kind: string, delta = 0): boolean =>
+    hasActiveCombatStatus(c.activeStatuses, side, kind, delta);
+
+  const readyMoves: Array<[SkillDef, SkillActiveMoveDef, number]> = [];
+  let minActiveCost = Infinity;
+  for (const { skill, move, blockedByDisarm } of collectPlayerCombatActives(state, reg, playerEff)) {
+    if (
+      blockedByDisarm ||
+      move.kind !== 'martial' ||
+      (p.skills[skill.id]?.level ?? 0) < move.unlock_level ||
+      (c.playerCooldowns[move.id] ?? 0) > 0 ||
+      p.fp < move.fp_cost
+    ) {
+      continue;
     }
-
-    const canInhaleNow = missingHp > 0 && p.fp > 0 && !(isBalanced && c.playerStunRounds > 0);
-    const inhaleRecover = canInhaleNow ? computeInhaleOutcome(missingHp, p.fp, forceEffLv)[1] : 0;
-    const minUsefulHeal = Math.max(5, Math.floor(p.maxhp * 0.1));
-    const viableInhale =
-      canInhaleNow &&
-      inhaleRecover >= minUsefulHeal &&
-      (hpRatio > 0.3 || (p.hp + inhaleRecover) / Math.max(1, d.fullHp) > 0.32);
-
-    // Critical low HP without viable inhale -> mandatory soft-pause handoff to player!
-    if (hpRatio <= 0.3 && !viableInhale) {
-      return {
-        kind: 'soft_pause',
-        reason: '气血危急且无法吸气回血，已暂停自动战斗，请亲自吃药或逃跑！',
-      };
-    }
-
-    if (hpRatio < 0.45 && viableInhale) {
-      return { kind: 'inhale' };
-    }
+    if (move.fp_cost < minActiveCost) minActiveCost = move.fp_cost;
+    readyMoves.push([skill, move, resolveEffectiveActiveMoveHits(state, move, reg)]);
   }
+  if (!Number.isFinite(minActiveCost)) minActiveCost = 0;
 
-  // 2) Stunned turn: cleanly spend turn via attack with 0 extra force
-  if (c.playerStunRounds > 0) {
-    return { kind: 'attack', fpPlusOverride: 0 };
-  }
+  const checkSurvival = (): AutoCombatDecision | null => {
+    const pauseTail = '，已暂停自动战斗，请亲自';
+    if (isDuel) {
+      if (poisonDmg > 0 && (hpRatio < 0.5 || p.hp - poisonDmg <= d.fullHp * 0.3)) {
+        return pause(`身中剧毒且气血偏低${pauseTail}服用解毒丹或回血！`);
+      }
+      if (!viableInhale) {
+        if (hpRatio <= 0.3) return pause(`气血危急且无法吸气回血${pauseTail}吃药或逃跑！`);
+        if (p.maxhp < d.fullHp * 0.45 && hpRatio < 0.4) {
+          return pause(`内伤较重无法靠吸气抬血${pauseTail}吃药或逃跑！`);
+        }
+      } else if (
+        (!isBalanced && hpRatio < 0.7 && p.fp - inhaleCost >= fpReserve) ||
+        (isBalanced && eStun >= 1 && hpRatio < 0.65 && inhaleRecover >= Math.floor(p.maxhp * 0.15)) ||
+        hpRatio < (unknownOrHigher ? 0.55 : 0.5)
+      ) {
+        return { kind: 'inhale' };
+      }
+      return null;
+    }
+    return viableInhale &&
+      ((!isBalanced && hpRatio < 0.6 && p.fp - inhaleCost >= minActiveCost) ||
+        (isBalanced &&
+          ((eStun >= 1 && hpRatio < 0.5 && enemyHpRatio <= 0.85 && inhaleRecover >= Math.floor(p.maxhp * 0.15)) ||
+            (hpRatio < 0.35 && enemyHpRatio <= 0.75 && inhaleRecover >= Math.floor(p.maxhp * 0.18)))))
+      ? { kind: 'inhale' }
+      : null;
+  };
 
-  const attackSkill = playerEff.attackSlot.activeSkill;
-  const kfDamage = attackSkill?.combat_modifiers.kf_damage ?? 0;
-  const kfForce = attackSkill?.combat_modifiers.kf_force ?? 0;
+  if (pStun > 0) return checkSurvival() ?? { kind: 'attack', fpPlusOverride: 0 };
 
-  // Player-only expected damage estimator (strictly targetFpPlus = 0, zero hidden enemy stat reads!)
+  const atkMods = playerEff.attackSlot.activeSkill?.combat_modifiers;
+  const calcFpAdd = (fpSpent: number, remFp: number): number =>
+    (playerEff.hasWeapon ? Math.floor(fpSpent / weaponFpDivisor) : fpSpent) +
+    Math.floor(Math.min(remFp, 3000) / 20);
+  const evalFpFor = (fpBefore: number, hits: number): number =>
+    maxAllowedFpPlus >= 1 && fpBefore >= hits && calcFpAdd(1, fpBefore - hits) > 0 ? 1 : 0;
+
   const estimateDamage = (
     candFpPlus: number,
     fpBeforeHits: number,
     hits: number,
     mult: number,
     flatBonus: number,
+    mods = atkMods,
   ): number => {
     if (hits <= 0) return 0;
-    const damage1 = Math.floor((0.75 * playerEff.atk * (100 + kfDamage)) / 100);
+    const kfDamage = mods?.kf_damage ?? 0;
+    const kfForce = mods?.kf_force ?? 0;
+    const dmg1 = Math.floor((0.75 * playerEff.atk * (100 + kfDamage)) / 100);
     let total = 0;
     let curFp = Math.max(0, fpBeforeHits);
     for (let h = 0; h < hits; h += 1) {
       const fpSpent = Math.min(curFp, Math.max(0, candFpPlus));
-      const remainingFp = Math.max(0, curFp - fpSpent);
-      let damage2: number;
+      const remFp = Math.max(0, curFp - fpSpent);
+      let d2: number;
       if (fpSpent === 0) {
-        damage2 = playerEff.str + Math.floor((playerEff.str * kfForce) / 100);
+        d2 = playerEff.str + Math.floor((playerEff.str * kfForce) / 100);
       } else {
-        const fpAdd =
-          (playerEff.hasWeapon ? Math.floor(fpSpent / weaponFpDivisor) : fpSpent) +
-          Math.floor(Math.min(remainingFp, 3000) / 20);
-        damage2 =
-          fpAdd <= 0
-            ? playerEff.str
-            : Math.floor(((playerEff.str + fpAdd) * (100 + kfForce)) / 100);
+        const fpAdd = calcFpAdd(fpSpent, remFp);
+        d2 = fpAdd <= 0 ? playerEff.str : Math.floor(((playerEff.str + fpAdd) * (100 + kfForce)) / 100);
       }
-      const rawDamage = damage1 + Math.floor(0.75 * damage2);
-      total += Math.max(1, Math.floor(rawDamage * mult)) + flatBonus;
-      curFp = remainingFp;
+      total += Math.max(1, Math.floor((dmg1 + Math.floor(0.75 * d2)) * mult)) + flatBonus;
+      curFp = remFp;
     }
     return total;
   };
 
-  // Emergency FP reserve in duel mode (spar has 0 reserve since vitals restore after spar)
-  const fpReserve =
-    c.mode === 'duel' && p.maxfp > 0
-      ? Math.min(
-          Math.floor(p.maxfp * 0.35),
-          computeInhaleRecoveryCost(Math.ceil(p.maxhp * 0.45), forceEffLv),
-        )
-      : 0;
+  const hpAfterSelfCost = (move: SkillActiveMoveDef): number => {
+    const hpCost = move.self_hp_cost_pct ? Math.floor(d.fullHp * move.self_hp_cost_pct) : 0;
+    return p.hp - (hpCost > 0 ? Math.min(Math.max(0, p.hp - 1), hpCost) : 0);
+  };
 
-  // Conservative normal-attack lethal threshold (#394 redline 3 + [FOG-E-03] zero-cheat alignment)
-  const killFactor =
-    !perceivedEnemy.known || (perceivedEnemy.perceivedRealmIndex ?? 0) > d.realmIndex ? 0.65 : 0.85;
-  const baseNormalDmg0 = estimateDamage(0, p.fp, 1, 1, 0);
-  const conservativeNormalKill = Math.floor(baseNormalDmg0 * killFactor);
-  const normalCanFinish = c.enemyHp <= conservativeNormalKill;
+  const baseNormalDmgEval = estimateDamage(evalFpFor(p.fp, 1), p.fp, 1, 1, 0);
+  const normalCanFinish = kills(baseNormalDmgEval);
 
-  // 3) Choose primary offensive/posture action across all 3 slots [effectiveAttackSlot, dodge, force] ([ENG-V100-05])
+  let chosenSkill: SkillDef | null = null;
   let chosenMove: SkillActiveMoveDef | null = null;
   let chosenMoveHits = 1;
   let chosenMoveLethal = false;
 
-  const hasMatchingStatus = (side: 'player' | 'enemy', kind: string, delta = 0): boolean =>
-    hasActiveCombatStatus(c.activeStatuses, side, kind, delta);
-
+  // Stage 1: Lethal finish (same-baseline 1-point fpPlus + skill.combat_modifiers + duel self-cost safety margin)
   if (!normalCanFinish) {
-    const candidateActives = collectPlayerCombatActives(state, reg);
-    let bestScore = -1;
-
-    for (const { skill, move, blockedByDisarm } of candidateActives) {
-      if (blockedByDisarm) continue;
-      if (move.kind !== 'martial') continue;
-      const learnedLv = p.skills[skill.id]?.level ?? 0;
-      if (learnedLv < move.unlock_level) continue;
-      if ((c.playerCooldowns[move.id] ?? 0) > 0) continue;
-      if (p.fp < move.fp_cost) continue;
-
-      const hits = resolveEffectiveActiveMoveHits(state, move, reg);
-      const isPosture = hits === 0;
-
-      if (isPosture) {
-        if (c.mode === 'duel' && p.fp - move.fp_cost < fpReserve) continue;
-        const grantsFreshEffect = (move.status_effects ?? []).some(
-          (se) =>
-            (se.target === 'self' && !hasMatchingStatus('player', se.kind, se.delta)) ||
-            (se.target === 'enemy' && !hasMatchingStatus('enemy', se.kind, se.delta)),
-        );
-        if (!grantsFreshEffect) continue;
-
-        let postureScore = Math.max(baseNormalDmg0 * 1.25, 160);
-        if (!move.consumes_turn) postureScore += 140;
-        if (postureScore > bestScore) {
-          bestScore = postureScore;
-          chosenMove = move;
-          chosenMoveHits = 0;
-          chosenMoveLethal = false;
-        }
+    let bestDmg = -1;
+    for (const [skill, move, hits] of readyMoves) {
+      const hpAfter = hpAfterSelfCost(move) - poisonDmg;
+      if (hits <= 0 || hpAfter <= 0) continue;
+      if (isDuel && (move.self_hp_cost_pct ?? 0) > 0 && Math.min(hpAfter / maxHp, hpAfter / fullHp) <= 0.15) {
         continue;
       }
-
-      const estMoveDmg = estimateDamage(
-        0,
-        p.fp - move.fp_cost,
+      const fpAfter = Math.max(0, p.fp - move.fp_cost);
+      const dmgEval = estimateDamage(
+        evalFpFor(fpAfter, hits),
+        fpAfter,
         hits,
         move.damage_multiplier,
         move.flat_damage_bonus,
+        skill.combat_modifiers,
       );
-      const moveLikelyLethal = Math.floor(estMoveDmg * killFactor) >= c.enemyHp;
-
-      // Duel FP reserve check (allow dipping into reserve ONLY for likely lethal finish)
-      if (c.mode === 'duel' && !moveLikelyLethal && p.fp - move.fp_cost < fpReserve) {
-        continue;
-      }
-
-      // Duel low-HP self-HP-cost restraint (avoid burning HP down to <= 30% unless likely lethal)
-      const selfHpCostPct = move.self_hp_cost_pct ?? 0;
-      if (c.mode === 'duel' && selfHpCostPct > 0 && !moveLikelyLethal) {
-        const hpCost = Math.floor(d.fullHp * selfHpCostPct);
-        const selfLoss = hpCost > 0 ? Math.min(Math.max(0, p.hp - 1), hpCost) : 0;
-        const hpAfter = p.hp - selfLoss;
-        if (Math.min(hpAfter / Math.max(1, p.maxhp), hpAfter / Math.max(1, d.fullHp)) <= 0.3) {
-          continue;
-        }
-      }
-
-      // Duel low-HP self-stun restraint (avoid self-stunning below 55% HP unless lethal or enemy already stunned)
-      if (
-        c.mode === 'duel' &&
-        hpRatio < 0.55 &&
-        move.self_stun_rounds > 0 &&
-        c.enemyStunRounds < move.self_stun_rounds &&
-        !moveLikelyLethal
-      ) {
-        continue;
-      }
-
-      const grantsControl = (move.target_stun_rounds ?? 0) > 0 && c.enemyStunRounds === 0;
-      const addsMeaningfulDmg = estMoveDmg > baseNormalDmg0 * 1.15;
-      const addsUsefulStatus = (move.status_effects ?? []).some(
-        (se) => se.target === 'enemy' || (se.target === 'self' && !hasMatchingStatus('player', se.kind, se.delta)),
-      );
-      if (!grantsControl && !addsMeaningfulDmg && !addsUsefulStatus && move.consumes_turn) {
-        continue;
-      }
-
-      let score = estMoveDmg;
-      if (grantsControl) {
-        score += 220 + (move.target_stun_rounds ?? 0) * 80;
-      }
-      if (addsUsefulStatus) {
-        score += 80;
-      }
-      if (!move.consumes_turn) {
-        score += 140;
-      }
-      if (moveLikelyLethal) {
-        score += 120;
-      }
-      if (
-        move.self_stun_rounds > 0 &&
-        !moveLikelyLethal &&
-        (move.target_stun_rounds ?? 0) < move.self_stun_rounds &&
-        c.enemyStunRounds === 0
-      ) {
-        score -= 60 * move.self_stun_rounds;
-      }
-
-      if (score > bestScore) {
-        bestScore = score;
+      if (!kills(dmgEval)) continue;
+      const better =
+        !chosenMove ||
+        ((move.self_stun_rounds === 0) !== (chosenMove.self_stun_rounds === 0)
+          ? move.self_stun_rounds === 0
+          : move.fp_cost !== chosenMove.fp_cost
+            ? move.fp_cost < chosenMove.fp_cost
+            : dmgEval !== bestDmg
+              ? dmgEval > bestDmg
+              : move.id < chosenMove.id);
+      if (better) {
+        chosenSkill = skill;
         chosenMove = move;
         chosenMoveHits = hits;
-        chosenMoveLethal = moveLikelyLethal;
+        bestDmg = dmgEval;
+        chosenMoveLethal = true;
       }
     }
   }
 
-  // 0-hit posture move NEVER spends fpPlus!
-  if (chosenMove && chosenMoveHits === 0) {
-    return {
-      kind: 'special',
-      activeId: chosenMove.id,
-      fpPlusOverride: 0,
-    };
+  // Stage 2..4: Survival -> Free opener -> Proportional turn-consuming selection
+  if (!normalCanFinish && !chosenMoveLethal) {
+    const survival = checkSurvival();
+    if (survival) return survival;
+
+    if (enemyHpRatio > 0.25 && c.enemyHp > baseNormalDmgEval * 1.5) {
+      let bestWeight = 0;
+      const needDefNow = hpRatio < 0.65 && eStun === 0;
+      for (const [skill, move, hits] of readyMoves) {
+        if (move.consumes_turn || belowReserve(move.fp_cost)) continue;
+        let weight = 0;
+        for (const se of move.status_effects ?? []) {
+          const isSelf = se.target === 'self';
+          if (!isSelf && se.kind === 'poison' && enemyHpRatio <= 0.3) continue;
+          if (hasSt(isSelf ? 'player' : 'enemy', se.kind, se.delta)) continue;
+          weight += isSelf
+            ? se.kind === 'pdef' || se.kind === 'eva' || se.kind === 'phantom_dodge'
+              ? needDefNow
+                ? 300
+                : 120
+              : 180
+            : se.kind === 'pdef' || se.kind === 'disarm'
+              ? 200
+              : 160;
+        }
+        if (
+          weight > bestWeight ||
+          (weight > 0 &&
+            weight === bestWeight &&
+            chosenMove &&
+            (move.fp_cost < chosenMove.fp_cost ||
+              (move.fp_cost === chosenMove.fp_cost && move.id < chosenMove.id)))
+        ) {
+          bestWeight = weight;
+          chosenSkill = skill;
+          chosenMove = move;
+          chosenMoveHits = hits;
+        }
+      }
+    }
+
+    if (!chosenMove) {
+      const unit = Math.max(baseNormalDmgEval, 120);
+      const hasDefShield = playerEff.status.pdefDelta >= 15 || playerEff.status.phantomDodge;
+      let bestScore = -1;
+
+      for (const [skill, move, hits] of readyMoves) {
+        if (!move.consumes_turn || belowReserve(move.fp_cost)) continue;
+        let score = -1;
+        if (hits === 0) {
+          if (
+            eStun > 0 ||
+            enemyHpRatio <= 0.3 ||
+            (hpRatio >= 0.75 && c.round > 2) ||
+            !(move.status_effects ?? []).some(
+              (se) => !hasSt(se.target === 'self' ? 'player' : 'enemy', se.kind, se.delta),
+            )
+          ) {
+            continue;
+          }
+          score = unit * (hpRatio < 0.6 ? 1.45 : 1.15);
+        } else {
+          if (isDuel && (move.self_hp_cost_pct ?? 0) > 0) {
+            const hpAfter = hpAfterSelfCost(move) - poisonDmg;
+            if (Math.min(hpAfter / maxHp, hpAfter / fullHp) <= 0.3) continue;
+          }
+          if (isDuel && hpRatio < 0.45 && !hasDefShield && move.self_stun_rounds > 0 && eStun < move.self_stun_rounds) {
+            continue;
+          }
+
+          const fpAfter = Math.max(0, p.fp - move.fp_cost);
+          const rawEst = estimateDamage(
+            evalFpFor(fpAfter, hits),
+            fpAfter,
+            hits,
+            move.damage_multiplier,
+            move.flat_damage_bonus,
+            skill.combat_modifiers,
+          );
+          const injBonus =
+            move.internal_injury_mode === 'guaranteed' ? 0.12 : move.internal_injury_mode === 'enhanced' ? 0.06 : 0;
+          const effEstDmg =
+            rawEst *
+            (1 + (move.ignore_pdef_pct ?? 0) * 0.45 + injBonus) *
+            (1 + Math.max(-0.15, Math.min(0.25, (move.hit_bonus ?? 0) * 0.004)));
+
+          const grantsControl =
+            (move.target_stun_rounds ?? 0) > 0 && eStun === 0 && (c.enemyStunImmunityRounds ?? 0) === 0;
+          let stMask = 0;
+          for (const se of move.status_effects ?? []) {
+            if (se.target === 'self') {
+              if (!hasSt('player', se.kind, se.delta)) stMask |= 16;
+            } else if (se.kind === 'pdef' && (se.delta ?? 0) < 0) {
+              if (!hasSt('enemy', 'pdef', -1)) stMask |= 1;
+            } else if (se.kind === 'disarm') {
+              if (eStun === 0 && !hasSt('enemy', 'disarm')) stMask |= 2;
+            } else if (se.kind === 'poison') {
+              if (enemyHpRatio > 0.3 && !hasSt('enemy', 'poison', se.delta)) stMask |= 4;
+            } else if (!hasSt('enemy', se.kind, se.delta)) {
+              stMask |= 8;
+            }
+          }
+          const usefulDrain = (move.fp_drain ?? 0) >= 60 && c.enemyFp >= 60;
+          const usefulLs = (move.lifesteal_pct ?? 0) > 0 && hpRatio < 0.85 && missingHp >= minUsefulHeal * 0.5;
+          const wastedUtility =
+            ((move.target_stun_rounds ?? 0) > 0 && !grantsControl) ||
+            ((move.fp_drain ?? 0) >= 60 && !usefulDrain);
+          if (
+            !grantsControl &&
+            !stMask &&
+            !usefulDrain &&
+            !usefulLs &&
+            (effEstDmg <= baseNormalDmgEval * 1.12 || (wastedUtility && hits * move.damage_multiplier < 1.5))
+          ) {
+            continue;
+          }
+
+          score =
+            effEstDmg +
+            unit *
+              ((grantsControl ? 0.9 + 0.45 * (move.target_stun_rounds ?? 0) : 0) +
+                (stMask & 1 ? 0.75 : 0) +
+                (stMask & 2 ? 0.65 : 0) +
+                (stMask & 4 ? 0.45 : 0) +
+                (stMask & 8 ? 0.35 : 0) +
+                (stMask & 16 ? 0.35 : 0) +
+                ((move.lifesteal_pct ?? 0) > 0 && hpRatio < 0.8 ? (0.85 - hpRatio) * 1.2 : 0) +
+                ((move.fp_drain ?? 0) >= 60 && c.enemyFp >= 80 && enemyHpRatio > 0.3 ? 0.35 : 0) +
+                (eStun >= 1 && hits >= 2
+                  ? 0.3
+                  : move.self_stun_rounds > 0 &&
+                      (grantsControl ? (move.target_stun_rounds ?? 0) : 0) < move.self_stun_rounds &&
+                      eStun === 0
+                    ? -0.28 * move.self_stun_rounds
+                    : 0));
+        }
+
+        if (score > bestScore || (score === bestScore && chosenMove && move.id < chosenMove.id)) {
+          bestScore = score;
+          chosenSkill = skill;
+          chosenMove = move;
+          chosenMoveHits = hits;
+        }
+      }
+    }
   }
 
-  // 4) Compute safe temporary fpPlusOverride AFTER primary action (#394 redlines 1, 2, 3)
-  const strikeHits = chosenMove ? Math.max(1, chosenMoveHits) : 1;
-  const moveFpCost = chosenMove ? chosenMove.fp_cost : 0;
-  const moveMult = chosenMove ? chosenMove.damage_multiplier : 1;
-  const moveFlat = chosenMove ? chosenMove.flat_damage_bonus : 0;
-  const fpAfterMoveCost = Math.max(0, p.fp - moveFpCost);
+  if (chosenMove && chosenMoveHits === 0) {
+    return { kind: 'special', activeId: chosenMove.id, fpPlusOverride: 0 };
+  }
 
-  const allowZeroReserve = c.mode === 'spar' || chosenMoveLethal || normalCanFinish;
-  const effectiveReserve = allowZeroReserve ? 0 : fpReserve;
-  const fpBudgetForPlus = Math.max(0, fpAfterMoveCost - effectiveReserve);
-  const maxSafeFpPlus = Math.min(maxAllowedFpPlus, Math.floor(fpBudgetForPlus / strikeHits));
+  // Stage 5: Unified efficiency-aware fpPlusOverride
+  const strikeHits = chosenMove ? Math.max(1, chosenMoveHits) : 1;
+  const moveMult = chosenMove?.damage_multiplier ?? 1;
+  const moveFlat = chosenMove?.flat_damage_bonus ?? 0;
+  const strikeMods = chosenSkill?.combat_modifiers ?? atkMods;
+  const fpAfterMoveCost = Math.max(0, p.fp - (chosenMove?.fp_cost ?? 0));
+  const effectiveReserve = !isDuel || chosenMoveLethal || normalCanFinish ? 0 : fpReserve;
+  const maxSafeFpPlus = Math.min(maxAllowedFpPlus, Math.floor(Math.max(0, fpAfterMoveCost - effectiveReserve) / strikeHits));
 
   const candidates = [
     ...new Set(
-      [
-        0,
-        1,
-        weaponFpDivisor,
-        Math.floor(maxSafeFpPlus / 3),
-        Math.floor((maxSafeFpPlus * 2) / 3),
-        maxSafeFpPlus,
-      ].map((val) => clampInt(val, 0, maxSafeFpPlus)),
+      [0, 1, weaponFpDivisor, Math.floor(maxSafeFpPlus / 3), Math.floor((maxSafeFpPlus * 2) / 3), maxSafeFpPlus].map(
+        (v) => clampInt(v, 0, maxSafeFpPlus),
+      ),
     ),
   ].sort((a, b) => a - b);
 
-  const dmgAtZero = estimateDamage(0, fpAfterMoveCost, strikeHits, moveMult, moveFlat);
   let chosenFpPlus = 0;
-  let bestDmg = dmgAtZero;
-
+  let bestDmg = estimateDamage(0, fpAfterMoveCost, strikeHits, moveMult, moveFlat, strikeMods);
   for (const cand of candidates) {
     if (cand === 0) continue;
-    // Redline 3 guard: explicitly ensure armed low-fpPlus does NOT suffer fpAdd <= 0 degradation
-    const worstRemFp = Math.max(0, fpAfterMoveCost - strikeHits * cand);
-    const worstFpAdd =
-      (playerEff.hasWeapon ? Math.floor(cand / weaponFpDivisor) : cand) +
-      Math.floor(Math.min(worstRemFp, 3000) / 20);
-    if (worstFpAdd <= 0) continue;
-
-    const candDmg = estimateDamage(cand, fpAfterMoveCost, strikeHits, moveMult, moveFlat);
+    if (calcFpAdd(cand, Math.max(0, fpAfterMoveCost - strikeHits * cand)) <= 0) continue;
+    const candDmg = estimateDamage(cand, fpAfterMoveCost, strikeHits, moveMult, moveFlat, strikeMods);
     if (candDmg <= bestDmg) continue;
-
-    // If previous best already conservatively kills enemy, stop spending extra FP!
-    if (Math.floor(bestDmg * killFactor) >= c.enemyHp) {
-      break;
-    }
-
-    if (c.mode === 'spar') {
+    if (kills(bestDmg)) break;
+    if (kills(candDmg) || cand === 1 || (candDmg - bestDmg) / Math.max(1, (cand - chosenFpPlus) * strikeHits) >= 0.25) {
       chosenFpPlus = cand;
       bestDmg = candDmg;
-    } else {
-      const extraFp = (cand - chosenFpPlus) * strikeHits;
-      const dmgGain = candDmg - bestDmg;
-      const finishesEnemy = Math.floor(candDmg * killFactor) >= c.enemyHp;
-      if (finishesEnemy || cand === 1 || dmgGain / Math.max(1, extraFp) >= 0.25) {
-        chosenFpPlus = cand;
-        bestDmg = candDmg;
-      }
     }
   }
 
-  if (chosenMove) {
-    return {
-      kind: 'special',
-      activeId: chosenMove.id,
-      fpPlusOverride: chosenFpPlus,
-    };
-  }
-  return {
-    kind: 'attack',
-    fpPlusOverride: chosenFpPlus,
-  };
+  return chosenMove
+    ? { kind: 'special', activeId: chosenMove.id, fpPlusOverride: chosenFpPlus }
+    : { kind: 'attack', fpPlusOverride: chosenFpPlus };
 }
 
 export function resolveCombatAutoTurnInPlace(

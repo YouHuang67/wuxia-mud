@@ -1,5 +1,6 @@
 import type { ContentRegistry, GenderId } from '@wuxia/content-schema';
 import {
+  genderCodeToId,
   selectSectAffinityHints,
   type CreateGameOptions,
   type GenderCode,
@@ -9,7 +10,7 @@ import { useState } from 'react';
 import type React from 'react';
 import type { SaveSlotId, SlotSummary, UiPreferences } from '../platform/storage.js';
 import { useOverlayBackLayer } from './AppViewportShell.js';
-import { bd, bn, cb, dm, dv, dvk, dvt, fr, ib, ir, pb, rb, sb, sn, snt } from './CyclingTextControl.js';
+import { bd, bn, cb, dm, dv, dvk, dvt, fr, fsStyle, ib, ir, pb, rb, sb, sn, snt } from './CyclingTextControl.js';
 import { renderDirectConfirm } from './TwoStepConfirmPrompt.js';
 import { VersionUpdateBar, WuxiaGuideBody, Wxm1ImportBox, formatSlotConfirmText, formatSlotSummaryLine } from './VersionUpdateBar.js';
 
@@ -44,7 +45,7 @@ type SlotAction = (sid?: SaveSlotId) => Promise<{ ok: boolean; message?: string 
 type PendingAct = null | readonly [0, SlotSummary] | readonly [1, SlotAction, SlotSummary | null];
 
 export function isSectCompatibleWithGender(lock: GenderId | null | undefined, gender: GenderCode): boolean {
-  return !lock || lock === (['male', 'female', 'unknown'] as const)[gender];
+  return !lock || lock === genderCodeToId(gender);
 }
 
 export function CharacterCreateView({
@@ -70,12 +71,9 @@ export function CharacterCreateView({
   const [pending, setPending] = useState<PendingAct>(null);
   useOverlayBackLayer(showGuide, () => (setShowGuide(false), true));
 
+  const guideBtn = (lb = '玩法指南') => cb(lb, () => setShowGuide(true), 'entry-guide-btn', { c: 'gd-b' });
   const titleHead = (sub: string, withGuide = false) =>
-    dv(
-      'rb gb',
-      dv('', dv('ctt', registry.naming.world_title), dv('ms', `${registry.naming.starter_town.name} · ${sub}`)),
-      withGuide ? cb('玩法指南', () => setShowGuide(true), 'entry-guide-btn', { c: 'gd-b' }) : null,
-    );
+    dv('rb gb', dv('', dv('ctt', registry.naming.world_title), dv('ms', `${registry.naming.starter_town.name} · ${sub}`)), withGuide ? guideBtn() : null);
 
   const validSaves: SlotSummary[] = [];
   const abnormalSaves: SlotSummary[] = [];
@@ -132,8 +130,10 @@ export function CharacterCreateView({
   const gateWarnings = hints.filter((h) => h.fit === 'mismatch' && registry.getSectMeta(h.sectId)?.hard_innate_gate && okGen(h.sectId));
 
   const [primary, ...others] = validSaves;
+  const hub = showHub && primary ? primary : null;
   const slotHead = (slot: SlotSummary) => dv('', sn('ds', `【${slot.slotLabel}】`), ' ', bd(slot.playerName));
   const impLabel = showCodeRestore ? '收起导入' : '导入存档码';
+  const toggleImp = () => { setShowCodeRestore((v) => !v); setPending(null); };
 
   const isDel = pending?.[0] === 0;
   const confirmSlot = isDel ? pending[1] : pending?.[0] === 1 ? pending[2] : null;
@@ -166,34 +166,34 @@ export function CharacterCreateView({
   return (
     <main
       className="osh cm"
-      style={{ ['--font-size-body' as string]: `${prefs.fontSizeBody}px` }}
+      style={fsStyle(prefs.fontSizeBody)}
       data-testid={booted ? 'character-create-view' : 'entry-booting-view'}
     >
       {!booted
         ? fr(titleHead('江湖初启'), dvt('dn', 'entry-booting-hint', '读取本地存档…'))
         : showGuide
-          ? fr(dv('rb gb', dv('ctt', '玩法指南'), cb('← 返回', () => setShowGuide(false), 'entry-guide-back-btn')), <WuxiaGuideBody />)
+          ? fr(dv('rb gb', dv('ctt', '玩法指南'), cb('← 返回', () => setShowGuide(false), 'entry-guide-back-btn')), <WuxiaGuideBody raw={registry.bundle.ui_guide} />)
           : fr(
-              showHub && primary
+              hub
                 ? titleHead(`本地存档 ${validSaves.length}/${slotSummaries.length || 4}`, true)
                 : validSaves.length > 0
                   ? dv(
                       'rb gb',
                       dv('', dv('ctt', '新建侠客'), dvt('ds', 'create-target-slot-hint', firstEmpty ? `存入【${firstEmpty.slotLabel}】` : '4 档已满，踏入时选档覆盖')),
-                      ir(cb('指南', () => setShowGuide(true), 'entry-guide-btn', { c: 'gd-b' }), cb('← 返回选档', () => reset(false), 'back-to-slot-hub-btn')),
+                      ir(guideBtn('指南'), cb('← 返回选档', () => reset(false), 'back-to-slot-hub-btn')),
                     )
                   : titleHead('初涉江湖', true),
               bannerMsg ? dv(`${bannerMsg.startsWith('已') ? 'span-heal' : 'span-damage'} ms gb`, bannerMsg) : null,
-              showHub && primary
+              hub
                 ? dvt(
                     '',
                     'entry-save-hub',
                     dvt(
                       'soft-card',
                       'entry-primary-save-card',
-                      rb(slotHead(primary), delBtn(primary)),
-                      sb(formatSlotSummaryLine(primary)),
-                      bn('pi-b gt', '继续江湖', () => loadSlot(primary.slotId), `resume-slot-${primary.slotId}`),
+                      rb(slotHead(hub), delBtn(hub)),
+                      sb(formatSlotSummaryLine(hub)),
+                      bn('pi-b gt', '继续江湖', () => loadSlot(hub.slotId), `resume-slot-${hub.slotId}`),
                     ),
                     others.length > 0 || abnormalSaves.length > 0
                       ? dv(
@@ -212,7 +212,7 @@ export function CharacterCreateView({
                     dv(
                       'cdr gb',
                       pb('+ 新建侠客', () => { setShowCodeRestore(false); reset(true); }, 'entry-new-character-btn'),
-                      pb(impLabel, () => { setShowCodeRestore((v) => !v); setPending(null); }, 'toggle-wxm1-entry-btn'),
+                      pb(impLabel, toggleImp, 'toggle-wxm1-entry-btn'),
                     ),
                   )
                 : fr(
@@ -268,7 +268,7 @@ export function CharacterCreateView({
                         踏入江湖
                       </button>
                     </form>,
-                    dv('rb ds gt', cb(impLabel, () => setShowCodeRestore((v) => !v), 'toggle-wxm1-entry-btn', { c: 'ms' })),
+                    dv('rb ds gt', cb(impLabel, toggleImp, 'toggle-wxm1-entry-btn', { c: 'ms' })),
                   ),
               showCodeRestore ? (
                 <Wxm1ImportBox

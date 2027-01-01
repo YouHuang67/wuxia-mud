@@ -1,4 +1,5 @@
 import {
+  COMBAT_STATUS_META,
   collectPlayerCombatActives,
   derivePlayerStats,
   formatCompactNumber,
@@ -14,31 +15,32 @@ import { buildLiveResources, getEnemyExternalInjury, type GameStoreState, type O
 import { CyclingTextControl, bd, bn, cb, dv, dvt, fr, mkOpts, rb, sn, snt } from './CyclingTextControl.js';
 
 export const COMBAT_SPEED_OPTIONS = mkOpts<CombatPlaybackSpeed>([['慢', 'beat'], ['快', 'fast'], ['极速', 'instant']]);
+const fcn = formatCompactNumber;
 
 export function formatVitalPair(cur: number, max: number): string {
-  return max >= 10000 ? `${formatCompactNumber(cur)}/${formatCompactNumber(max)}` : `${cur}/${max}`;
+  return max >= 10000 ? `${fcn(cur)}/${fcn(max)}` : `${cur}/${max}`;
 }
 
-const STATUS_META: Record<CombatStatusEntry['kind'], readonly [string, string, string?]> = {
-  disarm: ['缴械', '兵器暂落'],
-  poison: ['中毒', '每合扣血'],
-  phantom_dodge: ['残影', '闪避大增'],
-  pdef: ['护体', '防御', '破防'],
-  atk: ['加攻', '攻击', '降攻'],
-  hit: ['凝神', '命中', '目眩'],
-  eva: ['身法', '闪避', '迟缓'],
-  str: ['增力', '臂力', '乏力'],
-  agi: ['疾行', '敏捷', '滞步'],
+const META_VALS = Object.values(COMBAT_STATUS_META);
+const NEG_WORDS = new Set(META_VALS.map((m) => m[2]).filter(Boolean));
+const STATUS_PRIORITY_TOKENS = ['定身', ...META_VALS.flatMap(([a, , b]) => (!b ? [a] : a === '加攻' ? [a, b] : [b, a]))];
+export const mapStatusKindWord = (st: CombatStatusEntry) => {
+  const m = COMBAT_STATUS_META[st.kind];
+  return (st.delta < 0 && m[2]) || m[0];
 };
-const STATUS_PRIORITY_TOKENS = ['定身', ...Object.values(STATUS_META).flatMap(([a, , b]) => (!b ? [a] : a === '加攻' ? [a, b] : [b, a]))];
-export const mapStatusKindWord = (st: CombatStatusEntry) => (st.delta >= 0 ? STATUS_META[st.kind][0] : (STATUS_META[st.kind][2] ?? STATUS_META[st.kind][0]));
 const fmtStatusDesc = (b: string, pos: boolean) => (b.length > 2 ? b : `${b}${pos ? '提升' : '降低'}`);
-export const describeCombatStatus = (st: CombatStatusEntry) => fmtStatusDesc(STATUS_META[st.kind][1], st.delta >= 0);
+export const describeCombatStatus = (st: CombatStatusEntry) => fmtStatusDesc(COMBAT_STATUS_META[st.kind][1], st.delta >= 0);
 const splitStatusLabel = (lb: string, enemyName: string, self: boolean) =>
   /^([^\d(（]+)(?:[（(]?(\d+)合[）)]?)?/.exec((self ? lb.slice(2) : lb.startsWith(enemyName) ? lb.slice(enemyName.length) : lb).trim());
 
 export function collectCombatStatusItems(
-  ac: { playerStunRounds: number; enemyStunRounds: number; activeStatuses?: readonly CombatStatusEntry[] },
+  ac: {
+    playerStunRounds: number;
+    enemyStunRounds: number;
+    playerStunImmunityRounds?: number;
+    enemyStunImmunityRounds?: number;
+    activeStatuses?: readonly CombatStatusEntry[];
+  },
   enemyName: string,
   selfStunWord = '定身',
   labels?: readonly string[] | null,
@@ -47,14 +49,18 @@ export function collectCombatStatusItems(
     return labels.map((lb) => {
       const self = lb.startsWith('自身');
       const w = (splitStatusLabel(lb, enemyName, self)?.[1] ?? '').trim();
-      let d = w === '定身' || w === '僵直' ? (self ? '无法出招' : '暂难反击') : '';
-      if (!d) for (const [p, b, n] of Object.values(STATUS_META)) if (w === p || w === n) d = fmtStatusDesc(b, w === p);
+      let d = w === '定身' || w === '僵直' ? (self ? '无法出招' : '暂难反击') : w === '回稳' ? '暂免定身' : '';
+      if (!d) for (const [p, b, n] of META_VALS) if (w === p || w === n) d = fmtStatusDesc(b, w === p);
       return [lb, d] as const;
     });
   }
   const out: Array<readonly [string, string]> = [];
-  if (ac.playerStunRounds) out.push([`自身${selfStunWord}(${ac.playerStunRounds}合)`, '无法出招']);
-  if (ac.enemyStunRounds) out.push([`${enemyName}定身(${ac.enemyStunRounds}合)`, '暂难反击']);
+  const pushSide = (pfx: string, stun: number, imm: number | undefined, sw: string, sd: string) => {
+    if (stun) out.push([`${pfx}${sw}(${stun}合)`, sd]);
+    else if (imm) out.push([`${pfx}回稳(${imm}合)`, '暂免定身']);
+  };
+  pushSide('自身', ac.playerStunRounds, ac.playerStunImmunityRounds, selfStunWord, '无法出招');
+  pushSide(enemyName, ac.enemyStunRounds, ac.enemyStunImmunityRounds, '定身', '暂难反击');
   for (const st of ac.activeStatuses ?? []) if (st.remainingRounds) out.push([`${st.side === 'player' ? '自身' : enemyName}${mapStatusKindWord(st)}(${st.remainingRounds}合)`, describeCombatStatus(st)]);
   return out;
 }
@@ -78,6 +84,7 @@ function parseStatusTokens(
     const m = splitStatusLabel(lb, enemyName, self);
     if (!m?.[1]) continue;
     const w = m[1].trim();
+    if (w === '回稳') continue;
     raw.push([w === '僵直' ? '定身' : w, m[2] ? +m[2] : null]);
   }
   return raw.sort((a, b) => (STATUS_PRIORITY_TOKENS.indexOf(a[0]) + 1 || 99) - (STATUS_PRIORITY_TOKENS.indexOf(b[0]) + 1 || 99));
@@ -132,21 +139,17 @@ export function PureTextStatusHeader({
         : enemyNpc
           ? resolvePerceivedNpcRealm(p, enemyNpc, registry).displayLabel
           : '';
-    const {
-      actorHp: aHp = p.hp,
-      actorMaxHp: aMaxHp = p.maxhp,
-      actorFullHp: aFullHp = derived.fullHp,
-      actorFp: aFp = p.fp,
-      actorMaxFp: aMaxFp = p.maxfp,
-      targetHp: tHp = ac?.enemyHp ?? 0,
-      targetMaxHp: tMaxHp = ac?.enemyMaxHp ?? 1,
-      targetFullHp: tFullHp = ac?.enemyFullHp ?? 1,
-    } = pf ?? {};
+    const [aHp, aMaxHp, aFullHp, aFp, aMaxFp, tHp, tMaxHp, tFullHp] = pf
+      ? [pf.actorHp, pf.actorMaxHp, pf.actorFullHp, pf.actorFp, pf.actorMaxFp, pf.targetHp, pf.targetMaxHp, pf.targetFullHp]
+      : [p.hp, p.maxhp, derived.fullHp, p.fp, p.maxfp, ac?.enemyHp ?? 0, ac?.enemyMaxHp ?? 1, ac?.enemyFullHp ?? 1];
     const isHelpOpen = qk === 'combat_help';
+    const hpBand = (hp: number, full: number) => (hp <= 0 || (full > 0 && hp * 10 <= full * 3) ? 2 : full > 0 && hp * 10 <= full * 6 ? 1 : 0);
+    const selfBand = hpBand(aHp, aFullHp);
     const isSelfCrit = aFullHp > 0 && aHp * 10 <= aFullHp * 3;
-    const selfTone = isSelfCrit ? ' is-d' : aFullHp > 0 && aHp * 10 <= aFullHp * 6 ? ' is-w' : '';
+    const selfTone = isSelfCrit ? ' is-d' : selfBand === 1 ? ' is-w' : '';
     const injNode = (hp: number, full: number, raw?: string, tid?: string) => {
-      const c = hp <= 0 || (full > 0 && hp * 10 <= full * 3) ? 'span-damage ds' : full > 0 && hp * 10 <= full * 6 ? 'span-accent ds' : 'ds';
+      const b = hpBand(hp, full);
+      const c = b === 2 ? 'span-damage ds' : b === 1 ? 'span-accent ds' : 'ds';
       const txt = hp <= 0 ? '已落败' : (raw ?? getEnemyExternalInjury(hp, full, registry)).split('，')[0]!;
       return tid ? snt(c, tid, txt) : sn(c, txt);
     };
@@ -169,18 +172,19 @@ export function PureTextStatusHeader({
         dv('vs-bar', <div className={`vs-fill${fCls}`} style={{ width: `${pv}%` }} data-testid={tid} />),
       );
     };
+    const injTag = (cur: number, full: number) => (cur < full ? `内伤(满${fcn(full)})` : '');
     const mkPills = (self: boolean, intFull: number, tid: string) => {
       const tokens = parseStatusTokens(pf ? pf.activeStatusLabels : null, enemyName, self, ac?.activeStatuses, self ? ac?.playerStunRounds : ac?.enemyStunRounds);
       const list = tokens.slice(0, 4).map(([w, r]) => {
         const idx = STATUS_PRIORITY_TOKENS.indexOf(w);
         const cc = idx === 0;
         return sn(
-          cc ? 'hcb' : idx > 0 && idx < 3 ? 'span-damage' : Object.values(STATUS_META).some((m) => m[2] === w) ? 'span-accent' : 'span-heal',
+          cc ? 'hcb' : idx > 0 && idx < 3 ? 'span-damage' : NEG_WORDS.has(w) ? 'span-accent' : 'span-heal',
           `${w}${r ? ` ${r}合` : ''}${cc ? (self ? ' · 无法出招' : ' · 暂难反击') : ''}`,
         );
       });
       if (tokens.length > 4) list.push(sn('span-accent', `+${tokens.length - 4}`));
-      if (intFull) list.push(sn('span-accent', `内伤(满${formatCompactNumber(intFull)})`));
+      if (intFull) list.push(sn('span-accent', injTag(0, intFull)));
       return list.length ? dvt('vs-sts', tid, ...list) : null;
     };
     const enemyPills = mkPills(false, 0, 'combat-enemy-status-badges');
@@ -233,7 +237,7 @@ export function PureTextStatusHeader({
             enemyName,
             enemyRealm,
             injNode(tHp, tFullHp, pf?.targetInjuryText, enemyPills ? undefined : 'combat-enemy-status-badges'),
-            bar(tHp, tMaxHp, tFullHp, 'combat-enemy-hp-bar', ' is-d', false, tMaxHp < tFullHp ? sn('span-accent ds', `内伤(满${formatCompactNumber(tFullHp)})`) : null),
+            bar(tHp, tMaxHp, tFullHp, 'combat-enemy-hp-bar', ' is-d', false, injTag(tMaxHp, tFullHp) ? sn('span-accent ds', injTag(tMaxHp, tFullHp)) : null),
             enemyPills,
           ),
         )}
@@ -251,7 +255,6 @@ export function PureTextStatusHeader({
   }
 
   const hasInternalInjury = p.maxhp < derived.fullHp;
-  const fcn = formatCompactNumber;
   const live = buildLiveResources(p, idle);
   const hpText = `血 ${formatVitalPair(p.hp, p.maxhp)}`;
 

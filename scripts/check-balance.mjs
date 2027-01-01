@@ -311,7 +311,7 @@ function simulateBout(initialState, nodeId, npcId, mode, reg, options = {}) {
       state = res.nextState;
     }
 
-    if (cmd.type === 'COMBAT_ATTACK' || (readySpecial && readySpecial.consumesTurn !== false)) {
+    if (!res.accepted || cmd.type === 'COMBAT_ATTACK' || (readySpecial && readySpecial.costTag !== '·免')) {
       rounds += 1;
       playerTurns += 1;
     }
@@ -351,6 +351,108 @@ function simulateBout(initialState, nodeId, npcId, mode, reg, options = {}) {
     playerTurns: Math.max(1, playerTurns),
     totalPlayerDamage,
     dps: totalPlayerDamage / Math.max(1, playerTurns),
+    anomaly,
+  };
+}
+
+function simulateAutoBout(initialState, nodeId, npcId, mode, freeActionMode, reg) {
+  let state = step(initialState, { type: 'SET_CONFIG', patch: { combatFreeActionMode: freeActionMode } }, reg).nextState;
+  state = step(state, { type: 'TELEPORT', targetNodeId: nodeId }, reg).nextState;
+  const startRes = step(state, { type: 'START_COMBAT', npcId, mode }, reg);
+  if (!startRes.accepted) {
+    throw new Error(`Failed to start auto ${mode} (${freeActionMode}) vs ${npcId}: ${startRes.rejectReason ?? 'unknown'}`);
+  }
+  state = startRes.nextState;
+
+  let rounds = 0;
+  let endedResult = null;
+  let anomaly = null;
+  let softPauseEvents = 0;
+  let inhaleCount = 0;
+  let freeInRound = 0;
+  let lastRoundSeen = state.activeCombat?.round ?? 1;
+  let minFpObserved = state.player.fp;
+  const startMaxFp = Math.max(1, state.player.maxfp);
+  const maxSteps = Math.max(800, reg.balance.combat.max_rounds_draw * 5);
+
+  for (let i = 0; i < maxSteps && state.activeCombat; i += 1) {
+    if (state.activeCombat.phase === 'post_combat_choice') {
+      const postRes = step(state, { type: 'COMBAT_POST_CHOICE', decision: 'spare' }, reg);
+      state = postRes.nextState;
+      endedResult = 'victory';
+      break;
+    }
+
+    const preRound = state.activeCombat.round;
+    if (preRound !== lastRoundSeen) {
+      freeInRound = 0;
+      lastRoundSeen = preRound;
+    }
+    let res = step(state, { type: 'COMBAT_AUTO_TURN' }, reg);
+    if (!res.accepted) {
+      if (mode === 'spar') {
+        anomaly = `Illegal soft_pause in spar (${freeActionMode}) at round ${preRound} vs ${npcId}: ${res.rejectReason ?? ''}`;
+        break;
+      }
+      // Legal duel soft_pause deterministic handoff (Spec v1.1 §4.7.2 / V111-SPEC-ENG-P2-03)
+      softPauseEvents += 1;
+      const medEntry = state.inventory.find((it) => it.itemId === 'item_med_shengji_paste' && it.quantity > 0);
+      if (medEntry && !state.activeCombat.usedItemThisRound) {
+        const medRes = step(state, { type: 'COMBAT_USE_ITEM', itemId: medEntry.itemId }, reg);
+        if (medRes.accepted) {
+          state = medRes.nextState;
+          continue;
+        }
+      }
+      // Deterministic turn progression (COMBAT_ATTACK always legal even when stunned -> guaranteed termination)
+      res = step(state, { type: 'COMBAT_ATTACK' }, reg);
+    }
+
+    state = res.nextState;
+    if (state.player.fp < minFpObserved) minFpObserved = state.player.fp;
+    if (res.events.some((ev) => ev.type === 'STAT_CHANGED' && ev.summary.startsWith('吸气回复气血'))) {
+      inhaleCount += 1;
+    }
+    if (!state.activeCombat || state.activeCombat.round > preRound || state.activeCombat.phase === 'post_combat_choice') {
+      rounds += 1;
+      freeInRound = 0;
+      lastRoundSeen = state.activeCombat?.round ?? preRound + 1;
+    } else {
+      freeInRound += 1;
+      if (freeInRound >= 5) {
+        anomaly = `Auto-AI exceeded 4 free actions in round ${preRound} (${freeActionMode}) vs ${npcId}`;
+        break;
+      }
+    }
+
+    if (
+      Number.isNaN(state.player.hp) ||
+      Number.isNaN(state.player.maxhp) ||
+      state.player.hp < 0 ||
+      (state.activeCombat && (Number.isNaN(state.activeCombat.enemyHp) || state.activeCombat.enemyHp < 0))
+    ) {
+      anomaly = `Auto-AI NaN or negative HP at round ${rounds} vs ${npcId}`;
+      break;
+    }
+
+    for (const ev of res.events) {
+      if (ev.type === 'COMBAT_ENDED') endedResult = ev.result;
+    }
+  }
+
+  if (!anomaly && (state.activeCombat !== null || endedResult === null)) {
+    anomaly = `Auto-AI bout exceeded maxSteps (${maxSteps}) vs ${npcId} (rounds=${rounds}, endedResult=${String(endedResult)})`;
+  }
+
+  const isDraw = endedResult === 'fled' && rounds >= reg.balance.combat.max_rounds_draw - 2;
+  const won = endedResult === 'spar_win' || endedResult === 'victory';
+  return {
+    won,
+    isDraw,
+    rounds,
+    softPauseEvents,
+    inhaleCount,
+    minFpRatio: minFpObserved / startMaxFp,
     anomaly,
   };
 }
@@ -1026,6 +1128,125 @@ function main() {
       }
     }
   }
+
+  // ============================================================================
+  // GATE-M6A (v1.1.1): COMBAT_AUTO_TURN Smart AI Full-Archetype Regression
+  // Covers all 7 armed archetypes + 1 pure-unarmed archetype x (spar/duel) x (balanced/classic_free),
+  // verifies draws=0, anomalies=0 (incl. freeInRound<5), win-rate floors, effective spar inhale, and armed FP preservation.
+  // ============================================================================
+  console.log('[Gate-M6A v1.1.1 COMBAT_AUTO_TURN Smart AI Regression (8 Archetypes incl. Pure Unarmed x Spar/Duel x Balanced/ClassicFree)]');
+  const autoArchetypes = [
+    ...archetypes,
+    {
+      label: '玄真观·两仪柔拳(纯空手)',
+      sectId: 'sect_xuanzhen',
+      innate: { str: 20, agi: 20, int: 20, bon: 20 },
+      weaponType: null,
+      basicWeapon: null,
+      weaponSkill: null,
+      unarmedSkill: 'skill_xuanzhen_liangyi_fist',
+      dodgeSkill: 'skill_xuanzhen_tayun_step',
+      forceSkill: 'skill_xuanzhen_liangyi_force',
+      extraSkills: [{ id: 'skill_xiaoyao_shixue_jin', level: 120 }],
+    },
+  ];
+  let autoBouts = 0;
+  let autoWins = 0;
+  let autoDraws = 0;
+  let autoAnomalies = 0;
+  let autoSoftPauses = 0;
+  let autoSparInhales = 0;
+  let autoArmedSparMinFpRatioSum = 0;
+  let autoArmedSparBouts = 0;
+
+  const autoMatrix = [
+    { label: 'spar·balanced vs 楚寒江', nodeId: 'anping_inn', npcId: 'npc_p2_lone_hero_chu', mode: 'spar', freeMode: 'balanced', seeds: 4, potions: 0, atk: 130, midTier: false },
+    { label: 'spar·classic_free vs 沈青霜', nodeId: 'jianlu_gate', npcId: 'npc_p3_jianlu_shen_qingshuang', mode: 'spar', freeMode: 'classic_free', seeds: 2, potions: 0, atk: null, midTier: true },
+    { label: 'duel·balanced vs 黑衣剑尊', nodeId: 'guixu_altar', npcId: 'npc_p3_guixu_shadow', mode: 'duel', freeMode: 'balanced', seeds: 2, potions: 3, atk: 120, midTier: false },
+    { label: 'duel·classic_free vs 明心禅师', nodeId: 'guixu_altar', npcId: 'npc_p3_guixu_mingxin', mode: 'duel', freeMode: 'classic_free', seeds: 2, potions: 3, atk: 120, midTier: false },
+  ];
+
+  for (let mIdx = 0; mIdx < autoMatrix.length; mIdx += 1) {
+    const scenario = autoMatrix[mIdx];
+    let scWins = 0;
+    let scBouts = 0;
+    let scInhales = 0;
+    let scSoftPauses = 0;
+    let scMinFpRatio = 1;
+    for (let aIdx = 0; aIdx < autoArchetypes.length; aIdx += 1) {
+      const arch = autoArchetypes[aIdx];
+      for (let s = 0; s < scenario.seeds; s += 1) {
+        const cfg = scenario.midTier
+          ? {
+              ...arch,
+              age: 20,
+              exp: 150_000,
+              basicLv: 114,
+              specLv: 110,
+              maxfp: 1450,
+              fpPlus: 34,
+              customWeaponAtk: null,
+              staticWeaponId: arch.weaponType ? midWeaponByType[arch.weaponType] : null,
+              armorTier: 'mid',
+              extraSkills: arch.extraSkills?.map((ex) => ({ id: ex.id, level: Math.min(ex.level, 100) })),
+            }
+          : {
+              ...arch,
+              customWeaponAtk: arch.weaponType ? scenario.atk : null,
+            };
+        const ps = buildPlayer(reg, cfg, 60_000 + mIdx * 1000 + aIdx * 30 + s);
+        if (scenario.npcId === 'npc_p3_guixu_mingxin') ps.player.morals = 60;
+        if (scenario.potions > 0) {
+          ps.inventory.push({ itemId: 'item_med_shengji_paste', quantity: scenario.potions });
+        }
+        const res = simulateAutoBout(ps, scenario.nodeId, scenario.npcId, scenario.mode, scenario.freeMode, reg);
+        totalSimulatedBouts += 1;
+        autoBouts += 1;
+        scBouts += 1;
+        if (res.isDraw) {
+          totalDraws += 1;
+          autoDraws += 1;
+        }
+        if (res.anomaly) {
+          totalAnomalies += 1;
+          autoAnomalies += 1;
+          failures.push(res.anomaly);
+        }
+        if (res.won) {
+          autoWins += 1;
+          scWins += 1;
+        }
+        autoSoftPauses += res.softPauseEvents;
+        scSoftPauses += res.softPauseEvents;
+        scInhales += res.inhaleCount;
+        if (res.minFpRatio < scMinFpRatio) scMinFpRatio = res.minFpRatio;
+        if (scenario.mode === 'spar') {
+          autoSparInhales += res.inhaleCount;
+          if (arch.weaponType) {
+            autoArmedSparMinFpRatioSum += res.minFpRatio;
+            autoArmedSparBouts += 1;
+          }
+        }
+      }
+    }
+    const scWinRate = scWins / Math.max(1, scBouts);
+    console.log(
+      `  - ${scenario.label}: winRate=${(scWinRate * 100).toFixed(0)}% (${scWins}/${scBouts}), inhales=${scInhales}, softPauses=${scSoftPauses}, worstMinFp=${(scMinFpRatio * 100).toFixed(0)}%`,
+    );
+    if (scWinRate < 0.7) {
+      failures.push(`Gate-M6A scenario "${scenario.label}" winRate ${(scWinRate * 100).toFixed(1)}% < 70%`);
+    }
+  }
+  const autoWinRate = autoWins / Math.max(1, autoBouts);
+  const avgSparMinFpPct = autoArmedSparBouts > 0 ? (autoArmedSparMinFpRatioSum / autoArmedSparBouts) * 100 : 0;
+  console.log(
+    `  [Gate-M6A Summary] bouts=${autoBouts}, winRate=${(autoWinRate * 100).toFixed(1)}%, draws=${autoDraws}, anomalies=${autoAnomalies}, sparInhales=${autoSparInhales}, avgArmedSparMinFp=${avgSparMinFpPct.toFixed(1)}%, duelSoftPauses=${autoSoftPauses}`,
+  );
+  if (autoDraws > 0) failures.push(`Gate-M6A detected ${autoDraws} draw(s)`);
+  if (autoAnomalies > 0) failures.push(`Gate-M6A detected ${autoAnomalies} anomaly(ies)`);
+  if (autoWinRate < 0.75) failures.push(`Gate-M6A aggregate winRate ${(autoWinRate * 100).toFixed(1)}% < 75%`);
+  if (autoSparInhales < 1) failures.push('Gate-M6A expected >= 1 effective spar inhale across smart AI scenarios');
+  if (avgSparMinFpPct < 25) failures.push(`Gate-M6A armed spar avg minFpRatio ${avgSparMinFpPct.toFixed(1)}% < 25% (FP drain regression)`);
 
   // ============================================================================
   // GATE-M6: Aggregate Draw Rate (< 0.5%), Zero Anomalies & Economy Solvability

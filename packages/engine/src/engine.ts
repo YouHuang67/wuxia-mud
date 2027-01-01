@@ -3,6 +3,7 @@ import { applyAutoEquipBestInPlace, resolveCombatAutoTurnInPlace } from './auto.
 import { abandonBountyInPlace, acceptBountyInPlace, claimBountyInPlace } from './bounty.js';
 import { advanceVirtualTime, resolveWallIdleInPlace } from './clock.js';
 import {
+  applySkillSlotEquipInPlace,
   resolveCombatAttackInPlace,
   resolveCombatFleeInPlace,
   resolveCombatInhaleInPlace,
@@ -27,9 +28,10 @@ import {
 import {
   applyEffectsInPlace,
   canFitInInventory,
-  checkItemUseEffectiveness,
+  checkRestSpotState,
   claimOverflowInPlace,
   computePawnSellPrice,
+  consumeUsableItemInPlace,
   equipItemInPlace,
   executeRestAtSpotInPlace,
   giveItemInPlace,
@@ -61,8 +63,9 @@ import type {
 } from './protocol-types.js';
 import { evaluateFlyToAnchorEligibility, selectDialogueTextFrame } from './queries.js';
 import { CURRENT_SAVE_SCHEMA_VERSION } from './save.js';
-import type { GameState, SkillSlotKey } from './state-types.js';
+import type { GameState, GearSlotKey, SkillSlotKey } from './state-types.js';
 import {
+  GEAR_SLOT_LABELS_ZH,
   SKILL_SLOT_LABELS_ZH,
   cloneState,
   createNoticeBlock,
@@ -71,7 +74,7 @@ import {
   markNodeVisited,
   pushRecentLog,
 } from './state-utils.js';
-import { derivePlayerStats, isSkillAllowedInSlot, syncPlayerDerivedCaps } from './stats.js';
+import { derivePlayerStats, syncPlayerDerivedCaps } from './stats.js';
 
 export function createNewGame(options: CreateGameOptions, reg: ContentRegistry): GameState {
   const cfg = reg.balance.character;
@@ -149,24 +152,12 @@ export function createNewGame(options: CreateGameOptions, reg: ContentRegistry):
       morals: cfg.initial_morals,
       sectId: null,
       skills: {},
-      equippedSkills: {
-        unarmed: null,
-        weapon: null,
-        dodge: null,
-        force: null,
-        parry: null,
-        magic: null,
-      },
-      equippedGear: {
-        weapon: null,
-        clothes: null,
-        vest: null,
-        accessory: null,
-        shoes: null,
-        belt: null,
-        cloak: null,
-        rod: null,
-      },
+      equippedSkills: Object.fromEntries(
+        Object.keys(SKILL_SLOT_LABELS_ZH).map((k) => [k, null]),
+      ) as Record<SkillSlotKey, null>,
+      equippedGear: Object.fromEntries(
+        GEAR_SLOT_LABELS_ZH.map(([k]) => [k, null]),
+      ) as Record<GearSlotKey, null>,
     },
     inventory: [],
     keyCollectibles: [],
@@ -262,8 +253,14 @@ export function step(
   const events: GameEvent[] = [];
   const textBlocks: TextBlock[] = [];
   const ok = (): EngineStepResult => ({ nextState: next, events, textBlocks, accepted: true });
+  const rej = (reason: string): EngineStepResult => rejectStep(next, reason);
   const notice = (text: string, kind: 'plain' | 'emphasis' | 'heal' = 'plain'): void => {
     textBlocks.push(createNoticeBlock(next, text, kind));
+  };
+  const logNoticeOk = (msg: string, kind: 'plain' | 'emphasis' | 'heal' = 'plain'): EngineStepResult => {
+    pushRecentLog(next, msg);
+    notice(msg, kind);
+    return ok();
   };
   const findVisibleNpc = (npcId: string) => {
     const n = reg.getNode(next.currentNodeId);
@@ -294,6 +291,21 @@ export function step(
       textBlocks.push(...combatRes.textBlocks);
     }
   };
+  const walkTo = (targetId: string, prevAfter: string | null): EngineStepResult => {
+    advanceVirtualTime(next, reg.balance.clock.walk_step_sec, { consumeSurvival: true, advanceAge: true }, reg);
+    enterNodeAndEmit(next, targetId, prevAfter, reg, events, textBlocks);
+    return ok();
+  };
+  const getActiveDlg = () => {
+    if (!next.activeDialogue) return '当前并无进行中的对话。';
+    const dlg = reg.getDialogue(next.activeDialogue.dialogueId);
+    const dlgNode = dlg?.nodes[next.activeDialogue.nodeId];
+    if (!dlg || !dlgNode) {
+      next.activeDialogue = null;
+      return null;
+    }
+    return [dlg, dlgNode] as const;
+  };
   const wrap = (
     res: { accepted: boolean; rejectReason?: string; events: GameEvent[]; textBlocks: TextBlock[] },
     fb: string,
@@ -302,7 +314,7 @@ export function step(
   switch (command.type) {
     case 'LOOK': {
       const node = reg.getNode(next.currentNodeId);
-      if (!node) return rejectStep(next, '当前场景不存在。');
+      if (!node) return rej('当前场景不存在。');
       textBlocks.push(
         formatRoomHeaderBlock(next, node, reg, {
           brief: false,
@@ -313,55 +325,46 @@ export function step(
     }
 
     case 'MOVE': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法随意走动，请先分出胜负或尝试逃跑。');
+      if (next.activeCombat) return rej('战斗中无法随意走动，请先分出胜负或尝试逃跑。');
       const curNode = reg.getNode(next.currentNodeId);
-      if (!curNode) return rejectStep(next, '当前场景数据缺失。');
+      if (!curNode) return rej('当前场景数据缺失。');
       const matched = getVisibleNodeExits(next, curNode, reg).find(
         (ex) => ex.target === command.targetNodeId && (command.dir === undefined || ex.dir === command.dir),
       );
-      if (!matched) return rejectStep(next, '此处并无通往该地的去路。');
+      if (!matched) return rej('此处并无通往该地的去路。');
       if (!evaluateCondition(next, matched.enable_condition, reg)) {
-        return rejectStep(next, formatUnmetReason(next, matched.enable_condition, reg) ?? '此去路暂不可通行。');
+        return rej(formatUnmetReason(next, matched.enable_condition, reg) ?? '此去路暂不可通行。');
       }
-      if (!reg.getNode(matched.target)) return rejectStep(next, '目标场景尚未连通。');
-
-      const oldNodeId = next.currentNodeId;
-      advanceVirtualTime(next, reg.balance.clock.walk_step_sec, { consumeSurvival: true, advanceAge: true }, reg);
-      enterNodeAndEmit(next, matched.target, matched.one_way ? null : oldNodeId, reg, events, textBlocks);
-      return ok();
+      if (!reg.getNode(matched.target)) return rej('目标场景尚未连通。');
+      return walkTo(matched.target, matched.one_way ? null : next.currentNodeId);
     }
 
     case 'GO_BACK': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法退回上一处。');
-      if (!next.previousNodeId) return rejectStep(next, '当前无可一键退回的来路。');
+      if (next.activeCombat) return rej('战斗中无法退回上一处。');
+      if (!next.previousNodeId) return rej('当前无可一键退回的来路。');
       const targetId = next.previousNodeId;
       if (!reg.getNode(targetId)) {
         next.previousNodeId = null;
-        return rejectStep(next, '来路场景已不可达。');
+        return rej('来路场景已不可达。');
       }
-      const oldNodeId = next.currentNodeId;
-      advanceVirtualTime(next, reg.balance.clock.walk_step_sec, { consumeSurvival: true, advanceAge: true }, reg);
-      enterNodeAndEmit(next, targetId, oldNodeId, reg, events, textBlocks);
-      return ok();
+      return walkTo(targetId, next.currentNodeId);
     }
 
     case 'TELEPORT': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法传送。');
-      if (!reg.getNode(command.targetNodeId)) return rejectStep(next, '传送目标节点不存在。');
+      if (next.activeCombat) return rej('战斗中无法传送。');
+      if (!reg.getNode(command.targetNodeId)) return rej('传送目标节点不存在。');
       enterNodeAndEmit(next, command.targetNodeId, null, reg, events, textBlocks);
       return ok();
     }
 
     case 'INSPECT_SCENE_OBJECT': {
-      if (next.activeCombat) return rejectStep(next, '激战之中无暇细察周遭景物。');
+      if (next.activeCombat) return rej('激战之中无暇细察周遭景物。');
       const node = reg.getNode(next.currentNodeId);
-      if (!node) return rejectStep(next, '当前场景不存在。');
+      if (!node) return rej('当前场景不存在。');
       const ins = node.inline_inspectables.find((i) => i.action_id === command.actionId);
-      if (!ins || !evaluateCondition(next, ins.visibility_condition, reg)) {
-        return rejectStep(next, '此处并无此景可察。');
-      }
+      if (!ins || !evaluateCondition(next, ins.visibility_condition, reg)) return rej('此处并无此景可察。');
       if (!evaluateCondition(next, ins.enable_condition, reg)) {
-        return rejectStep(next, formatUnmetReason(next, ins.enable_condition, reg) ?? '当前尚无法探查此处。');
+        return rej(formatUnmetReason(next, ins.enable_condition, reg) ?? '当前尚无法探查此处。');
       }
       if (ins.once && next.inspectedOnceIds.includes(ins.action_id)) {
         const repeatText = ins.already_inspected_text ?? `你再次打量了【${ins.keyword}】，未发现新的线索。`;
@@ -380,7 +383,7 @@ export function step(
 
     case 'INTERACT_NPC': {
       const npc = findVisibleNpc(command.npcId);
-      if (!npc) return rejectStep(next, '此处并无此人。');
+      if (!npc) return rej('此处并无此人。');
       const text = isNpcKilled(next, npc.id)
         ? `你看着倒地的【${npc.name}】，对方已无生息。`
         : `【${npc.title ? `${npc.title}·` : ''}${npc.name}】${npc.look_desc}`;
@@ -389,15 +392,15 @@ export function step(
     }
 
     case 'TALK_NPC': {
-      if (next.activeCombat) return rejectStep(next, '交战正酣，无暇闲谈。');
+      if (next.activeCombat) return rej('交战正酣，无暇闲谈。');
       const npc = findVisibleNpc(command.npcId);
-      if (!npc) return rejectStep(next, '此处并无此人可交谈。');
-      if (isNpcKilled(next, npc.id)) return rejectStep(next, `【${npc.name}】早已离世，无法交谈。`);
-      if (!npc.dialogue_root) return rejectStep(next, `【${npc.name}】沉默不语，似乎无话可说。`);
+      if (!npc) return rej('此处并无此人可交谈。');
+      if (isNpcKilled(next, npc.id)) return rej(`【${npc.name}】早已离世，无法交谈。`);
+      if (!npc.dialogue_root) return rej(`【${npc.name}】沉默不语，似乎无话可说。`);
       const dlg = reg.getDialogue(npc.dialogue_root);
-      if (!dlg) return rejectStep(next, '对话脚本缺失。');
+      if (!dlg) return rej('对话脚本缺失。');
       const entryNodeId = dlg.entry_node ?? 'start';
-      if (!dlg.nodes[entryNodeId]) return rejectStep(next, '对话入口节点缺失。');
+      if (!dlg.nodes[entryNodeId]) return rej('对话入口节点缺失。');
 
       next.activeDialogue = { dialogueId: dlg.id, npcId: npc.id, nodeId: entryNodeId, lineIndex: 0 };
       emitDialogue();
@@ -406,35 +409,26 @@ export function step(
     }
 
     case 'ADVANCE_DIALOGUE': {
-      if (!next.activeDialogue) return rejectStep(next, '当前并无进行中的对话。');
-      const dlg = reg.getDialogue(next.activeDialogue.dialogueId);
-      const dlgNode = dlg?.nodes[next.activeDialogue.nodeId];
-      if (!dlg || !dlgNode) {
-        next.activeDialogue = null;
-        return rejectStep(next, '对话状态失效，已退出对话。');
-      }
-      const validLines = dlgNode.lines.filter((l) => evaluateCondition(next, l.condition, reg));
-      if (next.activeDialogue.lineIndex + 1 < validLines.length) {
-        next.activeDialogue.lineIndex += 1;
+      const dlgRes = getActiveDlg();
+      if (typeof dlgRes === 'string') return rej(dlgRes);
+      if (!dlgRes) return rej('对话状态失效，已退出对话。');
+      const validLines = dlgRes[1].lines.filter((l) => evaluateCondition(next, l.condition, reg));
+      if (next.activeDialogue!.lineIndex + 1 < validLines.length) {
+        next.activeDialogue!.lineIndex += 1;
       }
       emitDialogue();
       return ok();
     }
 
     case 'CHOOSE_DIALOGUE': {
-      if (!next.activeDialogue) return rejectStep(next, '当前并无进行中的对话。');
-      const dlg = reg.getDialogue(next.activeDialogue.dialogueId);
-      const dlgNode = dlg?.nodes[next.activeDialogue.nodeId];
-      if (!dlg || !dlgNode) {
-        next.activeDialogue = null;
-        return rejectStep(next, '对话状态失效。');
-      }
+      const dlgRes = getActiveDlg();
+      if (typeof dlgRes === 'string') return rej(dlgRes);
+      if (!dlgRes) return rej('对话状态失效。');
+      const [dlg, dlgNode] = dlgRes;
       const choice = dlgNode.choices.find((c) => c.id === command.choiceId);
-      if (!choice || !evaluateCondition(next, choice.visibility_condition, reg)) {
-        return rejectStep(next, '无效的对话选项。');
-      }
+      if (!choice || !evaluateCondition(next, choice.visibility_condition, reg)) return rej('无效的对话选项。');
       if (!evaluateCondition(next, choice.enable_condition, reg)) {
-        return rejectStep(next, formatUnmetReason(next, choice.enable_condition, reg) ?? '尚不满足该选项条件。');
+        return rej(formatUnmetReason(next, choice.enable_condition, reg) ?? '尚不满足该选项条件。');
       }
 
       const outcome = applyEffectsInPlace(next, choice.effects, reg, events);
@@ -447,7 +441,7 @@ export function step(
       } else {
         next.activeDialogue = {
           dialogueId: dlg.id,
-          npcId: next.activeDialogue.npcId,
+          npcId: next.activeDialogue!.npcId,
           nodeId: choice.next_node,
           lineIndex: 0,
         };
@@ -463,7 +457,7 @@ export function step(
       return ok();
 
     case 'START_COMBAT':
-      if (!findVisibleNpc(command.npcId)) return rejectStep(next, '此处并无此对手。');
+      if (!findVisibleNpc(command.npcId)) return rej('此处并无此对手。');
       return wrap(startCombatInPlace(next, command.npcId, command.mode, reg), '无法开战。');
 
     case 'COMBAT_ATTACK':
@@ -493,86 +487,77 @@ export function step(
     case 'AUTO_EQUIP_BEST':
       return wrap(applyAutoEquipBestInPlace(next, reg), '无法自动配招。');
 
-    case 'BUY_ITEM': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法买卖物品。');
-      const qty = Math.floor(command.count ?? 1);
-      if (!Number.isFinite(qty) || qty < 1) return rejectStep(next, '购买数量无效。');
-      const npc = findVisibleNpc(command.npcId);
-      if (!npc || isNpcKilled(next, npc.id)) return rejectStep(next, '此处并无此商人。');
-      if (!npc.shop || (npc.shop.mode !== 'buy' && npc.shop.mode !== 'both')) {
-        return rejectStep(next, `【${npc.name}】并不出售商品。`);
-      }
-      const stockEntry = npc.shop.stock?.find((entry) => entry.item_id === command.itemId);
-      const itemDef = stockEntry ? reg.getItem(stockEntry.item_id) : undefined;
-      if (!stockEntry || !itemDef) return rejectStep(next, `【${npc.name}】的货架上并无此商品。`);
-      const totalCost = (stockEntry.price ?? itemDef.price) * qty;
-      if (next.player.gold < totalCost) {
-        return rejectStep(next, `银两不足（需 ${totalCost} 两，现有 ${next.player.gold} 两）。`);
-      }
-      if (!canFitInInventory(next, itemDef, qty, reg)) {
-        return rejectStep(next, '背包已满，请先清理空位后再购买。');
-      }
-      next.player.gold -= totalCost;
-      giveItemInPlace(next, itemDef.id, qty, reg);
-      events.push(
-        { type: 'ITEM_CHANGED', itemId: itemDef.id, delta: qty },
-        { type: 'STAT_CHANGED', summary: `gold -${totalCost}` },
-      );
-      const msg = `花费 ${totalCost} 两，向【${npc.name}】购得【${itemDef.name}】×${qty}（余银 ${next.player.gold} 两）。`;
-      pushRecentLog(next, msg);
-      notice(msg, 'emphasis');
-      return ok();
-    }
-
+    case 'BUY_ITEM':
     case 'SELL_ITEM': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法典当物品。');
+      const isBuy = command.type === 'BUY_ITEM';
+      if (next.activeCombat) return rej(isBuy ? '战斗中无法买卖物品。' : '战斗中无法典当物品。');
       const qty = Math.floor(command.count ?? 1);
-      if (!Number.isFinite(qty) || qty < 1) return rejectStep(next, '典当数量无效。');
+      if (!Number.isFinite(qty) || qty < 1) return rej(isBuy ? '购买数量无效。' : '典当数量无效。');
       const npc = findVisibleNpc(command.npcId);
-      if (!npc || isNpcKilled(next, npc.id)) return rejectStep(next, '此处并无此当铺掌柜。');
-      if (!npc.shop || (npc.shop.mode !== 'pawn' && npc.shop.mode !== 'both')) {
-        return rejectStep(next, `【${npc.name}】不收典当物品。`);
+      if (!npc || isNpcKilled(next, npc.id)) return rej(isBuy ? '此处并无此商人。' : '此处并无此当铺掌柜。');
+      if (!npc.shop || (npc.shop.mode !== (isBuy ? 'buy' : 'pawn') && npc.shop.mode !== 'both')) {
+        return rej(`【${npc.name}】${isBuy ? '并不出售商品' : '不收典当物品'}。`);
       }
-      const itemDef = resolvePlayerItemDef(next.player, reg, command.itemId);
-      if (!itemDef) return rejectStep(next, '未找到该物品。');
-      const pawnCheck = isItemPawnable(next, itemDef);
-      if (!pawnCheck.ok) return rejectStep(next, pawnCheck.reason ?? `【${itemDef.name}】不可典当。`);
-      if (qty > pawnCheck.availableQty) {
-        return rejectStep(
-          next,
-          pawnCheck.equippedCount > 0
-            ? `背包中可典当的闲置【${itemDef.name}】仅余 ${pawnCheck.availableQty} 件（装备中不可典当）。`
-            : `背包中【${itemDef.name}】数量不足。`,
-        );
+      let itemDef;
+      let goldDelta: number;
+      if (isBuy) {
+        const stockEntry = npc.shop.stock?.find((e) => e.item_id === command.itemId);
+        itemDef = stockEntry ? reg.getItem(stockEntry.item_id) : undefined;
+        if (!stockEntry || !itemDef) return rej(`【${npc.name}】的货架上并无此商品。`);
+        const cost = (stockEntry.price ?? itemDef.price) * qty;
+        if (next.player.gold < cost) return rej(`银两不足（需 ${cost} 两，现有 ${next.player.gold} 两）。`);
+        if (!canFitInInventory(next, itemDef, qty, reg)) return rej('背包已满，请先清理空位后再购买。');
+        next.player.gold -= cost;
+        giveItemInPlace(next, itemDef.id, qty, reg);
+        goldDelta = -cost;
+      } else {
+        itemDef = resolvePlayerItemDef(next.player, reg, command.itemId);
+        if (!itemDef) return rej('未找到该物品。');
+        const pawnCheck = isItemPawnable(next, itemDef);
+        if (!pawnCheck.ok) return rej(pawnCheck.reason ?? `【${itemDef.name}】不可典当。`);
+        if (qty > pawnCheck.availableQty) {
+          return rej(
+            pawnCheck.equippedCount > 0
+              ? `背包中可典当的闲置【${itemDef.name}】仅余 ${pawnCheck.availableQty} 件（装备中不可典当）。`
+              : `背包中【${itemDef.name}】数量不足。`,
+          );
+        }
+        if (!removeItemInPlace(next, itemDef.id, qty, reg)) return rej(`背包中【${itemDef.name}】数量不足。`);
+        const gain = computePawnSellPrice(itemDef.price, reg) * qty;
+        next.player.gold += gain;
+        goldDelta = gain;
       }
-      if (!removeItemInPlace(next, itemDef.id, qty, reg)) {
-        return rejectStep(next, `背包中【${itemDef.name}】数量不足。`);
-      }
-      const totalGain = computePawnSellPrice(itemDef.price, reg) * qty;
-      next.player.gold += totalGain;
       events.push(
-        { type: 'ITEM_CHANGED', itemId: itemDef.id, delta: -qty },
-        { type: 'STAT_CHANGED', summary: `gold +${totalGain}` },
+        { type: 'ITEM_CHANGED', itemId: itemDef.id, delta: isBuy ? qty : -qty },
+        { type: 'STAT_CHANGED', summary: `gold ${goldDelta >= 0 ? '+' : ''}${goldDelta}` },
       );
-      const msg = `将【${itemDef.name}】×${qty} 典当给【${npc.name}】，换得 ${totalGain} 两银子（现有 ${next.player.gold} 两）。`;
-      pushRecentLog(next, msg);
-      notice(msg, 'emphasis');
-      return ok();
+      return logNoticeOk(
+        isBuy
+          ? `花费 ${-goldDelta} 两，向【${npc.name}】购得【${itemDef.name}】×${qty}（余银 ${next.player.gold} 两）。`
+          : `将【${itemDef.name}】×${qty} 典当给【${npc.name}】，换得 ${goldDelta} 两银子（现有 ${next.player.gold} 两）。`,
+        'emphasis',
+      );
     }
 
-    case 'SET_FP_PLUS': {
-      const derived = derivePlayerStats(next.player, reg);
-      const maxAllowed = Math.max(0, Math.min(next.player.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2)));
-      next.player.fpPlus = clampInt(command.value, 0, maxAllowed);
-      notice(`加力设为 ${next.player.fpPlus}（每次出招多耗 ${next.player.fpPlus} 内力换额外伤害；设 0 不耗内力，上限 ${maxAllowed}）。`);
-      return ok();
-    }
-
+    case 'SET_FP_PLUS':
     case 'SET_MP_PLUS': {
+      const isFp = command.type === 'SET_FP_PLUS';
       const derived = derivePlayerStats(next.player, reg);
-      const maxAllowed = Math.max(0, Math.min(next.player.maxmp, Math.floor(derived.slots.magic.effectiveLevel / 2)));
-      next.player.mpPlus = clampInt(command.value, 0, maxAllowed);
-      notice(`法力法点已调至 ${next.player.mpPlus}（上限 ${maxAllowed}）。`);
+      const maxAllowed = Math.max(
+        0,
+        Math.min(
+          isFp ? next.player.maxfp : next.player.maxmp,
+          Math.floor((isFp ? derived.slots.force : derived.slots.magic).effectiveLevel / 2),
+        ),
+      );
+      const v = clampInt(command.value, 0, maxAllowed);
+      if (isFp) next.player.fpPlus = v;
+      else next.player.mpPlus = v;
+      notice(
+        isFp
+          ? `加力设为 ${v}（每次出招多耗 ${v} 内力换额外伤害；设 0 不耗内力，上限 ${maxAllowed}）。`
+          : `法力法点已调至 ${v}（上限 ${maxAllowed}）。`,
+      );
       return ok();
     }
 
@@ -604,26 +589,18 @@ export function step(
       if (next.activeCombat) {
         return wrap(resolveCombatSwitchSkillInPlace(next, command.slot, command.skillId, reg), '调招失败。');
       }
-      const slot: SkillSlotKey = command.slot;
-      if (command.skillId !== null) {
-        const def = reg.getSkill(command.skillId);
-        if (!def || !next.player.skills[command.skillId]) return rejectStep(next, '尚未习得该武学，无法装配。');
-        if (def.slot_category === 'knowledge') return rejectStep(next, `【${def.name}】为学识类技艺，无需装配槽位。`);
-        if (!isSkillAllowedInSlot(def, slot)) return rejectStep(next, `【${def.name}】不适配该武学槽位。`);
-      }
-      next.player.equippedSkills[slot] = command.skillId;
-      syncPlayerDerivedCaps(next, reg);
-      const label = command.skillId ? `【${reg.getSkill(command.skillId)?.name ?? command.skillId}】` : '默认基本功';
-      notice(`已将${SKILL_SLOT_LABELS_ZH[slot]}槽调整为 ${label}。`);
+      const eqRes = applySkillSlotEquipInPlace(next, command.slot, command.skillId, reg, false);
+      if (typeof eqRes === 'string') return rej(eqRes);
+      notice(`已将${eqRes[0]}槽调整为 ${eqRes[1]}。`);
       return ok();
     }
 
     case 'EQUIP_ITEM': {
       if (next.activeCombat && next.config.combatFreeActionMode === 'balanced') {
-        return rejectStep(next, '平衡模式下不可在战斗中更换全身装备。');
+        return rej('平衡模式下不可在战斗中更换全身装备。');
       }
       const res = equipItemInPlace(next, command.itemId, reg);
-      if (!res.ok) return rejectStep(next, res.message);
+      if (!res.ok) return rej(res.message);
       notice(res.message);
       return ok();
     }
@@ -632,18 +609,9 @@ export function step(
       if (next.activeCombat) {
         return wrap(resolveCombatUseItemInPlace(next, command.itemId, reg), '战中无法使用该物。');
       }
-      const item = resolvePlayerItemDef(next.player, reg, command.itemId);
-      if (!item) return rejectStep(next, '未找到该物品。');
-      if (!item.usable_out_of_combat) return rejectStep(next, `【${item.name}】当前无法直接使用。`);
-      if (!next.inventory.some((e) => e.itemId === command.itemId && e.quantity > 0)) {
-        return rejectStep(next, `行囊中已无【${item.name}】。`);
-      }
-      const effCheck = checkItemUseEffectiveness(next, item, reg);
-      if (!effCheck.effective) {
-        return rejectStep(next, effCheck.reason ?? `当前状态已满，无需使用【${item.name}】。`);
-      }
-      if (item.consumable) removeItemInPlace(next, command.itemId, 1, reg);
-      const outcome = applyEffectsInPlace(next, item.use_effects, reg, events);
+      const used = consumeUsableItemInPlace(next, command.itemId, false, reg, events);
+      if (typeof used === 'string') return rej(used);
+      const [item, outcome] = used;
       const baseText = outcome.narrations.join('\n') || `你使用了【${item.name}】。`;
       const deltaSuffix = outcome.recoveryNotes.length > 0 ? `（${outcome.recoveryNotes.join('，')}）` : '';
       notice(`${baseText}${deltaSuffix}`, 'heal');
@@ -651,64 +619,30 @@ export function step(
     }
 
     case 'DROP_ITEM': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法整理背包丢弃物品。');
+      if (next.activeCombat) return rej('战斗中无法整理背包丢弃物品。');
       const item = resolvePlayerItemDef(next.player, reg, command.itemId);
-      if (!item) return rejectStep(next, '未找到该物品。');
-      if (item.key_item || !item.droppable) {
-        return rejectStep(next, `【${item.name}】为重要信物或不可丢弃物品，无法丢弃。`);
-      }
+      if (!item) return rej('未找到该物品。');
+      if (item.key_item || !item.droppable) return rej(`【${item.name}】为重要信物或不可丢弃物品，无法丢弃。`);
       const qty = Math.max(1, Math.floor(command.count ?? 1));
-      if (!removeItemInPlace(next, command.itemId, qty, reg)) {
-        return rejectStep(next, `背包中【${item.name}】数量不足，无法丢弃。`);
-      }
+      if (!removeItemInPlace(next, command.itemId, qty, reg)) return rej(`背包中【${item.name}】数量不足，无法丢弃。`);
       events.push({ type: 'ITEM_CHANGED', itemId: command.itemId, delta: -qty });
-      const msg = `你丢弃了【${item.name}】×${qty}。`;
-      pushRecentLog(next, msg);
-      notice(msg);
-      return ok();
+      return logNoticeOk(`你丢弃了【${item.name}】×${qty}。`);
     }
 
     case 'REST_AT_INN': {
-      if (next.activeCombat) return rejectStep(next, '战斗中无法休息。');
-      const spot = reg.getNode(next.currentNodeId)?.rest_spot;
-      if (!spot) return rejectStep(next, '此处没有床榻或客栈可供休息，请前往客栈或自家小院。');
       const d = derivePlayerStats(next.player, reg);
-      if (spot === 'inn') {
-        if (next.player.hp >= d.fullHp && next.player.maxhp >= d.fullHp && next.player.fp >= next.player.maxfp) {
-          return rejectStep(next, '你气血和内力均已全满，无需休息。');
-        }
-      } else if (next.player.hp >= next.player.maxhp && next.player.fp >= next.player.maxfp) {
-        return rejectStep(
-          next,
-          next.player.maxhp < d.fullHp
-            ? '外伤与内力均已回满，床榻小憩无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。'
-            : '你气血和内力均已全满，无需休息。',
-        );
-      }
-      const cdUntil = next.restCooldownUntilSec ?? 0;
-      if (next.virtualTimeSec < cdUntil) {
-        return rejectStep(next, `你刚刚休息过，还需等待 ${cdUntil - next.virtualTimeSec} 秒后才能再休息。`);
-      }
-      const outcome = executeRestAtSpotInPlace(next, spot, reg, events);
-      notice(outcome.narrations.join('\n') || '休息完毕。', 'heal');
+      const [spot, code, cdRem] = checkRestSpotState(next, d.fullHp, reg);
+      if (code === 1) return rej('战斗中无法休息。');
+      if (code === 2 || !spot) return rej('此处没有床榻或客栈可供休息，请前往客栈或自家小院。');
+      if (code === 3) return rej('你气血和内力均已全满，无需休息。');
+      if (code === 4) return rej('外伤与内力均已回满，床榻小憩无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。');
+      if (code === 5) return rej(`你刚刚休息过，还需等待 ${cdRem} 秒后才能再休息。`);
+      notice(executeRestAtSpotInPlace(next, spot, reg, events).narrations.join('\n') || '休息完毕。', 'heal');
       return ok();
     }
 
     case 'RESOLVE_IDLE':
-      return wrap(
-        resolveWallIdleInPlace(
-          next,
-          {
-            elapsedSec: command.elapsedSec,
-            ...(command.carry !== undefined ? { carry: command.carry } : {}),
-            ...(command.quiet !== undefined ? { quiet: command.quiet } : {}),
-            ...(command.allowVitalRecovery !== undefined ? { allowVitalRecovery: command.allowVitalRecovery } : {}),
-            ...(command.maxRates !== undefined ? { maxRates: command.maxRates } : {}),
-          },
-          reg,
-        ),
-        '挂机结算失败。',
-      );
+      return wrap(resolveWallIdleInPlace(next, command, reg), '挂机结算失败。');
 
     case 'SHOW_MAP':
       textBlocks.push(formatAsciiMapBlock(next, reg, command.scope));
@@ -731,11 +665,10 @@ export function step(
 
     case 'FLY_TO_ANCHOR': {
       const check = evaluateFlyToAnchorEligibility(next, command.anchorId, reg);
-      if (!check.allowed) return rejectStep(next, check.reason ?? '当前无法施展轻功速行。');
+      if (!check.allowed) return rej(check.reason ?? '当前无法施展轻功速行。');
       const entry = reg.flyAnchorsById.get(command.anchorId);
-      if (!entry) return rejectStep(next, '未知的轻功速行地点。');
-      const targetNode = reg.getNode(entry.nodeId);
-      if (!targetNode) return rejectStep(next, '轻功速行目标地点不存在。');
+      const targetNode = entry ? reg.getNode(entry.nodeId) : undefined;
+      if (!entry || !targetNode) return rej('轻功速行目标地点不存在。');
       advanceVirtualTime(next, reg.balance.clock.walk_step_sec, { consumeSurvival: false }, reg);
       next.player.fp = Math.max(0, next.player.fp - entry.anchor.fp_cost);
       const flyMsg = `你施展轻功速行，耗内 ${entry.anchor.fp_cost}，须臾飞渡至【${targetNode.name}】！`;

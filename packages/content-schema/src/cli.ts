@@ -475,7 +475,8 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
         'node_patches' in record ||
         'dialogue_patches' in record ||
         'npc_patches' in record ||
-        'skill_patches' in record
+        'skill_patches' in record ||
+        'ui_guide' in record
       ) {
         const parsedPatches = PackPatchesDefSchema.safeParse(record);
         if (!parsedPatches.success) {
@@ -547,8 +548,9 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
   }
 
   // Apply append-only cross-pack patches in pack declaration order, keeping bundle.nodes and regions[].nodes 100% synced ([ENG-V100-02])
+  let uiGuide: string | undefined;
   if (preIssues.length === 0 && pendingPatches.length > 0) {
-    applyPendingPatchesInPlace(
+    uiGuide = applyPendingPatchesInPlace(
       pendingPatches,
       regions as Array<Record<string, unknown>>,
       nodes as Array<Record<string, unknown>>,
@@ -576,6 +578,7 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
     skills: skills as SkillDef[],
     items: items as ItemDef[],
     dialogues: dialogues as DialogueDef[],
+    ...(uiGuide !== undefined ? { ui_guide: uiGuide } : {}),
   };
 
   const initialHash = computeContentBundleHash(draftWithoutHash);
@@ -612,7 +615,7 @@ function applyPendingPatchesInPlace(
   dialogues: Array<Record<string, unknown>>,
   skills: Array<Record<string, unknown>>,
   issues: ContentValidationIssue[],
-): void {
+): string | undefined {
   const nodeById = new Map<string, Record<string, unknown>>();
   const regionNodeById = new Map<string, Record<string, unknown>>();
   for (const n of nodes) {
@@ -640,19 +643,44 @@ function applyPendingPatchesInPlace(
     if (typeof sk.id === 'string') skillById.set(sk.id, sk);
   }
 
+  let uiGuide: string | undefined;
+
   for (const { relPath, patches } of pendingPatches) {
+    if (patches.ui_guide !== undefined) {
+      uiGuide = patches.ui_guide;
+    }
+
     patches.skill_patches?.forEach((sp, pIdx) => {
+      const basePath = `${relPath}.skill_patches[${pIdx}]`;
       const targetSkill = skillById.get(sp.skill_id);
       if (!targetSkill) {
         issues.push({
           level: 'error',
           code: 'L2A_DANGLING_REF',
-          path: `${relPath}.skill_patches[${pIdx}].skill_id`,
+          path: `${basePath}.skill_id`,
           message: `skill_patch targets unknown skill_id "${sp.skill_id}"`,
         });
         return;
       }
       if (sp.desc !== undefined) targetSkill.desc = sp.desc;
+      if (sp.add_actives) {
+        const curActives = Array.isArray(targetSkill.actives)
+          ? ([...targetSkill.actives] as Array<Record<string, unknown>>)
+          : [];
+        sp.add_actives.forEach((mv, aIdx) => {
+          if (curActives.some((old) => old.id === mv.id)) {
+            issues.push({
+              level: 'error',
+              code: 'L1_DUPLICATE_ID',
+              path: `${basePath}.add_actives[${aIdx}].id`,
+              message: `skill_patch for "${sp.skill_id}" duplicates existing active id "${mv.id}"`,
+            });
+            return;
+          }
+          curActives.push(structuredClone(mv) as unknown as Record<string, unknown>);
+        });
+        targetSkill.actives = curActives;
+      }
     });
 
     // 1. node_patches (sync both bundle.nodes AND regions[].nodes)
@@ -951,6 +979,7 @@ function applyPendingPatchesInPlace(
       }
     });
   }
+  return uiGuide;
 }
 
 export function writeBundleAtomic(outputPath: string, bundle: ContentBundle): void {

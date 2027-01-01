@@ -104,6 +104,23 @@ skills:
     parry_prose:
       - "{target}沉臂横格，借「铁闸封门」之势稳稳架开{attacker}来招。"
     actives:
+      - id: act_wuguan_bengshou
+        name: 崩拳破势
+        desc: 无自定身破绽的刚猛起手拳，命中后震松敌方护体防御两合，便于接招强攻。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 10
+        fp_cost: 12
+        mp_cost: 0
+        cooldown_rounds: 2
+        hits: 1
+        hit_bonus: 14
+        damage_multiplier: 1.2
+        flat_damage_bonus: 8
+        status_effects:
+          - { target: enemy, kind: pdef, delta: -8, duration_rounds: 2 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}跨步崩拳，使出「崩拳破势」，短促劲力直震{target}{part}！"
       - id: act_pishan_quan
         name: 劈山直拳
         desc: 聚气于臂、沉步出拳，全力轰出刚猛一击，招老时自身会略有停顿。
@@ -144,4 +161,21 @@ skills:
     dodge_prose:
       - "{target}足尖一点青砖，身形如归燕掠檐般轻盈旋开，避过{attacker}这一招。"
       - "{target}错步滑开半尺，衣袂微扬间已掠至侧翼，令{attacker}攻势尽数落空。"
-    actives: []
+    actives:
+      - id: act_yanhui_qingshen
+        name: 燕掠轻身
+        desc: 不占出招回合，提气展开燕回轻身步位两合，灵活提升自身闪避。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 15
+        fp_cost: 15
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: eva, delta: 14, duration_rounds: 2 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}足尖轻点青砖，施出「燕掠轻身」，身形如春燕掠檐般轻灵难捉！"

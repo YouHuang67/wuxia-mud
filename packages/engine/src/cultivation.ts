@@ -1,6 +1,6 @@
 import type { ContentRegistry, SkillDef } from '@wuxia/content-schema';
 import { advanceVirtualTime, formatIdleDurationZh } from './clock.js';
-import { evaluateCondition, formatUnmetReason } from './conditions.js';
+import { evaluateCondition, formatUnmetReason, getLivingStaticNodeNpcs } from './conditions.js';
 import { executeRestAtSpotInPlace } from './effects.js';
 import { resolvePlayerItemDef } from './forge.js';
 import {
@@ -619,6 +619,47 @@ export function studyPotSkillInPlace(
   return runSingleSkillTick(state, 'study_pot', () => prepareStudyPotLevel(state, skillId, reg), reg, options);
 }
 
+function finishMultiStudyInPlace(
+  state: GameState,
+  kind: 'learn' | 'study_pot',
+  skillId: string | undefined,
+  startLv: number,
+  executed: number,
+  anyBreakthrough: boolean,
+  stopReason: string | undefined,
+  lastSummary: string,
+  joinPrefix: string,
+  label: string,
+  reg: ContentRegistry,
+  noCapStop = true,
+  emphasizeOnJoin = false,
+): CultivationTickOutcome {
+  const cleanStop = stopReason ? stopReason.trim().replace(/[。！!]+$/, '') : '';
+  const skillName = skillId ? (reg.getSkill(skillId)?.name ?? skillId) : '武功';
+  const endLv = skillId ? (state.player.skills[skillId]?.level ?? startLv) : startLv;
+  const stopSemi = cleanStop ? `；${cleanStop}` : '';
+  const summary =
+    executed === 1 && noCapStop
+      ? lastSummary
+      : kind === 'study_pot'
+        ? endLv > startLv
+          ? `耗潜能练【${skillName}】升至 ${endLv} 级（+${endLv - startLv} 级${stopSemi}）。`
+          : `耗潜能练【${skillName}】${executed} 次（当前 ${endLv} 级${stopSemi}）。`
+        : `${joinPrefix}研读【${label}】${executed} 次：【${skillName}】${
+            endLv > startLv
+              ? `升至 ${endLv} 级（+${endLv - startLv} 级${stopSemi}）。`
+              : `当前 ${endLv} 级${cleanStop ? `（${cleanStop}）` : ''}。`
+          }`;
+  return okCult(
+    state,
+    kind,
+    summary,
+    anyBreakthrough,
+    false,
+    emphasizeOnJoin ? anyBreakthrough || Boolean(joinPrefix) : undefined,
+  );
+}
+
 export function studyPotSkillCommandInPlace(
   state: GameState,
   skillId: string,
@@ -637,17 +678,62 @@ export function studyPotSkillCommandInPlace(
     reg,
   );
   if (executed === 0) return rejectCult(stopReason ?? '无法耗潜能练该武学。');
+  return finishMultiStudyInPlace(
+    state,
+    'study_pot',
+    skillId,
+    startLv,
+    executed,
+    anyBreakthrough,
+    stopReason,
+    lastSummary,
+    '',
+    '',
+    reg,
+  );
+}
 
-  const cleanStop = stopReason ? stopReason.trim().replace(/[。！!]+$/, '') : '';
-  const skillName = reg.getSkill(skillId)?.name ?? skillId;
-  const endLv = state.player.skills[skillId]?.level ?? startLv;
-  const summary =
-    executed === 1
-      ? lastSummary
-      : endLv > startLv
-        ? `耗潜能练【${skillName}】升至 ${endLv} 级（+${endLv - startLv} 级${cleanStop ? `；${cleanStop}` : ''}）。`
-        : `耗潜能练【${skillName}】${executed} 次（当前 ${endLv} 级${cleanStop ? `；${cleanStop}` : ''}）。`;
-  return okCult(state, 'study_pot', summary, anyBreakthrough);
+export function getHealInjuryGate(
+  p: GameState['player'],
+  fullHp: number,
+  forceEffLv: number,
+  cfg: ContentRegistry['balance']['cultivation'],
+): [minMaxHp: number, meetsLvFp: boolean, estimatedRecover: number] {
+  return [
+    Math.floor(fullHp * cfg.heal_min_maxhp_ratio),
+    forceEffLv >= cfg.heal_min_force_lv && p.maxfp >= cfg.heal_min_maxfp,
+    Math.min(Math.max(0, fullHp - p.maxhp), 10 + Math.floor(forceEffLv / 5)),
+  ];
+}
+
+export function formatForceCapMsg(
+  maxfp: number,
+  fullFp: number,
+  fullSentence: boolean,
+  capWord = '',
+): string {
+  return maxfp > fullFp
+    ? `当前所配内功极限为 ${fullFp}（已修内力 ${maxfp}），暂无法借此内功继续提升${fullSentence ? '。' : ''}`
+    : fullSentence
+      ? `当前内力${capWord}已达修为上限（${maxfp}/${fullFp}），请先升级内功或积累实战经验。`
+      : `已达当前修为上限（${maxfp}/${fullFp}）`;
+}
+
+export function computeMeditateBreakthroughSec(
+  oldFp: number,
+  oldMaxFp: number,
+  targetBreakthrough: number,
+  addedQi: number,
+  fillOnlySec: number,
+  perCapSec: number,
+  fillExact = false,
+): number {
+  const fillNeed = Math.max(0, oldMaxFp - oldFp);
+  const fillUsed = fillExact ? fillNeed : Math.min(addedQi, fillNeed);
+  const breakSpan = Math.max(10, targetBreakthrough - oldMaxFp);
+  const remainingBreak = Math.max(0, targetBreakthrough - Math.max(oldFp, oldMaxFp));
+  const creditedBreak = fillExact ? remainingBreak : Math.min(Math.max(0, addedQi - fillUsed), remainingBreak);
+  return (oldMaxFp > 0 ? (fillOnlySec * fillUsed) / oldMaxFp : 0) + (perCapSec * creditedBreak) / breakSpan;
 }
 
 export function meditateFpInPlace(
@@ -657,27 +743,23 @@ export function meditateFpInPlace(
 ): CultivationTickOutcome {
   if (state.activeCombat) return rejectCult('战斗中无法盘膝打坐。');
 
-  const derived = derivePlayerStats(state.player, reg);
+  const p = state.player;
+  const derived = derivePlayerStats(p, reg);
   const forceSlot = derived.slots.force;
   if (!isActiveSectForce(forceSlot)) {
     return rejectCult('需先习得并装配门派/武馆内功（仅基本内功不能打坐）。');
   }
 
+  const clk = reg.balance.clock;
   const mode: MeditateFpMode = options?.mode ?? 'breakthrough';
   const refillDoneMsg = (): string =>
-    `你运转【${forceSlot.activeSkill.name}】打坐回气，内力已回满至 ${state.player.fp}/${state.player.maxfp}。`;
+    `你运转【${forceSlot.activeSkill.name}】打坐回气，内力已回满至 ${p.fp}/${p.maxfp}。`;
 
-  // Mode 1: 'refill' — ALWAYS 0 potential, works anywhere even while injured; refills fp -> maxfp only.
   if (mode === 'refill') {
-    if (state.player.maxfp <= 0) {
-      return rejectCult('尚未修出内力上限（当前上限为 0），请先在安全区「打坐修内」。');
-    }
-    if (state.player.fp >= state.player.maxfp) {
-      return rejectCult(`当前内力已满（${state.player.fp}/${state.player.maxfp}），无需回气。`);
-    }
-    const missing = state.player.maxfp - state.player.fp;
-    const exactDeltaSec = (reg.balance.clock.meditate_fill_only_sec * missing) / state.player.maxfp;
-    state.player.fp = state.player.maxfp;
+    if (p.maxfp <= 0) return rejectCult('尚未修出内力上限（当前上限为 0），请先在安全区「打坐修内」。');
+    if (p.fp >= p.maxfp) return rejectCult(`当前内力已满（${p.fp}/${p.maxfp}），无需回气。`);
+    const exactDeltaSec = (clk.meditate_fill_only_sec * (p.maxfp - p.fp)) / p.maxfp;
+    p.fp = p.maxfp;
     accumulateCultivationTime(state, exactDeltaSec, reg);
     return okCult(state, 'meditate_fp', refillDoneMsg(), true, options?.silentLog, true);
   }
@@ -685,107 +767,77 @@ export function meditateFpInPlace(
   if (derived.fullFp <= 0) return rejectCult('当前内功等级尚浅，暂无可提升的内力上限。');
 
   const rejectFpCap = (capWord: string): CultivationTickOutcome =>
-    rejectCult(
-      state.player.maxfp > derived.fullFp
-        ? `当前所配内功极限为 ${derived.fullFp}（已修内力 ${state.player.maxfp}），暂无法借此内功继续提升。`
-        : `当前内力${capWord}已达修为上限（${state.player.maxfp}/${derived.fullFp}），请先升级内功或积累实战经验。`,
-    );
+    rejectCult(formatForceCapMsg(p.maxfp, derived.fullFp, true, capWord));
 
-  // Mode 2: 'condense' — Emergency universal potential condense (wilderness/injured allowed, 0s time)
   if (mode === 'condense') {
-    if (state.player.maxfp >= derived.fullFp) {
-      return rejectFpCap('上限');
-    }
-    if (state.player.potential < 1) {
-      return rejectCult('潜能不足，无法潜能修内（回安全区且无内伤可免费打坐修内）。');
-    }
-    state.player.potential -= 1;
-    const perPot = Math.max(3, Math.floor(derived.bon / 7));
-    const oldFullHp = derived.fullHp;
-    const oldMaxFp = state.player.maxfp;
-    state.player.maxfp = Math.min(derived.fullFp, state.player.maxfp + perPot);
-    const actualGain = state.player.maxfp - oldMaxFp;
-    state.player.fp = Math.max(state.player.fp, state.player.maxfp);
-
-    applyFullHpGrowth(state, oldFullHp, reg);
+    if (p.maxfp >= derived.fullFp) return rejectFpCap('上限');
+    if (p.potential < 1) return rejectCult('潜能不足，无法潜能修内（回安全区且无内伤可免费打坐修内）。');
+    p.potential -= 1;
+    const oldMaxFp = p.maxfp;
+    p.maxfp = Math.min(derived.fullFp, oldMaxFp + Math.max(3, Math.floor(derived.bon / 7)));
+    p.fp = Math.max(p.fp, p.maxfp);
+    applyFullHpGrowth(state, derived.fullHp, reg);
     syncPlayerDerivedCaps(state, reg);
-
-    const summary = `潜能修内完成：消耗 1 点潜能，内力上限 +${actualGain}（${oldMaxFp} → ${state.player.maxfp}），气血上限升至 ${state.player.fullHp}！`;
-    return okCult(state, 'meditate_fp', summary, true, options?.silentLog, true);
+    return okCult(
+      state,
+      'meditate_fp',
+      `潜能修内完成：消耗 1 点潜能，内力上限 +${p.maxfp - oldMaxFp}（${oldMaxFp} → ${p.maxfp}），气血上限升至 ${p.fullHp}！`,
+      true,
+      options?.silentLog,
+      true,
+    );
   }
 
-  // Mode 3: 'breakthrough' (default) — 0-potential atomic step
-  if (state.player.maxfp >= derived.fullFp && state.player.fp >= state.player.maxfp) {
-    return rejectFpCap('');
-  }
-
-  if (state.player.maxfp < derived.fullFp) {
-    const curNode = reg.getNode(state.currentNodeId);
-    if (!curNode?.safe_zone) {
+  if (p.maxfp >= derived.fullFp && p.fp >= p.maxfp) return rejectFpCap('');
+  if (p.maxfp < derived.fullFp) {
+    if (!reg.getNode(state.currentNodeId)?.safe_zone) {
       return rejectCult('此地非安全区，无法免费打坐修内（请先回安全区再免费打坐）。');
     }
-    if (state.player.maxhp < derived.fullHp) {
+    if (p.maxhp < derived.fullHp) {
       return rejectCult('身负内伤，无法免费打坐修内（请先疗伤、吃金创药或去客栈休息）。');
     }
   }
 
   const gain = Math.max(5, Math.floor(forceSlot.effectiveLevel / 2) + Math.floor(derived.bon / 2));
-  const oldFp = state.player.fp;
-  const oldMaxFp = state.player.maxfp;
-  const targetBreakthrough = Math.max(
-    10,
-    oldMaxFp * reg.balance.cultivation.meditate_breakthrough_multiplier,
-  );
+  const oldFp = p.fp;
+  const oldMaxFp = p.maxfp;
+  const targetBreakthrough = Math.max(10, oldMaxFp * reg.balance.cultivation.meditate_breakthrough_multiplier);
   let breakthrough = false;
   let exactDeltaSec: number;
 
   if (oldMaxFp < derived.fullFp) {
-    const perCapSec = reg.balance.clock.meditate_10cap_sec / 10; // 30s per +1 maxfp
-    const fillNeed = Math.max(0, oldMaxFp - oldFp);
-    const fillUsed = Math.min(gain, fillNeed);
-    const breakGain = Math.max(0, gain - fillUsed);
-    const breakSpan = Math.max(10, targetBreakthrough - oldMaxFp);
-    const remainingBreak = Math.max(0, targetBreakthrough - Math.max(oldFp, oldMaxFp));
-    const creditedBreak = Math.min(breakGain, remainingBreak);
-
-    const fillSec =
-      oldMaxFp > 0
-        ? (reg.balance.clock.meditate_fill_only_sec * fillUsed) / oldMaxFp
-        : 0;
-    const breakSec = (perCapSec * creditedBreak) / breakSpan;
-    exactDeltaSec = fillSec + breakSec;
-
-    state.player.fp += gain;
-    if (state.player.fp >= targetBreakthrough) {
-      const oldFullHp = derived.fullHp;
-      state.player.maxfp = Math.min(derived.fullFp, state.player.maxfp + 1);
-      state.player.fp = state.player.maxfp;
-      applyFullHpGrowth(state, oldFullHp, reg);
+    exactDeltaSec = computeMeditateBreakthroughSec(
+      oldFp,
+      oldMaxFp,
+      targetBreakthrough,
+      gain,
+      clk.meditate_fill_only_sec,
+      clk.meditate_10cap_sec / 10,
+    );
+    p.fp += gain;
+    if (p.fp >= targetBreakthrough) {
+      p.maxfp = Math.min(derived.fullFp, p.maxfp + 1);
+      p.fp = p.maxfp;
+      applyFullHpGrowth(state, derived.fullHp, reg);
       breakthrough = true;
     }
   } else {
     const actualAdded = Math.min(gain, Math.max(0, oldMaxFp - oldFp));
-    state.player.fp = Math.min(oldMaxFp, oldFp + gain);
-    exactDeltaSec =
-      oldMaxFp > 0
-        ? (reg.balance.clock.meditate_fill_only_sec * actualAdded) / oldMaxFp
-        : 0;
-    // V11-W1-D-01: Completing a refill at fullFp cap ends one_step cleanly without hitting a bottleneck warning.
-    if (state.player.fp >= oldMaxFp) {
-      breakthrough = true;
-    }
+    p.fp = Math.min(oldMaxFp, oldFp + gain);
+    exactDeltaSec = oldMaxFp > 0 ? (clk.meditate_fill_only_sec * actualAdded) / oldMaxFp : 0;
+    if (p.fp >= oldMaxFp) breakthrough = true;
   }
 
   accumulateCultivationTime(state, exactDeltaSec, reg);
 
   const summary =
     breakthrough && oldMaxFp < derived.fullFp
-      ? `打坐修内完成：内力上限 ${oldMaxFp} → ${state.player.maxfp}，气血上限升至 ${state.player.fullHp}！`
+      ? `打坐修内完成：内力上限 ${oldMaxFp} → ${p.maxfp}，气血上限升至 ${p.fullHp}！`
       : breakthrough
         ? refillDoneMsg()
         : oldMaxFp < derived.fullFp
-          ? `打坐聚气：已蓄 ${state.player.fp}/${targetBreakthrough}，满后上限 +1。`
-          : `你运转【${forceSlot.activeSkill.name}】打坐回气，内力恢复至 ${state.player.fp}/${state.player.maxfp}。`;
+          ? `打坐聚气：已蓄 ${p.fp}/${targetBreakthrough}，满后上限 +1。`
+          : `你运转【${forceSlot.activeSkill.name}】打坐回气，内力恢复至 ${p.fp}/${p.maxfp}。`;
 
   return okCult(state, 'meditate_fp', summary, breakthrough, options?.silentLog);
 }
@@ -813,66 +865,64 @@ export function recoverHpOutOfCombatInPlace(
   reg: ContentRegistry,
 ): CultivationTickOutcome {
   if (state.activeCombat) return rejectCult('战斗中请使用战内吸气指令。');
-
-  const derived = derivePlayerStats(state.player, reg);
-  const missingHp = state.player.maxhp - state.player.hp;
+  const p = state.player;
+  const derived = derivePlayerStats(p, reg);
+  const missingHp = p.maxhp - p.hp;
   if (missingHp <= 0) {
     return rejectCult(
-      state.player.maxhp < derived.fullHp
+      p.maxhp < derived.fullHp
         ? '外伤气血已满，吸气无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。'
         : '当前气血已满，无需吸气补血。',
     );
   }
-  if (state.player.fp <= 0) return rejectCult('内力枯竭，无法吸气补血（请先打坐聚气或赴客栈歇息）。');
+  if (p.fp <= 0) return rejectCult('内力枯竭，无法吸气补血（请先打坐聚气或赴客栈歇息）。');
 
-  const [spentFp, recoveredHp] = computeInhaleOutcome(missingHp, state.player.fp, derived.slots.force.effectiveLevel);
-
-  state.player.fp = Math.max(0, state.player.fp - spentFp);
-  state.player.hp = Math.min(state.player.maxhp, state.player.hp + recoveredHp);
+  const [spentFp, recoveredHp] = computeInhaleOutcome(missingHp, p.fp, derived.slots.force.effectiveLevel);
+  p.fp = Math.max(0, p.fp - spentFp);
+  p.hp = Math.min(p.maxhp, p.hp + recoveredHp);
   syncPlayerDerivedCaps(state, reg);
 
-  const injuryHint =
-    state.player.maxhp < derived.fullHp
-      ? `，尚余内伤（上限 ${state.player.maxhp}/${derived.fullHp}）`
-      : '';
-  const summary = `你深吸一口真气平复外伤，耗内力 ${spentFp}，气血回复 +${recoveredHp}（当前 ${state.player.hp}/${state.player.maxhp}${injuryHint}）。`;
-  return okHeal(state, state.player.hp >= state.player.maxhp, summary, [
-    { type: 'STAT_CHANGED', summary: `吸气回复气血 +${recoveredHp}` },
-  ]);
+  const injuryHint = p.maxhp < derived.fullHp ? `，尚余内伤（上限 ${p.maxhp}/${derived.fullHp}）` : '';
+  return okHeal(
+    state,
+    p.hp >= p.maxhp,
+    `你深吸一口真气平复外伤，耗内力 ${spentFp}，气血回复 +${recoveredHp}（当前 ${p.hp}/${p.maxhp}${injuryHint}）。`,
+    [{ type: 'STAT_CHANGED', summary: `吸气回复气血 +${recoveredHp}` }],
+  );
 }
 
-/**
- * Out-of-combat internal injury Qi healing (STRICTLY forbidden during combat!).
- */
 export function healInjuryInPlace(
   state: GameState,
   reg: ContentRegistry,
 ): CultivationTickOutcome {
   if (state.activeCombat) return rejectCult('激战正酣，不可运功疗伤！战中请用吸气回血或服药，脱战后再疗内伤。');
-
+  const p = state.player;
   const cfg = reg.balance.cultivation;
-  const derived = derivePlayerStats(state.player, reg);
+  const derived = derivePlayerStats(p, reg);
   const fpKfLv = derived.slots.force.effectiveLevel;
+  const [minMaxHp] = getHealInjuryGate(p, derived.fullHp, fpKfLv, cfg);
 
-  if (state.player.maxhp >= derived.fullHp) return rejectCult('你并无内伤在身，无需运功疗伤。');
+  if (p.maxhp >= derived.fullHp) return rejectCult('你并无内伤在身，无需运功疗伤。');
   if (fpKfLv < cfg.heal_min_force_lv) {
     return rejectCult(`内功修为不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可先吃金创药或去客栈休息）。`);
   }
-  if (state.player.maxfp < cfg.heal_min_maxfp) {
-    return rejectCult(`内力上限不足（需 ≥ ${cfg.heal_min_maxfp}，当前 ${state.player.maxfp}；可吃金创药或去客栈休息）。`);
+  if (p.maxfp < cfg.heal_min_maxfp) {
+    return rejectCult(`内力上限不足（需 ≥ ${cfg.heal_min_maxfp}，当前 ${p.maxfp}；可吃金创药或去客栈休息）。`);
   }
-  if (state.player.maxhp < Math.floor(derived.fullHp * cfg.heal_min_maxhp_ratio)) {
+  if (p.maxhp < minMaxHp) {
     return rejectCult('内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息！');
   }
-  if (state.player.fp < cfg.heal_min_fp) {
-    return rejectCult(`当前内力不足（需 ≥ ${cfg.heal_min_fp}，现有 ${state.player.fp}，请先打坐聚气）。`);
+  if (p.fp < cfg.heal_min_fp) {
+    return rejectCult(`当前内力不足（需 ≥ ${cfg.heal_min_fp}，现有 ${p.fp}，请先打坐聚气）。`);
   }
 
   const actual = applyHealInjuryTick(state, fpKfLv, derived.fullHp, cfg.heal_fp_cost, reg);
-  const summary = `你盘膝运功逼出淤血，耗内力 ${cfg.heal_fp_cost}，内伤好转（血上限 +${actual}，当前 ${state.player.hp}/${state.player.maxhp}/${derived.fullHp}）。`;
-  return okHeal(state, state.player.maxhp >= derived.fullHp, summary, [
-    { type: 'STAT_CHANGED', summary: `运功疗伤 maxhp +${actual}` },
-  ]);
+  return okHeal(
+    state,
+    p.maxhp >= derived.fullHp,
+    `你盘膝运功逼出淤血，耗内力 ${cfg.heal_fp_cost}，内伤好转（血上限 +${actual}，当前 ${p.hp}/${p.maxhp}/${derived.fullHp}）。`,
+    [{ type: 'STAT_CHANGED', summary: `运功疗伤 maxhp +${actual}` }],
+  );
 }
 
 /**
@@ -957,12 +1007,8 @@ export function autoRecoverInPlace(
     const prevFp = p.fp;
     const prevTime = state.virtualTimeSec;
     const dCur = derivePlayerStats(p, reg);
-
-    const canHealByForce =
-      p.maxhp < dCur.fullHp &&
-      fpKfLv >= cfg.heal_min_force_lv &&
-      p.maxfp >= cfg.heal_min_maxfp &&
-      p.maxhp >= Math.floor(dCur.fullHp * cfg.heal_min_maxhp_ratio);
+    const [minMaxHp, meetsLvFp] = getHealInjuryGate(p, dCur.fullHp, fpKfLv, cfg);
+    const canHealByForce = p.maxhp < dCur.fullHp && meetsLvFp && p.maxhp >= minMaxHp;
 
     if (canHealByForce && p.fp >= cfg.heal_min_fp) {
       applyHealInjuryTick(state, fpKfLv, dCur.fullHp, cfg.heal_fp_cost, reg);
@@ -991,25 +1037,21 @@ export function autoRecoverInPlace(
   const didRecover = usedBedRest || p.hp > startHp || p.maxhp > startMaxHp || p.fp > startFp;
 
   if (!didRecover) {
-    let rejectReason: string;
-    if (p.maxhp < dEnd.fullHp && p.maxhp < Math.floor(dEnd.fullHp * cfg.heal_min_maxhp_ratio)) {
-      rejectReason = '内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息。';
-    } else if (
-      p.maxhp < dEnd.fullHp &&
-      (fpKfLv < cfg.heal_min_force_lv || p.maxfp < cfg.heal_min_maxfp)
-    ) {
-      rejectReason =
-        spot === 'inn' && restCdRem > 0
-          ? `客栈刚休息过（还需 ${restCdRem} 秒），且当前内功尚不足以自行疗伤，请吃【金创药】或稍候再歇。`
-          : `内功修为不足（疗伤需内功修为 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}；可先吃【金创药】或去客栈休息）。`;
-    } else if (!hasActiveSectForce && p.fp <= 0) {
-      rejectReason = '尚未装配门派内功且当前内力已空，请先装配门派内功、吃药或去客栈休息。';
-    } else if (!hasActiveSectForce && p.fp < p.maxfp) {
-      rejectReason = '需先装配门派内功才能打坐回气，或去客栈休息/喝清水补内。';
-    } else {
-      rejectReason = '当前状态暂无法通过恢复进一步回血，请吃药或去客栈休息。';
-    }
-    return rejectCult(rejectReason);
+    const [endMinMaxHp, endMeetsLvFp] = getHealInjuryGate(p, dEnd.fullHp, fpKfLv, cfg);
+    const injured = p.maxhp < dEnd.fullHp;
+    return rejectCult(
+      injured && p.maxhp < endMinMaxHp
+        ? '内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息。'
+        : injured && !endMeetsLvFp
+          ? spot === 'inn' && restCdRem > 0
+            ? `客栈刚休息过（还需 ${restCdRem} 秒），且当前内功尚不足以自行疗伤，请吃【金创药】或稍候再歇。`
+            : `内功修为不足（疗伤需内功修为 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}；可先吃【金创药】或去客栈休息）。`
+          : !hasActiveSectForce && p.fp <= 0
+            ? '尚未装配门派内功且当前内力已空，请先装配门派内功、吃药或去客栈休息。'
+            : !hasActiveSectForce && p.fp < p.maxfp
+              ? '需先装配门派内功才能打坐回气，或去客栈休息/喝清水补内。'
+              : '当前状态暂无法通过恢复进一步回血，请吃药或去客栈休息。',
+    );
   }
 
   const elapsedSec = state.virtualTimeSec - startTimeSec;
@@ -1052,10 +1094,7 @@ export function findSkillTeacherLocation(
   reg: ContentRegistry,
 ): { nodeName: string; npcName: string } | null {
   for (const node of reg.nodes) {
-    for (const npcId of node.npcs) {
-      if (isNpcKilled(state, npcId)) continue;
-      const npc = reg.getNpc(npcId);
-      if (!npc || !evaluateCondition(state, npc.spawn_condition, reg)) continue;
+    for (const npc of getLivingStaticNodeNpcs(state, node, reg)) {
       if (npc.teachable_skills.some((ts) => ts.skill_id === skillId)) {
         return { nodeName: node.name, npcName: npc.name };
       }
@@ -1179,15 +1218,19 @@ export function studyManualCommandInPlace(
     (mode === 'until_stop' || (mode === 'one_step' && !anyBreakthrough)) && stoppedByCap
       ? BATCH_CAP_NOTICE
       : undefined;
-  const rawStop = stopReason ?? capStop;
-  const cleanStop = rawStop ? rawStop.trim().replace(/[。！!]+$/, '') : '';
-  const skillName = targetSkillId ? (reg.getSkill(targetSkillId)?.name ?? targetSkillId) : '武功';
-  const endLv = targetSkillId ? (state.player.skills[targetSkillId]?.level ?? startLv) : startLv;
-  const summary =
-    executed === 1 && !capStop
-      ? lastSummary
-      : endLv > startLv
-        ? `${joinPrefix}研读【${itemDef?.name ?? itemId}】${executed} 次：【${skillName}】升至 ${endLv} 级（+${endLv - startLv} 级${cleanStop ? `；${cleanStop}` : ''}）。`
-        : `${joinPrefix}研读【${itemDef?.name ?? itemId}】${executed} 次：【${skillName}】当前 ${endLv} 级${cleanStop ? `（${cleanStop}）` : ''}。`;
-  return okCult(state, 'learn', summary, anyBreakthrough, false, anyBreakthrough || Boolean(joinPrefix));
+  return finishMultiStudyInPlace(
+    state,
+    'learn',
+    targetSkillId,
+    startLv,
+    executed,
+    anyBreakthrough,
+    stopReason ?? capStop,
+    lastSummary,
+    joinPrefix,
+    itemDef?.name ?? itemId,
+    reg,
+    !capStop,
+    true,
+  );
 }

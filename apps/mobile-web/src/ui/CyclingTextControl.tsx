@@ -169,6 +169,18 @@ export function snt(cls: string, tid: string, ...ch: React.ReactNode[]): React.J
 export function bd(...ch: React.ReactNode[]): React.JSX.Element {
   return mkEl('strong', '', undefined, undefined, ch);
 }
+export function bdc(cls: string, ...ch: React.ReactNode[]): React.JSX.Element {
+  return mkEl('strong', cls, undefined, undefined, ch);
+}
+export const jn = (parts: readonly (string | false | null | undefined)[], sep = ' · '): string => parts.filter(Boolean).join(sep);
+export const trunc = (s: string, n: number): string => {
+  const c = Array.from(s);
+  return c.length > n ? `${c.slice(0, n - 1).join('')}…` : s;
+};
+export const fsStyle = (px: number, hidden?: boolean): React.CSSProperties => ({
+  ['--font-size-body' as string]: `${px}px`,
+  ...(hidden ? { display: 'none' } : {}),
+});
 export const rb = (...ch: React.ReactNode[]) => dv('rb', ...ch);
 export const ir = (...ch: React.ReactNode[]) => dv('ir', ...ch);
 export const rw = (...ch: React.ReactNode[]) => dv('rw', ...ch);

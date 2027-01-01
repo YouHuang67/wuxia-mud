@@ -19,12 +19,6 @@ import { createTextBlock, isNpcKilled } from './state-utils.js';
 export const CROWD_FOLD_THRESHOLD = 4;
 
 const FULLWIDTH_SPACE = '\u3000';
-const FULLWIDTH_L_CURRENT = '【';
-const FULLWIDTH_R_CURRENT = '】';
-const FULLWIDTH_L_VISITED = '［';
-const FULLWIDTH_R_VISITED = '］';
-const FULLWIDTH_H_EDGE = '－';
-const FULLWIDTH_V_EDGE = '｜';
 
 export function parseInlineInspectableSpans(
   state: GameState,
@@ -32,61 +26,33 @@ export function parseInlineInspectableSpans(
   reg: ContentRegistry,
 ): TextSpan[] {
   const desc = node.desc;
-  const candidates = node.inline_inspectables.filter((ins) =>
-    evaluateCondition(state, ins.visibility_condition, reg),
-  );
-
-  if (candidates.length === 0) {
-    return [{ kind: 'plain', text: desc }];
-  }
-
-  interface MatchSlice {
-    start: number;
-    end: number;
-    keyword: string;
-    actionId: string;
-    disabledReason?: string;
-  }
-
-  const matches: MatchSlice[] = [];
-  for (const ins of candidates) {
+  const matches: Array<[number, number, string, string, string | undefined]> = [];
+  for (const ins of node.inline_inspectables) {
+    if (!evaluateCondition(state, ins.visibility_condition, reg)) continue;
     const idx = desc.indexOf(ins.keyword);
     if (idx < 0) continue;
-    const enabled = evaluateCondition(state, ins.enable_condition, reg);
-    const disabledReason = enabled ? undefined : formatUnmetReason(state, ins.enable_condition, reg);
-    matches.push({
-      start: idx,
-      end: idx + ins.keyword.length,
-      keyword: ins.keyword,
-      actionId: ins.action_id,
-      disabledReason,
-    });
+    const disabledReason = evaluateCondition(state, ins.enable_condition, reg)
+      ? undefined
+      : formatUnmetReason(state, ins.enable_condition, reg);
+    matches.push([idx, idx + ins.keyword.length, ins.keyword, ins.action_id, disabledReason]);
   }
-
-  matches.sort((a, b) => a.start - b.start);
+  if (matches.length === 0) return [{ kind: 'plain', text: desc }];
+  matches.sort((a, b) => a[0] - b[0]);
 
   const spans: TextSpan[] = [];
   let cursor = 0;
-  for (const m of matches) {
-    if (m.start < cursor) continue; // skip overlapping defensively
-    if (m.start > cursor) {
-      spans.push({ kind: 'plain', text: desc.slice(cursor, m.start) });
-    }
-    const span: TextSpan = {
+  for (const [start, end, text, actionId, disabledReason] of matches) {
+    if (start < cursor) continue;
+    if (start > cursor) spans.push({ kind: 'plain', text: desc.slice(cursor, start) });
+    spans.push({
       kind: 'inspect_link',
-      text: m.keyword,
-      command: { type: 'INSPECT_SCENE_OBJECT', actionId: m.actionId },
-    };
-    if (m.disabledReason) {
-      span.disabledReason = m.disabledReason;
-    }
-    spans.push(span);
-    cursor = m.end;
+      text,
+      command: { type: 'INSPECT_SCENE_OBJECT', actionId },
+      ...(disabledReason ? { disabledReason } : {}),
+    });
+    cursor = end;
   }
-
-  if (cursor < desc.length) {
-    spans.push({ kind: 'plain', text: desc.slice(cursor) });
-  }
+  if (cursor < desc.length) spans.push({ kind: 'plain', text: desc.slice(cursor) });
   return spans;
 }
 
@@ -307,20 +273,13 @@ export function renderRegionAsciiMapGrid(
     Array.from({ length: maxCols }, () => FULLWIDTH_SPACE),
   );
 
-  // Place visible node labels first so edges never overwrite node text
   for (const c of visibleCells) {
-    const isCurrent = c.node_id === state.currentNodeId;
-    const text = isCurrent
-      ? `${FULLWIDTH_L_CURRENT}${c.label}${FULLWIDTH_R_CURRENT}`
-      : `${FULLWIDTH_L_VISITED}${c.label}${FULLWIDTH_R_VISITED}`;
-    const chars = Array.from(text);
+    const chars = Array.from(c.node_id === state.currentNodeId ? `【${c.label}】` : `［${c.label}］`);
     const rowArr = grid[c.row];
     if (!rowArr) continue;
     for (let i = 0; i < chars.length; i += 1) {
       const colIdx = c.col + i;
-      if (colIdx >= 0 && colIdx < maxCols) {
-        rowArr[colIdx] = chars[i] ?? FULLWIDTH_SPACE;
-      }
+      if (colIdx >= 0 && colIdx < maxCols) rowArr[colIdx] = chars[i] ?? FULLWIDTH_SPACE;
     }
   }
 
@@ -329,35 +288,24 @@ export function renderRegionAsciiMapGrid(
     const a = cellById.get(edge.from);
     const b = cellById.get(edge.to);
     if (!a || !b) continue;
-
     const aLen = Array.from(a.label).length + 2;
     const bLen = Array.from(b.label).length + 2;
 
     if (a.row === b.row) {
-      const left = a.col <= b.col ? { cell: a, len: aLen } : { cell: b, len: bLen };
-      const right = a.col <= b.col ? { cell: b, len: bLen } : { cell: a, len: aLen };
+      const [lc, ll, rc] = a.col <= b.col ? [a, aLen, b] : [b, bLen, a];
       const rowArr = grid[a.row];
       if (!rowArr) continue;
-      for (let col = left.cell.col + left.len; col < right.cell.col; col += 1) {
-        if (col >= 0 && col < maxCols && rowArr[col] === FULLWIDTH_SPACE) {
-          rowArr[col] = FULLWIDTH_H_EDGE;
-        }
+      for (let col = lc.col + ll; col < rc.col; col += 1) {
+        if (col >= 0 && col < maxCols && rowArr[col] === FULLWIDTH_SPACE) rowArr[col] = '－';
       }
     } else {
-      const top = a.row < b.row ? { cell: a, len: aLen } : { cell: b, len: bLen };
-      const bottom = a.row < b.row ? { cell: b, len: bLen } : { cell: a, len: aLen };
-      const overlapStart = Math.max(top.cell.col, bottom.cell.col);
-      const overlapEnd = Math.min(top.cell.col + top.len - 1, bottom.cell.col + bottom.len - 1);
-      const vCol =
-        overlapStart <= overlapEnd
-          ? Math.floor((overlapStart + overlapEnd) / 2)
-          : top.cell.col + Math.floor(top.len / 2);
-
-      for (let r = top.cell.row + 1; r < bottom.cell.row; r += 1) {
+      const [tc, tl, bc, bl] = a.row < b.row ? [a, aLen, b, bLen] : [b, bLen, a, aLen];
+      const ovS = Math.max(tc.col, bc.col);
+      const ovE = Math.min(tc.col + tl - 1, bc.col + bl - 1);
+      const vCol = ovS <= ovE ? Math.floor((ovS + ovE) / 2) : tc.col + Math.floor(tl / 2);
+      for (let r = tc.row + 1; r < bc.row; r += 1) {
         const rowArr = grid[r];
-        if (rowArr && vCol >= 0 && vCol < maxCols && rowArr[vCol] === FULLWIDTH_SPACE) {
-          rowArr[vCol] = FULLWIDTH_V_EDGE;
-        }
+        if (rowArr && vCol >= 0 && vCol < maxCols && rowArr[vCol] === FULLWIDTH_SPACE) rowArr[vCol] = '｜';
       }
     }
   }

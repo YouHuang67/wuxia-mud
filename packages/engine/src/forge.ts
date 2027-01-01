@@ -8,7 +8,6 @@ import type {
 } from '@wuxia/content-schema';
 import { evaluateCondition, formatUnmetReason } from './conditions.js';
 import { clampInt } from './formulas.js';
-import { nextInt } from './prng.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
 import type {
   CustomWeaponInfixKind,
@@ -17,7 +16,7 @@ import type {
   GameState,
   PlayerState,
 } from './state-types.js';
-import { createNoticeBlock, isNpcKilled, pushRecentLog, rejectOutcome } from './state-utils.js';
+import { createNoticeBlock, isNpcKilled, pushRecentLog, rejectOutcome, rollInt, unpackMap } from './state-utils.js';
 
 export const CUSTOM_WEAPON_ITEM_ID = 'custom_weapon_player';
 export const FORGE_MIN_EXP = 150_000;
@@ -46,20 +45,14 @@ const INFIX_DEFS: readonly [
 
 const SUFFIX_STATS: readonly CustomWeaponSuffixStat[] = ['str', 'agi', 'int', 'bon', 'face'];
 
-const SUFFIX_LABELS: Record<CustomWeaponSuffixStat, string> = {
-  str: '臂力',
-  agi: '敏捷',
-  int: '悟性',
-  bon: '根骨',
-  face: '容貌',
-};
+const SUFFIX_LABELS = unpackMap('str:臂力 agi:敏捷 int:悟性 bon:根骨 face:容貌') as Record<
+  CustomWeaponSuffixStat,
+  string
+>;
 
-const WEAPON_TYPE_DAMAGE_CATEGORY: Record<WeaponType, DamageCategory> = {
-  sword: 'pierce',
-  blade: 'slash',
-  staff: 'blunt',
-  whip: 'generic',
-};
+const WEAPON_TYPE_DAMAGE_CATEGORY = unpackMap(
+  'sword:pierce blade:slash staff:blunt whip:generic',
+) as Record<WeaponType, DamageCategory>;
 
 // Code-point encoded clean-room blocked 2-char sequences for custom weapon naming (zero literal IP terms in src/)
 const BLOCKED_WEAPON_CP = [
@@ -179,27 +172,17 @@ function rollCustomWeaponSpec(
     Math.min(6, reforgeCount * 2);
   const randSpan = Math.min(6, Math.floor(effectiveLuck / 25)) + 5; // rolls 0..(luckTier + 4)
 
-  const rPrefix = nextInt(state.rngState, randSpan);
-  state.rngState = rPrefix.next;
-  const prefixIndex = clampInt(baseIdx + rPrefix.value, 0, FORGE_PREFIXES.length - 1);
+  const prefixIndex = clampInt(baseIdx + rollInt(state, randSpan), 0, FORGE_PREFIXES.length - 1);
   const prefixName = FORGE_PREFIXES[prefixIndex] ?? '青锋';
   const atk = clampInt(55 + Math.round((prefixIndex / (FORGE_PREFIXES.length - 1)) * 90), 55, 145);
 
-  const rInfix = nextInt(state.rngState, INFIX_DEFS.length);
-  state.rngState = rInfix.next;
-  const [infixKind, infixName, minVal, maxVal] = INFIX_DEFS[rInfix.value] ?? INFIX_DEFS[0]!;
+  const [infixKind, infixName, minVal, maxVal] = INFIX_DEFS[rollInt(state, INFIX_DEFS.length)] ?? INFIX_DEFS[0]!;
   const infixRange = Math.max(1, maxVal - minVal + 1);
-  const rInfixVal = nextInt(state.rngState, infixRange);
-  state.rngState = rInfixVal.next;
   const qualityBias = Math.floor((prefixIndex / (FORGE_PREFIXES.length - 1)) * Math.floor(infixRange / 3));
-  const infixValue = clampInt(minVal + rInfixVal.value + qualityBias, minVal, maxVal);
+  const infixValue = clampInt(minVal + rollInt(state, infixRange) + qualityBias, minVal, maxVal);
 
-  const rSuffix = nextInt(state.rngState, SUFFIX_STATS.length);
-  state.rngState = rSuffix.next;
-  const suffixStat = SUFFIX_STATS[rSuffix.value] ?? 'str';
-  const rSuffixVal = nextInt(state.rngState, 7);
-  state.rngState = rSuffixVal.next;
-  const suffixValue = clampInt(2 + rSuffixVal.value, 2, 8);
+  const suffixStat = SUFFIX_STATS[rollInt(state, SUFFIX_STATS.length)] ?? 'str';
+  const suffixValue = clampInt(2 + rollInt(state, 7), 2, 8);
 
   return {
     id: CUSTOM_WEAPON_ITEM_ID,
@@ -243,20 +226,28 @@ function findForgeSmithInRoom(
   state: GameState,
   npcId: string,
   reg: ContentRegistry,
-): { ok: true; npcName: string } | { ok: false; reason: string } {
+): string | ForgeActionOutcome {
   const curNode = reg.getNode(state.currentNodeId);
   const npc = reg.getNpc(npcId);
   if (!curNode || !npc || !curNode.npcs.includes(npcId) || isNpcKilled(state, npcId)) {
-    return { ok: false, reason: '此处并无铸剑名师可开炉锻兵。' };
+    return rejectOutcome('此处并无铸剑名师可开炉锻兵。');
   }
-  if (!npc.forge_smith) return { ok: false, reason: `【${npc.name}】不谙神兵锻造之法。` };
+  if (!npc.forge_smith) return rejectOutcome(`【${npc.name}】不谙神兵锻造之法。`);
   if (npc.forge_condition && !evaluateCondition(state, npc.forge_condition, reg)) {
-    return {
-      ok: false,
-      reason: formatForgeConditionUnmetReason(state, npc.forge_condition, reg) ?? FORGE_TRIAL_HINT,
-    };
+    return rejectOutcome(formatForgeConditionUnmetReason(state, npc.forge_condition, reg) ?? FORGE_TRIAL_HINT);
   }
-  return { ok: true, npcName: npc.name };
+  return npc.name;
+}
+
+function okForge(
+  state: GameState,
+  msg: string,
+  events: GameEvent[],
+  kind: 'plain' | 'emphasis' = 'emphasis',
+  logLine = msg,
+): ForgeActionOutcome {
+  pushRecentLog(state, logLine);
+  return { accepted: true, events, textBlocks: [createNoticeBlock(state, msg, kind)] };
 }
 
 function checkForgeCost(
@@ -287,8 +278,8 @@ export function forgeCustomWeaponInPlace(
   syncCaps: (st: GameState, r: ContentRegistry) => void,
 ): ForgeActionOutcome {
   if (state.activeCombat) return rejectOutcome('战斗中无法开炉铸兵。');
-  const smithCheck = findForgeSmithInRoom(state, npcId, reg);
-  if (!smithCheck.ok) return rejectOutcome(smithCheck.reason);
+  const smithName = findForgeSmithInRoom(state, npcId, reg);
+  if (typeof smithName !== 'string') return smithName;
   if (state.player.customWeapon) return rejectOutcome('你已拥有本命神兵，想换属性请改用「重铸」。');
   if (!isValidWeaponType(weaponType)) return rejectOutcome('不支持的兵刃类型，请选剑、刀、棍或鞭。');
   const nameCheck = validateCustomWeaponBaseName(rawBaseName);
@@ -302,10 +293,9 @@ export function forgeCustomWeaponInPlace(
   state.player.pendingCustomWeapon = null;
 
   const alreadyInInv = state.inventory.some((e) => e.itemId === CUSTOM_WEAPON_ITEM_ID);
-  const maxSlots = reg.balance.character.max_inventory_slots;
   let toOverflow = false;
   if (!alreadyInInv) {
-    if (state.inventory.length < maxSlots) {
+    if (state.inventory.length < reg.balance.character.max_inventory_slots) {
       state.inventory.push({ itemId: CUSTOM_WEAPON_ITEM_ID, quantity: 1 });
     } else {
       state.overflowStash.push({ itemId: CUSTOM_WEAPON_ITEM_ID, quantity: 1 });
@@ -317,19 +307,15 @@ export function forgeCustomWeaponInPlace(
   }
   syncCaps(state, reg);
 
-  const summary = formatCustomWeaponSummary(spec);
   const overflowNote = toOverflow ? '（背包已满，已暂存于临时存放，请腾位领回）' : '';
-  const msg = `炉火冲天，【${smithCheck.npcName}】为你淬炼出本命神兵 ${summary}！${overflowNote}`;
-  pushRecentLog(state, msg);
-
-  return {
-    accepted: true,
-    events: [
+  return okForge(
+    state,
+    `炉火冲天，【${smithName}】为你淬炼出本命神兵 ${formatCustomWeaponSummary(spec)}！${overflowNote}`,
+    [
       { type: 'STAT_CHANGED', summary: `gold -${FORGE_BASE_GOLD_COST}` },
       { type: 'ITEM_CHANGED', itemId: CUSTOM_WEAPON_ITEM_ID, delta: 1, ...(toOverflow ? { toOverflow: true } : {}) },
     ],
-    textBlocks: [createNoticeBlock(state, msg, 'emphasis')],
-  };
+  );
 }
 
 export function reforgeCustomWeaponInPlace(
@@ -340,8 +326,8 @@ export function reforgeCustomWeaponInPlace(
   reg: ContentRegistry,
 ): ForgeActionOutcome {
   if (state.activeCombat) return rejectOutcome('战斗中无法重铸神兵。');
-  const smithCheck = findForgeSmithInRoom(state, npcId, reg);
-  if (!smithCheck.ok) return rejectOutcome(smithCheck.reason);
+  const smithName = findForgeSmithInRoom(state, npcId, reg);
+  if (typeof smithName !== 'string') return smithName;
   const current = state.player.customWeapon;
   if (!current) return rejectOutcome('尚未铸造本命神兵，请先初铸。');
   if (state.player.pendingCustomWeapon) return rejectOutcome('炉中还有一把重铸新兵待你选择（保留旧兵或换用新兵）。');
@@ -361,27 +347,18 @@ export function reforgeCustomWeaponInPlace(
   if (costErr) return costErr;
 
   state.player.gold -= req.goldCost;
-  const candidate = rollCustomWeaponSpec(
-    state,
-    effWeaponType,
-    nextName,
-    current.reforgeCount + 1,
-    reg,
-  );
+  const candidate = rollCustomWeaponSpec(state, effWeaponType, nextName, current.reforgeCount + 1, reg);
   state.player.pendingCustomWeapon = candidate;
 
-  const msg = [
-    `【${smithCheck.npcName}】回炉重炼完毕（花费 ${req.goldCost} 两），请对比旧兵与新兵后选择：`,
-    `· 旧兵：${formatCustomWeaponSummary(current)}`,
-    `· 新兵：${formatCustomWeaponSummary(candidate)}`,
-  ].join('\n');
-  pushRecentLog(state, `剑炉重铸出炉：${formatCustomWeaponSummary(candidate)}（待选择）`);
-
-  return {
-    accepted: true,
-    events: [{ type: 'STAT_CHANGED', summary: `gold -${req.goldCost}` }],
-    textBlocks: [createNoticeBlock(state, msg, 'emphasis')],
-  };
+  const candSum = formatCustomWeaponSummary(candidate);
+  const msg = `【${smithName}】回炉重炼完毕（花费 ${req.goldCost} 两），请对比旧兵与新兵后选择：\n· 旧兵：${formatCustomWeaponSummary(current)}\n· 新兵：${candSum}`;
+  return okForge(
+    state,
+    msg,
+    [{ type: 'STAT_CHANGED', summary: `gold -${req.goldCost}` }],
+    'emphasis',
+    `剑炉重铸出炉：${candSum}（待选择）`,
+  );
 }
 
 export function resolveReforgeInPlace(
@@ -395,26 +372,18 @@ export function resolveReforgeInPlace(
   const current = state.player.customWeapon;
   if (!pending || !current) return rejectOutcome('当前没有待选择的重铸神兵。');
 
+  state.player.pendingCustomWeapon = null;
   if (decision === 'use_new') {
     state.player.customWeapon = pending;
-    state.player.pendingCustomWeapon = null;
     syncCaps(state, reg);
-    const msg = `你收下新铸神兵 ${formatCustomWeaponSummary(pending)}，旧兵归炉化去。`;
-    pushRecentLog(state, msg);
-    return {
-      accepted: true,
-      events: [{ type: 'STAT_CHANGED', summary: `customWeapon=${formatCustomWeaponDisplayName(pending)}` }],
-      textBlocks: [createNoticeBlock(state, msg, 'emphasis')],
-    };
+    return okForge(
+      state,
+      `你收下新铸神兵 ${formatCustomWeaponSummary(pending)}，旧兵归炉化去。`,
+      [{ type: 'STAT_CHANGED', summary: `customWeapon=${formatCustomWeaponDisplayName(pending)}` }],
+    );
   }
 
   state.player.customWeapon = { ...current, reforgeCount: pending.reforgeCount };
-  state.player.pendingCustomWeapon = null;
   const msg = `你决定保留旧兵 ${formatCustomWeaponSummary(current)}，放弃本次新铸神兵。`;
-  pushRecentLog(state, msg);
-  return {
-    accepted: true,
-    events: [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }],
-    textBlocks: [createNoticeBlock(state, msg)],
-  };
+  return okForge(state, msg, [{ type: 'SYSTEM_NOTICE', text: msg, severity: 'info' }], 'plain');
 }

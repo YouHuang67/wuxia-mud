@@ -11,7 +11,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import type React from 'react';
 import type { UiPreferences } from '../platform/storage.js';
 import type { NpcDrawerFocusSection, PostCombatReplayMeta } from '../store/gameStore.js';
-import { bn, dv, dvt, fr, sn } from './CyclingTextControl.js';
+import { bn, dv, dvt, fr, fsStyle, sn } from './CyclingTextControl.js';
 import { renderTextBlock } from './TextBlockView.js';
 import { onActivateKey } from './TextSpanButton.js';
 import {
@@ -185,7 +185,7 @@ export function PureTextScrollStage({
     <main
       ref={containerRef}
       className={`sst${isReviewing ? ' is-reviewing' : ''}${isCombatDisplayActive ? ' is-combat' : ''}`}
-      style={{ ['--font-size-body' as string]: `${prefs.fontSizeBody}px`, ...(hidden ? { display: 'none' } : {}) }}
+      style={fsStyle(prefs.fontSizeBody, hidden)}
       data-testid="pure-text-scroll-stage"
       onScroll={handleScroll}
       onPointerDown={(e) => { t[8] = [e.clientX, e.clientY]; }}

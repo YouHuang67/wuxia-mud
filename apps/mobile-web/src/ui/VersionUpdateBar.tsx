@@ -10,7 +10,7 @@ import {
   subscribePendingUpdate,
   type UpdateCheckStatus,
 } from '../platform/updateCheck.js';
-import { bd, cb, dv, dvk, dvt, ib, ir, pb, rb, sn, snt } from './CyclingTextControl.js';
+import { bd, cb, dv, dvk, dvt, ib, ir, jn, pb, rb, sn, snt } from './CyclingTextControl.js';
 
 export interface AppUpdateBannerProps {
   ic?: boolean;
@@ -170,62 +170,33 @@ export function Wxm1ImportBox({
 }
 
 export function formatSlotSummaryLine(slot: SlotSummary, withName = false): string {
-  return [withName ? slot.playerName : '', slot.sectName, slot.realmName, slot.locationName, slot.recoveredFromBackup ? '已修复' : '']
-    .filter(Boolean)
-    .join(' · ');
+  return jn([withName && slot.playerName, slot.sectName, slot.realmName, slot.locationName, slot.recoveredFromBackup && '已修复']);
 }
 
 export function formatSlotConfirmText(verb: '删除' | '覆盖', slot: SlotSummary): string {
   return `确认${verb}【${slot.slotLabel}】${slot.playerName ? `（${slot.playerName}）` : ''}？不可恢复。`;
 }
 
-const GUIDE_RAW = `一 · 四维属性与资历
-臂力|加攻伤招架（基本拳脚每10级+1）
-敏捷|加命中脱战（基本轻功每10级+1）
-悟性|加速练功闪避（读书识字每10级+1）
-根骨|抬内力与血限（基本内功每10级+1）
-经验/潜能/银两|经验定武功上限；潜能请教练武；银两买药识字铸兵
-道德/福缘/年岁|道德≥128正道、<128暗榜；福缘助学武；年岁真时增，高境驻颜
-
-二 · 基本功与门派武学
-威力公式|最终威力 = 门派武功 + 对应基本功 ÷ 2，半数加战力与血内上限
-请教与自练|向师父请教不卡基本功；自练、耗潜能练与实战进度不超基本功
-门派与散人|拜六派或读秘籍自立「逍遥散人」；胜现任师父出师可升拜或改投他派，旧武学保留
-
-三 · 打坐修内与气血上限
-怎么开内力|「武学」装门派/武馆内功（仅基本内功不能打坐），「休整→打坐修内」一键冲满
-内力涨血限|气血上限 = 100 + 内力上限 ÷ 4 + 年龄加成，解锁绝招与自练
-如何抬上限|随内功、基本内功、经验、年岁根骨升，满后升内功或攒经验
-
-四 · 加力与内力增伤诀窍
-什么是加力|出招耗内增伤，最高「内功有效等级 ÷ 2」
-隐藏诀窍|加力 > 0（低档亦可）把剩余内力 ÷20（上限 +150）灌入伤害；设 0 无效
-兵刃与空手|持兵刃加力折算 ÷6，低档蹭内力留内放绝招；空手吃满加力爆发高
-
-五 · 战斗、疗伤与挂机
-绝招与说明|绝招带「绝」标，点虚线招看缺项，顶栏「说明」查本战招式
-外伤与内伤|血少外伤（休整/吃药）；血限降内伤（运功疗伤、金创药或客栈）
-切磋与决斗|切磋战后复原且涨经验与武功进度，越级破防感悟更深，亦涨潜能；决斗分生死、胜恶徒赏丰
-挂机增长|在线离线真时涨经验潜能银两，装内功与高悟性加速（离线不限时）
-
-六 · 多档存档与热更新
-独立多档|本机4独立角色互不覆盖，「更多」切角；换机用存档码；新版顶栏提示刷新`;
-
-export function WuxiaGuideBody(): React.JSX.Element {
+export function WuxiaGuideBody({ raw }: { raw?: string }): React.JSX.Element {
+  const txt = raw?.trim();
   return dvt(
-    '',
+    txt ? '' : 'dn',
     'help-guide-body',
-    GUIDE_RAW.split('\n\n').map((sec) => {
-      const [title, ...lines] = sec.split('\n');
-      return dvk(
-        'soft-card gd-c',
-        title!,
-        dv('gd-h', title!),
-        lines.map((line) => {
-          const [k, v] = line.split('|');
-          return dvk('gd-i', k!, bd(k!), `：${v}`);
-        }),
-      );
-    }),
+    txt
+      ? txt.split('\n\n').map((sec) => {
+          const [title, ...lines] = sec.split('\n');
+          return dvk(
+            'soft-card gd-c',
+            title!,
+            dv('gd-h', title!),
+            lines.map((line) => {
+              const i = line.indexOf('|');
+              const k = i >= 0 ? line.slice(0, i) : line;
+              const v = i >= 0 ? line.slice(i + 1) : '';
+              return dvk('gd-i', k, bd(k), v ? `：${v}` : null);
+            }),
+          );
+        })
+      : '玩法指南暂不可用。',
   );
 }

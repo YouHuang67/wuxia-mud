@@ -1,4 +1,5 @@
 import type { GenderId, WeaponType } from '@wuxia/content-schema';
+import { nextFloat, nextInt, pickOne, type RngState } from './prng.js';
 import type {
   CombatBeat,
   CombatFrameSnapshot,
@@ -7,39 +8,60 @@ import type {
   TextBlockKind,
   TextSpan,
 } from './protocol-types.js';
-import type {
-  GameState,
-  GenderCode,
-  LearnedSkillState,
-  NpcRuntimeOverride,
-  SkillSlotKey,
-} from './state-types.js';
+import type { GameState, GearSlotKey, GenderCode, SkillSlotKey } from './state-types.js';
 
-export const SKILL_SLOT_LABELS_ZH: Record<SkillSlotKey, string> = {
-  unarmed: '拳脚',
-  weapon: '兵刃',
-  dodge: '轻功',
-  force: '内功',
-  parry: '招架',
-  magic: '法术',
-};
+export function rollInt(state: { rngState: RngState }, max: number): number {
+  const r = nextInt(state.rngState, max);
+  state.rngState = r.next;
+  return r.value;
+}
 
-export const WEAPON_TYPE_LABELS_ZH: Record<WeaponType, string> = {
-  sword: '剑',
-  blade: '刀',
-  staff: '棍杖',
-  whip: '鞭',
-};
+export function rollFloat(state: { rngState: RngState }): number {
+  const r = nextFloat(state.rngState);
+  state.rngState = r.next;
+  return r.value;
+}
+
+export function rollPick<T>(state: { rngState: RngState }, items: readonly T[]): T | undefined {
+  const r = pickOne(state.rngState, items);
+  state.rngState = r.next;
+  return r.item;
+}
+
+export function unpackPairs(raw: string): ReadonlyArray<readonly [string, string]> {
+  return raw.split(' ').map((pair) => {
+    const i = pair.indexOf(':');
+    return [pair.slice(0, i), pair.slice(i + 1)] as const;
+  });
+}
+
+export function unpackMap(raw: string): Record<string, string> {
+  return Object.fromEntries(unpackPairs(raw));
+}
+
+export const SKILL_SLOT_LABELS_ZH = unpackMap(
+  'unarmed:拳脚 weapon:兵刃 dodge:轻功 force:内功 parry:招架 magic:法术',
+) as Record<SkillSlotKey, string>;
+
+export const GEAR_SLOT_LABELS_ZH = unpackPairs(
+  'weapon:兵器 clothes:衣袍 vest:内甲 accessory:饰物 shoes:鞋履 belt:腰带 cloak:披风 rod:钓具',
+) as ReadonlyArray<readonly [GearSlotKey, string]>;
+
+export const WEAPON_TYPE_LABELS_ZH = unpackMap(
+  'sword:剑 blade:刀 staff:棍杖 whip:鞭',
+) as Record<WeaponType, string>;
 
 export const MAX_RECENT_LOGS = 50;
 
-export function cloneState(state: GameState): GameState {
-  const skillsCopy: Record<string, LearnedSkillState> = {};
-  for (const [k, v] of Object.entries(state.player.skills)) skillsCopy[k] = { ...v };
-  const npcOverridesCopy: Record<string, NpcRuntimeOverride> = {};
-  for (const [k, v] of Object.entries(state.npcOverrides)) npcOverridesCopy[k] = { ...v };
-  const ac = state.activeCombat;
+function cloneRecord<T extends object>(o: Record<string, T>): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const [k, v] of Object.entries(o)) out[k] = { ...v };
+  return out;
+}
 
+export function cloneState(state: GameState): GameState {
+  const ac = state.activeCombat;
+  const p = state.player;
   return {
     ...state,
     rngState: [...state.rngState] as [number, number, number, number],
@@ -47,25 +69,19 @@ export function cloneState(state: GameState): GameState {
     visitedNodeIds: [...state.visitedNodeIds],
     inspectedOnceIds: [...state.inspectedOnceIds],
     player: {
-      ...state.player,
-      ...(state.player.customWeapon !== undefined
-        ? { customWeapon: state.player.customWeapon ? { ...state.player.customWeapon } : null }
+      ...p,
+      ...(p.customWeapon !== undefined ? { customWeapon: p.customWeapon ? { ...p.customWeapon } : null } : {}),
+      ...(p.pendingCustomWeapon !== undefined
+        ? { pendingCustomWeapon: p.pendingCustomWeapon ? { ...p.pendingCustomWeapon } : null }
         : {}),
-      ...(state.player.pendingCustomWeapon !== undefined
-        ? {
-            pendingCustomWeapon: state.player.pendingCustomWeapon
-              ? { ...state.player.pendingCustomWeapon }
-              : null,
-          }
-        : {}),
-      skills: skillsCopy,
-      equippedSkills: { ...state.player.equippedSkills },
-      equippedGear: { ...state.player.equippedGear },
+      skills: cloneRecord(p.skills),
+      equippedSkills: { ...p.equippedSkills },
+      equippedGear: { ...p.equippedGear },
     },
     inventory: state.inventory.map((item) => ({ ...item })),
     keyCollectibles: [...state.keyCollectibles],
     overflowStash: state.overflowStash.map((item) => ({ ...item })),
-    npcOverrides: npcOverridesCopy,
+    npcOverrides: cloneRecord(state.npcOverrides),
     flags: { ...state.flags },
     vars: { ...state.vars },
     rumors: state.rumors.map((r) => ({ ...r })),

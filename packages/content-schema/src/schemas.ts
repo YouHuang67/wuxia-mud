@@ -971,6 +971,43 @@ export const SkillActiveMoveDefSchema = z
   })
   .refine((m) => m.hits + (m.bonus_hits_when?.bonus_hits ?? 0) <= 6, {
     message: 'hits + bonus_hits_when.bonus_hits must be <= 6',
+  })
+  .superRefine((m, ctx) => {
+    if (!m.consumes_turn && m.cooldown_rounds < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['cooldown_rounds'],
+        message: 'consumes_turn=false active moves require cooldown_rounds >= 1',
+      });
+    }
+    if (!m.consumes_turn && m.self_stun_rounds > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['self_stun_rounds'],
+        message: 'consumes_turn=false active moves cannot have self_stun_rounds > 0',
+      });
+    }
+    if (m.hits === 0 && (m.target_stun_rounds ?? 0) > 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['target_stun_rounds'],
+        message: 'hits=0 active moves cannot inflict target_stun_rounds > 0',
+      });
+    }
+    if (
+      m.hits === 0 &&
+      (m.status_effects ?? []).some(
+        (se) =>
+          se.target === 'enemy' &&
+          (se.kind === 'disarm' || (se.kind === 'pdef' && (se.delta ?? 0) < -15)),
+      )
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['status_effects'],
+        message: 'hits=0 active moves cannot inflict enemy disarm or severe pdef debuff (< -15)',
+      });
+    }
   });
 
 export const SkillDefSchema = z
@@ -1219,6 +1256,7 @@ export const SkillPatchDefSchema = z
   .object({
     skill_id: NonEmptyIdSchema,
     desc: z.string().min(1).optional(),
+    add_actives: z.array(SkillActiveMoveDefSchema).min(1).optional(),
   })
   .strict();
 
@@ -1228,6 +1266,7 @@ export const PackPatchesDefSchema: z.ZodType<PackPatchesDef> = z
     dialogue_patches: z.array(DialoguePatchDefSchema).optional(),
     npc_patches: z.array(NpcPatchDefSchema).optional(),
     skill_patches: z.array(SkillPatchDefSchema).optional(),
+    ui_guide: z.string().min(1).optional(),
   })
   .strict();
 
@@ -1249,6 +1288,7 @@ export const ContentBundleSchema: z.ZodType<ContentBundle> = z
     skills: z.array(SkillDefSchema),
     items: z.array(ItemDefSchema),
     dialogues: z.array(DialogueDefSchema),
+    ui_guide: z.string().min(1).optional(),
   })
   .strict();
 

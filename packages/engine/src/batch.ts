@@ -4,6 +4,7 @@ import {
   MAX_STUDY_TICKS,
   accumulateCultivationTime,
   applyFullHpGrowth,
+  computeMeditateBreakthroughSec,
   learnSkillInPlace,
   meditateFpInPlace,
   practiceSkillInPlace,
@@ -441,14 +442,17 @@ export function stepBatch(
             const targetBreakthrough = Math.max(10, oldMaxFp * breakMult);
             const ticksToBreak = Math.max(1, Math.ceil(Math.max(0, targetBreakthrough - oldFp) / gain));
             const remainingTicks = unlimitedVirtualTicks ? ticksToBreak : effectiveMaxSteps - executedSteps;
-            const fillNeed = Math.max(0, oldMaxFp - oldFp);
-            const breakSpan = Math.max(10, targetBreakthrough - oldMaxFp);
-            const remainingBreak = Math.max(0, targetBreakthrough - Math.max(oldFp, oldMaxFp));
             const reached = ticksToBreak <= remainingTicks;
             const usedTicks = reached ? ticksToBreak : remainingTicks;
-            const fillUsed = reached ? fillNeed : Math.min(usedTicks * gain, fillNeed);
-            const creditedBreak = reached ? remainingBreak : Math.min(Math.max(0, usedTicks * gain - fillUsed), remainingBreak);
-            totalDeltaSec += (oldMaxFp > 0 ? (fillOnlySec * fillUsed) / oldMaxFp : 0) + (perCapSec * creditedBreak) / breakSpan;
+            totalDeltaSec += computeMeditateBreakthroughSec(
+              oldFp,
+              oldMaxFp,
+              targetBreakthrough,
+              usedTicks * gain,
+              fillOnlySec,
+              perCapSec,
+              reached,
+            );
             executedSteps += usedTicks;
 
             if (reached) {

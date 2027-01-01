@@ -1,14 +1,23 @@
 import type { ContentRegistry, NpcDef, WeaponType } from '@wuxia/content-schema';
-import { evaluateCondition } from './conditions.js';
+import { bfsReachableNodes } from './conditions.js';
 import { resolvePlayerItemDef } from './forge.js';
-import { clampInt, computeEffectiveSkillLevel } from './formulas.js';
-import { nextFloat, nextInt, pickOne } from './prng.js';
+import { clampInt } from './formulas.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
 import type { ActiveBountyState, GameState, GearSlotKey } from './state-types.js';
-import { createNoticeBlock, isNpcKilled, pushRecentLog, rejectOutcome } from './state-utils.js';
+import {
+  createNoticeBlock,
+  isNpcKilled,
+  pushRecentLog,
+  rejectOutcome,
+  rollFloat,
+  rollInt,
+  rollPick,
+  unpackPairs,
+} from './state-utils.js';
 import {
   computeBestLearnedCombatEffLevels,
   derivePlayerStats,
+  getLearnedSkillEffLv,
   syncPlayerDerivedCaps,
 } from './stats.js';
 
@@ -18,18 +27,11 @@ export const BOUNTY_COMPLETED_VAR_KEY = 'bounties_completed';
 export const BOUNTY_RIGHTEOUS_COMPLETED_VAR_KEY = 'bounties_righteous';
 export const BOUNTY_EVIL_COMPLETED_VAR_KEY = 'bounties_evil';
 
-function parseTargets(raw: string): readonly { name: string; title: string }[] {
-  return raw.split(' ').map((pair) => {
-    const [name, title] = pair.split(':');
-    return { name: name!, title: title! };
-  });
-}
-
-const RIGHTEOUS_TARGET_NAMES = parseTargets(
+const RIGHTEOUS_TARGET_NAMES = unpackPairs(
   '厉三刀:流窜悍匪 独行鼠:江洋惯盗 铁面枭:恶寨探子 黑砂鬼:悬赏逃犯 断魂客:劫道凶徒 翻山虎:草莽恶霸 青面豺:马匪头目 枯骨手:毒掌浪人',
 );
 
-const EVIL_TARGET_NAMES = parseTargets(
+const EVIL_TARGET_NAMES = unpackPairs(
   '铁衣捕头:郡府缉捕 镇岳镖师:名门护镖 巡风暗探:官府密探 义盟游侠:正道巡察 金刀护院:世家武师 清风剑卫:名宿门徒 赤胆校尉:巡城武官 松鹤义士:护道行者',
 );
 
@@ -143,39 +145,27 @@ export function getBountyEligibility(
   npc: NpcDef,
   reg: ContentRegistry,
 ): { canAccept: boolean; canClaim: boolean; disabledReason?: string } {
+  const deny = (disabledReason: string) => ({ canAccept: false, canClaim: false, disabledReason });
   const track = npc.bounty_board;
-  if (!track) {
-    return { canAccept: false, canClaim: false, disabledReason: '此人不发悬赏' };
-  }
+  if (!track) return deny('此人不发悬赏');
   const active = state.activeBounty;
   if (active) {
     if (active.issuerNpcId === npc.id && active.status === 'completed') {
       return { canAccept: false, canClaim: true };
     }
-    return {
-      canAccept: false,
-      canClaim: false,
-      disabledReason:
-        active.status === 'completed'
-          ? '已有已完成悬赏待回发榜人处领赏'
-          : `已有在身悬赏（目标：${active.targetName}）`,
-    };
+    return deny(
+      active.status === 'completed'
+        ? '已有已完成悬赏待回发榜人处领赏'
+        : `已有在身悬赏（目标：${active.targetName}）`,
+    );
   }
 
   const threshold = reg.balance.character.righteous_morals_threshold;
   if (track === 'righteous' && state.player.morals < threshold) {
-    return {
-      canAccept: false,
-      canClaim: false,
-      disabledReason: `正道悬赏需道德 ≥ ${threshold}（当前 ${state.player.morals}；布施或除恶可增道德）`,
-    };
+    return deny(`正道悬赏需道德 ≥ ${threshold}（当前 ${state.player.morals}；布施或除恶可增道德）`);
   }
   if (track === 'evil' && state.player.morals >= threshold) {
-    return {
-      canAccept: false,
-      canClaim: false,
-      disabledReason: `邪道暗榜需道德 < ${threshold}（当前 ${state.player.morals}；仅限身入邪途者承接）`,
-    };
+    return deny(`邪道暗榜需道德 < ${threshold}（当前 ${state.player.morals}；仅限身入邪途者承接）`);
   }
 
   return { canAccept: true, canClaim: false };
@@ -200,32 +190,14 @@ export function acceptBountyInPlace(
   const track = npc.bounty_board;
   const d = derivePlayerStats(state.player, reg);
 
-  // [V100-WA-D1-04] Conditionally reachable BFS from currentNodeId so bounty NEVER spawns behind locked exits!
-  const reachableNodeIds = new Set<string>([curNode.id]);
-  const bfsQueue: string[] = [curNode.id];
-  while (bfsQueue.length > 0) {
-    const nid = bfsQueue.shift()!;
-    const nd = reg.getNode(nid);
-    if (!nd) continue;
-    for (const ex of nd.exits) {
-      if (!evaluateCondition(state, ex.visibility_condition, reg)) continue;
-      if (!evaluateCondition(state, ex.enable_condition, reg)) continue;
-      if (reg.getNode(ex.target) && !reachableNodeIds.has(ex.target)) {
-        reachableNodeIds.add(ex.target);
-        bfsQueue.push(ex.target);
-      }
-    }
-  }
-
-  // Pick a target location strictly from currently reachable nodes: prefer visited non-safe, then reachable non-safe, then other reachable
-  const visitedDangerNodes = state.visitedNodeIds
-    .filter((id) => reachableNodeIds.has(id))
-    .map((id) => reg.getNode(id))
-    .filter((n): n is NonNullable<typeof n> => Boolean(n && n.safe_zone !== true && n.id !== state.currentNodeId));
-  const allDangerNodes = reg.nodes.filter(
-    (n) => reachableNodeIds.has(n.id) && n.safe_zone !== true && n.id !== state.currentNodeId,
-  );
-  const otherNodes = reg.nodes.filter((n) => reachableNodeIds.has(n.id) && n.id !== state.currentNodeId);
+  const reachableNodeIds = new Set<string>([
+    curNode.id,
+    ...bfsReachableNodes(state, curNode.id, reg).map((e) => e.node.id),
+  ]);
+  const visitedSet = new Set(state.visitedNodeIds);
+  const otherNodes = reg.nodes.filter((n) => reachableNodeIds.has(n.id) && n.id !== curNode.id);
+  const allDangerNodes = otherNodes.filter((n) => n.safe_zone !== true);
+  const visitedDangerNodes = allDangerNodes.filter((n) => visitedSet.has(n.id));
   const nodePool =
     visitedDangerNodes.length > 0
       ? visitedDangerNodes
@@ -235,19 +207,12 @@ export function acceptBountyInPlace(
           ? otherNodes
           : [curNode];
 
-  const pickedNode = pickOne(state.rngState, nodePool);
-  state.rngState = pickedNode.next;
-  const targetNode = pickedNode.item ?? curNode;
-
+  const targetNode = rollPick(state, nodePool) ?? curNode;
   const namePool = track === 'righteous' ? RIGHTEOUS_TARGET_NAMES : EVIL_TARGET_NAMES;
-  const pickedName = pickOne(state.rngState, namePool);
-  state.rngState = pickedName.next;
-  const chosenIdentity = pickedName.item ?? namePool[0]!;
+  const [targetName, targetTitle] = rollPick(state, namePool) ?? namePool[0]!;
 
   // Dynamic scaling strictly within 70%..125% of player's experience & combat capability (zero divide-by-zero!)
-  const rScale = nextFloat(state.rngState);
-  state.rngState = rScale.next;
-  const scale = 0.7 + rScale.value * 0.55;
+  const scale = 0.7 + rollFloat(state) * 0.55;
 
   const baseExp = Math.max(100, state.player.exp);
   const scaledExp = Math.max(70, Math.floor(baseExp * scale));
@@ -270,12 +235,7 @@ export function acceptBountyInPlace(
     if (learned.level <= 0) continue;
     const sk = reg.getSkill(skillId);
     if (!sk) continue;
-    const eff = sk.is_basic
-      ? computeEffectiveSkillLevel(learned.level, 0)
-      : computeEffectiveSkillLevel(
-          sk.required_basic ? (state.player.skills[sk.required_basic]?.level ?? 0) : 0,
-          learned.level,
-        );
+    const eff = getLearnedSkillEffLv(state.player.skills, sk, learned.level);
     if (sk.slot_category === 'unarmed') {
       if (eff > bestUnarmedEff) bestUnarmedEff = eff;
     } else if (sk.slot_category === 'weapon' && sk.weapon_type) {
@@ -289,8 +249,7 @@ export function acceptBountyInPlace(
     const slot = def?.equip_slot;
     if (!slot || !def.equip_stats) continue;
     if (slot === 'weapon') {
-      const wt = def.weapon_type;
-      const wEff = wt ? bestWeaponEffByType[wt] : undefined;
+      const wEff = def.weapon_type ? bestWeaponEffByType[def.weapon_type] : undefined;
       if (wEff === undefined || wEff < bestUnarmedEff) continue;
     }
     const atkVal = def.equip_stats.atk ?? 0;
@@ -298,13 +257,10 @@ export function acceptBountyInPlace(
     if (atkVal > (bestSlotAtk[slot] ?? 0)) bestSlotAtk[slot] = atkVal;
     if (pdefVal > (bestSlotPdef[slot] ?? 0)) bestSlotPdef[slot] = pdefVal;
   }
-  let bestBagAtk = 0;
-  for (const v of Object.values(bestSlotAtk)) bestBagAtk += v ?? 0;
-  let bestBagPdef = 0;
-  for (const v of Object.values(bestSlotPdef)) bestBagPdef += v ?? 0;
-
-  const baseAtkFloor = Math.max(8, d.atk, bestBagAtk, Math.floor(tierLv * 0.4));
-  const basePdefFloor = Math.max(4, d.pdef, bestBagPdef, Math.floor(tierLv * 0.35));
+  const sumVals = (o: Partial<Record<GearSlotKey, number>>): number =>
+    Object.values(o).reduce((s, v) => s + (v ?? 0), 0);
+  const baseAtkFloor = Math.max(8, d.atk, sumVals(bestSlotAtk), Math.floor(tierLv * 0.4));
+  const basePdefFloor = Math.max(4, d.pdef, sumVals(bestSlotPdef), Math.floor(tierLv * 0.35));
   const scaledAtk = clampInt(Math.floor(baseAtkFloor * scale), 6, 160);
   const scaledPdef = clampInt(Math.floor(basePdefFloor * scale * 0.85), 2, 140);
   const attrMult = Math.min(1.15, scale);
@@ -330,20 +286,17 @@ export function acceptBountyInPlace(
   );
   const moralsDelta = track === 'righteous' ? 2 : -2;
 
-  const seqRoll = nextInt(state.rngState, 100_000);
-  state.rngState = seqRoll.next;
-  const bountyId = `bty_${state.eventSeq + 1}_${seqRoll.value}`;
-  const enemyId = `${BOUNTY_ENEMY_ID_PREFIX}${state.eventSeq + 1}_${seqRoll.value}`;
-
-  const bounty: ActiveBountyState = {
-    id: bountyId,
+  const seqVal = rollInt(state, 100_000);
+  const idSuffix = `${state.eventSeq + 1}_${seqVal}`;
+  state.activeBounty = {
+    id: `bty_${idSuffix}`,
     track,
     issuerNpcId: npc.id,
     targetNodeId: targetNode.id,
     targetNodeName: targetNode.name,
-    targetName: chosenIdentity.name,
-    targetTitle: chosenIdentity.title,
-    enemyId,
+    targetName,
+    targetTitle,
+    enemyId: `${BOUNTY_ENEMY_ID_PREFIX}${idSuffix}`,
     scaledExp,
     scaledHp,
     scaledAtk,
@@ -359,10 +312,9 @@ export function acceptBountyInPlace(
     moralsDelta,
     status: 'active',
   };
-  state.activeBounty = bounty;
 
   const boardLabel = track === 'righteous' ? '正道悬赏' : '邪道暗榜';
-  const msg = `你从【${npc.name}】处接下${boardLabel}：前往【${targetNode.name}】缉拿「${chosenIdentity.title}·${chosenIdentity.name}」（赏银 ${rewardGold} 两 · 实战经验 ${rewardExp} · 潜能 ${rewardPot}，无时限催迫）。`;
+  const msg = `你从【${npc.name}】处接下${boardLabel}：前往【${targetNode.name}】缉拿「${targetTitle}·${targetName}」（赏银 ${rewardGold} 两 · 实战经验 ${rewardExp} · 潜能 ${rewardPot}，无时限催迫）。`;
   pushRecentLog(state, msg);
 
   return {

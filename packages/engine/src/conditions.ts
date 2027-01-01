@@ -2,12 +2,15 @@ import type {
   ComparisonOp,
   ConditionExpr,
   ContentRegistry,
+  Direction,
+  NodeDef,
+  NpcDef,
   StatKey,
   StatRatioKey,
 } from '@wuxia/content-schema';
 import type { ConditionExplanation } from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { genderCodeToId, isNpcKilled } from './state-utils.js';
+import { genderCodeToId, isNpcKilled, unpackMap } from './state-utils.js';
 import { derivePlayerStats } from './stats.js';
 
 export function compareValues(
@@ -31,24 +34,10 @@ export function compareValues(
   }
 }
 
-const STAT_ALIAS: Partial<Record<StatKey, string>> = {
-  full_hp: 'fullHp',
-  full_fp: 'fullFp',
-  full_mp: 'fullMp',
-  max_food: 'maxFood',
-  max_water: 'maxWater',
-  realm_index: 'realmIndex',
-  pot: 'potential',
-  base_str: 'baseStr',
-  base_agi: 'baseAgi',
-  base_int: 'baseInt',
-  base_bon: 'baseBon',
-};
-
 export function readStatValue(state: GameState, key: StatKey, reg: ContentRegistry): number {
   const p = state.player;
   const d = derivePlayerStats(p, reg);
-  const k = STAT_ALIAS[key] ?? key;
+  const k = key === 'pot' ? 'potential' : key.replace(/_([a-z])/g, (_, ch: string) => ch.toUpperCase());
   return (
     (k in d ? (d as unknown as Record<string, number>)[k] : (p as unknown as Record<string, number>)[k]) ?? 0
   );
@@ -57,21 +46,19 @@ export function readStatValue(state: GameState, key: StatKey, reg: ContentRegist
 export function readStatRatio(state: GameState, key: StatRatioKey, reg: ContentRegistry): number {
   const p = state.player;
   const d = derivePlayerStats(p, reg);
-  const safeRatio = (num: number, den: number): number => (den <= 0 ? 0 : num / den);
-  switch (key) {
-    case 'hp_to_maxhp':
-      return safeRatio(p.hp, p.maxhp);
-    case 'maxhp_to_full_hp':
-      return safeRatio(p.maxhp, d.fullHp);
-    case 'fp_to_maxfp':
-      return safeRatio(p.fp, p.maxfp);
-    case 'mp_to_maxmp':
-      return safeRatio(p.mp, p.maxmp);
-    case 'food_ratio':
-      return safeRatio(p.food, d.maxFood);
-    case 'water_ratio':
-      return safeRatio(p.water, d.maxWater);
-  }
+  const [num, den]: [number, number] =
+    key === 'hp_to_maxhp'
+      ? [p.hp, p.maxhp]
+      : key === 'maxhp_to_full_hp'
+        ? [p.maxhp, d.fullHp]
+        : key === 'fp_to_maxfp'
+          ? [p.fp, p.maxfp]
+          : key === 'mp_to_maxmp'
+            ? [p.mp, p.maxmp]
+            : key === 'food_ratio'
+              ? [p.food, d.maxFood]
+              : [p.water, d.maxWater];
+  return den <= 0 ? 0 : num / den;
 }
 
 export function countItemInInventory(state: GameState, itemId: string): number {
@@ -158,59 +145,75 @@ export function evaluateCondition(
   }
 }
 
-const STAT_LABELS: Record<StatKey, string> = {
-  hp: '气血',
-  maxhp: '气血上限',
-  full_hp: '全盛气血',
-  fp: '内力',
-  maxfp: '内力上限',
-  full_fp: '内力极值',
-  mp: '法力',
-  maxmp: '法力上限',
-  full_mp: '法力极值',
-  food: '饱食',
-  max_food: '饱食上限',
-  water: '饮水',
-  max_water: '饮水上限',
-  exp: '实战经验',
-  pot: '潜能',
-  gold: '银两',
-  morals: '道德',
-  age: '年龄',
-  str: '臂力',
-  agi: '敏捷',
-  int: '悟性',
-  bon: '根骨',
-  base_str: '初始臂力',
-  base_agi: '初始敏捷',
-  base_int: '初始悟性',
-  base_bon: '初始根骨',
-  face: '容貌',
-  luck: '福缘',
-  atk: '攻击力',
-  pdef: '防御力',
-  hit: '命中',
-  eva: '闪避',
-  realm_index: '武学境界',
-};
+const STAT_LABELS = unpackMap(
+  'hp:气血 maxhp:气血上限 full_hp:全盛气血 fp:内力 maxfp:内力上限 full_fp:内力极值 mp:法力 maxmp:法力上限 full_mp:法力极值 food:饱食 max_food:饱食上限 water:饮水 max_water:饮水上限 exp:实战经验 pot:潜能 gold:银两 morals:道德 age:年龄 str:臂力 agi:敏捷 int:悟性 bon:根骨 base_str:初始臂力 base_agi:初始敏捷 base_int:初始悟性 base_bon:初始根骨 face:容貌 luck:福缘 atk:攻击力 pdef:防御力 hit:命中 eva:闪避 realm_index:武学境界',
+) as Record<StatKey, string>;
 
-const STAT_RATIO_LABELS: Record<StatRatioKey, string> = {
-  hp_to_maxhp: '气血比例',
-  maxhp_to_full_hp: '内伤健康度',
-  fp_to_maxfp: '内力比例',
-  mp_to_maxmp: '真气比例',
-  food_ratio: '饱食比例',
-  water_ratio: '饮水比例',
-};
+const STAT_RATIO_LABELS = unpackMap(
+  'hp_to_maxhp:气血比例 maxhp_to_full_hp:内伤健康度 fp_to_maxfp:内力比例 mp_to_maxmp:真气比例 food_ratio:饱食比例 water_ratio:饮水比例',
+) as Record<StatRatioKey, string>;
 
-const OP_LABELS: Record<ComparisonOp, string> = {
-  '==': '为',
-  '!=': '不为',
-  '>=': '不低于',
-  '<=': '不高于',
-  '>': '高于',
-  '<': '低于',
-};
+const OP_LABELS = unpackMap('==:为 !=:不为 >=:不低于 <=:不高于 >:高于 <:低于') as Record<
+  ComparisonOp,
+  string
+>;
+
+export interface ReachableNodeEntry {
+  node: NodeDef;
+  hops: number;
+  firstDir: Direction;
+  firstHopId: string;
+}
+
+export function bfsReachableNodes(
+  state: GameState,
+  startNodeId: string,
+  reg: ContentRegistry,
+  maxHops = Infinity,
+  stopAtId?: string,
+): ReachableNodeEntry[] {
+  const results: ReachableNodeEntry[] = [];
+  const visited = new Set<string>([startNodeId]);
+  const queue: Array<[string, Direction | null, string, number]> = [[startNodeId, null, '', 0]];
+  for (let i = 0; i < queue.length; i += 1) {
+    const [nodeId, fDir, fHop, hops] = queue[i]!;
+    if (hops >= maxHops) continue;
+    for (const ex of reg.getNode(nodeId)?.exits ?? []) {
+      if (
+        visited.has(ex.target) ||
+        !evaluateCondition(state, ex.visibility_condition, reg) ||
+        !evaluateCondition(state, ex.enable_condition, reg)
+      ) {
+        continue;
+      }
+      const node = reg.getNode(ex.target);
+      if (!node) continue;
+      const firstDir = fDir ?? ex.dir;
+      const firstHopId = fHop || ex.target;
+      const nextHops = hops + 1;
+      const entry: ReachableNodeEntry = { node, hops: nextHops, firstDir, firstHopId };
+      results.push(entry);
+      if (stopAtId === ex.target) return [entry];
+      visited.add(ex.target);
+      queue.push([ex.target, firstDir, firstHopId, nextHops]);
+    }
+  }
+  return stopAtId ? [] : results;
+}
+
+export function getLivingStaticNodeNpcs(
+  state: GameState,
+  node: NodeDef,
+  reg: ContentRegistry,
+): NpcDef[] {
+  const out: NpcDef[] = [];
+  for (const npcId of node.npcs) {
+    if (isNpcKilled(state, npcId)) continue;
+    const npc = reg.getNpc(npcId);
+    if (npc && evaluateCondition(state, npc.spawn_condition, reg)) out.push(npc);
+  }
+  return out;
+}
 
 export function explainConditions(
   state: GameState,
@@ -249,78 +252,69 @@ export function explainConditions(
   }
 
   const met = evaluateCondition(state, cond, reg);
-  let label: string;
+  const out = (label: string): ConditionExplanation[] => [{ met, label }];
+  const npcName = (id: string): string => reg.getNpc(id)?.name ?? id;
+  const itemName = (id: string): string => reg.getItem(id)?.name ?? id;
   switch (cond.type) {
     case 'stat':
-      label = `${STAT_LABELS[cond.key]}需${OP_LABELS[cond.op]}${cond.value}（当前${readStatValue(state, cond.key, reg)}）`;
-      break;
+      return out(`${STAT_LABELS[cond.key]}需${OP_LABELS[cond.op]}${cond.value}（当前${readStatValue(state, cond.key, reg)}）`);
     case 'stat_ratio':
-      label = `${STAT_RATIO_LABELS[cond.key]}需${OP_LABELS[cond.op]}${Math.round(cond.value * 100)}%（当前${Math.round(readStatRatio(state, cond.key, reg) * 100)}%）`;
-      break;
+      return out(
+        `${STAT_RATIO_LABELS[cond.key]}需${OP_LABELS[cond.op]}${Math.round(cond.value * 100)}%（当前${Math.round(readStatRatio(state, cond.key, reg) * 100)}%）`,
+      );
     case 'skill':
-      label = `【${reg.getSkill(cond.skill_id)?.name ?? cond.skill_id}】需${OP_LABELS[cond.op]}${cond.value}级（当前${state.player.skills[cond.skill_id]?.level ?? 0}级）`;
-      break;
+      return out(
+        `【${reg.getSkill(cond.skill_id)?.name ?? cond.skill_id}】需${OP_LABELS[cond.op]}${cond.value}级（当前${state.player.skills[cond.skill_id]?.level ?? 0}级）`,
+      );
     case 'has_item':
-      label = `需持有【${reg.getItem(cond.item_id)?.name ?? cond.item_id}】×${cond.count ?? 1}（当前${countItemInInventory(state, cond.item_id)}）`;
-      break;
+      return out(`需持有【${itemName(cond.item_id)}】×${cond.count ?? 1}（当前${countItemInInventory(state, cond.item_id)}）`);
     case 'has_key_item':
-      label = `需携有关键信物【${reg.getItem(cond.item_id)?.name ?? cond.item_id}】`;
-      break;
+      return out(`需携有关键信物【${itemName(cond.item_id)}】`);
     case 'flag':
-      if (cond.key === 'flag_grad_cur' && cond.value !== false) {
-        const masterName = state.player.teacherId
-          ? (reg.getNpc(state.player.teacherId)?.name ?? state.player.teacherId)
-          : '现任师父';
-        label = `需先切磋胜过现任师父【${masterName}】出师`;
-      } else {
-        label = cond.value === false ? '尚未触发前置剧情' : '需先完成前置试炼/剧情';
-      }
-      break;
+      return out(
+        cond.key === 'flag_grad_cur' && cond.value !== false
+          ? `需先切磋胜过现任师父【${state.player.teacherId ? npcName(state.player.teacherId) : '现任师父'}】出师`
+          : cond.value === false
+            ? '尚未触发前置剧情'
+            : '需先完成前置试炼/剧情',
+      );
     case 'var':
-      label = `历练条件需${OP_LABELS[cond.op]}${String(cond.value)}`;
-      break;
+      return out(`历练条件需${OP_LABELS[cond.op]}${String(cond.value)}`);
     case 'sect':
-      label =
+      return out(
         cond.value === reg.naming.unaffiliated_sect_id
           ? cond.op === '=='
             ? '需尚未拜入门派'
             : '需已拜入门派'
-          : `${cond.op === '==' ? '需拜入' : '不可属于'}【${reg.getSectMeta(cond.value)?.name ?? cond.value}】`;
-      break;
+          : `${cond.op === '==' ? '需拜入' : '不可属于'}【${reg.getSectMeta(cond.value)?.name ?? cond.value}】`,
+      );
     case 'teacher':
-      label =
+      return out(
         cond.value === 'none'
           ? cond.op === '=='
             ? '需尚未拜师'
             : '需已有师承'
           : cond.op === '=='
-            ? `需拜【${reg.getNpc(cond.value)?.name ?? cond.value}】为师`
-            : `师父不可为【${reg.getNpc(cond.value)?.name ?? cond.value}】`;
-      break;
+            ? `需拜【${npcName(cond.value)}】为师`
+            : `师父不可为【${npcName(cond.value)}】`,
+      );
     case 'gender':
-      label = `性别需${OP_LABELS[cond.op]}${cond.value === 'male' ? '男' : cond.value === 'female' ? '女' : '隐匿'}`;
-      break;
-    case 'npc_killed': {
-      const npcName = reg.getNpc(cond.npc_id)?.name ?? cond.npc_id;
-      label = cond.value === false ? `${npcName}仍在世` : `已击杀${npcName}`;
-      break;
-    }
+      return out(`性别需${OP_LABELS[cond.op]}${cond.value === 'male' ? '男' : cond.value === 'female' ? '女' : '隐匿'}`);
+    case 'npc_killed':
+      return out(cond.value === false ? `${npcName(cond.npc_id)}仍在世` : `已击杀${npcName(cond.npc_id)}`);
     case 'has_rumor':
-      label = cond.status === 'resolved' ? '需先完成对应江湖传闻' : '需先打听到相关江湖传闻';
-      break;
+      return out(cond.status === 'resolved' ? '需先完成对应江湖传闻' : '需先打听到相关江湖传闻');
     case 'npc_defeated': {
       const ov = state.npcOverrides[cond.npc_id];
-      const cur = Math.max(ov?.defeatedCount ?? 0, ov?.killed ? 1 : 0);
-      label = `需击败【${reg.getNpc(cond.npc_id)?.name ?? cond.npc_id}】至少 ${cond.min_count ?? 1} 次（当前 ${cur} 次）`;
-      break;
+      return out(
+        `需击败【${npcName(cond.npc_id)}】至少 ${cond.min_count ?? 1} 次（当前 ${Math.max(ov?.defeatedCount ?? 0, ov?.killed ? 1 : 0)} 次）`,
+      );
     }
     case 'cooldown_ready': {
       const remain = Math.max(0, (state.cooldowns?.[cond.key] ?? 0) - state.virtualTimeSec);
-      label = remain > 0 ? `冷却中，还需等待 ${remain} 秒` : '冷却已就绪';
-      break;
+      return out(remain > 0 ? `冷却中，还需等待 ${remain} 秒` : '冷却已就绪');
     }
   }
-  return [{ met, label }];
 }
 
 export function formatUnmetReason(

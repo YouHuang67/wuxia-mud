@@ -229,28 +229,13 @@ export function computeKillMoralsDelta(
 export function computeInjuryTierIndex(hp: number, fullHp: number): number {
   if (fullHp <= 0 || hp <= 0) return 10;
   const pct = Math.floor((hp * 100) / fullHp);
-  if (pct >= 100) return 0;
-  if (pct >= 95) return 1;
-  if (pct >= 90) return 2;
-  if (pct >= 80) return 3;
-  if (pct >= 60) return 4;
-  if (pct >= 40) return 5;
-  if (pct >= 30) return 6;
-  if (pct >= 20) return 7;
-  if (pct >= 10) return 8;
-  if (pct >= 5) return 9;
-  return 10;
+  const idx = [100, 95, 90, 80, 60, 40, 30, 20, 10, 5].findIndex((t) => pct >= t);
+  return idx < 0 ? 10 : idx;
 }
 
 export function computeDamageProseTierIndex(damage: number): number {
-  if (damage < 10) return 0;
-  if (damage < 20) return 1;
-  if (damage < 40) return 2;
-  if (damage < 80) return 3;
-  if (damage < 120) return 4;
-  if (damage < 160) return 5;
-  if (damage < 240) return 6;
-  return 7;
+  const idx = [10, 20, 40, 80, 120, 160, 240].findIndex((t) => damage < t);
+  return idx < 0 ? 7 : idx;
 }
 
 /**
@@ -314,13 +299,9 @@ export function computeApparentAge(actualAge: number, realmIndex: number): numbe
  */
 export function formatApparentAgeTierLabel(apparentAge: number): string {
   const a = Math.max(1, Math.floor(apparentAge));
-  if (a < 16) return '青涩少年';
-  if (a <= 24) return '风华弱冠';
-  if (a <= 34) return '英姿青年';
-  if (a <= 49) return '沉稳中年';
-  if (a <= 64) return '霜鬓长者';
-  if (a <= 79) return '银发老者';
-  return '鹤发耄耋';
+  const labels = '青涩少年 风华弱冠 英姿青年 沉稳中年 霜鬓长者 银发老者 鹤发耄耋'.split(' ');
+  const idx = [15, 24, 34, 49, 64, 79].findIndex((t) => a <= t);
+  return labels[idx < 0 ? 6 : idx]!;
 }
 
 export function formatAgelessAuraTag(

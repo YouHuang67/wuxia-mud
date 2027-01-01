@@ -47,11 +47,15 @@ export const ev = (t: EventTarget | null | undefined, n: string, f: EventListene
   (on ? t?.addEventListener : t?.removeEventListener)?.call(t, n, f);
 };
 
+const abortBg = () => {
+  bgCtrl?.abort();
+  bgCtrl = null;
+};
+
 function setPending(): void {
   if (pendingReload) return;
   pendingReload = true;
-  bgCtrl?.abort();
-  bgCtrl = null;
+  abortBg();
   for (const fn of [...pendingListeners]) fn();
 }
 
@@ -65,8 +69,7 @@ export function ensureControllerWatcher(sw?: ServiceWorkerContainer): void {
   const target = sw ?? swOf();
   if (target === watchedSw) return;
   ev(watchedSw, 'controllerchange', onSessionCtrlChange);
-  bgCtrl?.abort();
-  bgCtrl = null;
+  abortBg();
   watchedSw = target ?? null;
   prevCtrl = target?.controller ?? null;
   pendingReload = false;
@@ -145,23 +148,31 @@ async function runCheck(
     let watched: ServiceWorker | null = null;
     let sawUpdate = false;
 
-    const finish = (res: UpdateCheckResult) => {
-      if (done) return;
-      done = true;
-      if (res === READY) setPending();
-      clearTimeout(timer);
-      ev(signal, 'abort', onAbort);
-      if (!bg) ev(sw, 'controllerchange', onReady);
-      ev(reg, 'updatefound', onUpdateFound);
-      ev(watched, 'statechange', onState);
-      resolve(res);
-    };
     const onAbort = () => finish(ABORTED);
     const onReady = () => finish(READY);
     const onState = () => {
       const st = watched?.state;
       if (st === 'installed' || st === 'activated') finish(READY);
       else if (st === 'redundant') finish(ERR);
+    };
+    const onUpdateFound = () => {
+      sawUpdate = true;
+      if (reg.waiting) finish(READY);
+      else watch(reg.installing);
+    };
+    const bind = (on?: boolean) => {
+      ev(signal, 'abort', onAbort, on);
+      if (!bg) ev(sw, 'controllerchange', onReady, on);
+      ev(reg, 'updatefound', onUpdateFound, on);
+    };
+    const finish = (res: UpdateCheckResult) => {
+      if (done) return;
+      done = true;
+      if (res === READY) setPending();
+      clearTimeout(timer);
+      bind();
+      ev(watched, 'statechange', onState);
+      resolve(res);
     };
     const watch = (w: ServiceWorker | null | undefined) => {
       if (!w || w === watched) return;
@@ -171,15 +182,8 @@ async function runCheck(
       onState();
       if (!done) ev(w, 'statechange', onState, true);
     };
-    const onUpdateFound = () => {
-      sawUpdate = true;
-      if (reg.waiting) finish(READY);
-      else watch(reg.installing);
-    };
     const timer = bg ? undefined : setTimeout(() => finish(ERR), timeoutMs);
-    ev(signal, 'abort', onAbort, true);
-    if (!bg) ev(sw, 'controllerchange', onReady, true);
-    ev(reg, 'updatefound', onUpdateFound, true);
+    bind(true);
     watch(reg.installing);
     if (done) return;
 

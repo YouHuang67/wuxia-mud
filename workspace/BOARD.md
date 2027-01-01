@@ -2,7 +2,7 @@
 
 # Workspace Board — wuxia-mud
 
-**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 63
+**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 66
 
 ## Active Tasks
 
@@ -16,6 +16,9 @@ _None._
 
 | ID | Resolution | Sealed At | Outcome |
 |---|---|---|---|
+| `20270101_v111_release_and_verify` | done | 2027-01-01T18:14:33+08:00 | v1.1.1 Wave 3 release freeze unanimously verified PASS by Dual-Model Release CR (#997 12/12 WSL gates PASS, #1000 v111-cr-domain PASS 0P0/0P1, #1001 v111-cr-eng PASS 0P0/0P1; 53/53 files 324/324 tests, 690 bouts 0/0, code_gzip9=183791 B <= 183800 B < 184320 B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK); authorized by coordinator (#1002) for final seal 66/66, clean commit, merge, tag v1.1.1, push & live 6/6 SRI verification. |
+| `20270101_v111_wave2_skill_tier_ui_and_combat_deck` | done | 2027-01-01T17:55:47+08:00 | v1.1.1 Wave 2 R2 (#987) unanimously verified PASS by 4 independent gates: Domain R2 (#992 PASS 0/0/0), Adversarial R2 (#993 PASS 0/0/0), PM R2 (#994 PASS 0/0/0), Eng R2 (#995 PASS 0/0); 53/53 files 324/324 tests, code_gzip9=183791 B <= 183800 B, sw_sri=6/6, zod_leaks=0, CAP=5 files, 7 real 360x780@2x screenshots verified. |
+| `20270101_v111_wave1_engine_content_ai` | done | 2027-01-01T15:45:50+08:00 | v1.1.1 Wave 1 (Schema/52 actives/ui_guide/RISK-CBT-01..08/6-stage Auto AI/deriveSkillTier+static sort/OPT-A1..A6/Gate-M6A 690 bouts) unanimously verified PASS by 5 independent gates (#953 R2 handoff, #944 Domain PASS, #958 PM PASS, #961 Eng R2 PASS, #964 Adversarial R2 PASS, #966 7840-bout Fuzz PASS 7/7 invariants 0 violations) |
 | `20270101_v110_release_and_verify` | done | 2027-01-01T12:22:24+08:00 | done |
 | `20270101_v110_deep_bugfix_and_engine_slim` | done | 2027-01-01T12:07:01+08:00 | done |
 | `20270101_v1011_ui_stability_and_combat_sync` | done | 2027-01-01T12:07:00+08:00 | done |
@@ -23,6 +26,3 @@ _None._
 | `20270101_v1010_force_terminology_and_release` | done | 2027-01-01T01:36:46+08:00 | done |
 | `20270101_v109_release_and_verify` | done | 2027-01-01T00:39:48+08:00 | done |
 | `20261231_v109_sect_graduation_and_transfer` | done | 2027-01-01T00:24:18+08:00 | v1.0.9 Wave 1 sect graduation (flag_grad_cur, 19-master 3-tier prereqs & cross-sect transfer/re-join, max_learned_skills=50 w/ anping-demo byte-frozen, Gate-M5E 610/610 balance OK, code_gzip9=184141B<184320B net -153B) passed Dual-Model CR (cr-domain-v2 #819 + cr-engineering-v2 #820 PASS, P0=0 P1=0 P2=0, 46/266 tests, VIEWPORT_SMOKE_OK) |
-| `20261231_v108_release_and_verify` | done | 2026-12-31T22:56:05+08:00 | v1.0.8 unified release (Wave 1+2+2.5) passed Dual-Model Release CR (cr-domain-v2 #801 + pm-checker #802 PASS, P0=0 P1=0 P2=0), all 11 WSL gates green (45/261 tests, code_gzip9=184294B<184320B, 6/6 SRI, VIEWPORT_SMOKE_OK), ready for main ff-merge, tag v1.0.8 and GitHub Pages deploy |
-| `20261231_v108_combat_status_hierarchy` | done | 2026-12-31T22:41:13+08:00 | v1.0.8 Wave 2.5 combat visual hierarchy (elevated [我]/[敌] cards w/ 20x20 stamps, 18px HP/%, 10px 3-color HP bars, 6px FP bar, standalone high-contrast status pills, secondary 13px/1.48 compact combat log, 3-theme safe, code_gzip9=184294B<184320B) passed Dual-Model CR (cr-domain-v2 #795 + cr-engineering-v2 #797 PASS, P0=0 P1=0, 45/261 tests, VIEWPORT_SMOKE_OK, 3 real-state 360x780 screenshots) |
-| `20261231_v108_engine_active_pot_incentive` | done | 2026-12-31T21:26:32+08:00 | v1.0.8 Wave 2 engine active combat pot incentive (spar/non-win 0.45x, duel_win max(pot_reward, 0.65x exp) single-exit no double-grant, early bounty pot +18*tierLv aligning Lv30..240 1h active = 5.68..11.47h idle) passed Dual-Model CR (cr-domain-v2 #786 + cr-engineering-v2 #787 PASS, P0=0 P1=0 P2=0, 45/261 tests, code_gzip9=184172B<184320B, VIEWPORT_SMOKE_OK) |

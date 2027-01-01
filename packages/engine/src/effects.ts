@@ -5,15 +5,16 @@ import type {
   ItemDef,
   MaxStatRefKey,
   NodeRestSpot,
+  SkillDef,
 } from '@wuxia/content-schema';
 import { advanceVirtualTime } from './clock.js';
+import { countItemInInventory, readStatValue } from './conditions.js';
 import { computeEndingEpitaph, resolveEndingTitleAndSummary } from './ending.js';
 import { resolvePlayerItemDef } from './forge.js';
 import { clampInt } from './formulas.js';
-import { nextFloat } from './prng.js';
 import type { GameEvent } from './protocol-types.js';
 import type { GameState, GearSlotKey } from './state-types.js';
-import { markNodeVisited, pushRecentLog } from './state-utils.js';
+import { markNodeVisited, pushRecentLog, rollFloat } from './state-utils.js';
 import {
   applyFullHpGrowth,
   autoEquipNewSkillIfSlotEmpty,
@@ -69,13 +70,7 @@ export function isItemPawnable(
   for (const eqId of Object.values(state.player.equippedGear)) {
     if (eqId === itemDef.id) equippedCount += 1;
   }
-  let totalQty = 0;
-  for (const entry of state.inventory) {
-    if (entry.itemId === itemDef.id && entry.quantity > 0) {
-      totalQty += entry.quantity;
-    }
-  }
-  const availableQty = Math.max(0, totalQty - equippedCount);
+  const availableQty = Math.max(0, countItemInInventory(state, itemDef.id) - equippedCount);
   if (equippedCount > 0 && availableQty <= 0) {
     return {
       ok: false,
@@ -174,11 +169,7 @@ export function removeItemInPlace(
     return false;
   }
 
-  let available = 0;
-  for (const entry of state.inventory) {
-    if (entry.itemId === itemId) available += entry.quantity;
-  }
-  if (available < safeCount) return false;
+  if (countItemInInventory(state, itemId) < safeCount) return false;
 
   let toRemove = safeCount;
   for (let i = state.inventory.length - 1; i >= 0 && toRemove > 0; i -= 1) {
@@ -230,33 +221,26 @@ export function equipItemInPlace(
 
   state.player.equippedGear[slot] = itemId;
 
-  // QoL-1: When actively equipping a weapon with empty weapon skill slot and exactly 1 matching
-  // learned non-basic weapon skill, auto-equip it (and link empty parry ONLY when weapon slot was filled).
+  // QoL-1: Auto-equip sole matching non-basic weapon skill when weapon skill slot is empty
   let autoSkillSuffix = '';
-  if (slot === 'weapon' && itemDef.weapon_type && state.player.equippedSkills.weapon === null) {
-    const matchingSkillIds = Object.entries(state.player.skills)
-      .filter(([id, learned]) => {
-        if (learned.level < 1) return false;
-        const sk = reg.getSkill(id);
-        return Boolean(
-          sk &&
-            !sk.is_basic &&
-            sk.slot_category === 'weapon' &&
-            sk.weapon_type === itemDef.weapon_type,
-        );
-      })
-      .map(([id]) => id);
-
-    if (matchingSkillIds.length === 1) {
-      const matchedId = matchingSkillIds[0];
-      const matchedDef = matchedId ? reg.getSkill(matchedId) : undefined;
-      if (matchedId && matchedDef) {
-        state.player.equippedSkills.weapon = matchedId;
-        if (state.player.equippedSkills.parry === null && isSkillAllowedInSlot(matchedDef, 'parry')) {
-          state.player.equippedSkills.parry = matchedId;
-        }
-        autoSkillSuffix = `，并自动装配【${matchedDef.name}】`;
+  const eqSk = state.player.equippedSkills;
+  if (slot === 'weapon' && itemDef.weapon_type && eqSk.weapon === null) {
+    let matchedId: string | undefined;
+    let matchedDef: SkillDef | undefined;
+    let matchCount = 0;
+    for (const [id, learned] of Object.entries(state.player.skills)) {
+      if (learned.level < 1) continue;
+      const sk = reg.getSkill(id);
+      if (sk && !sk.is_basic && sk.slot_category === 'weapon' && sk.weapon_type === itemDef.weapon_type) {
+        matchedId = id;
+        matchedDef = sk;
+        matchCount += 1;
       }
+    }
+    if (matchCount === 1 && matchedId && matchedDef) {
+      eqSk.weapon = matchedId;
+      if (eqSk.parry === null && isSkillAllowedInSlot(matchedDef, 'parry')) eqSk.parry = matchedId;
+      autoSkillSuffix = `，并自动装配【${matchedDef.name}】`;
     }
   }
 
@@ -284,20 +268,7 @@ export function claimOverflowInPlace(
 }
 
 function resolveMaxStatRef(state: GameState, ref: MaxStatRefKey, reg: ContentRegistry): number {
-  const p = state.player;
-  const d = derivePlayerStats(p, reg);
-  return (
-    {
-      maxhp: p.maxhp,
-      full_hp: d.fullHp,
-      maxfp: p.maxfp,
-      full_fp: d.fullFp,
-      maxmp: p.maxmp,
-      full_mp: d.fullMp,
-      max_food: d.maxFood,
-      max_water: d.maxWater,
-    } as Record<MaxStatRefKey, number>
-  )[ref];
+  return readStatValue(state, ref, reg);
 }
 
 export interface ApplyEffectsOutcome {
@@ -419,21 +390,25 @@ export function checkItemUseEffectiveness(
         : Math.trunc(eff.delta);
       if (!isSet && rawVal <= 0) return { effective: true };
 
-      const bounds: Partial<Record<string, [SimKey, number, number, TargetKind]>> = {
-        hp: ['hp', 0, sim.maxhp, 'hp'],
-        maxhp: ['maxhp', 1, d.fullHp, 'hp'],
-        fp: ['fp', 0, isSet ? sim.maxfp : Math.max(sim.fp, sim.maxfp), 'fp'],
-        mp: ['mp', 0, sim.maxmp, 'mp'],
-        food: ['food', 0, d.maxFood, 'food'],
-        water: ['water', 0, d.maxWater, 'water'],
-        ...(!isSet
-          ? {
-              maxfp: ['maxfp', 0, energyCap, 'fp'] as [SimKey, number, number, TargetKind],
-              maxmp: ['maxmp', 0, energyCap, 'mp'] as [SimKey, number, number, TargetKind],
-            }
-          : {}),
-      };
-      const spec = bounds[eff.key];
+      const k = eff.key;
+      const spec: [SimKey, number, number, TargetKind] | null =
+        k === 'hp'
+          ? ['hp', 0, sim.maxhp, 'hp']
+          : k === 'maxhp'
+            ? ['maxhp', 1, d.fullHp, 'hp']
+            : k === 'fp'
+              ? ['fp', 0, isSet ? sim.maxfp : Math.max(sim.fp, sim.maxfp), 'fp']
+              : k === 'mp'
+                ? ['mp', 0, sim.maxmp, 'mp']
+                : k === 'food'
+                  ? ['food', 0, d.maxFood, 'food']
+                  : k === 'water'
+                    ? ['water', 0, d.maxWater, 'water']
+                    : !isSet && k === 'maxfp'
+                      ? ['maxfp', 0, energyCap, 'fp']
+                      : !isSet && k === 'maxmp'
+                        ? ['maxmp', 0, energyCap, 'mp']
+                        : null;
       if (!spec) {
         if (!isSet) return { effective: true };
         continue;
@@ -472,6 +447,34 @@ export function checkItemUseEffectiveness(
 
 export const REST_DURATION_SEC = 300;
 export const REST_COOLDOWN_SEC = 180;
+
+/**
+ * Shared rest-spot eligibility check (OPT-A5: consumed by both engine.ts REST_AT_INN and queries.ts selectRestMenuPreview).
+ * Code: 0=ok, 1=combat, 2=noSpot, 3=full, 4=bedInjured, 5=cooldown
+ */
+export function checkRestSpotState(
+  state: GameState,
+  fullHp: number,
+  reg: ContentRegistry,
+): [spot: NodeRestSpot | null, code: 0 | 1 | 2 | 3 | 4 | 5, cooldownRemSec: number] {
+  const p = state.player;
+  const spot = reg.getNode(state.currentNodeId)?.rest_spot ?? null;
+  const cdRem = Math.max(0, (state.restCooldownUntilSec ?? 0) - state.virtualTimeSec);
+  const code = state.activeCombat
+    ? 1
+    : !spot
+      ? 2
+      : spot === 'inn' && p.hp >= fullHp && p.maxhp >= fullHp && p.fp >= p.maxfp
+        ? 3
+        : spot === 'bed' && p.hp >= p.maxhp && p.fp >= p.maxfp
+          ? p.maxhp < fullHp
+            ? 4
+            : 3
+          : cdRem > 0
+            ? 5
+            : 0;
+  return [spot, code, cdRem];
+}
 
 /**
  * AUD-07: Executes rest at an inn or bed spot.
@@ -518,6 +521,34 @@ export function executeRestAtSpotInPlace(
   return { narrations: [text] };
 }
 
+export function consumeUsableItemInPlace(
+  state: GameState,
+  itemId: string,
+  inCombat: boolean,
+  reg: ContentRegistry,
+  events: GameEvent[],
+): string | [ItemDef, ApplyEffectsOutcome] {
+  const item = resolvePlayerItemDef(state.player, reg, itemId);
+  if (!item) return '未找到该物品。';
+  if (inCombat ? !item.usable_in_combat : !item.usable_out_of_combat) {
+    return inCombat ? `【${item.name}】无法在战斗中使用。` : `【${item.name}】当前无法直接使用。`;
+  }
+  const c = state.activeCombat;
+  if (inCombat && c && state.config.combatFreeActionMode === 'balanced' && c.usedItemThisRound) {
+    return '本回合已服药一次（平衡模式每回合限免费 1 次），请出招或下回合再用。';
+  }
+  if (!state.inventory.some((e) => e.itemId === itemId && e.quantity > 0)) {
+    return `行囊中已无【${item.name}】。`;
+  }
+  const effCheck = checkItemUseEffectiveness(state, item, reg);
+  if (!effCheck.effective) {
+    return effCheck.reason ?? `当前状态已满，无需使用【${item.name}】。`;
+  }
+  if (item.consumable) removeItemInPlace(state, itemId, 1, reg);
+  if (inCombat && c) c.usedItemThisRound = true;
+  return [item, applyEffectsInPlace(state, item.use_effects, reg, events)];
+}
+
 export function applyEffectsInPlace(
   state: GameState,
   effects: readonly EffectExpr[] | undefined,
@@ -550,124 +581,69 @@ export function applyEffectsInPlace(
           prop: 'hp' | 'maxhp' | 'fp' | 'maxfp' | 'mp' | 'maxmp' | 'food' | 'water',
           minV: number,
           maxV: number,
-          noteFn?: (gain: number) => string,
+          notePrefix?: string,
         ): number => {
           const before = p[prop];
           p[prop] = clampInt(before + delta, minV, maxV);
           const diff = p[prop] - before;
-          if (diff > 0 && noteFn) recoveryNotes.push(noteFn(diff));
+          if (diff > 0 && notePrefix) {
+            recoveryNotes.push(notePrefix === 'maxhp' ? `内伤好转（血上限 +${diff}）` : `${notePrefix} +${diff}`);
+          }
           return diff;
         };
         let actualDelta = delta;
-        switch (eff.key) {
-          case 'hp':
-            actualDelta = applyBounded('hp', 0, p.maxhp, (n) => `气血 +${n}`);
-            break;
-          case 'maxhp':
-            actualDelta = applyBounded('maxhp', 1, d.fullHp, (n) => `内伤好转（血上限 +${n}）`);
-            p.hp = Math.min(p.hp, p.maxhp);
-            break;
-          case 'fp':
-            actualDelta = applyBounded(
-              'fp',
-              0,
-              delta > 0 ? Math.max(p.fp, p.maxfp) : Math.max(d.fullFp > 0 ? 10 : 0, p.maxfp * 2, p.maxfp),
-              (n) => `内力 +${n}`,
-            );
-            break;
-          case 'maxfp': {
-            const oldFullHp = d.fullHp;
-            actualDelta = applyBounded('maxfp', 0, cap);
-            applyFullHpGrowth(state, oldFullHp, reg);
-            break;
-          }
-          case 'mp':
-            actualDelta = applyBounded(
-              'mp',
-              0,
-              delta > 0 ? Math.max(p.mp, p.maxmp) : Math.max(d.fullMp > 0 ? 10 : 0, p.maxmp * 2, p.maxmp),
-              (n) => `法力 +${n}`,
-            );
-            break;
-          case 'maxmp':
-            actualDelta = applyBounded('maxmp', 0, cap);
-            break;
-          case 'food':
-            actualDelta = applyBounded('food', 0, d.maxFood, (n) => `饱食 +${n}`);
-            break;
-          case 'water':
-            actualDelta = applyBounded('water', 0, d.maxWater, (n) => `饮水 +${n}`);
-            break;
-          case 'exp':
-            p.exp = Math.max(0, p.exp + delta);
-            break;
-          case 'pot':
-            p.potential = Math.max(0, p.potential + delta);
-            break;
-          case 'gold':
-            p.gold = Math.max(0, p.gold + delta);
-            break;
-          case 'morals':
-            p.morals = clampInt(p.morals + delta, 0, 255);
-            break;
-          case 'luck':
-            p.baseLuc = clampInt(p.baseLuc + delta, 0, reg.balance.character.luck_cap);
-            break;
-        }
+        const k = eff.key;
+        if (k === 'hp') actualDelta = applyBounded('hp', 0, p.maxhp, '气血');
+        else if (k === 'maxhp') {
+          actualDelta = applyBounded('maxhp', 1, d.fullHp, 'maxhp');
+          p.hp = Math.min(p.hp, p.maxhp);
+        } else if (k === 'fp') {
+          actualDelta = applyBounded('fp', 0, delta > 0 ? Math.max(p.fp, p.maxfp) : Math.max(d.fullFp > 0 ? 10 : 0, p.maxfp * 2, p.maxfp), '内力');
+        } else if (k === 'maxfp') {
+          const oldFullHp = d.fullHp;
+          actualDelta = applyBounded('maxfp', 0, cap);
+          applyFullHpGrowth(state, oldFullHp, reg);
+        } else if (k === 'mp') {
+          actualDelta = applyBounded('mp', 0, delta > 0 ? Math.max(p.mp, p.maxmp) : Math.max(d.fullMp > 0 ? 10 : 0, p.maxmp * 2, p.maxmp), '法力');
+        } else if (k === 'maxmp') actualDelta = applyBounded('maxmp', 0, cap);
+        else if (k === 'food') actualDelta = applyBounded('food', 0, d.maxFood, '饱食');
+        else if (k === 'water') actualDelta = applyBounded('water', 0, d.maxWater, '饮水');
+        else if (k === 'exp') p.exp = Math.max(0, p.exp + delta);
+        else if (k === 'pot') p.potential = Math.max(0, p.potential + delta);
+        else if (k === 'gold') p.gold = Math.max(0, p.gold + delta);
+        else if (k === 'morals') p.morals = clampInt(p.morals + delta, 0, 255);
+        else if (k === 'luck') p.baseLuc = clampInt(p.baseLuc + delta, 0, reg.balance.character.luck_cap);
         syncPlayerDerivedCaps(state, reg);
-        outEvents.push({
-          type: 'STAT_CHANGED',
-          summary: `${eff.key} ${actualDelta >= 0 ? '+' : ''}${actualDelta}`,
-        });
+        outEvents.push({ type: 'STAT_CHANGED', summary: `${k} ${actualDelta >= 0 ? '+' : ''}${actualDelta}` });
         break;
       }
       case 'set_stat': {
-        const val =
-          eff.value_ref !== undefined
-            ? resolveMaxStatRef(state, eff.value_ref, reg)
-            : (eff.value ?? 0);
+        const val = eff.value_ref !== undefined ? resolveMaxStatRef(state, eff.value_ref, reg) : (eff.value ?? 0);
         const p = state.player;
         const d = derivePlayerStats(p, reg);
-        switch (eff.key) {
-          case 'hp':
-            p.hp = clampInt(val, 0, p.maxhp);
-            break;
-          case 'maxhp':
-            p.maxhp = clampInt(val, 1, d.fullHp);
-            p.hp = Math.min(p.hp, p.maxhp);
-            break;
-          case 'fp':
-            p.fp = clampInt(val, 0, Math.max(p.maxfp * 2, p.maxfp));
-            break;
-          case 'mp':
-            p.mp = clampInt(val, 0, Math.max(p.maxmp * 2, p.maxmp));
-            break;
-          case 'food':
-            p.food = clampInt(val, 0, d.maxFood);
-            break;
-          case 'water':
-            p.water = clampInt(val, 0, d.maxWater);
-            break;
-        }
+        const k = eff.key;
+        if (k === 'hp') p.hp = clampInt(val, 0, p.maxhp);
+        else if (k === 'maxhp') {
+          p.maxhp = clampInt(val, 1, d.fullHp);
+          p.hp = Math.min(p.hp, p.maxhp);
+        } else if (k === 'fp') p.fp = clampInt(val, 0, Math.max(p.maxfp * 2, p.maxfp));
+        else if (k === 'mp') p.mp = clampInt(val, 0, Math.max(p.maxmp * 2, p.maxmp));
+        else if (k === 'food') p.food = clampInt(val, 0, d.maxFood);
+        else if (k === 'water') p.water = clampInt(val, 0, d.maxWater);
         syncPlayerDerivedCaps(state, reg);
-        outEvents.push({ type: 'STAT_CHANGED', summary: `${eff.key} = ${val}` });
+        outEvents.push({ type: 'STAT_CHANGED', summary: `${k} = ${val}` });
         break;
       }
       case 'heal_pct': {
-        const d = derivePlayerStats(state.player, reg);
+        const p = state.player;
+        const d = derivePlayerStats(p, reg);
         const amount = Math.max(1, Math.floor(d.fullHp * eff.pct_of_full_hp));
-        let actual = 0;
-        if (eff.target === 'maxhp') {
-          const before = state.player.maxhp;
-          state.player.maxhp = Math.min(d.fullHp, state.player.maxhp + amount);
-          actual = state.player.maxhp - before;
-          if (actual > 0) recoveryNotes.push(`内伤好转（血上限 +${actual}）`);
-        } else {
-          const before = state.player.hp;
-          state.player.hp = Math.min(state.player.maxhp, state.player.hp + amount);
-          actual = state.player.hp - before;
-          if (actual > 0) recoveryNotes.push(`气血 +${actual}`);
-        }
+        const isMax = eff.target === 'maxhp';
+        const before = isMax ? p.maxhp : p.hp;
+        if (isMax) p.maxhp = Math.min(d.fullHp, p.maxhp + amount);
+        else p.hp = Math.min(p.maxhp, p.hp + amount);
+        const actual = (isMax ? p.maxhp : p.hp) - before;
+        if (actual > 0) recoveryNotes.push(isMax ? `内伤好转（血上限 +${actual}）` : `气血 +${actual}`);
         outEvents.push({ type: 'STAT_CHANGED', summary: `${eff.target} +${actual}` });
         break;
       }
@@ -679,11 +655,11 @@ export function applyEffectsInPlace(
           narrations.push(`获得关键信物【${itemName}】，已收入信物匣。`);
           outEvents.push({ type: 'ITEM_CHANGED', itemId: eff.item_id, delta: 1 });
         } else if (res.added > 0 || res.toOverflow > 0) {
-          if (res.toOverflow > 0) {
-            narrations.push(`获得【${itemName}】×${cnt}（背包已满，其中 ${res.toOverflow} 件转入临时存放）。`);
-          } else {
-            narrations.push(`获得【${itemName}】×${res.added}。`);
-          }
+          narrations.push(
+            res.toOverflow > 0
+              ? `获得【${itemName}】×${cnt}（背包已满，其中 ${res.toOverflow} 件转入临时存放）。`
+              : `获得【${itemName}】×${res.added}。`,
+          );
           outEvents.push({
             type: 'ITEM_CHANGED',
             itemId: eff.item_id,
@@ -717,20 +693,21 @@ export function applyEffectsInPlace(
       case 'learn_skill': {
         const skillDef = reg.getSkill(eff.skill_id);
         if (!skillDef) break;
-        const oldFullHp = derivePlayerStats(state.player, reg).fullHp;
+        const p = state.player;
+        const oldFullHp = derivePlayerStats(p, reg).fullHp;
         const targetLv = Math.max(1, eff.level ?? 1);
-        const existing = state.player.skills[eff.skill_id];
+        const existing = p.skills[eff.skill_id];
         const newlyLearned = !existing || existing.level === 0;
         if (!existing) {
-          if (Object.keys(state.player.skills).length < reg.balance.character.max_learned_skills) {
-            state.player.skills[eff.skill_id] = { level: targetLv, progress: 0 };
+          if (Object.keys(p.skills).length < reg.balance.character.max_learned_skills) {
+            p.skills[eff.skill_id] = { level: targetLv, progress: 0 };
             narrations.push(`你习得了【${skillDef.name}】（第 ${targetLv} 级）。`);
           }
         } else if (existing.level < targetLv) {
           existing.level = targetLv;
           narrations.push(`你的【${skillDef.name}】精进至第 ${targetLv} 级。`);
         }
-        if (newlyLearned && state.player.skills[eff.skill_id] && state.player.skills[eff.skill_id]!.level >= 1) {
+        if (newlyLearned && (p.skills[eff.skill_id]?.level ?? 0) >= 1) {
           autoEquipNewSkillIfSlotEmpty(state, eff.skill_id, reg);
         }
         applyFullHpGrowth(state, oldFullHp, reg);
@@ -752,23 +729,14 @@ export function applyEffectsInPlace(
         break;
       }
       case 'random_branch': {
-        if (depth >= MAX_EFFECT_BRANCH_DEPTH || eff.branches.length === 0) {
-          break;
-        }
-        let totalWeight = 0;
-        for (const b of eff.branches) {
-          if (Number.isFinite(b.weight) && b.weight > 0) {
-            totalWeight += b.weight;
-          }
-        }
+        if (depth >= MAX_EFFECT_BRANCH_DEPTH || eff.branches.length === 0) break;
+        const valid = eff.branches.filter((b) => Number.isFinite(b.weight) && b.weight > 0);
+        const totalWeight = valid.reduce((s, b) => s + b.weight, 0);
         if (totalWeight <= 0) break;
-        const roll = nextFloat(state.rngState);
-        state.rngState = roll.next;
-        const targetWeight = roll.value * totalWeight;
+        const targetWeight = rollFloat(state) * totalWeight;
         let acc = 0;
         let chosen = eff.branches[eff.branches.length - 1];
-        for (const b of eff.branches) {
-          if (!Number.isFinite(b.weight) || b.weight <= 0) continue;
+        for (const b of valid) {
           acc += b.weight;
           if (targetWeight < acc) {
             chosen = b;

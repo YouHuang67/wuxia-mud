@@ -10,11 +10,11 @@ import {
   utf8BytesToString,
 } from './hash.js';
 import type { GameState, GearSlotKey, SaveEnvelope, SkillSlotKey } from './state-types.js';
-import { cloneState, markNodeVisited } from './state-utils.js';
+import { GEAR_SLOT_LABELS_ZH, SKILL_SLOT_LABELS_ZH, cloneState, markNodeVisited } from './state-utils.js';
 import { syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.1.0';
+export const ENGINE_VERSION = '1.1.1';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -180,6 +180,14 @@ function isNonNegNum(v: unknown): v is number {
   return isFiniteNumber(v) && v >= 0;
 }
 
+function isNonNegInt(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0;
+}
+
+function isBool(v: unknown): v is boolean {
+  return typeof v === 'boolean';
+}
+
 function isStringOrNull(v: unknown): v is string | null {
   return v === null || isStr(v);
 }
@@ -211,8 +219,8 @@ function isValidStringArray(v: unknown): boolean {
   return Array.isArray(v) && v.every(isStr);
 }
 
-const REQUIRED_SKILL_SLOTS_STR = 'unarmed weapon dodge force parry magic';
-const REQUIRED_GEAR_SLOTS_STR = 'weapon clothes vest accessory shoes belt cloak rod';
+const REQUIRED_SKILL_SLOTS = Object.keys(SKILL_SLOT_LABELS_ZH) as SkillSlotKey[];
+const REQUIRED_GEAR_SLOTS = GEAR_SLOT_LABELS_ZH.map(([k]) => k) as GearSlotKey[];
 
 function isValidOfflineSession(v: unknown): boolean {
   return (
@@ -273,8 +281,10 @@ function isValidActiveCombat(v: unknown): boolean {
       'round enemyHp enemyMaxHp enemyFullHp enemyFp enemyMaxFp enemyFpPlus playerStunRounds enemyStunRounds escapeFailCount',
       isFiniteNumber,
     ) &&
-    typeof v['usedItemThisRound'] === 'boolean' &&
-    typeof v['switchedSkillThisRound'] === 'boolean' &&
+    hasKeys(v, 'playerStunImmunityRounds enemyStunImmunityRounds', (x) => isOpt(x, isNonNegInt)) &&
+    hasKeys(v, 'playerStunFromTarget enemyStunFromTarget', (x) => isOpt(x, isBool)) &&
+    isBool(v['usedItemThisRound']) &&
+    isBool(v['switchedSkillThisRound']) &&
     isNumberRecord(v['playerCooldowns']) &&
     isOpt(v['enemyCooldowns'], isNumberRecord) &&
     isOpt(
@@ -372,9 +382,9 @@ function isValidCoreGameState(raw: unknown): raw is GameState {
         isOpt(e['tuitionPaidLevel'], isNonNegNum),
     ) &&
     isPlainObject(eqSkills) &&
-    hasKeys(eqSkills, REQUIRED_SKILL_SLOTS_STR, isStringOrNull) &&
+    REQUIRED_SKILL_SLOTS.every((k) => isStringOrNull(eqSkills[k])) &&
     isPlainObject(eqGear) &&
-    hasKeys(eqGear, REQUIRED_GEAR_SLOTS_STR, isStringOrNull)
+    REQUIRED_GEAR_SLOTS.every((k) => isStringOrNull(eqGear[k]))
   );
 }
 
@@ -456,6 +466,18 @@ export function encodeSaveCode(
   }
   if (compactState.completedEndings && compactState.completedEndings.length === 0) {
     delete compactState.completedEndings;
+  }
+  if (compactState.activeCombat) {
+    const ac = { ...compactState.activeCombat };
+    for (const k of [
+      'playerStunImmunityRounds',
+      'enemyStunImmunityRounds',
+      'playerStunFromTarget',
+      'enemyStunFromTarget',
+    ] as const) {
+      if (!ac[k]) delete ac[k];
+    }
+    compactState.activeCombat = ac;
   }
   const compactPlayer = { ...compactState.player };
   for (const k of ['teacherId', 'customWeapon', 'pendingCustomWeapon'] as const) {
@@ -589,12 +611,9 @@ export function reconcileStateWithRegistry(
   next.visitedNodeIds = next.visitedNodeIds.filter((id) => reg.getNode(id) !== undefined);
   markNodeVisited(next, next.currentNodeId);
 
-  const validActionIds = new Set<string>();
-  for (const node of reg.nodes) {
-    for (const ins of node.inline_inspectables) {
-      validActionIds.add(ins.action_id);
-    }
-  }
+  const validActionIds = new Set(
+    reg.nodes.flatMap((n) => n.inline_inspectables.map((ins) => ins.action_id)),
+  );
   next.inspectedOnceIds = next.inspectedOnceIds.filter((aid) => validActionIds.has(aid));
 
   // Facet 2: Active dialogue (clears if dialogue/node missing OR speaker NPC moved out of current node!)
@@ -659,53 +678,33 @@ export function reconcileStateWithRegistry(
   }
 
   // Facet 5: Skills, equipped skills, inventory, keyCollectibles, overflowStash, equippedGear, sect, teacher, customWeapon
-  pruneKeys(next.player.skills, (id) => reg.getSkill(id));
-  for (const slot of REQUIRED_SKILL_SLOTS_STR.split(' ') as SkillSlotKey[]) {
-    const eqId = next.player.equippedSkills[slot];
-    if (eqId !== null && (!reg.getSkill(eqId) || !next.player.skills[eqId])) {
-      next.player.equippedSkills[slot] = null;
-    }
+  const p = next.player;
+  pruneKeys(p.skills, (id) => reg.getSkill(id));
+  for (const slot of REQUIRED_SKILL_SLOTS) {
+    const eqId = p.equippedSkills[slot];
+    if (eqId !== null && (!reg.getSkill(eqId) || !p.skills[eqId])) p.equippedSkills[slot] = null;
   }
 
-  // [ENG-V100-03] Resolve items via resolvePlayerItemDef so custom_weapon_player is NEVER pruned!
-  const hasValidCustomWeapon =
-    next.player.customWeapon != null && next.player.customWeapon.id === CUSTOM_WEAPON_ITEM_ID;
-  const isKnownPlayerItem = (itemId: string): boolean =>
-    (hasValidCustomWeapon && itemId === CUSTOM_WEAPON_ITEM_ID) || reg.getItem(itemId) !== undefined;
-
-  next.inventory = next.inventory.filter(
-    (entry) => isKnownPlayerItem(entry.itemId) && entry.quantity > 0,
-  );
-  next.overflowStash = next.overflowStash.filter(
-    (entry) => isKnownPlayerItem(entry.itemId) && entry.quantity > 0,
-  );
+  const hasValidCustomWeapon = p.customWeapon?.id === CUSTOM_WEAPON_ITEM_ID;
+  const keepKnownInv = (arr: typeof next.inventory) =>
+    arr.filter((e) => e.quantity > 0 && ((hasValidCustomWeapon && e.itemId === CUSTOM_WEAPON_ITEM_ID) || reg.getItem(e.itemId) !== undefined));
+  next.inventory = keepKnownInv(next.inventory);
+  next.overflowStash = keepKnownInv(next.overflowStash);
   next.keyCollectibles = next.keyCollectibles.filter((id) => reg.getItem(id) !== undefined);
 
-  const ownedItemIds = new Set(next.inventory.map((entry) => entry.itemId));
-  for (const slot of REQUIRED_GEAR_SLOTS_STR.split(' ') as GearSlotKey[]) {
-    const itemId = next.player.equippedGear[slot];
+  const ownedItemIds = new Set(next.inventory.map((e) => e.itemId));
+  for (const slot of REQUIRED_GEAR_SLOTS) {
+    const itemId = p.equippedGear[slot];
     if (itemId !== null) {
-      const def = resolvePlayerItemDef(next.player, reg, itemId);
-      if (!def || def.equip_slot !== slot || !ownedItemIds.has(itemId)) {
-        next.player.equippedGear[slot] = null;
-      }
+      const def = resolvePlayerItemDef(p, reg, itemId);
+      if (!def || def.equip_slot !== slot || !ownedItemIds.has(itemId)) p.equippedGear[slot] = null;
     }
   }
 
-  if (
-    next.player.sectId !== null &&
-    next.player.sectId !== reg.naming.unaffiliated_sect_id &&
-    !reg.getSectMeta(next.player.sectId)
-  ) {
-    next.player.sectId = null;
-  }
-  if (next.player.teacherId && !reg.getNpc(next.player.teacherId)) {
-    next.player.teacherId = null;
-  }
+  if (p.sectId !== null && p.sectId !== reg.naming.unaffiliated_sect_id && !reg.getSectMeta(p.sectId)) p.sectId = null;
+  if (p.teacherId && !reg.getNpc(p.teacherId)) p.teacherId = null;
 
   syncPlayerDerivedCaps(next, reg);
-  if (next.player.hp <= 0) {
-    next.player.hp = 1;
-  }
+  if (p.hp <= 0) p.hp = 1;
   return next;
 }

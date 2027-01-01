@@ -6,6 +6,7 @@ import {
   reconcileStateWithRegistry,
   selectCharacterTextSheet,
   serializeSaveEnvelope,
+  unpackMap,
   type DeserializeSaveError,
   type GameState,
   type SaveEnvelope,
@@ -17,12 +18,7 @@ import { isCap } from './updateCheck.js';
 
 export type SaveSlotId = 'auto' | 'slot_1' | 'slot_2' | 'slot_3';
 
-export const SLOT_DISPLAY_LABELS: Record<SaveSlotId, string> = {
-  auto: '档位1',
-  slot_1: '档位2',
-  slot_2: '档位3',
-  slot_3: '档位4',
-};
+export const SLOT_DISPLAY_LABELS = unpackMap('auto:档位1 slot_1:档位2 slot_2:档位3 slot_3:档位4') as Record<SaveSlotId, string>;
 
 export const ALL_SAVE_SLOT_IDS: readonly SaveSlotId[] = Object.keys(SLOT_DISPLAY_LABELS) as SaveSlotId[];
 
@@ -119,10 +115,10 @@ const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 
 const PREF_ENUMS: Record<string, readonly unknown[]> = {
-  theme: ['paper', 'night', 'terminal'],
+  theme: 'paper night terminal'.split(' '),
   fontSizeBody: [15, 17, 19, 21],
-  combatSpeed: ['beat', 'fast', 'instant'],
-  handMode: ['right', 'left'],
+  combatSpeed: 'beat fast instant'.split(' '),
+  handMode: 'right left'.split(' '),
 };
 
 function sanitizePreferences(raw: unknown): UiPreferences {
@@ -163,7 +159,7 @@ function openDb(c: Ctx): Promise<IDBDatabase> {
     if (typeof indexedDB === 'undefined') return reject(new Error('不支持存档'));
     const req = indexedDB.open(c[0], 1);
     req.onupgradeneeded = () => {
-      for (const s of [STORE_SLOTS, STORE_SLOTS_BAK, STORE_PREFS]) {
+      for (const s of [...SLOT_STORES, STORE_PREFS]) {
         if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
       }
     };
@@ -189,13 +185,14 @@ async function runTx<T>(
   setup: (tx: IDBTransaction, finish: (val: T) => void, fail: (err: Error) => void) => void,
 ): Promise<T> {
   let db = await openDb(c);
+  const mkTx = () => db.transaction(stores, mode);
   let tx: IDBTransaction;
   try {
-    tx = db.transaction(stores, mode);
+    tx = mkTx();
   } catch {
     c[1] = null;
     db = await openDb(c);
-    tx = db.transaction(stores, mode);
+    tx = mkTx();
   }
   return new Promise<T>((resolve, reject) => {
     let result!: T;
@@ -206,16 +203,34 @@ async function runTx<T>(
   });
 }
 
+function putOne(c: Ctx, store: string, key: string, val: string): Promise<void> {
+  return runTx<void>(c, [store], 'readwrite', (tx, finish) => {
+    tx.objectStore(store).put(val, key);
+    finish();
+  });
+}
+
+function slotTx<T>(
+  c: Ctx,
+  mode: IDBTransactionMode,
+  slotId: SaveSlotId,
+  fn: (pStore: IDBObjectStore, bStore: IDBObjectStore, pVal: unknown, bVal: unknown, finish: (v: T) => void, fail: (e: Error) => void) => void,
+): Promise<T> {
+  return runTx<T>(c, SLOT_STORES, mode, (tx, finish, fail) => {
+    const pStore = tx.objectStore(STORE_SLOTS);
+    const bStore = tx.objectStore(STORE_SLOTS_BAK);
+    const pReq = pStore.get(slotId);
+    const bReq = bStore.get(slotId);
+    bReq.onsuccess = () => fn(pStore, bStore, pReq.result, bReq.result, finish, fail);
+  });
+}
+
 function withSlotWrite(
   c: Ctx,
   slotId: SaveSlotId,
   fn: (pStore: IDBObjectStore, bStore: IDBObjectStore, pCur: unknown, pOk: boolean) => void,
 ): Promise<void> {
-  return runTx<void>(c, SLOT_STORES, 'readwrite', (tx, finish, fail) => {
-    const pStore = tx.objectStore(STORE_SLOTS);
-    const bStore = tx.objectStore(STORE_SLOTS_BAK);
-    const pReq = pStore.get(slotId);
-    const bReq = bStore.get(slotId);
+  return slotTx<void>(c, 'readwrite', slotId, (pStore, bStore, pCur, bCur, finish, fail) => {
     const inspect = (raw: unknown): number => {
       if (!isStr(raw)) return 0;
       const r = deserializeSaveEnvelope(raw);
@@ -225,12 +240,10 @@ function withSlotWrite(
       }
       return r.ok ? 1 : 2;
     };
-    bReq.onsuccess = () => {
-      const pSt = inspect(pReq.result);
-      if (pSt < 0 || inspect(bReq.result) < 0) return;
-      fn(pStore, bStore, pReq.result, pSt === 1);
-      finish();
-    };
+    const pSt = inspect(pCur);
+    if (pSt < 0 || inspect(bCur) < 0) return;
+    fn(pStore, bStore, pCur, pSt === 1);
+    finish();
   });
 }
 
@@ -294,18 +307,13 @@ export class WebPlatformAdapter implements PlatformAdapter {
   }
 
   async writeRawSlotForTesting(slotId: SaveSlotId, rawJson: string, target: 'primary' | 'backup' = 'primary'): Promise<void> {
-    const s = target === 'primary' ? STORE_SLOTS : STORE_SLOTS_BAK;
-    await runTx<void>(this.c, [s], 'readwrite', (tx, finish) => { tx.objectStore(s).put(rawJson, slotId); finish(); });
+    await putOne(this.c, target === 'primary' ? STORE_SLOTS : STORE_SLOTS_BAK, slotId, rawJson);
   }
 
   loadSlot(slotId: SaveSlotId): Promise<LoadSlotOutcome> {
     return trackOp(this.c, async (c) => {
       if (c[3]) return { status: 'empty' };
-      const [pRaw, bRaw] = await runTx<[unknown, unknown]>(c, SLOT_STORES, 'readonly', (tx, finish) => {
-        const p = tx.objectStore(STORE_SLOTS).get(slotId);
-        const b = tx.objectStore(STORE_SLOTS_BAK).get(slotId);
-        b.onsuccess = () => finish([p.result, b.result]);
-      });
+      const [pRaw, bRaw] = await slotTx<[unknown, unknown]>(c, 'readonly', slotId, (_p, _b, pv, bv, finish) => finish([pv, bv]));
       const hasP = isStr(pRaw);
       if (!hasP && !isStr(bRaw)) return { status: 'empty' };
       const tryBak = (reason: string): LoadSlotOutcome => {
@@ -367,7 +375,7 @@ export class WebPlatformAdapter implements PlatformAdapter {
 
   savePreferences(prefs: UiPreferences): Promise<void> {
     return trackOp(this.c, async (c) => {
-      if (!c[3]) await runTx<void>(c, [STORE_PREFS], 'readwrite', (tx, finish) => { tx.objectStore(STORE_PREFS).put(JSON.stringify(sanitizePreferences(prefs)), PREFS_KEY); finish(); });
+      if (!c[3]) await putOne(c, STORE_PREFS, PREFS_KEY, JSON.stringify(sanitizePreferences(prefs)));
     });
   }
 

@@ -306,16 +306,27 @@ describe('v1.0.5 Wave 2: Flat Combat Specials Grid, Dynamic Combat Help Drawer &
     render(<App store={store} />);
     fireEvent.click(screen.getByTestId('tab-skills'));
 
-    // Single unlocked active
-    expect(screen.getByTestId('skill-actives-line-skill_qingfeng_sword').textContent).toBe(
-      '绝招：流云疾刺（耗20内 · 装配即上场）',
-    );
-    // Multi active: 1 unlocked + 1 locked separated by ' / '
-    expect(screen.getByTestId('skill-actives-line-skill_xuanzhen_liangyi_fist').textContent).toBe(
-      '绝招：柔劲暗涌（耗40内 · 装配即上场） / 圆转牵丝（100级解锁 · 装配即上场）',
-    );
-    // Skill with no martial actives has no actives line
-    expect(screen.queryByTestId('skill-actives-line-skill_guiyuan_force')).not.toBeInTheDocument();
+    // Single unlocked active (Scheme A: compact meta + native active.desc, zero redundant · 装配即上场)
+    const qingfengLine = screen.getByTestId('skill-actives-line-skill_qingfeng_sword').textContent ?? '';
+    const qingfengDesc = reg.getSkill('skill_qingfeng_sword')!.actives[0]!.desc;
+    expect(qingfengLine).toContain('绝招·流云疾刺（耗20内 · 冷2合 · 自定1合）');
+    expect(qingfengLine).toContain(qingfengDesc);
+    expect(qingfengLine).not.toContain('装配即上场');
+
+    // Multi active: 1 unlocked + 1 locked with native active.desc
+    const liangyiLine = screen.getByTestId('skill-actives-line-skill_xuanzhen_liangyi_fist').textContent ?? '';
+    const [anyong, qiansi] = reg.getSkill('skill_xuanzhen_liangyi_fist')!.actives;
+    expect(liangyiLine).toContain('绝招·柔劲暗涌（耗40内 · 冷3合）');
+    expect(liangyiLine).toContain(anyong!.desc);
+    expect(liangyiLine).toContain('绝招·圆转牵丝（100级解锁 · 耗55内 · 冷4合）');
+    expect(liangyiLine).toContain(qiansi!.desc);
+    expect(liangyiLine).not.toContain('装配即上场');
+
+    // v1.1.1: 归元吐纳功 now carries 归元固气 (免合), while basic_force has 0 martial actives
+    const guiyuanLine = screen.getByTestId('skill-actives-line-skill_guiyuan_force').textContent ?? '';
+    expect(guiyuanLine).toContain('绝招·归元固气（耗18内 · 冷4合 · 免合）');
+    expect(guiyuanLine).toContain(reg.getSkill('skill_guiyuan_force')!.actives[0]!.desc);
+    expect(screen.queryByTestId('skill-actives-line-basic_force')).not.toBeInTheDocument();
 
     store.getState().disposeTimers();
     await adapter.close();

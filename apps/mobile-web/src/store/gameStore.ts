@@ -69,6 +69,7 @@ export interface WallIdleMeta {
   maxSeenWallMs: number;
   carry: [number, number, number];
   combatEntryRates?: [number, number, number];
+  newSkills?: string[];
   tabId: string;
 }
 
@@ -168,6 +169,7 @@ export interface GameStoreState {
   slotSummaries: SlotSummary[];
   noticeBanner: string | null;
   overlayFeedback: string | null;
+  newSkills: readonly string[];
 
   boot(): Promise<void>;
   startNewGame(options: CreateGameOptions, targetSlotId?: SaveSlotId): Promise<{ ok: boolean; message?: string }>;
@@ -223,6 +225,7 @@ const RESET_PLAY_SESSION = {
   autoCombatActive: false,
   acMsg: null as string | null,
   sparRun: null as ContinuousSparRun | null,
+  newSkills: [] as readonly string[],
 };
 
 const EMPTY_IDLE_PREVIEW: PendingIdlePreview = {
@@ -246,16 +249,6 @@ export function buildLiveResources(
   const pot = p.potential + (live?.deltaPot ?? 0);
   const gold = p.gold + (live?.deltaGold ?? 0);
   return { exp, pot, gold, overrides: exp !== p.exp || pot !== p.potential || gold !== p.gold ? { exp, potential: pot, gold } : undefined };
-}
-
-function mkNotice(
-  id: string,
-  seq: number,
-  text: string,
-  kind: TextBlock['spans'][number]['kind'] = 'plain',
-  replaceKey?: string,
-): TextBlock {
-  return { id, seq, kind: 'system_notice', ...(replaceKey ? { replaceKey } : {}), spans: [{ kind, text }] };
 }
 
 function blockPlainText(b?: TextBlock): string {
@@ -284,6 +277,11 @@ export function formatIdleRateSummary(
   return `自动增长：实战经验 +${rates.expPerHour}/时 · 潜能 +${rates.potPerHour}/时（${forceTag}${capTag}${ageTag}）`;
 }
 
+const cleanNewSkills = (raw: unknown, skills?: GameState['player']['skills']): string[] =>
+  Array.isArray(raw)
+    ? [...new Set(raw.filter((x): x is string => typeof x === 'string' && Boolean(x) && (!skills || (skills[x]?.level ?? 0) >= 1)))]
+    : [];
+
 function mkWallMeta(
   eventSeq: number,
   lastTickWallMs: number,
@@ -291,11 +289,14 @@ function mkWallMeta(
   carry: [number, number, number],
   tabId: string,
   combatEntryRates?: [number, number, number],
+  newSkills?: unknown,
+  skills?: GameState['player']['skills'],
 ): WallIdleMeta {
-  return { eventSeq, lastTickWallMs, maxSeenWallMs, carry, ...(combatEntryRates ? { combatEntryRates } : {}), tabId };
+  const ns = cleanNewSkills(newSkills, skills);
+  return { eventSeq, lastTickWallMs, maxSeenWallMs, carry, ...(combatEntryRates ? { combatEntryRates } : {}), ...(ns.length ? { newSkills: ns } : {}), tabId };
 }
 
-function parseWallIdleMeta(raw: unknown): WallIdleMeta | null {
+function parseWallIdleMeta(raw: unknown, skills?: GameState['player']['skills']): WallIdleMeta | null {
   let obj: unknown = raw;
   if (typeof raw === 'string') {
     try { obj = JSON.parse(raw); } catch { return null; }
@@ -306,10 +307,10 @@ function parseWallIdleMeta(raw: unknown): WallIdleMeta | null {
     Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(+x))
       ? (v.map((x) => clampInt(+x, 0, mx)) as [number, number, number])
       : null;
-  const n = [r['eventSeq'], r['lastTickWallMs'], r['maxSeenWallMs']].map(Number);
+  const n = ['eventSeq', 'lastTickWallMs', 'maxSeenWallMs'].map((k) => Math.floor(Number(r[k])));
   const carry = t3(r['carry'], IDLE_DENOMINATOR - 1);
   return carry && n.every((x) => Number.isFinite(x) && x >= 0)
-    ? mkWallMeta(Math.floor(n[0]!), Math.floor(n[1]!), Math.floor(n[2]!), carry, typeof r['tabId'] === 'string' && r['tabId'] ? r['tabId'] : 't0', t3(r['combatEntryRates'], Number.MAX_SAFE_INTEGER) ?? undefined)
+    ? mkWallMeta(n[0]!, n[1]!, n[2]!, carry, typeof r['tabId'] === 'string' && r['tabId'] ? r['tabId'] : 't0', t3(r['combatEntryRates'], Number.MAX_SAFE_INTEGER) ?? undefined, r['newSkills'], skills)
     : null;
 }
 
@@ -369,23 +370,6 @@ function upsertReplayRound(
   return idx >= 0 ? replays.map((r, i) => (i === idx ? updated : r)) : [updated, ...replays].slice(0, MAX_COMBAT_REPLAYS);
 }
 
-function makeCombatFrame(
-  p: GameState['player'],
-  targetHp: number,
-  targetMaxHp: number,
-  targetFullHp: number,
-  reg: ContentRegistry,
-  activeStatusLabels: string[],
-): CombatFrameSnapshot {
-  return {
-    actorHp: p.hp, actorMaxHp: p.maxhp, actorFullHp: p.fullHp,
-    actorFp: p.fp, actorMaxFp: p.maxfp, actorMp: p.mp, actorMaxMp: p.maxmp,
-    targetHp, targetMaxHp, targetFullHp,
-    targetInjuryText: getEnemyExternalInjury(targetHp, targetFullHp, reg),
-    activeStatusLabels,
-  };
-}
-
 function makeStore<T extends object>(init: (set: StoreApi<T>['setState'], get: () => T) => T): StoreApi<T> {
   let state!: T;
   const listeners = new Set<(s: T, prev: T) => void>();
@@ -443,10 +427,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
     const key = slotId === 'auto' ? metaStorageKey : `${metaStorageKey}:${slotId}`;
     try {
       if (typeof localStorage === 'undefined') return null;
-      if (next === undefined) {
-        const raw = localStorage.getItem(key);
-        return raw ? parseWallIdleMeta(raw) : null;
-      }
+      if (next === undefined) return parseWallIdleMeta(localStorage.getItem(key));
       if (next === null) localStorage.removeItem(key);
       else localStorage.setItem(key, JSON.stringify(next));
     } catch { /* ignore */ }
@@ -458,10 +439,12 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
     next
   );
 
+  const ratesOf = (st: GameState) => (st.activeCombat ? getRatesTuple(st, registry) : undefined);
+
   const ensureWallMeta = (state: GameState, nowMs: number, slotId: SaveSlotId): WallIdleMeta => {
     if (wallMeta) return wallMeta;
     const t = Math.floor(nowMs);
-    return saveWallMeta(mkWallMeta(state.eventSeq, t, t, [0, 0, 0], tabId, state.activeCombat ? getRatesTuple(state, registry) : undefined), slotId);
+    return saveWallMeta(mkWallMeta(state.eventSeq, t, t, [0, 0, 0], tabId, ratesOf(state)), slotId);
   };
 
   const stampIds = (raw: readonly TextBlock[]): TextBlock[] =>
@@ -472,19 +455,33 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
     return null;
   };
 
+  const mkNotice = (
+    seq: number,
+    text: string,
+    kind: TextBlock['spans'][number]['kind'] = 'plain',
+    replaceKey?: string,
+  ): TextBlock => ({
+    id: `n_${seq}_u${++uniqueBlockCounter}`,
+    seq,
+    kind: 'system_notice',
+    ...(replaceKey ? { replaceKey } : {}),
+    spans: [{ kind, text }],
+  });
+
   const makeRoundHeader = (round: number, seq: number, note?: string): TextBlock =>
-    mkNotice(`rh_${round}_u${++uniqueBlockCounter}`, seq, note ? `── 第 ${round} 合（${note}） ──` : `── 第 ${round} 合 ──`, 'emphasis');
+    mkNotice(seq, note ? `── 第 ${round} 合（${note}） ──` : `── 第 ${round} 合 ──`, 'emphasis');
 
   const isDocHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
   return makeStore<GameStoreState>((set, get) => {
     const curSlotOf = (): SaveSlotId => get().activeSlotId ?? 'auto';
-    const noteIf = (rb: string | null) => {
-      if (rb) set({ noticeBanner: rb });
+    const speedDelay = (beat: number, fast: number, inst: number) => {
+      const sp = get().prefs.combatSpeed;
+      return sp === 'instant' ? inst : sp === 'fast' ? fast : beat;
     };
 
-    const mkStamped = (seq: number, text: string, kind: TextBlock['spans'][number]['kind'], rk?: string) =>
-      stampIds([mkNotice(`n_${seq}`, seq, text, kind, rk)])[0]!;
+    const addCombatNote = (blocks: TextBlock[], seq: number, text: string, kind: TextBlock['spans'][number]['kind'], rk = COMBAT_INLINE_NOTICE_KEY) =>
+      upsertCombatBlock(blocks, mkNotice(seq, text, kind, rk));
 
     const clearSparState = () => {
       sparRunToken += 1;
@@ -513,28 +510,31 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       const st = cur.committedState;
       let blk: TextBlock | null = null;
       if (st && !st.activeCombat) {
-        blk = mkStamped(st.eventSeq, text, !done ? 'plain' : r.graduated || r.done >= r.target ? 'emphasis' : 'warning', 'continuous_spar_progress');
+        blk = mkNotice(st.eventSeq, text, !done ? 'plain' : r.graduated || r.done >= r.target ? 'emphasis' : 'warning', 'continuous_spar_progress');
         set({ blocks: applyExplorationStageBlocks(cur.blocks, [blk], roomHdrOf(st)) });
       }
       if (!done) {
-        const sp = get().prefs.combatSpeed;
         const tok = sparRunToken;
-        sparTimer = setTimeout(() => { sparTimer = null; launchSparBout(tok, false); }, sp === 'instant' ? 450 : sp === 'fast' ? 500 : 600);
+        sparTimer = setTimeout(() => { sparTimer = null; launchSparBout(tok, false); }, speedDelay(600, 500, 450));
       }
       return blk;
     };
 
-    const stopAutoCombatInternal = (reason?: string, appendNoticeBlock = false) => {
+    const resetAuto = () => {
       autoCombatRunToken += 1;
       consecutiveFreeAutoTurns = 0;
       autoCombatTimer = clrTimer(autoCombatTimer);
+    };
+
+    const stopAutoCombatInternal = (reason?: string, appendNoticeBlock = false) => {
+      resetAuto();
       const cur = get();
       if (reason && cur.sparRun) { stopSpar(reason); return; }
       if (!cur.autoCombatActive && !reason) return;
       const st = cur.committedState;
       const blocks =
         appendNoticeBlock && reason && st?.activeCombat
-          ? upsertCombatBlock(cur.blocks, mkStamped(st.eventSeq, reason, 'warning', COMBAT_INLINE_NOTICE_KEY))
+          ? addCombatNote(cur.blocks, st.eventSeq, reason, 'warning')
           : cur.blocks;
       set({ autoCombatActive: false, acMsg: reason ?? null, blocks });
     };
@@ -551,10 +551,10 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         const notice = sr.done
           ? `连磋已停止${r ? `（${r}）` : ''}：${fmtSparStats(sr)}，本场已切回手操。`
           : `${r ? `连磋已停止（${r}）` : '已停止连磋'}，本场已切回手操。`;
-        set({ sparRun: null, blocks: upsertCombatBlock(get().blocks, mkStamped(st.eventSeq, notice, r ? 'warning' : 'emphasis', COMBAT_INLINE_NOTICE_KEY)) });
+        set({ sparRun: null, blocks: addCombatNote(get().blocks, st.eventSeq, notice, r ? 'warning' : 'emphasis') });
         return null;
       }
-      if (cur.isPlayingBeats) flushPlaybackQueueSynchronously();
+      flushPlaybackQueueSynchronously();
       set({ sparRun: null });
       return settleSpar(sr, r || '手动停止');
     };
@@ -583,20 +583,15 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       else if (!lastCmdAccepted && after.sparRun) stopSpar(lastRejectReason ?? '无法切磋');
     };
 
-    const handleSparBoutCompleted = (r: ContinuousSparRun, token: number) => {
-      if (token === sparRunToken) settleSpar(r);
-    };
-
     const scheduleAutoCombatNextTick = (token: number) => {
       autoCombatTimer = clrTimer(autoCombatTimer);
       const cur = get();
       if (token !== autoCombatRunToken || !cur.autoCombatActive || cur.isPlayingBeats) return;
       if (!activeCombatOf(cur.committedState)) return stopAutoCombatInternal();
-      const sp = cur.prefs.combatSpeed;
       autoCombatTimer = setTimeout(() => {
         autoCombatTimer = null;
         runSingleAutoCombatStep(token);
-      }, sp === 'instant' ? 220 : sp === 'fast' ? 280 : 420);
+      }, speedDelay(420, 280, 220));
     };
 
     const runSingleAutoCombatStep = (token: number) => {
@@ -614,7 +609,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (!after?.activeCombat || after.activeCombat.phase === 'post_combat_choice') return stopAutoCombatInternal();
       if (after.eventSeq <= st.eventSeq) return stopAutoCombatInternal('自动未推进，切回手操。', true);
       if (after.activeCombat.round === ac.round) {
-        if (++consecutiveFreeAutoTurns >= 2) return stopAutoCombatInternal('免合保护，切回手操。', true);
+        if (++consecutiveFreeAutoTurns >= 5) return stopAutoCombatInternal('免合保护，切回手操。', true);
       } else consecutiveFreeAutoTurns = 0;
       if (!get().isPlayingBeats) scheduleAutoCombatNextTick(token);
     };
@@ -658,7 +653,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         } catch {
           const cur = get();
           const st = cur.committedState;
-          const errBlk = st && cur.screen === 'playing' ? mkStamped(st.eventSeq, SAVE_ERR_MSG, 'warning', 'save_err_notice') : null;
+          const errBlk = st && cur.screen === 'playing' ? mkNotice(st.eventSeq, SAVE_ERR_MSG, 'warning', 'save_err_notice') : null;
           set({
             noticeBanner: SAVE_ERR_MSG,
             ...(errBlk
@@ -673,14 +668,25 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         }
       });
 
-    const flushPendingSaveNow = (): Promise<void> => {
+    const clrSave = () => {
       saveDebounceTimer = clrTimer(saveDebounceTimer);
-      const job = pendingDebouncedSave;
       pendingDebouncedSave = null;
+    };
+    const clrPrefs = () => {
       prefsDebounceTimer = clrTimer(prefsDebounceTimer);
-      const pref = pendingPrefs;
       pendingPrefs = null;
-      const prefP = pref ? adapter.savePreferences(pref).catch(() => {}) : null;
+    };
+
+    const flushPrefs = (): Promise<void> | null => {
+      const p = pendingPrefs;
+      clrPrefs();
+      return p ? adapter.savePreferences(p).catch(() => {}) : null;
+    };
+
+    const flushPendingSaveNow = (): Promise<void> => {
+      const job = pendingDebouncedSave;
+      clrSave();
+      const prefP = flushPrefs();
       const slotP = job ? enqueueSlotWrite(job[0], job[1], job[2]) : saveChain;
       return prefP ? Promise.all([slotP, prefP]).then(() => undefined) : slotP;
     };
@@ -690,9 +696,36 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       return saveWallMeta({ ...base, eventSeq: st.eventSeq, maxSeenWallMs: Math.max(base.maxSeenWallMs, nowMs) }, slotId);
     };
 
+    const syncNewSkills = (raw: readonly string[], st: GameState, slotId: SaveSlotId): string[] => {
+      const next = cleanNewSkills(raw, st.player.skills);
+      const base = ensureWallMeta(st, Date.now(), slotId);
+      if ((base.newSkills ?? []).join() !== next.join()) {
+        const updated = { ...base };
+        if (next.length) updated.newSkills = next;
+        else delete updated.newSkills;
+        saveWallMeta(updated, slotId);
+      }
+      return next;
+    };
+
+    const nextNewSkillsFor = (
+      curIds: readonly string[],
+      prevSkills: GameState['player']['skills'],
+      nextSt: GameState,
+      inSkills: boolean,
+      dismiss?: (id: string) => boolean,
+    ): string[] => {
+      const out = dismiss ? curIds.filter((id) => !dismiss(id)) : [...curIds];
+      if (!inSkills) {
+        for (const [id, sk] of Object.entries(nextSt.player.skills)) {
+          if (sk.level >= 1 && (prevSkills[id]?.level ?? 0) <= 0) out.push(id);
+        }
+      }
+      return syncNewSkills(out, nextSt, curSlotOf());
+    };
+
     const persistAutoSave = (stateToSave: GameState, targetSlot: SaveSlotId, debounced = false): Promise<void> => {
-      saveDebounceTimer = clrTimer(saveDebounceTimer);
-      pendingDebouncedSave = null;
+      clrSave();
       const syncedMeta = syncWall(stateToSave, Date.now(), targetSlot);
       if (debounced) {
         pendingDebouncedSave = [targetSlot, stateToSave, syncedMeta];
@@ -702,18 +735,33 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       return enqueueSlotWrite(targetSlot, stateToSave, syncedMeta);
     };
 
-    const abortIfStaleTab = (curState: GameState): boolean => {
+    const isStaleTab = (curState: GameState): SaveSlotId | null => {
       const slotId = get().activeSlotId;
+      const local = slotId ? rwLocalMeta(slotId) : null;
+      return local && local.tabId !== tabId && local.eventSeq > curState.eventSeq ? slotId : null;
+    };
+
+    const abortIfStaleTab = (curState: GameState): boolean => {
+      const slotId = isStaleTab(curState);
       if (!slotId) return false;
-      const local = rwLocalMeta(slotId);
-      if (local && local.tabId !== tabId && local.eventSeq > curState.eventSeq) {
-        saveDebounceTimer = clrTimer(saveDebounceTimer);
-        pendingDebouncedSave = null;
-        clearSparState();
-        stopAutoCombatInternal();
-        set({ sparRun: null, noticeBanner: '其他页已更新，同步中…' });
-        void withSlotOp(() => loadSlot(slotId));
-        return true;
+      clrSave();
+      clearSparState();
+      stopAutoCombatInternal();
+      set({ sparRun: null, noticeBanner: '其他页已更新，同步中…' });
+      void withSlotOp(() => loadSlot(slotId));
+      return true;
+    };
+
+    const clearSkillsLeave = (skipReload?: boolean): boolean => {
+      const cur = get();
+      if (cur.activeOverlay !== 'skills' || !cur.newSkills.length) return false;
+      const st = cur.committedState;
+      if (st && (skipReload ? Boolean(isStaleTab(st)) && (clrSave(), true) : abortIfStaleTab(st))) return true;
+      set({ newSkills: [] });
+      if (st) {
+        const sid = curSlotOf();
+        syncNewSkills([], st, sid);
+        void persistAutoSave(st, sid, false);
       }
       return false;
     };
@@ -726,8 +774,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       allowVitalRecovery?: boolean,
       clearCombatEntry = false,
       maxRates?: IdleRateTuple,
-    ): readonly [GameState, TextBlock[], boolean, string | null] => {
-      if (state.activeCombat) return [state, [], false, null];
+    ): readonly [GameState, TextBlock[], boolean] => {
+      if (state.activeCombat) return [state, [], false];
       const nowMs = Math.floor(nowMsRaw);
       const meta = ensureWallMeta(state, nowMs, slotId);
       const { lastTickWallMs, maxSeenWallMs } = meta;
@@ -749,12 +797,13 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       } else {
         if (nowMs < maxSeenWallMs - SEVERE_ROLLBACK_MS) {
           dropEntry();
-          return [state, [], false, '时间回调，挂机计 0。'];
+          set({ noticeBanner: '时间回调，挂机计 0。' });
+          return [state, [], false];
         }
         const rawSec = nowMs < lastTickWallMs || nowMs < maxSeenWallMs ? 0 : Math.floor((nowMs - lastTickWallMs) / 1000);
         if (rawSec <= 0) {
           dropEntry(Math.max(maxSeenWallMs, nowMs));
-          return [state, [], false, null];
+          return [state, [], false];
         }
         const tick = computeIdleTick(state, registry, rawSec, carry, maxRates);
         if (
@@ -767,7 +816,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           rawSec < 60
         ) {
           dropEntry(Math.max(maxSeenWallMs, nowMs));
-          return [state, [], false, null];
+          return [state, [], false];
         }
         elapsedSec = rawSec;
         if (!tick.reachedCap) nextLastTickMs = lastTickWallMs + rawSec * 1000;
@@ -779,8 +828,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         registry,
       );
       const ev = res.events.find((e) => e.type === 'IDLE_SETTLED');
-      saveWallMeta(mkWallMeta(res.nextState.eventSeq, nextLastTickMs, Math.max(maxSeenWallMs, nowMs), ev ? ([...ev.nextCarry] as [number, number, number]) : carry, tabId), slotId);
-      return [res.nextState, stampIds(res.textBlocks), true, null];
+      saveWallMeta(mkWallMeta(res.nextState.eventSeq, nextLastTickMs, Math.max(maxSeenWallMs, nowMs), ev ? ([...ev.nextCarry] as [number, number, number]) : carry, tabId, undefined, meta.newSkills, res.nextState.player.skills), slotId);
+      return [res.nextState, stampIds(res.textBlocks), true];
     };
 
     const applyPlaybackItem = ([kind, blockId, block, beatCount, applyFrame]: PlaybackStepItem) => {
@@ -804,7 +853,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         pendingSparAdvance = null;
         if (advToken !== null && advToken === sparRunToken) {
           const sr = get().sparRun;
-          if (sr) handleSparBoutCompleted(sr, advToken);
+          if (sr) settleSpar(sr);
         }
         return;
       }
@@ -822,8 +871,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
     const scheduleNextBeat = () => {
       beatTimer = clrTimer(beatTimer);
       if (!playbackQueue.length) return finishBeatPlayback();
-      const sp = get().prefs.combatSpeed;
-      beatTimer = setTimeout(stepBeat, sp === 'fast' ? 150 : sp === 'instant' ? 0 : 360);
+      beatTimer = setTimeout(stepBeat, speedDelay(360, 150, 0));
     };
 
     const flushPlaybackQueueSynchronously = () => {
@@ -858,30 +906,30 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       const nowMs = Math.floor(nowUnixMs ?? Date.now());
       let st = source === 'new_game' ? baseState : reconcileStateWithRegistry(baseState, registry);
       let idleBlocks: TextBlock[] = [];
-      let rollbackNotice: string | null = null;
       if (source === 'load_slot') {
         const local = rwLocalMeta(targetSlotId);
         const seed = local && local.eventSeq >= st.eventSeq ? local : (envelopeWallIdle ?? null);
         const parsed = savedAtIso ? Date.parse(savedAtIso) : NaN;
         const anchor = targetSlotId === 'auto' && Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : nowMs;
-        saveWallMeta(mkWallMeta(st.eventSeq, seed?.lastTickWallMs ?? anchor, seed?.maxSeenWallMs ?? anchor, seed?.carry ?? [0, 0, 0], tabId, seed?.combatEntryRates ?? (st.activeCombat ? getRatesTuple(st, registry) : undefined)), targetSlotId);
+        saveWallMeta(mkWallMeta(st.eventSeq, seed?.lastTickWallMs ?? anchor, seed?.maxSeenWallMs ?? anchor, seed?.carry ?? [0, 0, 0], tabId, seed?.combatEntryRates ?? ratesOf(st), seed?.newSkills, st.player.skills), targetSlotId);
       } else {
         rwLocalMeta(targetSlotId, null);
         wallMeta = null;
         ensureWallMeta(st, nowMs, targetSlotId);
       }
       if (!st.activeCombat && ((source === 'load_slot' && !st.activeDialogue) || (source !== 'load_slot' && st.offlineSession))) {
-        [st, idleBlocks, , rollbackNotice] = settleWallIdleOnState(st, nowMs, targetSlotId);
+        [st, idleBlocks] = settleWallIdleOnState(st, nowMs, targetSlotId);
       }
       const extra = [...idleBlocks, ...extraBlocks];
       let initialBlocks: TextBlock[];
       if (st.activeCombat) {
         const c = st.activeCombat;
         const eName = npcNameOf(st, c.enemyId);
-        const postBlock = c.phase === 'post_combat_choice' ? selectCombatTextDeck(st, registry)?.postCombatChoices : undefined;
+        const post = c.phase === 'post_combat_choice';
+        const postBlock = post ? selectCombatTextDeck(st, registry)?.postCombatChoices : undefined;
         initialBlocks = [
           ...extra,
-          mkNotice(`restore_combat_${c.phase === 'post_combat_choice' ? 'post' : 'active'}_${st.eventSeq}`, st.eventSeq, c.phase === 'post_combat_choice' ? `续战：${eName}已败，请选饶命/击杀。` : `续战：${eName}（第${c.round}合）。`, c.phase === 'post_combat_choice' ? 'plain' : 'emphasis'),
+          mkNotice(st.eventSeq, post ? `续战：${eName}已败，请选饶命/击杀。` : `续战：${eName}（第${c.round}合）。`, post ? 'plain' : 'emphasis'),
           ...(postBlock ? [postBlock] : []),
         ];
       } else if (st.activeDialogue) {
@@ -890,7 +938,14 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       } else {
         initialBlocks = [selectSceneTextView(st, registry, { forceFull: true }).headerBlock, ...extra.slice(-MAX_ROOM_FEEDBACK_BLOCKS)];
       }
-      set({ screen: 'playing', activeSlotId: targetSlotId, committedState: st, blocks: stampIds(initialBlocks), ...RESET_PLAY_SESSION, ...(rollbackNotice ? { noticeBanner: rollbackNotice } : {}) });
+      set({
+        screen: 'playing',
+        activeSlotId: targetSlotId,
+        committedState: st,
+        blocks: stampIds(initialBlocks),
+        ...RESET_PLAY_SESSION,
+        newSkills: wallMeta?.newSkills ?? [],
+      });
       return persistAutoSave(st, targetSlotId, false);
     };
 
@@ -899,14 +954,11 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       return { ok, message };
     };
 
-    const formatStorageErr = (action: string, err: unknown): string =>
-      err instanceof FutureVersionProtectedError ? err.message : `${action}失败：${err instanceof Error ? err.message : String(err)}`;
-
     const trySlotOp = async (action: string, fn: () => Promise<{ ok: boolean; message: string }>) => {
       try {
         return await fn();
       } catch (err) {
-        return reply(false, formatStorageErr(action, err));
+        return reply(false, err instanceof FutureVersionProtectedError ? err.message : `${action}失败：${err instanceof Error ? err.message : String(err)}`);
       }
     };
 
@@ -940,7 +992,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (!res.ok) return reply(false, res.message);
       const r = await commitNewSlot(
         res.envelope.state,
-        [mkNotice(`ext_restore_${Date.now()}`, res.envelope.state.eventSeq, noticeText, 'heal')],
+        [mkNotice(res.envelope.state.eventSeq, noticeText, 'heal')],
         'external_import',
         targetSlotId,
         get().screen === 'playing',
@@ -964,12 +1016,9 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       const nowMs = Date.now();
       const curSlot = curSlotOf();
       let autoIdleBlocks: TextBlock[] = [];
-      let rollbackNotice: string | null = null;
-
       if (cmdType !== 'RESOLVE_IDLE' && !prevState.activeCombat && !prevState.activeDialogue) {
-        [prevState, autoIdleBlocks, , rollbackNotice] = settleWallIdleOnState(prevState, nowMs, curSlot, FORCE_FLUSH_COMMANDS.has(cmdType));
+        [prevState, autoIdleBlocks] = settleWallIdleOnState(prevState, nowMs, curSlot, FORCE_FLUSH_COMMANDS.has(cmdType));
       }
-      noteIf(rollbackNotice);
 
       const prevCombat = prevState.activeCombat;
       const wasInDialogue = prevState.activeDialogue !== null;
@@ -1024,14 +1073,12 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       }
       if (nextState.activeDialogue) drawer = overlay = null;
       if (endingEv) {
-        clearSparState();
-        stopAutoCombatInternal();
+        haltCombatAnim();
         nextSparRun = null;
         sparBoutEnded = false;
         drawer = null;
         overlay = 'ending';
         nextEnding = selectEndingSummary(nextState, endingEv.endingId, registry, { title: endingEv.title, summary: endingEv.summary });
-        set({ activeEnding: nextEnding });
       }
 
       let feedback: string | null = res.rejectReason ?? null;
@@ -1051,6 +1098,24 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         }
       }
 
+      const leavingSkills = snap.activeOverlay === 'skills' && overlay !== 'skills';
+      const nextNewSkills = nextNewSkillsFor(
+        leavingSkills ? [] : snap.newSkills,
+        prevState.player.skills,
+        nextState,
+        overlay === 'skills',
+        snap.activeOverlay === 'skills' && !leavingSkills && res.accepted
+          ? (id) =>
+              cmdType === 'AUTO_EQUIP_BEST'
+                ? Object.entries(nextState.player.equippedSkills).some(
+                    ([sl, toId]) => toId === id && toId !== prevState.player.equippedSkills[sl as keyof typeof prevState.player.equippedSkills],
+                  )
+                : command.type === 'EQUIP_SKILL'
+                  ? (command.skillId ?? prevState.player.equippedSkills[command.slot]) === id
+                  : 'skillId' in command && command.skillId === id
+          : undefined,
+      );
+
       const debounced = options?.debounceSave === true || isDebouncedCmd(cmdType);
       const resetReview =
         !prevCombat !== !isNowInCombat ||
@@ -1059,7 +1124,9 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       const chrome = {
         quickDrawer: drawer,
         activeOverlay: overlay,
+        activeEnding: nextEnding,
         overlayFeedback: overlay !== null ? feedback : null,
+        newSkills: nextNewSkills,
         ...(resetReview ? { isReviewing: false } : {}),
       };
 
@@ -1070,18 +1137,14 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         let baseStage: TextBlock[];
         let postPrefix: TextBlock[] = [];
         let postMeta = snap.postRep;
-        let startEnemyId = startedEv?.enemyId ?? nextState.activeCombat?.enemyId ?? 'unknown';
-        let startMode: 'spar' | 'duel' = startedEv?.mode ?? nextState.activeCombat?.mode ?? 'spar';
+        const startEnemyId = (command.type === 'START_COMBAT' ? command.npcId : undefined) ?? startedEv?.enemyId ?? nextState.activeCombat?.enemyId ?? 'unknown';
+        const startMode: 'spar' | 'duel' = (command.type === 'START_COMBAT' ? command.mode : undefined) ?? startedEv?.mode ?? nextState.activeCombat?.mode ?? 'spar';
 
         if (!prevCombat) {
           stopAutoCombatInternal();
           if (isNowInCombat) saveWallMeta({ ...ensureWallMeta(prevState, nowMs, curSlot), eventSeq: nextState.eventSeq, combatEntryRates: getRatesTuple(prevState, registry) }, curSlot);
           else if (wallMeta?.combatEntryRates) saveWallMeta({ ...wallMeta, combatEntryRates: undefined }, curSlot);
           battleId = selReplay = `battle_${++battleSeq}`;
-          if (command.type === 'START_COMBAT') {
-            startEnemyId = command.npcId;
-            startMode = command.mode;
-          }
           const enemyFirst = startedEv ? !startedEv.playerFirst : stepBlocks.some((b) => b.kind === 'combat_turn');
           activeStageRound = enemyFirst ? 1 : 0;
           playerFirstPendingNote = Boolean(startedEv?.playerFirst);
@@ -1111,9 +1174,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           if (nextState.activeCombat?.phase === 'post_combat_choice') stopAutoCombatInternal();
           if (!isNowInCombat) {
             stopAutoCombatInternal();
-            let rb: string | null;
-            [nextState, postPrefix, , rb] = settleWallIdleOnState(nextState, nowMs, curSlot, false, false, true, wallMeta?.combatEntryRates);
-            noteIf(rb);
+            [nextState, postPrefix] = settleWallIdleOnState(nextState, nowMs, curSlot, false, false, true, wallMeta?.combatEntryRates);
           }
         }
 
@@ -1140,20 +1201,33 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         const head = { committedState: nextState, combatReplays: replays, batId: actBid, selectedReplayBattleId: selReplay, postRep: postMeta, sparRun: nextSparRun, ...chrome };
         if (!anim) {
           set({ ...head, ...CLEAR_PLAYBACK, blocks: [...baseStage, ...inc] });
-          if (sparBoutEnded && nextSparRun) handleSparBoutCompleted(nextSparRun, sparRunToken);
+          if (sparBoutEnded && nextSparRun) settleSpar(nextSparRun);
         } else {
           const metaEnemyId = prevCombat ? prevCombat.enemyId : startEnemyId;
           const metaEnemyNpc = resolveCombatNpc(prevState, metaEnemyId, registry);
           const cs = prevCombat ? null : metaEnemyNpc?.combat_stats;
-          const pFrame = prevCombat
-            ? makeCombatFrame(prevState.player, prevCombat.enemyHp, prevCombat.enemyMaxHp, prevCombat.enemyFullHp, registry, collectCombatStatusItems(prevCombat, metaEnemyNpc?.name ?? metaEnemyId).map(([k]) => k))
+          const tgt = prevCombat
+            ? ([prevCombat.enemyHp, prevCombat.enemyMaxHp, prevCombat.enemyFullHp, collectCombatStatusItems(prevCombat, metaEnemyNpc?.name ?? metaEnemyId).map(([k]) => k)] as const)
             : cs
-              ? makeCombatFrame(prevState.player, cs.hp, cs.maxhp, cs.full_hp, registry, [])
+              ? ([cs.hp, cs.maxhp, cs.full_hp, [] as string[]] as const)
               : null;
+          const pp = prevState.player;
+          const pFrame: CombatFrameSnapshot | null = tgt
+            ? {
+                actorHp: pp.hp, actorMaxHp: pp.maxhp, actorFullHp: pp.fullHp,
+                actorFp: pp.fp, actorMaxFp: pp.maxfp, actorMp: pp.mp, actorMaxMp: pp.maxmp,
+                targetHp: tgt[0], targetMaxHp: tgt[1], targetFullHp: tgt[2],
+                targetInjuryText: getEnemyExternalInjury(tgt[0], tgt[2], registry),
+                activeStatusLabels: tgt[3],
+              }
+            : null;
           const enemyRealm = metaEnemyNpc ? resolvePerceivedNpcRealm(prevState.player, metaEnemyNpc, registry).displayLabel : '';
-          const pMeta: PresentedCombatMeta = prevCombat
-            ? { enemyId: prevCombat.enemyId, enemyRealm, mode: prevCombat.mode, round: prevCombat.round }
-            : { enemyId: startEnemyId, enemyRealm, mode: startMode, round: 1 };
+          const pMeta: PresentedCombatMeta = {
+            enemyId: metaEnemyId,
+            enemyRealm,
+            mode: prevCombat ? prevCombat.mode : startMode,
+            round: prevCombat ? prevCombat.round : 1,
+          };
           playbackQueue = inc.flatMap((blk): PlaybackStepItem[] =>
             blk.beats?.length
               ? blk.beats.map((beat, idx) => [idx ? 2 : 1, blk.id, idx ? undefined : blk, idx + 1, beat.applyFrameAtBeat ? (blk.frameSnapshot ?? null) : undefined])
@@ -1173,9 +1247,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           nextPostReplay = null;
           let extraIdle: TextBlock[] = [];
           if (wasInDialogue) {
-            let rb: string | null;
-            [nextState, extraIdle, , rb] = settleWallIdleOnState(nextState, nowMs, curSlot, false, true);
-            noteIf(rb);
+            [nextState, extraIdle] = settleWallIdleOnState(nextState, nowMs, curSlot, false, true);
           }
           const hdr = (!wasInDialogue && stepBlocks.find((b) => b.kind === 'room_header')) || roomHdrOf(nextState);
           nextBlocks = applyExplorationStageBlocks([hdr], [...(sparStopBlk ? [sparStopBlk] : []), ...autoIdleBlocks, ...extraIdle, ...(wasInDialogue ? stepBlocks : stepBlocks.filter((b) => b.kind !== 'room_header'))], hdr);
@@ -1185,7 +1257,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           nextBlocks = applyExplorationStageBlocks(onceChanged ? [hdr, ...snap.blocks.filter((b) => b.kind !== 'room_header')] : snap.blocks, [...autoIdleBlocks, ...stepBlocks], hdr);
           if (nextPostReplay && !nextBlocks.some((b) => b.id === nextPostReplay!.afterId)) nextPostReplay = null;
         }
-        set({ committedState: nextState, blocks: nextBlocks, postRep: nextPostReplay, activeEnding: nextEnding, ...chrome, ...CLEAR_PLAYBACK });
+        set({ committedState: nextState, blocks: nextBlocks, postRep: nextPostReplay, ...chrome, ...CLEAR_PLAYBACK });
       }
       void persistAutoSave(nextState, curSlot, debounced);
     };
@@ -1195,9 +1267,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (!st || !activeCombatOf(st) || abortIfStaleTab(st)) return;
       const check = chooseBestCombatDecision(st, registry);
       if (check.kind === 'soft_pause') return stopAutoCombatInternal(check.reason, true);
-      autoCombatRunToken += 1;
-      consecutiveFreeAutoTurns = 0;
-      autoCombatTimer = clrTimer(autoCombatTimer);
+      resetAuto();
       const token = autoCombatRunToken;
       set({ autoCombatActive: true, acMsg: null, quickDrawer: null });
       if (!get().isPlayingBeats) runSingleAutoCombatStep(token);
@@ -1208,15 +1278,20 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       const st0 = cur.committedState;
       if (!st0 || st0.activeCombat || st0.activeDialogue || abortIfStaleTab(st0)) return;
       const curSlot = curSlotOf();
-      const [st, blks, settled, rb] = settleWallIdleOnState(st0, nowUnixMs ?? Date.now(), curSlot);
-      if (rb) return set({ noticeBanner: rb });
+      const [st, blks, settled] = settleWallIdleOnState(st0, nowUnixMs ?? Date.now(), curSlot);
       if (!settled) return;
       set({ committedState: st, blocks: blks.length ? applyExplorationStageBlocks(cur.blocks, blks) : cur.blocks });
       void persistAutoSave(st, curSlot, false);
     };
 
+    const leaveTo = (reason: string): boolean => {
+      if (clearSkillsLeave()) return true;
+      stopSpar(reason);
+      return false;
+    };
+
     const openRep = (battleId?: string) => {
-      stopSpar('查看回放');
+      if (leaveTo('查看回放')) return;
       haltCombatAnim();
       const cur = get();
       set({
@@ -1232,11 +1307,11 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (loaded.status !== 'ok') return reply(false, loaded.status === 'empty' ? '存档为空。' : loaded.error.message);
       await enterPlayingWithState(
         loaded.envelope.state,
-        loaded.recoveredFromBackup && loaded.warningMessage ? [mkNotice(`rb_${Date.now()}`, loaded.envelope.state.eventSeq, `· ${loaded.warningMessage}`, 'warning')] : [],
+        loaded.recoveredFromBackup && loaded.warningMessage ? [mkNotice(loaded.envelope.state.eventSeq, `· ${loaded.warningMessage}`, 'warning')] : [],
         'load_slot',
         slotId,
         nowUnixMs,
-        parseWallIdleMeta(loaded.envelope.extensions?.['wallIdle']),
+        parseWallIdleMeta(loaded.envelope.extensions?.['wallIdle'], loaded.envelope.state.player.skills),
         loaded.envelope.saved_at,
       );
       return reply(true, loaded.recoveredFromBackup ? (loaded.warningMessage ?? '已从备份恢复。') : '已读档。');
@@ -1274,7 +1349,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
 
       startNewGame: (options: CreateGameOptions, targetSlotId?: SaveSlotId) =>
         withSlotOp(async () => {
-          const intro = [mkNotice('in0', 0, '初到安平镇：点人物交谈学武，按方向走动。')];
+          const intro = [mkNotice(0, '初到安平镇：点人物交谈学武，按方向走动。')];
           const st = createNewGame(options, registry);
           if (!get().booted && !targetSlotId && !pendingDebouncedSave) {
             await enterPlayingWithState(st, intro, 'new_game', 'auto');
@@ -1284,21 +1359,16 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         }),
 
       async returnToCreateScreen() {
-        const prev = activeSlotOp;
-        if (prev) await prev.catch(() => {});
+        await activeSlotOp?.catch(() => {});
         if (activeSlotOp) return;
-        const p = (async () => {
+        await withSlotOp(async () => {
+          clearSkillsLeave(true);
           haltCombatAnim();
           await flushPendingSaveNow();
           await refreshSlotsQuietly();
-          set({ screen: 'create', activeOverlay: null, noticeBanner: null, sparRun: null, ...CLEAR_OVERLAY_CHROME });
-        })();
-        activeSlotOp = p;
-        try {
-          await p;
-        } finally {
-          if (activeSlotOp === p) activeSlotOp = null;
-        }
+          set({ screen: 'create', activeOverlay: null, noticeBanner: null, sparRun: null, newSkills: [], ...CLEAR_OVERLAY_CHROME });
+          return { ok: true };
+        });
       },
 
       dispatchCommand: dispatchCmd,
@@ -1310,6 +1380,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         const st = get().committedState;
         const npc = st && !st.activeCombat && !st.activeDialogue && !abortIfStaleTab(st) ? resolveCombatNpc(st, npcId, registry) : null;
         if (!npc) return;
+        clearSkillsLeave();
         clearSparState();
         set({
           sparRun: { npcId, npcName: npc.name, target: clampInt(target, 1, 20), current: 1, done: 0, wins: 0, losses: 0, draws: 0, totalExp: 0, totalPot: 0, breakthroughs: [], graduated: false },
@@ -1323,6 +1394,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       setReviewing: (isReviewing: boolean) => { if (get().isReviewing !== isReviewing) set({ isReviewing }); },
 
       setActiveOverlay(tab: OverlayTab | null) {
+        if (tab !== 'skills' && clearSkillsLeave()) return;
         if (tab === 'replay') return openRep();
         if (tab !== null) { stopSpar('切换界面'); settleIdle(); }
         set({
@@ -1335,7 +1407,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       openReplay: openRep,
 
       openEndingSummary(endingId: string) {
-        stopSpar('触发终局');
+        if (leaveTo('触发终局')) return;
         stopAutoCombatInternal();
         const st = get().committedState;
         if (st) set({ activeOverlay: 'ending', activeEnding: selectEndingSummary(st, endingId, registry), ...CLEAR_OVERLAY_CHROME });
@@ -1355,6 +1427,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         else settleIdle();
         const after = get().committedState;
         if (after && !after.activeDialogue && !after.activeCombat) {
+          if (clearSkillsLeave()) return;
           set({ quickDrawer: focusSection ? { kind: 'npc', npcId, focusSection } : { kind: 'npc', npcId }, activeOverlay: null });
         }
       },
@@ -1369,9 +1442,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         if (abortIfStaleTab(st)) return;
         let incoming: TextBlock[] = [];
         if (!st.activeCombat && !st.activeDialogue) {
-          let rb: string | null;
-          [st, incoming, , rb] = settleWallIdleOnState(st, Date.now(), curSlotOf(), true);
-          noteIf(rb);
+          [st, incoming] = settleWallIdleOnState(st, Date.now(), curSlotOf(), true);
         }
         const gran = planInput.granularity ?? cur.batchGranularity;
         const res = stepBatch(st, { ...planInput, granularity: gran }, { stopOnEncounter: true, stopOnBreakthrough: gran === 'one_step' }, registry);
@@ -1380,11 +1451,19 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         const after = get();
         const nextBlocks = applyExplorationStageBlocks(after.blocks, incoming, roomHdrOf(res.nextState));
         const prevMeta = after.postRep;
+        const nextNewSkills = nextNewSkillsFor(
+          after.newSkills,
+          st.player.skills,
+          res.nextState,
+          after.activeOverlay === 'skills',
+          after.activeOverlay === 'skills' && planInput.skillId && res.executedSteps > 0 ? (id) => id === planInput.skillId : undefined,
+        );
         set({
           committedState: res.nextState,
           blocks: nextBlocks,
           postRep: prevMeta && nextBlocks.some((b) => b.id === prevMeta.afterId) ? prevMeta : null,
           overlayFeedback: after.activeOverlay !== null ? (blockPlainText(last) || null) : null,
+          newSkills: nextNewSkills,
         });
         void persistAutoSave(res.nextState, curSlotOf(), false);
       },
@@ -1410,7 +1489,13 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       },
 
       getWallIdleMetaForTesting() {
-        return wallMeta ? { ...wallMeta, carry: [...wallMeta.carry] as [number, number, number] } : null;
+        return wallMeta
+          ? {
+              ...wallMeta,
+              carry: [...wallMeta.carry] as [number, number, number],
+              ...(wallMeta.newSkills ? { newSkills: [...wallMeta.newSkills] } : {}),
+            }
+          : null;
       },
 
       updatePreferences(patch: Partial<UiPreferences>, options?: { debounceSave?: boolean }) {
@@ -1418,13 +1503,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         set({ prefs: nextPrefs });
         prefsDebounceTimer = clrTimer(prefsDebounceTimer);
         pendingPrefs = nextPrefs;
-        const run = () => {
-          const p = pendingPrefs;
-          pendingPrefs = null;
-          if (p) void adapter.savePreferences(p).catch(() => {});
-        };
-        if (options?.debounceSave) prefsDebounceTimer = setTimeout(run, 300);
-        else run();
+        if (options?.debounceSave) prefsDebounceTimer = setTimeout(flushPrefs, 300);
+        else void flushPrefs();
       },
 
       saveToManualSlot: (slotId: SaveSlotId) =>
@@ -1437,7 +1517,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             const same = get().activeSlotId === slotId;
             const meta = same
               ? syncWall(st, nowMs, slotId)
-              : mkWallMeta(st.eventSeq, nowMs, nowMs, [0, 0, 0], tabId, st.activeCombat ? getRatesTuple(st, registry) : undefined);
+              : mkWallMeta(st.eventSeq, nowMs, nowMs, [0, 0, 0], tabId, ratesOf(st), wallMeta?.newSkills, st.player.skills);
             await runOnSaveChain(() => writeSlot(slotId, st, meta));
             if (!same) rwLocalMeta(slotId, null);
             await refreshSlotsQuietly();
@@ -1451,8 +1531,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         withSlotOp(async () => {
           const isCur = get().activeSlotId === slotId;
           if (isCur) {
-            saveDebounceTimer = clrTimer(saveDebounceTimer);
-            pendingDebouncedSave = null;
+            clrSave();
             haltCombatAnim();
             wallMeta = null;
             set({ activeSlotId: null, screen: 'create', committedState: null, blocks: [], ...RESET_PLAY_SESSION });
@@ -1487,13 +1566,10 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
 
       disposeTimers() {
         beatTimer = clrTimer(beatTimer);
-        autoCombatTimer = clrTimer(autoCombatTimer);
-        autoCombatRunToken += 1;
+        resetAuto();
         clearSparState();
-        saveDebounceTimer = clrTimer(saveDebounceTimer);
-        pendingDebouncedSave = null;
-        prefsDebounceTimer = clrTimer(prefsDebounceTimer);
-        pendingPrefs = null;
+        clrSave();
+        clrPrefs();
       },
     };
   });

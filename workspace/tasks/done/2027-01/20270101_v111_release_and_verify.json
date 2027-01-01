@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "task_id": "20270101_v111_release_and_verify",
+  "rev": 3,
+  "title": "v111_release_and_verify",
+  "goal": "v1.1.1 Wave 3: decimal bump 1.1.1, update CHANGELOG/README/DEVELOPMENT & v111 acceptance report, run all 12 WSL gates, handoff for Release Dual-Model CR",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T17:56:08+08:00",
+  "updated_at": "2027-01-01T18:14:33+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "packages/engine/src/save.ts",
+    "packages/engine/tests",
+    "CHANGELOG.md",
+    "README.md",
+    "docs/DEVELOPMENT.md",
+    "docs/reviews/v1.1.1"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270101_v111_release_and_verify",
+  "progress": {
+    "step": "",
+    "next_action": "Wave 3 Dual-Model Release CR by v111-cr-eng and domain/PM reviewers; awaiting PASS and coordinator secondary authorization for seal 66/66, commit, merge, tag v1.1.1, push & live 6/6 SRI check",
+    "evidence": [
+      "12/12 WSL gates PASS (set -euo pipefail, 0 tee): content:lint OK, -r typecheck 4/4, lint + -r lint 4/4, -r test 53/53 files 324/324 tests, content:balance-check 690 bouts 0 draws 0 anomalies (Gate-M6A 80 bouts 96.3%), check:cleanroom 163/0, check:zero-graphics 5+96/0, build:pwa + build:cap OK, check:pwa-artifacts code_gzip9=183791 B (JS 179507 + CSS 4284, GNU gz9=183032 B) world_gzip9=109605 B sw_sri=6/6 zod_leaks=0 CAP=5 files, test:viewport VIEWPORT_SMOKE_OK",
+      "Static & frozen checks PASS: dist-pwa & dist-cap index-DIZAj3rW.js both have 1.1.1 x 2 / 1.1.0 x 0 / xinfa=0 / zhoutian=0 / tingshou=0; anping-demo.bundle.json SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff); pnpm-lock.yaml 0 diff; 65/65 Sealed 0444; docs 0 BOM/CRLF/Emoji, 29/29 file links verified",
+      "#997 Wave 3 Stage A handoff: 12/12 WSL gates PASS, code_gzip9=183791 B, 53/53 files 324/324 tests, 690 bouts 0/0, VIEWPORT_SMOKE_OK",
+      "#1000 v111-cr-domain Release CR #2 PASS (0P0/0P1): docs hygiene, metrics, 29/29 links & 7 screenshots verified",
+      "#1001 v111-cr-eng Release CR #1 PASS (0P0/0P1): decimal 1.1.1 bump, dist JS 1.1.1x2/1.1.0x0/0 banned terms, frozen assets 0 diff, v1.1.2 untouched"
+    ],
+    "artifacts": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/reviews/v1.1.1/v111-acceptance-report.md",
+      "docs/reviews/v1.1.1/cr-domain-v111-release.md",
+      "docs/reviews/v1.1.1/cr-eng-v111-release.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v111-release-mgr",
+    "to": "v111-cr-eng",
+    "handed_off_at": "2027-01-01T18:05:57+08:00",
+    "summary": "v1.1.1 Wave 3 Stage A freeze complete: Wave 2 sealed (65/65 Sealed 0444); decimal bump 1.1.0->1.1.1 across 5x package.json + save.ts + 3 engine tests (0 leftover 1.1.0); updated CHANGELOG.md, README.md, docs/DEVELOPMENT.md & docs/reviews/v1.1.1/v111-acceptance-report.md (0 BOM/CRLF/Emoji/forbidden, 29/29 links verified); all 12 WSL gates PASS in single script (53/53 files 324/324 tests, 690 bouts 0/0, code_gzip9=183791 B <= 183800 B < 184320 B, world_gzip9=109605 B, sw_sri=6/6, zod_leaks=0, CAP=5 files, VIEWPORT_SMOKE_OK, dist JS 1.1.1x2/1.1.0x0/0 banned terms, anping-demo SHA-256 & pnpm-lock.yaml 0 diff); no git commit/merge/tag/push executed.",
+    "next_action": "Wave 3 Dual-Model Release CR by v111-cr-eng and domain/PM reviewers; awaiting PASS and coordinator secondary authorization for seal 66/66, commit, merge, tag v1.1.1, push & live 6/6 SRI check",
+    "evidence": [
+      "12/12 WSL gates PASS (set -euo pipefail, 0 tee): content:lint OK, -r typecheck 4/4, lint + -r lint 4/4, -r test 53/53 files 324/324 tests, content:balance-check 690 bouts 0 draws 0 anomalies (Gate-M6A 80 bouts 96.3%), check:cleanroom 163/0, check:zero-graphics 5+96/0, build:pwa + build:cap OK, check:pwa-artifacts code_gzip9=183791 B (JS 179507 + CSS 4284, GNU gz9=183032 B) world_gzip9=109605 B sw_sri=6/6 zod_leaks=0 CAP=5 files, test:viewport VIEWPORT_SMOKE_OK",
+      "Static & frozen checks PASS: dist-pwa & dist-cap index-DIZAj3rW.js both have 1.1.1 x 2 / 1.1.0 x 0 / xinfa=0 / zhoutian=0 / tingshou=0; anping-demo.bundle.json SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff); pnpm-lock.yaml 0 diff; 65/65 Sealed 0444; docs 0 BOM/CRLF/Emoji, 29/29 file links verified"
+    ],
+    "artifacts": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/reviews/v1.1.1/v111-acceptance-report.md"
+    ],
+    "open_questions": [],
+    "git_head": "aba41d968b1f8f1c58deca6f188d277c39447660",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T18:14:33+08:00",
+    "sealed_by": "v111-release-mgr",
+    "resolution": "done",
+    "outcome": "v1.1.1 Wave 3 release freeze unanimously verified PASS by Dual-Model Release CR (#997 12/12 WSL gates PASS, #1000 v111-cr-domain PASS 0P0/0P1, #1001 v111-cr-eng PASS 0P0/0P1; 53/53 files 324/324 tests, 690 bouts 0/0, code_gzip9=183791 B <= 183800 B < 184320 B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK); authorized by coordinator (#1002) for final seal 66/66, clean commit, merge, tag v1.1.1, push & live 6/6 SRI verification.",
+    "evidence": [
+      "12/12 WSL gates PASS (set -euo pipefail, 0 tee): content:lint OK, -r typecheck 4/4, lint + -r lint 4/4, -r test 53/53 files 324/324 tests, content:balance-check 690 bouts 0 draws 0 anomalies (Gate-M6A 80 bouts 96.3%), check:cleanroom 163/0, check:zero-graphics 5+96/0, build:pwa + build:cap OK, check:pwa-artifacts code_gzip9=183791 B (JS 179507 + CSS 4284, GNU gz9=183032 B) world_gzip9=109605 B sw_sri=6/6 zod_leaks=0 CAP=5 files, test:viewport VIEWPORT_SMOKE_OK",
+      "Static & frozen checks PASS: dist-pwa & dist-cap index-DIZAj3rW.js both have 1.1.1 x 2 / 1.1.0 x 0 / xinfa=0 / zhoutian=0 / tingshou=0; anping-demo.bundle.json SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff); pnpm-lock.yaml 0 diff; 65/65 Sealed 0444; docs 0 BOM/CRLF/Emoji, 29/29 file links verified",
+      "#997 Wave 3 Stage A handoff: 12/12 WSL gates PASS, code_gzip9=183791 B, 53/53 files 324/324 tests, 690 bouts 0/0, VIEWPORT_SMOKE_OK",
+      "#1000 v111-cr-domain Release CR #2 PASS (0P0/0P1): docs hygiene, metrics, 29/29 links & 7 screenshots verified",
+      "#1001 v111-cr-eng Release CR #1 PASS (0P0/0P1): decimal 1.1.1 bump, dist JS 1.1.1x2/1.1.0x0/0 banned terms, frozen assets 0 diff, v1.1.2 untouched"
+    ],
+    "artifacts": [
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/reviews/v1.1.1/v111-acceptance-report.md",
+      "docs/reviews/v1.1.1/cr-domain-v111-release.md",
+      "docs/reviews/v1.1.1/cr-eng-v111-release.md"
+    ],
+    "git_head": "aba41d968b1f8f1c58deca6f188d277c39447660",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T17:56:08+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v111-release-mgr",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-01T18:05:57+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v111-release-mgr",
+      "note": "handoff -> v111-cr-eng (pending_review): v1.1.1 Wave 3 Stage A freeze complete: Wave 2 sealed (65/65 Sealed 0444); decimal bump 1.1.0->1.1.1 across 5x package.json + save.ts + 3 engine tests (0 leftover 1.1.0); updated CHANGELOG.md, README.md, docs/DEVELOPMENT.md & docs/reviews/v1.1.1/v111-acceptance-report.md (0 BOM/CRLF/Emoji/forbidden, 29/29 links verified); all 12 WSL gates PASS in single script (53/53 files 324/324 tests, 690 bouts 0/0, code_gzip9=183791 B <= 183800 B < 184320 B, world_gzip9=109605 B, sw_sri=6/6, zod_leaks=0, CAP=5 files, VIEWPORT_SMOKE_OK, dist JS 1.1.1x2/1.1.0x0/0 banned terms, anping-demo SHA-256 & pnpm-lock.yaml 0 diff); no git commit/merge/tag/push executed."
+    },
+    {
+      "ts": "2027-01-01T18:14:33+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "v111-release-mgr",
+      "note": "done: v1.1.1 Wave 3 release freeze unanimously verified PASS by Dual-Model Release CR (#997 12/12 WSL gates PASS, #1000 v111-cr-domain PASS 0P0/0P1, #1001 v111-cr-eng PASS 0P0/0P1; 53/53 files 324/324 tests, 690 bouts 0/0, code_gzip9=183791 B <= 183800 B < 184320 B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK); authorized by coordinator (#1002) for final seal 66/66, clean commit, merge, tag v1.1.1, push & live 6/6 SRI verification."
+    }
+  ],
+  "extensions": {}
+}

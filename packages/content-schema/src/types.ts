@@ -768,6 +768,7 @@ export interface NpcPatchDef {
 export interface SkillPatchDef {
   skill_id: string;
   desc?: string;
+  add_actives?: SkillActiveMoveDef[];
 }
 
 export interface PackPatchesDef {
@@ -775,6 +776,7 @@ export interface PackPatchesDef {
   dialogue_patches?: DialoguePatchDef[];
   npc_patches?: NpcPatchDef[];
   skill_patches?: SkillPatchDef[];
+  ui_guide?: string;
 }
 
 // ============================================================================
@@ -831,6 +833,7 @@ export interface ContentBundle {
   skills: SkillDef[];
   items: ItemDef[];
   dialogues: DialogueDef[];
+  ui_guide?: string;
 }
 
 export type ContentValidationIssueCode =

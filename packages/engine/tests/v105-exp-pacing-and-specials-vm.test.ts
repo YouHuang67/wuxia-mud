@@ -627,12 +627,12 @@ describe('v1.0.5 Wave 1: Cubic Idle Curve, Monotonic Patch M1~M3 Combat Growth, 
   it('W1-4: verifies 49-skill martial actives census (<= 5 max simultaneous) and read-only CombatTextDeckVM.specials & SkillTextItem.actives with 0 PRNG drift', () => {
     const reg = loadWorldRegistry();
 
-    // 1) All 49 skills & 26 martial actives have non-empty pure-wuxia desc
+    // 1) All 49 skills & 52 martial actives (37 non-basic skills) have non-empty pure-wuxia desc
     expect(reg.skills.length).toBe(49);
     const martialSkills = reg.skills.filter((sk) => sk.actives.some((a) => a.kind === 'martial'));
     const allMartialActives = reg.skills.flatMap((sk) => sk.actives.filter((a) => a.kind === 'martial'));
-    expect(martialSkills.length).toBe(22);
-    expect(allMartialActives.length).toBe(26);
+    expect(martialSkills.length).toBe(37);
+    expect(allMartialActives.length).toBe(52);
     for (const mv of allMartialActives) {
       expect(mv.desc.trim().length).toBeGreaterThan(0);
     }
@@ -666,7 +666,7 @@ describe('v1.0.5 Wave 1: Cubic Idle Curve, Monotonic Patch M1~M3 Combat Growth, 
     expect(collectPlayerCombatActives(sMaxActives, reg).length).toBe(4);
     expect(worstCaseDisarmedUnion).toBeLessThanOrEqual(6);
 
-    // Realistic disarmed combination with unarmed active stays <= 5
+    // Realistic disarmed combination with 武馆长拳(2) + 流霞长鞭(2) + 惊蝶步(1) + 太和养元功(1) = 6
     const huajianMax = cloneState(sMaxActives);
     huajianMax.player.skills['skill_wuguan_changquan'] = { level: 120, progress: 0 };
     huajianMax.player.equippedSkills.unarmed = 'skill_wuguan_changquan';
@@ -680,7 +680,7 @@ describe('v1.0.5 Wave 1: Cubic Idle Curve, Monotonic Patch M1~M3 Combat Growth, 
     combatStart.activeCombat!.activeStatuses = [
       { id: 'player:disarm', side: 'player', kind: 'disarm', delta: 0, remainingRounds: 2 },
     ];
-    expect(collectPlayerCombatActives(combatStart, reg).length).toBe(5);
+    expect(collectPlayerCombatActives(combatStart, reg).length).toBe(6);
 
     // 3) CombatTextDeckVM.specials populates skillName, desc, unlockLevel, cooldownRounds, cooldownLeft with 0 PRNG drift
     let sc = makeHero(reg, 60, { seed: 10541, forceSkillId: 'skill_guiyuan_force' });

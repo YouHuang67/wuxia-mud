@@ -28,7 +28,41 @@ skills:
       - "{attacker}翩然错步，玉指点出「风动花影」疾袭{target}{part}！"
     parry_prose:
       - "{target}轻拂双袖，借巧劲一拨一引，悄然卸开{attacker}来招。"
-    actives: []
+    actives:
+      - id: act_zhemei_fuxue
+        name: 折梅拂穴
+        desc: 巧指拂点要穴，命中后令对手定身一合并筋骨乏力降臂力两合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 40
+        fp_cost: 30
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 1
+        hit_bonus: 20
+        damage_multiplier: 1.2
+        flat_damage_bonus: 12
+        status_effects:
+          - { target: enemy, kind: str, delta: -12, duration_rounds: 2 }
+        self_stun_rounds: 0
+        target_stun_rounds: 1
+        cast_prose: "{attacker}纤指轻扬如折寒梅，施出「折梅拂穴」疾点{target}{part}！"
+      - id: act_zhemei_luoying
+        name: 花影连拂
+        desc: 轻灵巧劲连拂两击，劲气透脉加重内伤且收招无破绽。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 85
+        fp_cost: 48
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 2
+        hit_bonus: 18
+        damage_multiplier: 1.0
+        flat_damage_bonus: 16
+        internal_injury_mode: enhanced
+        self_stun_rounds: 0
+        cast_prose: "{attacker}双袖翩飞，指掌连环施出「花影连拂」，两道巧劲疾袭{target}{part}！"
 
   - id: skill_huajian_qingliu_blade
     name: 青柳短刀
@@ -138,7 +172,25 @@ skills:
       allow_practice: false
       require_no_internal_injury: true
       require_maxfp_ratio: 0
-    actives: []
+    actives:
+      - id: act_fanghua_runmai
+        name: 芳华润脉
+        desc: 清润真气透击对手并借势回补气血，同时凝起柔劲护体两合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 55
+        fp_cost: 35
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 1
+        hit_bonus: 18
+        damage_multiplier: 1.15
+        flat_damage_bonus: 12
+        lifesteal_pct: 0.45
+        status_effects:
+          - { target: self, kind: pdef, delta: 16, duration_rounds: 2 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}运转清润真气，施出「芳华润脉」，柔韧气劲直透{target}{part}！"
 
   - id: skill_huajian_zhuyan_art
     name: 驻颜清心录
@@ -252,7 +304,40 @@ skills:
       - "{attacker}怒喝声中双拳齐进，刚烈拳风排空轰向{target}{part}！"
     parry_prose:
       - "{target}铁臂如闸横档身前，硬碰硬将{attacker}攻势震得微退。"
-    actives: []
+    actives:
+      - id: act_chilian_kaibei
+        name: 破阵裂碑
+        desc: 沉雄重拳直捣中门，命中后震碎对手护体防御三合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 40
+        fp_cost: 32
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 1
+        hit_bonus: 14
+        damage_multiplier: 1.5
+        flat_damage_bonus: 18
+        status_effects:
+          - { target: enemy, kind: pdef, delta: -15, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}弓步沉腰，怒喝使出「破阵裂碑」，刚烈重拳直轰{target}{part}！"
+      - id: act_chilian_balei
+        name: 奔雷连拳
+        desc: 军阵重拳连轰两击如奔雷炸响，命中后震慑对手定身一合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 85
+        fp_cost: 52
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 2
+        hit_bonus: 14
+        damage_multiplier: 1.08
+        flat_damage_bonus: 20
+        self_stun_rounds: 0
+        target_stun_rounds: 1
+        cast_prose: "{attacker}踏步抢进，双拳化雷施出「奔雷连拳」，两记刚拳连击{target}{part}！"
 
   - id: skill_chilian_yunhe_step
     name: 云鹤纵步
@@ -278,7 +363,25 @@ skills:
     dodge_prose:
       - "{target}纵身斜跃如云鹤展翅，稳稳落在三尺之外，躲开{attacker}重击。"
       - "{target}借势提步腾空一转，轻巧避过了{attacker}凌厉一招。"
-    actives: []
+    actives:
+      - id: act_chilian_hebu
+        name: 云鹤镇盘
+        desc: 不占出招回合，沉稳下盘兼顾提纵身法三合，同步提升防御与闪避。
+        kind: martial
+        consumes_turn: false
+        unlock_level: 50
+        fp_cost: 32
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 0
+        hit_bonus: 0
+        damage_multiplier: 0
+        flat_damage_bonus: 0
+        status_effects:
+          - { target: self, kind: pdef, delta: 20, duration_rounds: 3 }
+          - { target: self, kind: eva, delta: 12, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}纵步落桩如孤鹤立松，施出「云鹤镇盘」，周身门户顿成铁壁！"
 
   - id: skill_chilian_huyuan_force
     name: 赤莲护元功
@@ -438,7 +541,42 @@ skills:
       - "{attacker}虚晃一掌骤改指爪，无声无息扣向{target}{part}！"
     parry_prose:
       - "{target}顺势偏身一拨，以奇巧角度化去{attacker}正面劲力。"
-    actives: []
+    actives:
+      - id: act_xuanying_cangfeng
+        name: 海雾刺脉
+        desc: 诡谲偏锋拳劲暗藏海雾阴毒，命中后高概率致毒并令敌迟缓降闪避两合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 40
+        fp_cost: 30
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 1
+        hit_bonus: 20
+        damage_multiplier: 1.25
+        flat_damage_bonus: 14
+        status_effects:
+          - { target: enemy, kind: poison, delta: 18, duration_rounds: 3, chance: 0.8 }
+          - { target: enemy, kind: eva, delta: -12, duration_rounds: 2 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}偏身切入，施出「海雾刺脉」，阴冷暗劲斜穿{target}{part}！"
+      - id: act_xuanying_xushi
+        name: 无定乱影
+        desc: 虚实双拳连环扰敌破绽，命中后大幅压低对手攻势两合。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 85
+        fp_cost: 48
+        mp_cost: 0
+        cooldown_rounds: 3
+        hits: 2
+        hit_bonus: 22
+        damage_multiplier: 1.02
+        flat_damage_bonus: 18
+        status_effects:
+          - { target: enemy, kind: atk, delta: -14, duration_rounds: 2 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}拳影虚实莫测，使出「无定乱影」，双拳交错疾击{target}{part}！"
 
   - id: skill_xuanying_mizong_step
     name: 幻影迷踪步
@@ -552,6 +690,22 @@ skills:
     parry_prose:
       - "{target}快刃斜挑如浪退滩头，轻巧磕开{attacker}锋芒。"
     actives:
+      - id: act_xuanying_duanlang
+        name: 断浪孤斩
+        desc: 极速精准孤刀重斩，高命中且无视对手三成护甲，专克高闪重防强敌。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 60
+        fp_cost: 46
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 1
+        hit_bonus: 26
+        damage_multiplier: 1.25
+        flat_damage_bonus: 16
+        ignore_pdef_pct: 0.3
+        self_stun_rounds: 0
+        cast_prose: "{attacker}身形骤掠，手中{weapon}施出「断浪孤斩」，一道孤绝刀芒直劈{target}{part}！"
       - id: act_xuanying_sandie
         name: 沧溟三叠刀
         desc: 快刀连环疾斩三刀如浪叠潮涌，疾速凌厉、收发自如。
@@ -598,6 +752,23 @@ skills:
     parry_prose:
       - "{target}横刀稳封门户，借旋腕巧劲荡开{attacker}来招。"
     actives:
+      - id: act_jinglan_poan
+        name: 惊澜破岸
+        desc: 奔放刀势劈开敌防，命中后重挫对手护体防御三合，为后手叠斩开路。
+        kind: martial
+        consumes_turn: true
+        unlock_level: 60
+        fp_cost: 44
+        mp_cost: 0
+        cooldown_rounds: 4
+        hits: 1
+        hit_bonus: 20
+        damage_multiplier: 1.32
+        flat_damage_bonus: 16
+        status_effects:
+          - { target: enemy, kind: pdef, delta: -16, duration_rounds: 3 }
+        self_stun_rounds: 0
+        cast_prose: "{attacker}纵步挥刀，手中{weapon}施出「惊澜破岸」，奔腾刀气直劈{target}{part}！"
       - id: act_jinglan_kuangzhan
         name: 惊澜叠斩
         desc: 散人快刀绝招，连环斩出三道奔腾刀气，威力惊人，斩毕略停一合。

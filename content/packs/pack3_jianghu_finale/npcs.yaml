@@ -1724,9 +1724,9 @@ npcs:
       agi: 54
       int: 56
       bon: 58
-      hp: 3000
-      maxhp: 3000
-      full_hp: 3000
+      hp: 3750
+      maxhp: 3750
+      full_hp: 3750
       fp: 3000
       maxfp: 3000
       fp_plus: 64

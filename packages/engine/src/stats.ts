@@ -357,6 +357,12 @@ export function applyFullHpGrowth(state: GameState, oldFullHp: number, reg: Cont
   }
 }
 
+export function getLearnedSkillEffLv(skills: PlayerState['skills'], sk: SkillDef, level: number): number {
+  return sk.is_basic
+    ? computeEffectiveSkillLevel(level, 0)
+    : computeEffectiveSkillLevel(sk.required_basic ? (skills[sk.required_basic]?.level ?? 0) : 0, level);
+}
+
 export function computeBestLearnedCombatEffLevels(
   player: PlayerState,
   d: PlayerDerivedStats,
@@ -366,10 +372,7 @@ export function computeBestLearnedCombatEffLevels(
   let bestDodgeEff = d.slots.dodge.effectiveLevel;
   const basicParrySkill = reg.getBasicSkillForSlot('parry');
   const basicParryLv = basicParrySkill ? (player.skills[basicParrySkill.id]?.level ?? 0) : 0;
-  let bestParryEff = Math.max(
-    d.slots.parry.effectiveLevel,
-    computeEffectiveSkillLevel(basicParryLv, 0),
-  );
+  let bestParryEff = Math.max(d.slots.parry.effectiveLevel, computeEffectiveSkillLevel(basicParryLv, 0));
 
   for (const [skillId, learned] of Object.entries(player.skills)) {
     if (learned.level < 1) continue;
@@ -377,12 +380,7 @@ export function computeBestLearnedCombatEffLevels(
     if (!sk) continue;
 
     if (sk.slot_category === 'unarmed' || sk.slot_category === 'weapon' || sk.slot_category === 'dodge') {
-      const eff = sk.is_basic
-        ? computeEffectiveSkillLevel(learned.level, 0)
-        : computeEffectiveSkillLevel(
-            sk.required_basic ? (player.skills[sk.required_basic]?.level ?? 0) : 0,
-            learned.level,
-          );
+      const eff = getLearnedSkillEffLv(player.skills, sk, learned.level);
       if (sk.slot_category === 'dodge') {
         if (eff > bestDodgeEff) bestDodgeEff = eff;
       } else if (eff > bestAttackEff) {
@@ -453,27 +451,20 @@ export function autoEquipNewSkillIfSlotEmpty(
   const derived = derivePlayerStats(state.player, reg);
   const equippedSlots: SkillSlotKey[] = [];
 
-  if (cat === 'weapon') {
-    if (eq.weapon === null && derived.hasWeapon && derived.weaponType === skillDef.weapon_type) {
-      eq.weapon = skillId;
-      equippedSlots.push('weapon');
-      if (eq.parry === null && isSkillAllowedInSlot(skillDef, 'parry')) {
-        eq.parry = skillId;
-        equippedSlots.push('parry');
-      }
-    }
-  } else if (cat === 'unarmed') {
-    if (eq.unarmed === null) {
-      eq.unarmed = skillId;
-      equippedSlots.push('unarmed');
-      if (!derived.hasWeapon && eq.parry === null && isSkillAllowedInSlot(skillDef, 'parry')) {
-        eq.parry = skillId;
-        equippedSlots.push('parry');
-      }
-    }
-  } else if (eq[cat] === null) {
+  if (
+    eq[cat] === null &&
+    (cat !== 'weapon' || (derived.hasWeapon && derived.weaponType === skillDef.weapon_type))
+  ) {
     eq[cat] = skillId;
     equippedSlots.push(cat);
+    if (
+      (cat === 'weapon' || (cat === 'unarmed' && !derived.hasWeapon)) &&
+      eq.parry === null &&
+      isSkillAllowedInSlot(skillDef, 'parry')
+    ) {
+      eq.parry = skillId;
+      equippedSlots.push('parry');
+    }
   }
 
   if (equippedSlots.length > 0) {
@@ -495,64 +486,61 @@ export function deriveNpcCombatProfile(
   const resolveNpcSlot = (
     slot: SkillSlotKey,
     activeAttackSkill?: SkillDef | null,
-  ): { eff: number; skill: SkillDef | null } => {
+  ): [number, SkillDef | null] => {
     const eqId = cs.equipped_skills[slot] ?? null;
     const eqSkill = eqId ? (reg.getSkill(eqId) ?? null) : null;
     const basicSkill =
       slot === 'weapon'
-        ? (weaponType ? (reg.getBasicSkillForSlot('weapon', weaponType) ?? null) : null)
+        ? weaponType
+          ? (reg.getBasicSkillForSlot('weapon', weaponType) ?? null)
+          : null
         : (reg.getBasicSkillForSlot(slot) ?? null);
     const basicLv = basicSkill ? (cs.skill_levels[basicSkill.id] ?? 0) : 0;
-    const fb = () => ({ eff: computeEffectiveSkillLevel(basicLv, 0), skill: basicSkill });
+    const fb = (): [number, SkillDef | null] => [computeEffectiveSkillLevel(basicLv, 0), basicSkill];
 
     if (!eqSkill || !isSkillAllowedInSlot(eqSkill, slot)) return fb();
     const lv = cs.skill_levels[eqSkill.id] ?? 0;
     if (eqSkill.is_basic) {
-      if (slot === 'parry' && eqSkill.slot_category !== 'parry') return fb();
-      return { eff: computeEffectiveSkillLevel(lv, 0), skill: eqSkill };
+      return slot === 'parry' && eqSkill.slot_category !== 'parry'
+        ? fb()
+        : [computeEffectiveSkillLevel(lv, 0), eqSkill];
     }
     if (slot === 'weapon' && (!hasWeapon || eqSkill.weapon_type !== weaponType)) return fb();
     if (slot === 'parry') {
       if (eqSkill.parry_requires_matching_attack) {
-        const weaponMatches = eqSkill.weapon_type === null ? !hasWeapon : (hasWeapon && eqSkill.weapon_type === weaponType);
+        const weaponMatches =
+          eqSkill.weapon_type === null ? !hasWeapon : hasWeapon && eqSkill.weapon_type === weaponType;
         if (!weaponMatches || (activeAttackSkill !== undefined && activeAttackSkill?.id !== eqSkill.id)) return fb();
       }
-      return { eff: computeEffectiveSkillLevel(basicLv, lv), skill: eqSkill };
+      return [computeEffectiveSkillLevel(basicLv, lv), eqSkill];
     }
     const reqBasicLv = eqSkill.required_basic ? (cs.skill_levels[eqSkill.required_basic] ?? 0) : basicLv;
-    return { eff: computeEffectiveSkillLevel(reqBasicLv, lv), skill: eqSkill };
+    return [computeEffectiveSkillLevel(reqBasicLv, lv), eqSkill];
   };
 
-  const attackRes = hasWeapon ? resolveNpcSlot('weapon') : resolveNpcSlot('unarmed');
-  const dodgeRes = resolveNpcSlot('dodge');
-  const parryRes = resolveNpcSlot('parry', attackRes.skill);
-  const forceRes = resolveNpcSlot('force');
+  const [attackEffLv, attackSkill] = resolveNpcSlot(hasWeapon ? 'weapon' : 'unarmed');
+  const [dodgeEffLv, dodgeSkill] = resolveNpcSlot('dodge');
+  const [parryEffLv, parrySkill] = resolveNpcSlot('parry', attackSkill);
+  const [forceEffLv, forceSkill] = resolveNpcSlot('force');
 
-  const compositeRealmScore = computeCompositeRealmScore(
-    attackRes.eff,
-    dodgeRes.eff,
-    parryRes.eff,
-  );
+  const compositeRealmScore = computeCompositeRealmScore(attackEffLv, dodgeEffLv, parryEffLv);
   const realmIndex = computeRealmIndex(compositeRealmScore);
-  const realmTitle = reg.getRealmTitle(realmIndex);
-  const damageCategory: DamageCategory =
-    attackRes.skill?.damage_category ?? weaponItem?.damage_category ?? (hasWeapon ? 'slash' : 'blunt');
 
   return {
     hasWeapon,
     weaponType,
-    attackEffLv: attackRes.eff,
-    dodgeEffLv: dodgeRes.eff,
-    parryEffLv: parryRes.eff,
-    forceEffLv: forceRes.eff,
-    attackSkill: attackRes.skill,
-    dodgeSkill: dodgeRes.skill,
-    parrySkill: parryRes.skill,
-    forceSkill: forceRes.skill,
-    damageCategory,
+    attackEffLv,
+    dodgeEffLv,
+    parryEffLv,
+    forceEffLv,
+    attackSkill,
+    dodgeSkill,
+    parrySkill,
+    forceSkill,
+    damageCategory: attackSkill?.damage_category ?? weaponItem?.damage_category ?? (hasWeapon ? 'slash' : 'blunt'),
     compositeRealmScore,
     realmIndex,
-    realmTitle,
+    realmTitle: reg.getRealmTitle(realmIndex),
   };
 }
 
@@ -607,29 +595,19 @@ export function resolvePerceivedNpcRealm(
   const hpRatio = cs.full_hp / Math.max(1, d.fullHp);
   const realmGap = profile.realmIndex - observerRealmIndex;
 
+  const concealed = (
+    threatLevel: 'overwhelming' | 'high_gap',
+    displayLabel: string,
+    detailHint: string,
+    duelWarning: string,
+  ): PerceivedNpcRealm => ({ known: false, threatLevel, displayLabel, perceivedRealmIndex: null, detailHint, duelWarning });
+
   if (realmGap >= 12 || (realmGap >= 2 && powerRatio >= 50)) {
-    return {
-      known: false,
-      threatLevel: 'overwhelming',
-      displayLabel: '不可估量',
-      perceivedRealmIndex: null,
-      detailHint: '实力悬殊，远非敌手',
-      duelWarning: '对方实力与你悬殊过大，生死决斗几乎必败，建议先切磋试探或继续练功。',
-    };
+    return concealed('overwhelming', '不可估量', '实力悬殊，远非敌手', '对方实力与你悬殊过大，生死决斗几乎必败，建议先切磋试探或继续练功。');
   }
 
-  if (
-    realmGap >= 5 ||
-    (realmGap >= 2 && (powerRatio >= 12 || (powerRatio >= 8 && hpRatio >= 1.5)))
-  ) {
-    return {
-      known: false,
-      threatLevel: 'high_gap',
-      displayLabel: '看不透深浅',
-      perceivedRealmIndex: null,
-      detailHint: '实力远高于你',
-      duelWarning: '对方实力远高于你，生死决斗胜算极低，建议先切磋试探或继续练功。',
-    };
+  if (realmGap >= 5 || (realmGap >= 2 && (powerRatio >= 12 || (powerRatio >= 8 && hpRatio >= 1.5)))) {
+    return concealed('high_gap', '看不透深浅', '实力远高于你', '对方实力远高于你，生死决斗胜算极低，建议先切磋试探或继续练功。');
   }
 
   return {

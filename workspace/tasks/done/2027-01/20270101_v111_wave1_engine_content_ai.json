@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "task_id": "20270101_v111_wave1_engine_content_ai",
+  "rev": 5,
+  "title": "v111_wave1_engine_content_ai",
+  "goal": "v1.1.1 Wave 1: Schema+52 actives+RISK-CBT-01..08+6-stage Auto AI+Engine OPT-A1..A6+Balance Gate-M6A",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-01T13:22:39+08:00",
+  "updated_at": "2027-01-01T15:45:50+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema",
+    "content/packs/anping_town",
+    "content/packs/pack2_sects",
+    "content/packs/pack3_jianghu_finale",
+    "packages/engine",
+    "scripts/check-balance.mjs"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270101_v111_wave1_engine_content_ai",
+  "progress": {
+    "step": "",
+    "next_action": "Wave 1 R2 CR re-verification by v111-cr-adversarial & v111-cr-eng, then Wave 2 handoff (note mobile-web v105-flat-specials-and-combat-help.test.tsx:L318 expected update for skill_guiyuan_force).",
+    "evidence": [
+      "content:lint & content:build PASS (wuxia-world sha256=ead4b3cd3ce5548bb3d6560c0dcbe4e12ac164b213fcde2e00cba6004ae7e4d4; anping-demo SHA-256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6, 0 git diff)",
+      "typecheck 4/4 PASS; eslint . & -r lint 0 errors 0 warnings",
+      "tests PASS: content-schema 6/6 (32/32), engine 24/24 (174/174), cli-runner 3/3 (7/7); mobile-web 18/19 (102/103, sole failure v105:L318 asserting skill_guiyuan_force has no active, assigned to Wave 2 per Spec v1.1 5.5.1)",
+      "content:balance-check PASS (Gate-M4/M5/M6 + Gate-M6A 70 bouts 95.7% winRate; aggregate 680 bouts, 0 draws, 0 anomalies)",
+      "check:cleanroom 162 files 0 violations; check:zero-graphics 5 manifests 96 files 0 violations; 32-file hygiene scan 0 BOM/CRLF/Emoji/any/forbidden",
+      "build:pwa + check:pwa-artifacts -- --all PASS: code_gzip9=183739 B (CSS 4186 + JS 179553, <= 183950 B Wave 1 gate, < 184320 B ceiling), world_gzip9=109605 B (<= 262144 B), sw_sri=6/6, zod_leaks=0",
+      "WSL full suite (set -euo pipefail): content:lint/build OK (wuxia-world sha256=ead4b3cd3ce5548bb3d6560c0dcbe4e12ac164b213fcde2e00cba6004ae7e4d4), -r typecheck 4/4 OK, lint & -r lint 0 err/warn, content-schema 6/6 (32/32) OK, engine 24/24 (174/174) OK, cli-runner 3/3 (7/7) OK, mobile-web 18/19 (102/103 sole expected Wave2 L318), content:balance-check 690 bouts 0 draws 0 anomalies (Gate-M6A 80 bouts 96.3% winRate, avgArmedSparMinFp=86.0%), check:cleanroom 162 files 0, check:zero-graphics 5/96 0, build:pwa & check:pwa-artifacts code_gzip9=183827B (<=183950B, world_gzip9=109605B, sw_sri=6/6, zod_leaks=0), anping-demo 0 diff (SHA256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6), 32-file hygiene 0 BOM/CRLF/Emoji/any/forbidden.",
+      "#953 R2 handoff: code_gzip9=183827B (<=183950B), world_gzip9=109605B, sw_sri=6/6, zod_leaks=0, anping-demo SHA-256 BBE50409...6038CB6 0 diff",
+      "#944 Domain CR PASS (0/0/0); #958 PM PASS; #961 Eng R2 PASS (0P0/0P1); #964 Adversarial R2 PASS (0P0/0P1, 3 non-blocking P2 test-fixture memos)",
+      "#966 Fuzz PASS: 7840 bouts / 87217+ rounds / 34048 dual SaveEnvelope+WXM1 roundtrips / 500 zero-cheat probes, 7/7 invariants 0 violations",
+      "690/690 balance bouts 0 draws 0 anomalies (Gate-M6A 80 bouts 96.3% winRate); schema 32/32 + engine 174/174 + cli 7/7 PASS"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/schemas.ts",
+      "packages/content-schema/src/cli.ts",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "packages/engine/src/combat.ts",
+      "packages/engine/src/auto.ts",
+      "packages/engine/src/queries.ts",
+      "packages/engine/tests/v111-combat-ai-and-risk-guards.test.ts",
+      "scripts/check-balance.mjs"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v111-wave1-dev",
+    "to": "v111-cr-eng",
+    "handed_off_at": "2027-01-01T15:16:11+08:00",
+    "summary": "Wave 1 R2 CR fixes complete (#949): fixed V111-ADV-P1-01 (playerStunImmunityRounds ticked after enemy stun evaluation & before enemy frameSnapshot across all 4 non-stun-skip enemy paths; 0 R3 ghost label, Path B & !playerFirst clean), V111-ADV-P1-02 / V111-W1-ENG-P2-02 / V111-ADV-P2-02(1) (auto.ts same-baseline baseNormalDmgEval, per-move skill.combat_modifiers, wastedUtility control/drain hold, Stage 4 self-stun & Stage 1 duel self-HP safety margin), V111-ADV-P1-03 / V111-W1-ENG-P2-01 / V111-ADV-P2-02(3) (real E2E stun/immunity/boss-AI/lifesteal/4-quadrant status/auto-AI/in-memory anping-demo & standalone skill_patches tests), and V111-ADV-P2-01 (Gate-M6A 80 bouts w/ pure-unarmed 8th archetype, >=70% scenario / >=75% aggregate win-rate floors, freeInRound<5 anomaly guard).",
+    "next_action": "Wave 1 R2 CR re-verification by v111-cr-adversarial & v111-cr-eng, then Wave 2 handoff (note mobile-web v105-flat-specials-and-combat-help.test.tsx:L318 expected update for skill_guiyuan_force).",
+    "evidence": [
+      "WSL full suite (set -euo pipefail): content:lint/build OK (wuxia-world sha256=ead4b3cd3ce5548bb3d6560c0dcbe4e12ac164b213fcde2e00cba6004ae7e4d4), -r typecheck 4/4 OK, lint & -r lint 0 err/warn, content-schema 6/6 (32/32) OK, engine 24/24 (174/174) OK, cli-runner 3/3 (7/7) OK, mobile-web 18/19 (102/103 sole expected Wave2 L318), content:balance-check 690 bouts 0 draws 0 anomalies (Gate-M6A 80 bouts 96.3% winRate, avgArmedSparMinFp=86.0%), check:cleanroom 162 files 0, check:zero-graphics 5/96 0, build:pwa & check:pwa-artifacts code_gzip9=183827B (<=183950B, world_gzip9=109605B, sw_sri=6/6, zod_leaks=0), anping-demo 0 diff (SHA256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6), 32-file hygiene 0 BOM/CRLF/Emoji/any/forbidden."
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "aba41d968b1f8f1c58deca6f188d277c39447660",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-01T15:45:50+08:00",
+    "sealed_by": "v111-pm-controller",
+    "resolution": "done",
+    "outcome": "v1.1.1 Wave 1 (Schema/52 actives/ui_guide/RISK-CBT-01..08/6-stage Auto AI/deriveSkillTier+static sort/OPT-A1..A6/Gate-M6A 690 bouts) unanimously verified PASS by 5 independent gates (#953 R2 handoff, #944 Domain PASS, #958 PM PASS, #961 Eng R2 PASS, #964 Adversarial R2 PASS, #966 7840-bout Fuzz PASS 7/7 invariants 0 violations)",
+    "evidence": [
+      "content:lint & content:build PASS (wuxia-world sha256=ead4b3cd3ce5548bb3d6560c0dcbe4e12ac164b213fcde2e00cba6004ae7e4d4; anping-demo SHA-256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6, 0 git diff)",
+      "typecheck 4/4 PASS; eslint . & -r lint 0 errors 0 warnings",
+      "tests PASS: content-schema 6/6 (32/32), engine 24/24 (174/174), cli-runner 3/3 (7/7); mobile-web 18/19 (102/103, sole failure v105:L318 asserting skill_guiyuan_force has no active, assigned to Wave 2 per Spec v1.1 5.5.1)",
+      "content:balance-check PASS (Gate-M4/M5/M6 + Gate-M6A 70 bouts 95.7% winRate; aggregate 680 bouts, 0 draws, 0 anomalies)",
+      "check:cleanroom 162 files 0 violations; check:zero-graphics 5 manifests 96 files 0 violations; 32-file hygiene scan 0 BOM/CRLF/Emoji/any/forbidden",
+      "build:pwa + check:pwa-artifacts -- --all PASS: code_gzip9=183739 B (CSS 4186 + JS 179553, <= 183950 B Wave 1 gate, < 184320 B ceiling), world_gzip9=109605 B (<= 262144 B), sw_sri=6/6, zod_leaks=0",
+      "WSL full suite (set -euo pipefail): content:lint/build OK (wuxia-world sha256=ead4b3cd3ce5548bb3d6560c0dcbe4e12ac164b213fcde2e00cba6004ae7e4d4), -r typecheck 4/4 OK, lint & -r lint 0 err/warn, content-schema 6/6 (32/32) OK, engine 24/24 (174/174) OK, cli-runner 3/3 (7/7) OK, mobile-web 18/19 (102/103 sole expected Wave2 L318), content:balance-check 690 bouts 0 draws 0 anomalies (Gate-M6A 80 bouts 96.3% winRate, avgArmedSparMinFp=86.0%), check:cleanroom 162 files 0, check:zero-graphics 5/96 0, build:pwa & check:pwa-artifacts code_gzip9=183827B (<=183950B, world_gzip9=109605B, sw_sri=6/6, zod_leaks=0), anping-demo 0 diff (SHA256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6), 32-file hygiene 0 BOM/CRLF/Emoji/any/forbidden.",
+      "#953 R2 handoff: code_gzip9=183827B (<=183950B), world_gzip9=109605B, sw_sri=6/6, zod_leaks=0, anping-demo SHA-256 BBE50409...6038CB6 0 diff",
+      "#944 Domain CR PASS (0/0/0); #958 PM PASS; #961 Eng R2 PASS (0P0/0P1); #964 Adversarial R2 PASS (0P0/0P1, 3 non-blocking P2 test-fixture memos)",
+      "#966 Fuzz PASS: 7840 bouts / 87217+ rounds / 34048 dual SaveEnvelope+WXM1 roundtrips / 500 zero-cheat probes, 7/7 invariants 0 violations",
+      "690/690 balance bouts 0 draws 0 anomalies (Gate-M6A 80 bouts 96.3% winRate); schema 32/32 + engine 174/174 + cli 7/7 PASS"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/schemas.ts",
+      "packages/content-schema/src/cli.ts",
+      "packages/content-schema/dist/wuxia-world.bundle.json",
+      "packages/engine/src/combat.ts",
+      "packages/engine/src/auto.ts",
+      "packages/engine/src/queries.ts",
+      "packages/engine/tests/v111-combat-ai-and-risk-guards.test.ts",
+      "scripts/check-balance.mjs"
+    ],
+    "git_head": "aba41d968b1f8f1c58deca6f188d277c39447660",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-01T13:22:39+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v111-wave1-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-01T14:30:42+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v111-wave1-dev",
+      "note": "handoff -> v111-cr-eng (pending_review): v1.1.1 Wave 1 complete on feat/v1.1.1-skills-ui-combat-ai: Schema patches/ui_guide/RISK-CBT-02+04 guards, 26->52 martial actives (37/37 non-basic skills), RISK-CBT-01..08 guards, 6-stage smart auto-combat AI, deriveSkillTier(9/6/14/20)+static sort, COMBAT_STATUS_META(OPT-A3a), engine pure-equivalent slimming (code_gzip9=183739B <= 183950B), balance gate Gate-M6A (680 bouts / 0 draws / 0 anomalies)."
+    },
+    {
+      "ts": "2027-01-01T14:53:31+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "v111-wave1-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-01T15:16:11+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "v111-wave1-dev",
+      "note": "handoff -> v111-cr-eng (pending_review): Wave 1 R2 CR fixes complete (#949): fixed V111-ADV-P1-01 (playerStunImmunityRounds ticked after enemy stun evaluation & before enemy frameSnapshot across all 4 non-stun-skip enemy paths; 0 R3 ghost label, Path B & !playerFirst clean), V111-ADV-P1-02 / V111-W1-ENG-P2-02 / V111-ADV-P2-02(1) (auto.ts same-baseline baseNormalDmgEval, per-move skill.combat_modifiers, wastedUtility control/drain hold, Stage 4 self-stun & Stage 1 duel self-HP safety margin), V111-ADV-P1-03 / V111-W1-ENG-P2-01 / V111-ADV-P2-02(3) (real E2E stun/immunity/boss-AI/lifesteal/4-quadrant status/auto-AI/in-memory anping-demo & standalone skill_patches tests), and V111-ADV-P2-01 (Gate-M6A 80 bouts w/ pure-unarmed 8th archetype, >=70% scenario / >=75% aggregate win-rate floors, freeInRound<5 anomaly guard)."
+    },
+    {
+      "ts": "2027-01-01T15:45:50+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "v111-pm-controller",
+      "note": "done: v1.1.1 Wave 1 (Schema/52 actives/ui_guide/RISK-CBT-01..08/6-stage Auto AI/deriveSkillTier+static sort/OPT-A1..A6/Gate-M6A 690 bouts) unanimously verified PASS by 5 independent gates (#953 R2 handoff, #944 Domain PASS, #958 PM PASS, #961 Eng R2 PASS, #964 Adversarial R2 PASS, #966 7840-bout Fuzz PASS 7/7 invariants 0 violations)"
+    }
+  ],
+  "extensions": {}
+}
