@@ -297,7 +297,11 @@ nodes:
     name: 安平县衙
     outdoor: false
     safe_zone: true
-    fly_anchor: null
+    fly_anchor:
+      anchor_id: anchor_anping_yamen
+      label: 安平县衙
+      min_dodge_efflv: 30
+      fp_cost: 200
     desc: |
       朱漆大门庄严肃穆，堂前廊柱下稳立着一面铜钉斑驳的【鸣冤大鼓】，案头公文码放齐整，衙役值守井然。出仪门往西即回安平镇东街。
     brief_desc: 镇上官府公堂，可向陈捕头领取除暴悬赏，西通东街。

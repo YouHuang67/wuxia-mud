@@ -800,6 +800,48 @@ export interface CombatProseBankDef {
   ih?: [string, string];
   /** 37 门非基础战斗/轻/内功流派特长精校表（skill_id -> 特长词，0 硬编码进 JS） */
   ss?: Record<string, string>;
+  /** 12 枚全活高频战斗态势签 [短词, 白话释义, 样式色标]（索引 0..11 对应态势码 1..12） */
+  pt?: Array<[string, string, 'p' | 'a' | 'd']>;
+}
+
+export interface WorldCopyBundle {
+  ed: string[];
+  es: string[];
+  fp: string[];
+  ui: string[];
+  m: string[];
+  x?: string[];
+}
+
+export interface BountyArchetypeDef {
+  id: string;
+  track: NpcBountyBoardTrack;
+  name: string;
+  title: string;
+  gender: GenderId;
+  min_tier: number;
+  weapon_type: WeaponType | null;
+  atk_skill: string;
+  unarmed_skill: string;
+  dodge_skill: string;
+  force_skill: string;
+}
+
+export interface BountyPoolDef {
+  weapons: Record<WeaponType, [string, string, string, string]>;
+  archetypes: BountyArchetypeDef[];
+}
+
+export interface RumorGuideStepDef {
+  when?: ConditionExpr | null;
+  node_id: string;
+  npc_id?: string | null;
+  hint: string;
+}
+
+export interface RumorGuideDef {
+  title: string;
+  steps: RumorGuideStepDef[];
 }
 
 export interface PackPatchesDef {
@@ -809,6 +851,9 @@ export interface PackPatchesDef {
   skill_patches?: SkillPatchDef[];
   ui_guide?: string;
   combat_prose?: CombatProseBankDef;
+  world_copy?: WorldCopyBundle;
+  bounty_pool?: BountyPoolDef;
+  rumor_guides?: Record<string, RumorGuideDef>;
 }
 
 // ============================================================================
@@ -867,6 +912,9 @@ export interface ContentBundle {
   dialogues: DialogueDef[];
   ui_guide?: string;
   combat_prose?: CombatProseBankDef;
+  world_copy?: WorldCopyBundle;
+  bounty_pool?: BountyPoolDef;
+  rumor_guides?: Record<string, RumorGuideDef>;
 }
 
 export type ContentValidationIssueCode =
@@ -945,6 +993,7 @@ export interface ContentRegistry {
   readonly dialoguesById: ReadonlyMap<string, DialogueDef>;
   readonly flyAnchorsById: ReadonlyMap<string, FlyAnchorLookupEntry>;
   readonly rumorTextById: ReadonlyMap<string, string>;
+  readonly rumorGuidesById: ReadonlyMap<string, RumorGuideDef>;
 
   getNode(id: string): NodeDef | undefined;
   getRegionForNode(nodeId: string): RegionMapDef | undefined;

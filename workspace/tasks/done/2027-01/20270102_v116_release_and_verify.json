@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "task_id": "20270102_v116_release_and_verify",
+  "rev": 5,
+  "title": "v116_release_and_verify",
+  "goal": "Decimal bump 1.1.5->1.1.6, refresh CHANGELOG/README/DEVELOPMENT/v116-control-ledger & create v116-acceptance-report.md, pass all 12 WSL release gates & handoff pending_review for Wave 3 Dual Release CR",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-02T16:37:06+08:00",
+  "updated_at": "2027-01-02T16:55:06+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "package.json",
+    "packages/content-schema/package.json",
+    "packages/engine/package.json",
+    "apps/cli-runner/package.json",
+    "apps/mobile-web/package.json",
+    "packages/engine/src/save.ts",
+    "packages/engine/tests/save.test.ts",
+    "packages/engine/tests/v020-auto-shop-age-reconcile.test.ts",
+    "packages/engine/tests/v100-full-hero-systems.test.ts",
+    "CHANGELOG.md",
+    "README.md",
+    "docs/DEVELOPMENT.md",
+    "docs/plans/v1.1.6/v116-control-ledger.md",
+    "docs/reviews/v1.1.6"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270102_v116_release_and_verify",
+  "progress": {
+    "step": "Completed 1.1.5->1.1.6 bump, refreshed 5 docs/acceptance report, and passed all 12 WSL release gates",
+    "next_action": "Run independent Wave 3 Dual Release CR before coordinator authorizes final seal (80/80), commit, ff-merge main, tag v1.1.6, push & live 6/6 SRI verify",
+    "evidence": [
+      "docs/reviews/v1.1.6/v116-acceptance-report.md",
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/plans/v1.1.6/v116-control-ledger.md",
+      "docs/reviews/v1.1.6/wave3-release-cr-pm.md",
+      "docs/reviews/v1.1.6/wave3-release-cr-eng.md"
+    ],
+    "artifacts": [
+      "package.json",
+      "packages/content-schema/package.json",
+      "packages/engine/package.json",
+      "apps/cli-runner/package.json",
+      "apps/mobile-web/package.json",
+      "packages/engine/src/save.ts",
+      "packages/engine/tests/save.test.ts",
+      "packages/engine/tests/v020-auto-shop-age-reconcile.test.ts",
+      "packages/engine/tests/v100-full-hero-systems.test.ts",
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/plans/v1.1.6/v116-control-ledger.md",
+      "docs/reviews/v1.1.6/v116-acceptance-report.md"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v116-release-mgr",
+    "to": "v116-release-cr",
+    "handed_off_at": "2027-01-02T16:49:13+08:00",
+    "summary": "v1.1.6 Wave 3 release freeze ready: Wave 2 sealed (79/79), decimal bump 1.1.5->1.1.6 across 5 package.json + save.ts (CURRENT_SAVE_SCHEMA_VERSION=1 unchanged) + 3 version tests, refreshed CHANGELOG/README/DEVELOPMENT/v116-control-ledger & created v116-acceptance-report.md; all 12 WSL release gates PASS (content:lint OK, -r typecheck 4/4, lint 0/0, 63/63 files 391/391 tests, balance Gate-M6 786/0/0 + Gate-M5F 92/0/0, cleanroom 174/0, zero-graphics 5+97/0, code_gzip9=183,564 B <= 183,800 B <= 184,120 B < 184,320 B [JS 179,066 B + CSS 4,498 B, -527 B vs v1.1.5, GNU gz9=183,010 B], world_gzip9=123,985 B, sw_sri=6/6, zod_leaks=0, CAP=5 files 0 sw, VIEWPORT_SMOKE_OK barCount=0 headerHeight=116 anchorCount=10 landmarksAboveFly=true scrollWidth=360 consoleErrors=0, dist-pwa/cap JS SHA-256 identical with 1.1.6 x2 / 1.1.5 x0, anping-demo & pnpm-lock & vite.config & core/demo 0 diff, 85 changed/new files UTF-8 no-BOM LF 0-Emoji, /ws doctor 0/0). No git commit/merge/tag/push executed.",
+    "next_action": "Run independent Wave 3 Dual Release CR before coordinator authorizes final seal (80/80), commit, ff-merge main, tag v1.1.6, push & live 6/6 SRI verify",
+    "evidence": [
+      "docs/reviews/v1.1.6/v116-acceptance-report.md",
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/plans/v1.1.6/v116-control-ledger.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "c3b3a7a63c8eaa374261b04de2f11673ebb9b250",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-02T16:55:06+08:00",
+    "sealed_by": "v116-release-mgr",
+    "resolution": "done",
+    "outcome": "v1.1.6 passed all 12 WSL release gates & Dual Release CR (req-align-auditor #1262 PASS P0=0/P1=0/P2=0, v116-cr-eng #1263 PASS P0=0/P1=0/P2=0) and coordinator authorization (#1264); code_gzip9=183,564 B (-527 B vs v1.1.5), world_gzip9=123,985 B, 63/63 files 391/391 tests PASS, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=116, anchorCount=10), 8/8 high-res 3-theme screenshots verified, ready for main merge, v1.1.6 tag & live deploy",
+    "evidence": [
+      "docs/reviews/v1.1.6/v116-acceptance-report.md",
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/plans/v1.1.6/v116-control-ledger.md",
+      "docs/reviews/v1.1.6/wave3-release-cr-pm.md",
+      "docs/reviews/v1.1.6/wave3-release-cr-eng.md"
+    ],
+    "artifacts": [
+      "package.json",
+      "packages/content-schema/package.json",
+      "packages/engine/package.json",
+      "apps/cli-runner/package.json",
+      "apps/mobile-web/package.json",
+      "packages/engine/src/save.ts",
+      "packages/engine/tests/save.test.ts",
+      "packages/engine/tests/v020-auto-shop-age-reconcile.test.ts",
+      "packages/engine/tests/v100-full-hero-systems.test.ts",
+      "CHANGELOG.md",
+      "README.md",
+      "docs/DEVELOPMENT.md",
+      "docs/plans/v1.1.6/v116-control-ledger.md",
+      "docs/reviews/v1.1.6/v116-acceptance-report.md"
+    ],
+    "git_head": "c3b3a7a63c8eaa374261b04de2f11673ebb9b250",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-02T16:37:06+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v116-release-mgr",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T16:49:13+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "v116-release-mgr",
+      "note": "updated"
+    },
+    {
+      "ts": "2027-01-02T16:49:13+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "v116-release-mgr",
+      "note": "handoff -> v116-release-cr (open): v1.1.6 Wave 3 release freeze ready: Wave 2 sealed (79/79), decimal bump 1.1.5->1.1.6 across 5 package.json + save.ts (CURRENT_SAVE_SCHEMA_VERSION=1 unchanged) + 3 version tests, refreshed CHANGELOG/README/DEVELOPMENT/v116-control-ledger & created v116-acceptance-report.md; all 12 WSL release gates PASS (content:lint OK, -r typecheck 4/4, lint 0/0, 63/63 files 391/391 tests, balance Gate-M6 786/0/0 + Gate-M5F 92/0/0, cleanroom 174/0, zero-graphics 5+97/0, code_gzip9=183,564 B <= 183,800 B <= 184,120 B < 184,320 B [JS 179,066 B + CSS 4,498 B, -527 B vs v1.1.5, GNU gz9=183,010 B], world_gzip9=123,985 B, sw_sri=6/6, zod_leaks=0, CAP=5 files 0 sw, VIEWPORT_SMOKE_OK barCount=0 headerHeight=116 anchorCount=10 landmarksAboveFly=true scrollWidth=360 consoleErrors=0, dist-pwa/cap JS SHA-256 identical with 1.1.6 x2 / 1.1.5 x0, anping-demo & pnpm-lock & vite.config & core/demo 0 diff, 85 changed/new files UTF-8 no-BOM LF 0-Emoji, /ws doctor 0/0). No git commit/merge/tag/push executed."
+    },
+    {
+      "ts": "2027-01-02T16:49:31+08:00",
+      "rev": 4,
+      "op": "update",
+      "actor": "v116-release-mgr",
+      "note": "Set status to pending_review for Wave 3 Dual Release CR"
+    },
+    {
+      "ts": "2027-01-02T16:55:06+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "v116-release-mgr",
+      "note": "done: v1.1.6 passed all 12 WSL release gates & Dual Release CR (req-align-auditor #1262 PASS P0=0/P1=0/P2=0, v116-cr-eng #1263 PASS P0=0/P1=0/P2=0) and coordinator authorization (#1264); code_gzip9=183,564 B (-527 B vs v1.1.5), world_gzip9=123,985 B, 63/63 files 391/391 tests PASS, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=116, anchorCount=10), 8/8 high-res 3-theme screenshots verified, ready for main merge, v1.1.6 tag & live deploy"
+    }
+  ],
+  "extensions": {}
+}

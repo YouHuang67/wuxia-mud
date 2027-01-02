@@ -36,7 +36,7 @@ describe('v1.0.10 Force Terminology & World-Wide Concept Clarity Guard', () => {
     expect(hits).toEqual([]);
   });
 
-  it('ensures wuxia-world.bundle.json has 0 心法 / 0 周天 across all 49 skills, 59 NPCs, 59 dialogues, 82 items, 44 nodes, and coherent skill slots', () => {
+  it('ensures wuxia-world.bundle.json has 0 心法 / 0 周天 across all 49 skills, 63 NPCs, 59 dialogues, 84 items, 44 nodes, and coherent skill slots', () => {
     const bundlePath = path.join(REPO_ROOT, 'packages/content-schema/dist/wuxia-world.bundle.json');
     const rawText = fs.readFileSync(bundlePath, 'utf8');
     expect(rawText).not.toContain('心法');
@@ -44,9 +44,9 @@ describe('v1.0.10 Force Terminology & World-Wide Concept Clarity Guard', () => {
 
     const bundle = JSON.parse(rawText) as ContentBundle;
     expect(bundle.skills).toHaveLength(49);
-    expect(bundle.npcs).toHaveLength(59);
+    expect(bundle.npcs).toHaveLength(63);
     expect(bundle.dialogues).toHaveLength(59);
-    expect(bundle.items).toHaveLength(82);
+    expect(bundle.items).toHaveLength(84);
     expect(bundle.nodes).toHaveLength(44);
 
     const guiyuan = bundle.skills.find((s) => s.id === 'skill_guiyuan_force');

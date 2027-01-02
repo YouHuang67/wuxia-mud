@@ -7,10 +7,12 @@ import {
 } from '../packages/content-schema/src/index.ts';
 import {
   CUSTOM_WEAPON_ITEM_ID,
+  acceptBountyInPlace,
   computeExpGateForSkillLevel,
   createNewGame,
   derivePlayerStats,
   selectCombatTextDeck,
+  selectDialogueTextFrame,
   step,
 } from '../packages/engine/src/index.ts';
 
@@ -259,8 +261,17 @@ function buildPlayer(reg, cfg, seed) {
 
 function simulateBout(initialState, nodeId, npcId, mode, reg, options = {}) {
   let state = step(initialState, { type: 'TELEPORT', targetNodeId: nodeId }, reg).nextState;
-  const startRes = step(state, { type: 'START_COMBAT', npcId, mode }, reg);
-  if (!startRes.accepted) {
+  let startRes;
+  if (options.dialogueChoice) {
+    state = step(state, { type: 'TALK_NPC', npcId: options.dialogueChoice.npcId }, reg).nextState;
+    for (let i = 0; i < 6 && selectDialogueTextFrame(state, reg)?.hasMoreLines; i += 1) {
+      state = step(state, { type: 'ADVANCE_DIALOGUE' }, reg).nextState;
+    }
+    startRes = step(state, { type: 'CHOOSE_DIALOGUE', choiceId: options.dialogueChoice.choiceId }, reg);
+  } else {
+    startRes = step(state, { type: 'START_COMBAT', npcId, mode }, reg);
+  }
+  if (!startRes.accepted || !startRes.nextState.activeCombat) {
     throw new Error(`Failed to start ${mode} combat vs ${npcId}: ${startRes.rejectReason ?? 'unknown'}`);
   }
   state = startRes.nextState;
@@ -1367,6 +1378,261 @@ function main() {
     failures.push(`Gate-M6 literacy tuition 0->180 (${totalLiteracyGold}) exceeds 250,000 gold ceiling`);
   }
 
+  // ============================================================================
+  // GATE-M5F (v1.1.6): 4-Tier Dynamic Bounty Archetypes & 4-Tier Escort Bandits
+  // Runs after Gate-M6 so original 786/0/0 aggregate stays bit-for-bit untouched.
+  // ============================================================================
+  console.log('[Gate-M5F v1.1.6 4-Tier Dynamic Bounty & 4-Tier Escort Bandits Real-Duel Check]');
+  let m5fBouts = 0;
+  let m5fDraws = 0;
+  let m5fAnomalies = 0;
+
+  const bountyTiers = [
+    {
+      label: '悬赏T1(1.5万)',
+      exp: 15_000,
+      basicLv: 36,
+      specLv: 32,
+      maxfp: 320,
+      fpPlus: 12,
+      armorTier: 'early',
+      staticWeaponId: 'item_long_sword',
+      customWeaponAtk: null,
+      potions: 1,
+    },
+    {
+      label: '悬赏T2(9万)',
+      exp: 90_000,
+      basicLv: 88,
+      specLv: 78,
+      maxfp: 1050,
+      fpPlus: 26,
+      armorTier: 'mid',
+      staticWeaponId: 'item_weapon_hanmei_sword',
+      customWeaponAtk: null,
+      potions: 2,
+    },
+    {
+      label: '悬赏T3(42万)',
+      exp: 420_000,
+      basicLv: 155,
+      specLv: 145,
+      maxfp: 3200,
+      fpPlus: 52,
+      armorTier: 'mid',
+      staticWeaponId: 'item_weapon_hanmei_sword',
+      customWeaponAtk: null,
+      potions: 2,
+    },
+    {
+      label: '悬赏T4(120万)',
+      exp: 1_200_000,
+      basicLv: 225,
+      specLv: 215,
+      maxfp: 5200,
+      fpPlus: 92,
+      armorTier: 'heavy',
+      staticWeaponId: null,
+      customWeaponAtk: 115,
+      potions: 2,
+    },
+  ];
+  for (let tIdx = 0; tIdx < bountyTiers.length; tIdx += 1) {
+    const bt = bountyTiers[tIdx];
+    let wins = 0;
+    let roundsSum = 0;
+    const BOUTS = 8;
+    for (let s = 0; s < BOUTS; s += 1) {
+      const ps = buildPlayer(
+        reg,
+        {
+          label: bt.label,
+          sectId: 'sect_xuanzhen',
+          innate: { str: 20, agi: 20, int: 20, bon: 20 },
+          exp: bt.exp,
+          basicLv: bt.basicLv,
+          specLv: bt.specLv,
+          maxfp: bt.maxfp,
+          fpPlus: bt.fpPlus,
+          basicWeapon: 'basic_sword',
+          weaponSkill: 'skill_xuanzhen_liangyi_sword',
+          unarmedSkill: 'skill_xuanzhen_liangyi_fist',
+          dodgeSkill: 'skill_xuanzhen_tayun_step',
+          forceSkill: 'skill_xuanzhen_liangyi_force',
+          weaponType: bt.customWeaponAtk ? 'sword' : null,
+          customWeaponAtk: bt.customWeaponAtk,
+          staticWeaponId: bt.staticWeaponId,
+          armorTier: bt.armorTier,
+        },
+        70_000 + tIdx * 100 + s,
+      );
+      const isEvil = s % 2 === 1;
+      ps.player.morals = isEvil ? 80 : 180;
+      ps.currentNodeId = isEvil ? 'central_crossroads' : 'anping_yamen';
+      for (const nid of ['anping_north_road', 'anping_market', 'central_crossroads', 'yuntai_foot', 'zhenyuan_gate']) {
+        if (!ps.visitedNodeIds.includes(nid)) ps.visitedNodeIds.push(nid);
+      }
+      const acc = acceptBountyInPlace(ps, isEvil ? 'npc_p2_yan_jiuzhen' : 'npc_anping_chen_butou', reg);
+      if (!acc.accepted || !ps.activeBounty) {
+        m5fAnomalies += 1;
+        failures.push(`Gate-M5F ${bt.label} failed to accept bounty: ${acc.rejectReason ?? 'unknown'}`);
+        continue;
+      }
+      ps.inventory.push({ itemId: 'item_med_shengji_paste', quantity: bt.potions });
+      const res = simulateBout(ps, ps.activeBounty.targetNodeId, ps.activeBounty.enemyId, 'duel', reg, {
+        usePotions: true,
+      });
+      m5fBouts += 1;
+      if (res.isDraw) m5fDraws += 1;
+      if (res.anomaly) {
+        m5fAnomalies += 1;
+        failures.push(res.anomaly);
+      }
+      if (res.won) wins += 1;
+      roundsSum += res.rounds;
+    }
+    const winRate = wins / BOUTS;
+    const avgRounds = roundsSum / BOUTS;
+    console.log(`  - ${bt.label}: winRate=${(winRate * 100).toFixed(0)}%, avgRounds=${avgRounds.toFixed(1)}`);
+    if (winRate < 0.65) {
+      failures.push(`Gate-M5F ${bt.label} winRate ${(winRate * 100).toFixed(0)}% < 65%`);
+    }
+    if (avgRounds < 5 || avgRounds > 20) {
+      failures.push(`Gate-M5F ${bt.label} avgRounds ${avgRounds.toFixed(1)} outside [5, 20]`);
+    }
+  }
+
+  const escortChecks = [
+    {
+      npcId: 'npc_p3_escort_bandit_1',
+      choiceId: 'p3_escort_tier_1',
+      name: '初镖·拦路山魁(宜1万)',
+      exp: 16_000,
+      basicLv: 52,
+      specLv: 48,
+      maxfp: 420,
+      fpPlus: 16,
+      armorTier: 'early',
+      staticWeaponId: 'item_steel_blade',
+      customWeaponAtk: null,
+      minRounds: 5,
+      maxRounds: 20,
+    },
+    {
+      npcId: 'npc_p3_escort_bandit_2',
+      choiceId: 'p3_escort_tier_2',
+      name: '中镖·赤风刀魁(宜10万)',
+      exp: 120_000,
+      basicLv: 106,
+      specLv: 102,
+      maxfp: 1350,
+      fpPlus: 32,
+      armorTier: 'mid',
+      staticWeaponId: 'item_weapon_zhenyuan_blade',
+      customWeaponAtk: null,
+      minRounds: 5,
+      maxRounds: 20,
+    },
+    {
+      npcId: 'npc_p3_escort_bandit_3',
+      choiceId: 'p3_escort_tier_3',
+      name: '重镖·寒鸦毒首(宜40万)',
+      exp: 420_000,
+      basicLv: 160,
+      specLv: 154,
+      maxfp: 2500,
+      fpPlus: 58,
+      armorTier: 'heavy',
+      staticWeaponId: 'item_weapon_duanchao_blade',
+      customWeaponAtk: null,
+      minRounds: 5,
+      maxRounds: 20,
+    },
+    {
+      npcId: 'npc_p3_escort_bandit_4',
+      choiceId: 'p3_escort_tier_4',
+      name: '大镖·沧溟总魁(宜100万)',
+      exp: 1_050_000,
+      basicLv: 218,
+      specLv: 210,
+      maxfp: 4800,
+      fpPlus: 96,
+      armorTier: 'heavy',
+      staticWeaponId: null,
+      customWeaponAtk: 120,
+      minRounds: 5,
+      maxRounds: 20,
+    },
+    {
+      npcId: 'npc_p3_escort_bandit_4',
+      choiceId: 'p3_escort_tier_4',
+      name: '满级235.8万 vs 大镖·沧溟总魁',
+      exp: 2_358_000,
+      basicLv: 245,
+      specLv: 240,
+      maxfp: 5600,
+      fpPlus: 115,
+      armorTier: 'heavy',
+      staticWeaponId: null,
+      customWeaponAtk: 130,
+      minRounds: 6,
+      maxRounds: 20,
+    },
+  ];
+  for (let eIdx = 0; eIdx < escortChecks.length; eIdx += 1) {
+    const ec = escortChecks[eIdx];
+    let wins = 0;
+    let roundsSum = 0;
+    const BOUTS = 12;
+    for (let s = 0; s < BOUTS; s += 1) {
+      const arch = archetypes[s % archetypes.length];
+      const ps = buildPlayer(
+        reg,
+        {
+          ...arch,
+          label: ec.name,
+          exp: ec.exp,
+          basicLv: ec.basicLv,
+          specLv: ec.specLv,
+          maxfp: ec.maxfp,
+          fpPlus: ec.fpPlus,
+          customWeaponAtk: ec.customWeaponAtk,
+          staticWeaponId: ec.customWeaponAtk ? null : (ec.staticWeaponId ? midWeaponByType[arch.weaponType] : null),
+          armorTier: ec.armorTier,
+          extraSkills: arch.extraSkills?.map((ex) => ({ id: ex.id, level: Math.min(ex.level, ec.specLv) })),
+        },
+        75_000 + eIdx * 100 + s,
+      );
+      ps.inventory.push({ itemId: 'item_med_shengji_paste', quantity: 2 });
+      const res = simulateBout(ps, 'central_crossroads', ec.npcId, 'duel', reg, {
+        usePotions: true,
+        dialogueChoice: { npcId: 'npc_p2_shen_shaoyou', choiceId: ec.choiceId },
+      });
+      m5fBouts += 1;
+      if (res.isDraw) m5fDraws += 1;
+      if (res.anomaly) {
+        m5fAnomalies += 1;
+        failures.push(res.anomaly);
+      }
+      if (res.won) wins += 1;
+      roundsSum += res.rounds;
+    }
+    const winRate = wins / BOUTS;
+    const avgRounds = roundsSum / BOUTS;
+    console.log(`  - ${ec.name}: winRate=${(winRate * 100).toFixed(0)}%, avgRounds=${avgRounds.toFixed(1)}`);
+    if (winRate < 0.65) {
+      failures.push(`Gate-M5F ${ec.name} winRate ${(winRate * 100).toFixed(0)}% < 65%`);
+    }
+    if (avgRounds < ec.minRounds || avgRounds > ec.maxRounds) {
+      failures.push(
+        `Gate-M5F ${ec.name} avgRounds ${avgRounds.toFixed(1)} outside [${ec.minRounds}, ${ec.maxRounds}]`,
+      );
+    }
+  }
+  console.log(`  [Gate-M5F Summary] bouts=${m5fBouts}, draws=${m5fDraws}, anomalies=${m5fAnomalies}`);
+  if (m5fDraws > 0) failures.push(`Gate-M5F detected ${m5fDraws} draw(s)`);
+  if (m5fAnomalies > 0) failures.push(`Gate-M5F detected ${m5fAnomalies} anomaly(ies)`);
+
   if (failures.length > 0) {
     console.error(`[BALANCE-GATE-FAIL] ${failures.length} failure(s):`);
     for (const f of failures) {
@@ -1375,7 +1641,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log('[BALANCE-GATE-OK] Gate-M4 / Gate-M5 / Gate-M6 all passed!');
+  console.log('[BALANCE-GATE-OK] Gate-M4 / Gate-M5 / Gate-M5F / Gate-M6 all passed!');
 }
 
 main();

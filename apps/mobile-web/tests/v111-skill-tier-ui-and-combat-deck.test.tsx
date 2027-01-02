@@ -791,12 +791,11 @@ describe('v1.1.1 Wave 2: OPT-B1 ui_guide, consecutiveFreeAutoTurns >= 5, #937 �
   });
 
   it('#937 回稳 guardrail, mode-synced switch copy (balanced vs classic_free), and 3/4/6-special combat deck rendering', async () => {
-    // Unit verification of #937 回稳 guardrail
+    // Unit verification of #937 + v1.1.6 回稳 dual-card display (ranked after regular buffs)
     expect(
       collectCombatStatusItems(
         { playerStunRounds: 0, enemyStunRounds: 0 },
         '周教头',
-        '定身',
         ['自身回稳(1合)', '周教头回稳(1合)'],
       ),
     ).toEqual([
@@ -812,9 +811,9 @@ describe('v1.1.1 Wave 2: OPT-B1 ui_guide, consecutiveFreeAutoTurns >= 5, #937 �
       ['自身回稳(1合)', '暂免定身'],
       ['周教头回稳(1合)', '暂免定身'],
     ]);
-    // Main dual cards compact badges must filter out 回稳
-    expect(formatCompactStatusBadges(['自身回稳(1合)', '自身护体(2合)'], '周教头', true)).toEqual(['[护体2合]']);
-    expect(formatCompactStatusBadges(['周教头回稳(1合)'], '周教头', false)).toEqual([]);
+    // Main dual cards compact badges now show 回稳 ranked after regular buffs
+    expect(formatCompactStatusBadges(['自身回稳(1合)', '自身护体(2合)'], '周教头', true)).toEqual(['[护体2合]', '[回稳1合]']);
+    expect(formatCompactStatusBadges(['周教头回稳(1合)'], '周教头', false)).toEqual(['[回稳1合]']);
 
     const reg = loadBundle(WUXIA_WORLD_BUNDLE_PATH);
     const adapter = new WebPlatformAdapter(`test_v111_deck_${Date.now()}`);
@@ -861,7 +860,7 @@ describe('v1.1.1 Wave 2: OPT-B1 ui_guide, consecutiveFreeAutoTurns >= 5, #937 �
       store.getState().dispatchCommand({ type: 'START_COMBAT', npcId: 'npc_wu_instructor', mode: 'spar' });
     });
 
-    // Inject enemy 回稳(1合) to verify UI dual card omits 回稳 while help drawer renders 暂免定身
+    // Inject enemy 回稳(1合) to verify UI dual card displays low-weight .span-parry 回稳 1合 while help drawer renders 暂免定身
     const withImm = cloneState(store.getState().committedState!);
     withImm.activeCombat!.enemyStunImmunityRounds = 1;
     await importState(store, adapter, reg, withImm);
@@ -871,7 +870,8 @@ describe('v1.1.1 Wave 2: OPT-B1 ui_guide, consecutiveFreeAutoTurns >= 5, #937 �
     expect(row3.textContent).toContain('流云疾刺');
     expect(row3.textContent).toContain('燕掠轻身');
     expect(row3.textContent).toContain('归元固气');
-    expect(screen.getByTestId('combat-enemy-line').textContent).not.toContain('回稳');
+    const enemyCardImm = screen.getByTestId('combat-enemy-line');
+    expect(enemyCardImm.querySelector('.vs-sts > .span-parry')).toHaveTextContent('回稳 1合');
 
     // balanced mode switch copy + 回稳 description in combat-help-drawer
     fireEvent.click(screen.getByTestId('combat-help-btn'));

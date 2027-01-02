@@ -10,7 +10,7 @@ import type {
 } from '@wuxia/content-schema';
 import type { ConditionExplanation } from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { genderCodeToId, isNpcKilled, unpackMap } from './state-utils.js';
+import { genderCodeToId, isNpcKilled, unpackMap, wcExt } from './state-utils.js';
 import { derivePlayerStats } from './stats.js';
 
 export function compareValues(
@@ -142,13 +142,18 @@ export function evaluateCondition(
   }
 }
 
-const STAT_LABELS = unpackMap(
-  'hp:气血 maxhp:气血上限 full_hp:全盛气血 fp:内力 maxfp:内力上限 full_fp:内力极值 mp:法力 maxmp:法力上限 full_mp:法力极值 food:饱食 max_food:饱食上限 water:饮水 max_water:饮水上限 exp:实战经验 pot:潜能 gold:银两 morals:道德 age:年龄 str:臂力 agi:敏捷 int:悟性 bon:根骨 base_str:初始臂力 base_agi:初始敏捷 base_int:初始悟性 base_bon:初始根骨 face:容貌 luck:福缘 atk:攻击力 pdef:防御力 hit:命中 eva:闪避 realm_index:武学境界',
-) as Record<StatKey, string>;
+const statMapCache = new WeakMap<ContentRegistry, [Record<string, string>, Record<string, string>]>();
 
-const STAT_RATIO_LABELS = unpackMap(
-  'hp_to_maxhp:气血比例 maxhp_to_full_hp:内伤健康度 fp_to_maxfp:内力比例 mp_to_maxmp:真气比例 food_ratio:饱食比例 water_ratio:饮水比例',
-) as Record<StatRatioKey, string>;
+function getStatMaps(reg: ContentRegistry): [Record<string, string>, Record<string, string>] {
+  let pair = statMapCache.get(reg);
+  if (!pair) {
+    const s0 = wcExt(reg, 127, '');
+    const s1 = wcExt(reg, 128, '');
+    pair = [s0 ? unpackMap(s0) : {}, s1 ? unpackMap(s1) : {}];
+    statMapCache.set(reg, pair);
+  }
+  return pair;
+}
 
 const OP_LABELS = unpackMap('==:为 !=:不为 >=:不低于 <=:不高于 >:高于 <:低于') as Record<
   ComparisonOp,
@@ -261,23 +266,41 @@ export function explainConditions(
   const itemName = (id: string): string => reg.getItem(id)?.name ?? id;
   switch (cond.type) {
     case 'stat':
-      return out(`${STAT_LABELS[cond.key]}需${OP_LABELS[cond.op]}${cond.value}（当前${readStatValue(state, cond.key, reg)}）`);
+      return out(
+        wcExt(reg, 129, '{0}需{1}{2}({3})', getStatMaps(reg)[0][cond.key] ?? cond.key, OP_LABELS[cond.op], cond.value, readStatValue(state, cond.key, reg)),
+      );
     case 'stat_ratio':
       return out(
-        `${STAT_RATIO_LABELS[cond.key]}需${OP_LABELS[cond.op]}${Math.round(cond.value * 100)}%（当前${Math.round(readStatRatio(state, cond.key, reg) * 100)}%）`,
+        wcExt(
+          reg,
+          130,
+          '{0}需{1}{2}%({3}%)',
+          getStatMaps(reg)[1][cond.key] ?? cond.key,
+          OP_LABELS[cond.op],
+          Math.round(cond.value * 100),
+          Math.round(readStatRatio(state, cond.key, reg) * 100),
+        ),
       );
     case 'skill':
       return out(
-        `【${reg.getSkill(cond.skill_id)?.name ?? cond.skill_id}】需${OP_LABELS[cond.op]}${cond.value}级（当前${state.player.skills[cond.skill_id]?.level ?? 0}级）`,
+        wcExt(
+          reg,
+          131,
+          '【{0}】需{1}{2}级({3})',
+          reg.getSkill(cond.skill_id)?.name ?? cond.skill_id,
+          OP_LABELS[cond.op],
+          cond.value,
+          state.player.skills[cond.skill_id]?.level ?? 0,
+        ),
       );
     case 'has_item':
-      return out(`需持有【${itemName(cond.item_id)}】×${cond.count ?? 1}（当前${countItemInInventory(state, cond.item_id)}）`);
+      return out(wcExt(reg, 132, '需【{0}】×{1}({2})', itemName(cond.item_id), cond.count ?? 1, countItemInInventory(state, cond.item_id)));
     case 'has_key_item':
       return out(`需携有关键信物【${itemName(cond.item_id)}】`);
     case 'flag':
       return out(
         cond.key === 'flag_grad_cur' && cond.value !== false
-          ? `需先切磋胜过现任师父【${state.player.teacherId ? npcName(state.player.teacherId) : '现任师父'}】出师`
+          ? wcExt(reg, 133, '需胜【{0}】出师', state.player.teacherId ? npcName(state.player.teacherId) : '现任师父')
           : cond.value === false
             ? '尚未触发前置剧情'
             : '需先完成前置试炼/剧情',
@@ -310,9 +333,7 @@ export function explainConditions(
       return out(cond.status === 'resolved' ? '需先完成对应江湖传闻' : '需先打听到相关江湖传闻');
     case 'npc_defeated': {
       const ov = state.npcOverrides[cond.npc_id];
-      return out(
-        `需击败【${npcName(cond.npc_id)}】至少 ${cond.min_count ?? 1} 次（当前 ${Math.max(ov?.defeatedCount ?? 0, ov?.killed ? 1 : 0)} 次）`,
-      );
+      return out(wcExt(reg, 134, '需击败【{0}】{1}次({2})', npcName(cond.npc_id), cond.min_count ?? 1, Math.max(ov?.defeatedCount ?? 0, ov?.killed ? 1 : 0)));
     }
     case 'cooldown_ready': {
       const remain = Math.max(0, (state.cooldowns?.[cond.key] ?? 0) - state.virtualTimeSec);

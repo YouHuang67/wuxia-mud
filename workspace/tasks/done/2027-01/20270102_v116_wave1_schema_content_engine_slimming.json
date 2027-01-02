@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "task_id": "20270102_v116_wave1_schema_content_engine_slimming",
+  "rev": 8,
+  "title": "v116_wave1_schema_content_engine_slimming",
+  "goal": "v1.1.6 Wave 1: Schema, YAML content, Step 0 engine slimming, 3-pillar engine core, balance gate and Wave 1 test migration",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-02T13:34:23+08:00",
+  "updated_at": "2027-01-02T14:26:55+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema",
+    "packages/engine",
+    "content/packs/anping_town",
+    "content/packs/pack2_sects",
+    "content/packs/pack3_jianghu_finale",
+    "scripts/check-balance.mjs"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270102_v116_wave1_schema_content_engine_slimming",
+  "progress": {
+    "step": "",
+    "next_action": "Dual R2 CR sign-off from v116-cr-eng and req-align-auditor",
+    "evidence": [
+      "content:build & content:lint PASS (nodes=44,npcs=63,skills=49,items=84,dialogues=59)",
+      "anping-demo.bundle.json SHA-256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "typecheck 4/4 PASS, eslint 0/0, vitest 62/62 files 387/387 tests PASS (content-schema 6/33, engine 29/221, cli-runner 4/9, mobile-web 23/124)",
+      "content:balance-check PASS (786/0/0 original zero drift + Gate-M5F 92/0/0)",
+      "check:cleanroom 173 files 0 violations, check:zero-graphics 5 manifests + 97 files 0 violations",
+      "build:pwa + build:cap + check:pwa-artifacts --all PASS (code_gzip9=183209 B < 183500 B, JS=178847 B, CSS=4362 B, world_gzip9=119733 B, sw_sri=6/6, zod_leaks=0, cap=5 files 0 sw)",
+      "hygiene audit 39/39 files UTF-8 no BOM + LF + 0 Emoji",
+      "typecheck 4/4 PASS, eslint 0/0, vitest 62/62 files 387/387 tests PASS",
+      "content:balance-check PASS (786/0/0 original + Gate-M5F 92/0/0)",
+      "check:cleanroom 0 violations, check:zero-graphics 0 violations",
+      "build:pwa + build:cap + check:pwa-artifacts --all PASS (code_gzip9=183209 B, world_gzip9=119733 B, sw_sri=6/6, zod_leaks=0)",
+      "hygiene 39/39 files UTF-8 no BOM + LF + 0 Emoji",
+      "code_gzip9=183175 B <= 183500 B (JS=178813 B, CSS=4362 B), world_gzip9=119734 B, sw_sri=6/6, zod_leaks=0",
+      "vitest 62/62 files 387/387 tests PASS, balance 786/0/0 + Gate-M5F 92/0/0, cleanroom/zero-graphics 0 violations",
+      "wave1-cr-eng R2 PASS (P0=0, P1=0)",
+      "wave1-cr-pm R2 PASS (P0=0, P1=0)"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v116-wave1-dev",
+    "to": "v116-cr-eng",
+    "handed_off_at": "2027-01-02T14:21:02+08:00",
+    "summary": "v1.1.6 Wave 1 R2 fix complete: resolved P1 (破霜狼坞 / 破铁棘坡 in rumor_p3_liuling_campaign) + all 3 P2s (enemyEff.forceEffLv, findBestFlyHop tie-breaker, nearVisitedAnchorIds forward check, fullwidth look_desc parens). Full gates re-verified: content:build/lint PASS, typecheck 4/4, eslint 0/0, vitest 62/62 files 387/387 tests PASS, balance 786/0/0 + Gate-M5F 92/0/0, code_gzip9=183175 B (-34 B), world_gzip9=119734 B, sw_sri=6/6, zod_leaks=0, anping-demo SHA-256 unchanged.",
+    "next_action": "Dual R2 CR sign-off from v116-cr-eng and req-align-auditor",
+    "evidence": [
+      "code_gzip9=183175 B <= 183500 B (JS=178813 B, CSS=4362 B), world_gzip9=119734 B, sw_sri=6/6, zod_leaks=0",
+      "anping-demo.bundle.json SHA-256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "vitest 62/62 files 387/387 tests PASS, balance 786/0/0 + Gate-M5F 92/0/0, cleanroom/zero-graphics 0 violations"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "c3b3a7a63c8eaa374261b04de2f11673ebb9b250",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-02T14:26:55+08:00",
+    "sealed_by": "v116-wave2-web-dev",
+    "resolution": "done",
+    "outcome": "v1.1.6 Wave 1 dual R2 CR PASS (P0=0, P1=0); code_gzip9=183175 B, world_gzip9=119734 B, sw_sri=6/6, zod_leaks=0, anping-demo 0 diff, vitest 62/62 387/387 PASS, balance 786/0/0 + Gate-M5F 92/0/0",
+    "evidence": [
+      "content:build & content:lint PASS (nodes=44,npcs=63,skills=49,items=84,dialogues=59)",
+      "anping-demo.bundle.json SHA-256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "typecheck 4/4 PASS, eslint 0/0, vitest 62/62 files 387/387 tests PASS (content-schema 6/33, engine 29/221, cli-runner 4/9, mobile-web 23/124)",
+      "content:balance-check PASS (786/0/0 original zero drift + Gate-M5F 92/0/0)",
+      "check:cleanroom 173 files 0 violations, check:zero-graphics 5 manifests + 97 files 0 violations",
+      "build:pwa + build:cap + check:pwa-artifacts --all PASS (code_gzip9=183209 B < 183500 B, JS=178847 B, CSS=4362 B, world_gzip9=119733 B, sw_sri=6/6, zod_leaks=0, cap=5 files 0 sw)",
+      "hygiene audit 39/39 files UTF-8 no BOM + LF + 0 Emoji",
+      "typecheck 4/4 PASS, eslint 0/0, vitest 62/62 files 387/387 tests PASS",
+      "content:balance-check PASS (786/0/0 original + Gate-M5F 92/0/0)",
+      "check:cleanroom 0 violations, check:zero-graphics 0 violations",
+      "build:pwa + build:cap + check:pwa-artifacts --all PASS (code_gzip9=183209 B, world_gzip9=119733 B, sw_sri=6/6, zod_leaks=0)",
+      "hygiene 39/39 files UTF-8 no BOM + LF + 0 Emoji",
+      "code_gzip9=183175 B <= 183500 B (JS=178813 B, CSS=4362 B), world_gzip9=119734 B, sw_sri=6/6, zod_leaks=0",
+      "vitest 62/62 files 387/387 tests PASS, balance 786/0/0 + Gate-M5F 92/0/0, cleanroom/zero-graphics 0 violations",
+      "wave1-cr-eng R2 PASS (P0=0, P1=0)",
+      "wave1-cr-pm R2 PASS (P0=0, P1=0)"
+    ],
+    "artifacts": [],
+    "git_head": "c3b3a7a63c8eaa374261b04de2f11673ebb9b250",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-02T13:34:23+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v116-wave1-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T14:07:02+08:00",
+      "rev": 2,
+      "op": "stale_lease_takeover",
+      "actor": "v116-wave1-dev",
+      "note": "reaped stale lease of v116-wave1-dev (expired 2027-01-02T14:04:23+08:00)"
+    },
+    {
+      "ts": "2027-01-02T14:07:03+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "v116-wave1-dev",
+      "note": "handoff -> coordinator (open): v1.1.6 Wave 1 complete: Step 0 schema/engine slimming (world_copy, hash TextEncoder/TextDecoder ignoreBOM, L-A1/A2/A3/A5, L-B1/B2), Pillar 1 (24-archetype bounty_pool + exact 2/3 formula + 7-outdoor fast pool + 5-ring streak + symmetric +/-15% + 25k cap + anchor_anping_yamen + Shen Shaoyou mode:both & 4-tier escort + idle gold + Gate-M5F), Pillar 2 (29 rumor_guides + pure BFS/fly navigation.ts + SkillTeacherHint.nodeId), Pillar 3 (combat_prose.pt 12 tags tri-state + 寒毒/自滞 + 0 PRNG drift). All 4/4 packages typecheck/lint/test 100% green (62/62 files, 387/387 tests), code_gzip9=183209 B <= 183500 B, world_gzip9=119733 B, zod_leaks=0, sw_sri=6/6, anping-demo SHA-256 unchanged."
+    },
+    {
+      "ts": "2027-01-02T14:07:24+08:00",
+      "rev": 4,
+      "op": "claim",
+      "actor": "v116-wave1-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-02T14:07:24+08:00",
+      "rev": 5,
+      "op": "handoff",
+      "actor": "v116-wave1-dev",
+      "note": "handoff -> coordinator (pending_review): v1.1.6 Wave 1 complete: Step 0 schema/engine slimming, Pillar 1 (24-archetype bounty + 4-tier escort/pawn + idle gold + Gate-M5F), Pillar 2 (29 rumor_guides + BFS/fly navigation.ts + SkillTeacherHint.nodeId), Pillar 3 (combat_prose.pt 12 tags tri-state + 寒毒/自滞 + 0 PRNG drift). All gates green: typecheck 4/4, eslint 0/0, vitest 62/62 files 387/387 tests, balance 786/0/0 + M5F 92/0/0, code_gzip9=183209 B <= 183500 B, world_gzip9=119733 B, zod_leaks=0, sw_sri=6/6, anping-demo SHA-256 unchanged."
+    },
+    {
+      "ts": "2027-01-02T14:21:02+08:00",
+      "rev": 6,
+      "op": "claim",
+      "actor": "v116-wave1-dev",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-02T14:21:02+08:00",
+      "rev": 7,
+      "op": "handoff",
+      "actor": "v116-wave1-dev",
+      "note": "handoff -> v116-cr-eng (pending_review): v1.1.6 Wave 1 R2 fix complete: resolved P1 (破霜狼坞 / 破铁棘坡 in rumor_p3_liuling_campaign) + all 3 P2s (enemyEff.forceEffLv, findBestFlyHop tie-breaker, nearVisitedAnchorIds forward check, fullwidth look_desc parens). Full gates re-verified: content:build/lint PASS, typecheck 4/4, eslint 0/0, vitest 62/62 files 387/387 tests PASS, balance 786/0/0 + Gate-M5F 92/0/0, code_gzip9=183175 B (-34 B), world_gzip9=119734 B, sw_sri=6/6, zod_leaks=0, anping-demo SHA-256 unchanged."
+    },
+    {
+      "ts": "2027-01-02T14:26:55+08:00",
+      "rev": 8,
+      "op": "seal",
+      "actor": "v116-wave2-web-dev",
+      "note": "done: v1.1.6 Wave 1 dual R2 CR PASS (P0=0, P1=0); code_gzip9=183175 B, world_gzip9=119734 B, sw_sri=6/6, zod_leaks=0, anping-demo 0 diff, vitest 62/62 387/387 PASS, balance 786/0/0 + Gate-M5F 92/0/0"
+    }
+  ],
+  "extensions": {}
+}

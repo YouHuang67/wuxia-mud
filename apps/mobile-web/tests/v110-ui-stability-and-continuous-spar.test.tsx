@@ -348,6 +348,7 @@ describe('v1.1.0 Wave 2 Pillar 3: Combat symmetry, 定身/自定N合/免合, bar
     stunned.player.maxfp = 0;
     stunned.player.fp = 5; // 5/0 -> 尚未修内!
     stunned.activeCombat!.playerStunRounds = 2;
+    stunned.activeCombat!.playerStunFromTarget = true;
     act(() => {
       store.setState({ committedState: stunned });
     });

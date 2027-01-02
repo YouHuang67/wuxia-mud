@@ -315,3 +315,376 @@ dialogue_patches:
           effects:
             - { type: give_item, item_id: key_p3_map_hanya, count: 1 }
             - { type: add_rumor, rumor_id: rumor_p3_liuling_campaign, text: "安平县衙陈捕头交付寒鸦岭密图，托侠士自北郊暗径连破六岭匪寨直至黑风总舵。" }
+
+  # ----------------------------------------------------------------------------
+  # 沈少游：驿道 4 档强制真决斗护镖（0 虚冷，0 advance_time，带经验上下限）
+  # ----------------------------------------------------------------------------
+  - dialogue_id: dlg_p2_shen_shaoyou
+    append_choices:
+      start:
+        - id: p3_escort_tier_1
+          label: 初镖·安平商车（决斗·宜1万·900两）
+          visibility_condition:
+            all:
+              - { type: stat, key: exp, op: ">=", value: 3000 }
+              - { type: stat, key: exp, op: "<", value: 150000 }
+          end: true
+          effects:
+            - { type: start_combat, npc_id: npc_p3_escort_bandit_1, mode: duel }
+        - id: p3_escort_tier_2
+          label: 中镖·中原商队（决斗·宜10万·4200两）
+          visibility_condition:
+            all:
+              - { type: stat, key: exp, op: ">=", value: 50000 }
+              - { type: stat, key: exp, op: "<", value: 800000 }
+          end: true
+          effects:
+            - { type: start_combat, npc_id: npc_p3_escort_bandit_2, mode: duel }
+        - id: p3_escort_tier_3
+          label: 重镖·剑炉玄铁（决斗·宜40万·10500两）
+          visibility_condition:
+            all:
+              - { type: stat, key: exp, op: ">=", value: 200000 }
+              - { type: stat, key: exp, op: "<", value: 1200000 }
+          end: true
+          effects:
+            - { type: start_combat, npc_id: npc_p3_escort_bandit_3, mode: duel }
+        - id: p3_escort_tier_4
+          label: 大镖·六派贡镖（决斗·宜100万·2万+玉匣）
+          visibility_condition:
+            type: stat
+            key: exp
+            op: ">="
+            value: 1000000
+          end: true
+          effects:
+            - { type: start_combat, npc_id: npc_p3_escort_bandit_4, mode: duel }
+
+  # ----------------------------------------------------------------------------
+  # 风百炼：补铸兵筹银门路指引（悬赏 / 护镖典当 / 六岭剿匪）
+  # ----------------------------------------------------------------------------
+  - dialogue_id: dlg_p3_jianlu_feng_bailian
+    add_nodes:
+      p3_forge_gold_guide:
+        lines:
+          - { text: "风百炼拍拍铁砧笑道：「缺锻兵工费不难！官府与暗榜五环连缉悬赏越做越厚，中原驿道沈少游四档护镖还能七折收当赃银。」" }
+          - { text: "「若已有根基，去安平县衙领密图连破北郊六岭匪寨，一趟下来赏银更是堆山！」" }
+        choices:
+          - id: p3_back_forge_gold
+            label: 多谢大匠指点生财门路
+            next_node: start
+    append_choices:
+      start:
+        - id: p3_ask_forge_gold
+          label: 打听筹措铸兵工费门路
+          next_node: p3_forge_gold_guide
+
+bounty_pool:
+  weapons:
+    sword: [item_long_sword, item_qiushui_sword, item_weapon_hanmei_sword, item_weapon_liangyi_sword]
+    blade: [item_iron_blade, item_steel_blade, item_weapon_zhenyuan_blade, item_weapon_duanchao_blade]
+    staff: [item_oak_staff, item_oak_staff, item_weapon_panlong_staff, item_weapon_chilian_staff]
+    whip: [item_leather_whip, item_leather_whip, item_weapon_silver_whip, item_weapon_liuxia_whip]
+  archetypes:
+    - { id: r_changquan, track: righteous, name: 翻山虎, title: 草莽恶霸, gender: male, min_tier: 1, weapon_type: null, atk_skill: skill_wuguan_changquan, unarmed_skill: skill_wuguan_changquan, dodge_skill: skill_wuguan_yanhui_step, force_skill: skill_guiyuan_force }
+    - { id: r_qingshuang, track: righteous, name: 厉三刀, title: 黑风悍匪, gender: male, min_tier: 1, weapon_type: blade, atk_skill: skill_xuanzhen_qingshuang_blade, unarmed_skill: skill_bagua_zhuanbu_palm, dodge_skill: skill_bagua_tagang_step, force_skill: skill_bagua_zhenyue_force }
+    - { id: r_chuxue, track: righteous, name: 断魂客, title: 叛门剑匪, gender: male, min_tier: 1, weapon_type: sword, atk_skill: skill_lingxue_chuxue_sword, unarmed_skill: skill_lingxue_shuofeng_claw, dodge_skill: skill_lingxue_jinghong_step, force_skill: skill_lingxue_hanyu_force }
+    - { id: r_wuding, track: righteous, name: 独行鼠, title: 飞贼惯盗, gender: male, min_tier: 1, weapon_type: null, atk_skill: skill_xuanying_wuding_fist, unarmed_skill: skill_xuanying_wuding_fist, dodge_skill: skill_xuanying_mizong_step, force_skill: skill_xuanying_cangming_force }
+    - { id: r_pozhen, track: righteous, name: 铁头陀, title: 恶僧狂徒, gender: male, min_tier: 1, weapon_type: null, atk_skill: skill_chilian_pozhen_fist, unarmed_skill: skill_chilian_pozhen_fist, dodge_skill: skill_chilian_yunhe_step, force_skill: skill_chilian_huyuan_force }
+    - { id: r_zhemei, track: righteous, name: 采花贼, title: 淫邪浪子, gender: male, min_tier: 2, weapon_type: null, atk_skill: skill_huajian_zhemei_hand, unarmed_skill: skill_huajian_zhemei_hand, dodge_skill: skill_huajian_jingdie_step, force_skill: skill_huajian_fanghua_force }
+    - { id: r_chisha, track: righteous, name: 枯骨手, title: 毒掌逃犯, gender: male, min_tier: 2, weapon_type: null, atk_skill: skill_xiaoyao_chisha_claw, unarmed_skill: skill_xiaoyao_chisha_claw, dodge_skill: skill_xuanying_mizong_step, force_skill: skill_xuanying_cangming_force }
+    - { id: r_duanchao, track: righteous, name: 青面豺, title: 劫道刀魁, gender: male, min_tier: 2, weapon_type: blade, atk_skill: skill_xuanying_duanchao_blade, unarmed_skill: skill_xuanying_wuding_fist, dodge_skill: skill_xuanying_mizong_step, force_skill: skill_xuanying_cangming_force }
+    - { id: r_pojun, track: righteous, name: 铁面枭, title: 邪道护法, gender: male, min_tier: 2, weapon_type: null, atk_skill: skill_xiaoyao_pojun_fist, unarmed_skill: skill_xiaoyao_pojun_fist, dodge_skill: skill_xiaoyao_liufeng_step, force_skill: skill_xiaoyao_yangyuan_force }
+    - { id: r_liuxia, track: righteous, name: 血煞姬, title: 叛逃邪婢, gender: female, min_tier: 3, weapon_type: whip, atk_skill: skill_huajian_liuxia_whip, unarmed_skill: skill_huajian_zhemei_hand, dodge_skill: skill_huajian_jingdie_step, force_skill: skill_huajian_fanghua_force }
+    - { id: r_liangyi, track: righteous, name: 阴风道, title: 叛教妖道, gender: male, min_tier: 3, weapon_type: sword, atk_skill: skill_xuanzhen_liangyi_sword, unarmed_skill: skill_xuanzhen_liangyi_fist, dodge_skill: skill_xuanzhen_tayun_step, force_skill: skill_xuanzhen_liangyi_force }
+    - { id: r_jinglan, track: righteous, name: 鬼影煞, title: 惊澜逃凶, gender: male, min_tier: 3, weapon_type: blade, atk_skill: skill_xiaoyao_jinglan_blade, unarmed_skill: skill_xiaoyao_pojun_fist, dodge_skill: skill_xiaoyao_liufeng_step, force_skill: skill_lingxue_hanyu_force }
+    - { id: e_changquan, track: evil, name: 铁衣捕头, title: 郡府缉捕, gender: male, min_tier: 1, weapon_type: null, atk_skill: skill_wuguan_changquan, unarmed_skill: skill_wuguan_changquan, dodge_skill: skill_wuguan_yanhui_step, force_skill: skill_guiyuan_force }
+    - { id: e_qingshuang, track: evil, name: 金刀护院, title: 世家武师, gender: male, min_tier: 1, weapon_type: blade, atk_skill: skill_xuanzhen_qingshuang_blade, unarmed_skill: skill_bagua_zhuanbu_palm, dodge_skill: skill_bagua_tagang_step, force_skill: skill_bagua_zhenyue_force }
+    - { id: e_chuxue, track: evil, name: 清风剑卫, title: 名宿门徒, gender: male, min_tier: 1, weapon_type: sword, atk_skill: skill_lingxue_chuxue_sword, unarmed_skill: skill_lingxue_shuofeng_claw, dodge_skill: skill_lingxue_jinghong_step, force_skill: skill_lingxue_hanyu_force }
+    - { id: e_wuding, track: evil, name: 巡风暗探, title: 官府密探, gender: male, min_tier: 1, weapon_type: null, atk_skill: skill_xuanying_wuding_fist, unarmed_skill: skill_xuanying_wuding_fist, dodge_skill: skill_xuanying_mizong_step, force_skill: skill_xuanying_cangming_force }
+    - { id: e_pozhen, track: evil, name: 赤胆校尉, title: 巡城武官, gender: male, min_tier: 1, weapon_type: null, atk_skill: skill_chilian_pozhen_fist, unarmed_skill: skill_chilian_pozhen_fist, dodge_skill: skill_chilian_yunhe_step, force_skill: skill_chilian_huyuan_force }
+    - { id: e_shuofeng, track: evil, name: 寒霜剑姬, title: 凌雪巡使, gender: female, min_tier: 2, weapon_type: sword, atk_skill: skill_lingxue_hanmei_sword, unarmed_skill: skill_lingxue_shuofeng_claw, dodge_skill: skill_lingxue_jinghong_step, force_skill: skill_lingxue_hanyu_force }
+    - { id: e_liangyi, track: evil, name: 义盟游侠, title: 正道巡察, gender: male, min_tier: 2, weapon_type: sword, atk_skill: skill_xuanzhen_liangyi_sword, unarmed_skill: skill_xuanzhen_liangyi_fist, dodge_skill: skill_xuanzhen_tayun_step, force_skill: skill_xuanzhen_liangyi_force }
+    - { id: e_kaishan, track: evil, name: 镇关刀客, title: 北境豪杰, gender: male, min_tier: 2, weapon_type: blade, atk_skill: skill_bagua_kaishan_blade, unarmed_skill: skill_bagua_dingyue_palm, dodge_skill: skill_bagua_tagang_step, force_skill: skill_bagua_zhenyue_force }
+    - { id: e_jifeng, track: evil, name: 镇岳镖师, title: 名门总镖, gender: male, min_tier: 2, weapon_type: staff, atk_skill: skill_chilian_jifeng_staff, unarmed_skill: skill_chilian_pozhen_fist, dodge_skill: skill_chilian_yunhe_step, force_skill: skill_chilian_huyuan_force }
+    - { id: e_liuxia, track: evil, name: 梅影女侠, title: 栖霞游侠, gender: female, min_tier: 3, weapon_type: whip, atk_skill: skill_huajian_liuxia_whip, unarmed_skill: skill_huajian_zhemei_hand, dodge_skill: skill_huajian_jingdie_step, force_skill: skill_huajian_fanghua_force }
+    - { id: e_liangyi_f, track: evil, name: 松鹤义士, title: 护道名宿, gender: male, min_tier: 3, weapon_type: null, atk_skill: skill_xuanzhen_liangyi_fist, unarmed_skill: skill_xuanzhen_liangyi_fist, dodge_skill: skill_xuanzhen_tayun_step, force_skill: skill_xuanzhen_liangyi_force }
+    - { id: e_dingyue, track: evil, name: 青莲长老, title: 南疆义首, gender: male, min_tier: 3, weapon_type: null, atk_skill: skill_bagua_dingyue_palm, unarmed_skill: skill_bagua_dingyue_palm, dodge_skill: skill_bagua_tagang_step, force_skill: skill_bagua_zhenyue_force }
+
+rumor_guides:
+  rumor_wuguan_badge:
+    title: 武馆内功
+    steps:
+      - { node_id: anping_wuguan, npc_id: npc_wu_instructor, hint: 出示木牌 }
+  rumor_anping_bounty_ruffian:
+    title: 缉疤面徒
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_evil_ruffian, min_count: 1 }
+        node_id: anping_yamen
+        npc_id: npc_anping_chen_butou
+        hint: 领赏
+      - { node_id: anping_north_road, npc_id: npc_evil_ruffian, hint: 击退恶徒 }
+  rumor_anping_bounty_heifeng:
+    title: 缉黑风匪
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_anping_heifeng_bandit, min_count: 1 }
+        node_id: anping_yamen
+        npc_id: npc_anping_chen_butou
+        hint: 领赏
+      - { node_id: anping_north_road, npc_id: npc_anping_heifeng_bandit, hint: 击退悍匪 }
+  rumor_anping_q1_glasses:
+    title: 寻老花镜
+    steps:
+      - when: { type: has_item, item_id: item_old_glasses, count: 1 }
+        node_id: anping_market
+        npc_id: npc_anping_zhang_tailor
+        hint: 交还老花镜
+      - when: { type: has_item, item_id: item_tanghulu, count: 1 }
+        node_id: anping_academy
+        npc_id: npc_anping_gu_xiansheng
+        hint: 换老花镜
+      - { node_id: anping_inn, npc_id: npc_anping_liu_sanniang, hint: 买冰糖葫芦 }
+  rumor_anping_q2_pork:
+    title: 捎鲜猪肉
+    steps:
+      - when: { type: has_item, item_id: item_fresh_pork, count: 1 }
+        node_id: anping_smithy
+        npc_id: npc_anping_tie_laohan
+        hint: 赠鲜猪肉
+      - { node_id: anping_market, npc_id: npc_anping_sun_butcher, hint: 买鲜猪肉 }
+  rumor_anping_q3_qingli:
+    title: 钓十五鲤
+    steps:
+      - { node_id: anping_south_pond, npc_id: npc_anping_old_angler, hint: 垂钓换剑 }
+  rumor_p2_q4_chenbo:
+    title: 陈伯残卷
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_p2_bagua_traitor, min_count: 1 }
+        node_id: zhenyuan_gate
+        npc_id: npc_p2_bagua_chenbo
+        hint: 换拳谱
+      - { node_id: zhenyuan_gate, npc_id: npc_p2_bagua_traitor, hint: 夺回残卷 }
+  rumor_p2_q5_qingyan:
+    title: 桂花米糕
+    steps:
+      - when: { type: has_item, item_id: item_osmanthus_cake, count: 10 }
+        node_id: central_crossroads
+        npc_id: npc_p2_shen_shaoyou
+        hint: 赠米糕
+      - { node_id: anping_inn, npc_id: npc_anping_liu_sanniang, hint: 买十份米糕 }
+  rumor_p2_q6_hanmei_cliff:
+    title: 雪崖剑碑
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_p2_lingxue_leopard, min_count: 1 }
+        node_id: hanmei_cliff
+        npc_id: null
+        hint: 察看剑碑
+      - { node_id: hanmei_cliff, npc_id: npc_p2_lingxue_leopard, hint: 压服雪豹 }
+  rumor_p2_yuntai_hollow:
+    title: 幽谷微刻
+    steps:
+      - when:
+          any:
+            - { type: has_item, item_id: item_old_glasses, count: 1 }
+            - { type: has_item, item_id: item_acc_brass_glasses, count: 1 }
+        node_id: yuntai_hollow
+        npc_id: null
+        hint: 察微刻石壁
+      - { node_id: anping_market, npc_id: npc_anping_zhang_tailor, hint: 购铜框镜 }
+  rumor_p3_jianlu_valley:
+    title: 剑炉试炼
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_p3_jianlu_shen_qingshuang, min_count: 1 }
+        node_id: jianlu_gate
+        npc_id: npc_p3_jianlu_shen_qingshuang
+        hint: 复命入炉
+      - { node_id: jianlu_gate, npc_id: npc_p3_jianlu_shen_qingshuang, hint: 四兵试炼 }
+  rumor_p3_q8_zihao:
+    title: 紫毫换经
+    steps:
+      - when: { type: has_item, item_id: item_misc_zihao_brush, count: 1 }
+        node_id: huajian_path
+        npc_id: npc_p3_huajian_qingmo
+        hint: 换养元录
+      - { node_id: anping_academy, npc_id: npc_anping_gu_xiansheng, hint: 答诗谜 }
+  rumor_p3_q9_duanchao:
+    title: 肉包换诀
+    steps:
+      - when: { type: has_item, item_id: item_steamed_bun, count: 10 }
+        node_id: xuanying_ferry
+        npc_id: npc_p3_xuanying_lu_xiaopang
+        hint: 赠热肉包
+      - { node_id: anping_inn, npc_id: npc_anping_liu_sanniang, hint: 买十只肉包 }
+  rumor_p3_q10_gold_scale:
+    title: 培元换甲
+    steps:
+      - when:
+          any:
+            - { type: has_item, item_id: item_med_peiyuan_pill, count: 1 }
+            - { type: flag, key: flag_p3_xuanying_chest_opened, value: true }
+        node_id: chilian_post
+        npc_id: npc_p3_chilian_yishi
+        hint: 换细鳞甲
+      - { node_id: xuanying_ferry, npc_id: null, hint: 寻暗礁木箱 }
+  rumor_p3_q10_liuxia_whip:
+    title: 玉笛换鞭
+    steps:
+      - when: { type: has_item, item_id: item_misc_purple_flute, count: 1 }
+        node_id: huajian_pavilion
+        npc_id: npc_p3_huajian_sang_feihong
+        hint: 换流霞鞭
+      - { node_id: chilian_post, npc_id: npc_p3_chilian_yishi, hint: 寻紫竹玉笛 }
+  rumor_p2_xuanzhen_trial:
+    title: 玄真试炼
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_p2_yuntai_traitor, min_count: 1 }
+        node_id: yuntai_courtyard
+        npc_id: npc_p2_yuntai_heting
+        hint: 复命
+      - { node_id: yuntai_foot, npc_id: npc_p2_yuntai_traitor, hint: 清剑匪 }
+  rumor_p2_lingxue_trial:
+    title: 凌雪试炼
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_p2_lingxue_bandit, min_count: 1 }
+        node_id: hanmei_garden
+        npc_id: npc_p2_lingxue_qin_fengjian
+        hint: 复命
+      - { node_id: hanmei_pass, npc_id: npc_p2_lingxue_bandit, hint: 驱匪首 }
+  rumor_p3_huajian_trial:
+    title: 花间试炼
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_p3_huajian_qingmo, min_count: 1 }
+        node_id: huajian_pavilion
+        npc_id: npc_p3_huajian_su_wanci
+        hint: 拜师深造
+      - { node_id: huajian_path, npc_id: npc_p3_huajian_qingmo, hint: 切磋考校 }
+  rumor_p3_chilian_trial:
+    title: 赤莲试炼
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_p3_chilian_bully, min_count: 1 }
+        node_id: chilian_square
+        npc_id: npc_p3_chilian_tangzhu
+        hint: 复命
+      - { node_id: chilian_post, npc_id: npc_p3_chilian_bully, hint: 清恶霸 }
+  rumor_p3_xuanying_trial:
+    title: 玄影试炼
+    steps:
+      - when: { type: npc_defeated, npc_id: npc_p3_xuanying_pirate, min_count: 1 }
+        node_id: xuanying_cliff
+        npc_id: npc_p3_xuanying_shen_moyi
+        hint: 复命
+      - { node_id: xuanying_ferry, npc_id: npc_p3_xuanying_pirate, hint: 压服海寇 }
+  rumor_p3_liuling_campaign:
+    title: 连破六岭
+    steps:
+      - when: { type: has_key_item, item_id: key_p3_map_heifeng }
+        node_id: heifeng_stronghold
+        npc_id: npc_p3_liuling_heifeng_chief
+        hint: 破黑风总舵
+      - when: { type: has_key_item, item_id: key_p3_map_shuanglang }
+        node_id: shuanglang_cove
+        npc_id: npc_p3_liuling_shuanglang_chief
+        hint: 破霜狼坞
+      - when: { type: has_key_item, item_id: key_p3_map_tieji }
+        node_id: tieji_slope
+        npc_id: npc_p3_liuling_tieji_chief
+        hint: 破铁棘坡
+      - when: { type: has_key_item, item_id: key_p3_map_duanhun }
+        node_id: duanhun_ravine
+        npc_id: npc_p3_liuling_duanhun_chief
+        hint: 破断魂涧
+      - when: { type: has_key_item, item_id: key_p3_map_chiyan }
+        node_id: chiyan_fort
+        npc_id: npc_p3_liuling_chiyan_chief
+        hint: 破赤岩堡
+      - when: { type: has_key_item, item_id: key_p3_map_hanya }
+        node_id: hanya_ridge
+        npc_id: npc_p3_liuling_hanya_chief
+        hint: 破寒鸦岭
+      - { node_id: anping_yamen, npc_id: npc_anping_chen_butou, hint: 领密图 }
+  rumor_p3_stele_xuanzhen:
+    title: 两仪古碑
+    steps:
+      - { node_id: yuntai_hall, npc_id: npc_p2_yuntai_xuanwei, hint: 切磋请碑 }
+  rumor_p3_stele_bagua:
+    title: 镇远古碑
+    steps:
+      - { node_id: zhenyuan_hall, npc_id: npc_p2_bagua_yan_zidian, hint: 切磋请碑 }
+  rumor_p3_stele_lingxue:
+    title: 寒梅古碑
+    steps:
+      - { node_id: hanmei_hall, npc_id: npc_p2_lingxue_bai_chenshuang, hint: 切磋请碑 }
+  rumor_p3_stele_huajian:
+    title: 栖霞古碑
+    steps:
+      - { node_id: huajian_chamber, npc_id: npc_p3_huajian_li_qingyi, hint: 切磋请碑 }
+  rumor_p3_stele_chilian:
+    title: 赤莲古碑
+    steps:
+      - { node_id: chilian_hall, npc_id: npc_p3_chilian_yu_canglan, hint: 切磋请碑 }
+  rumor_p3_stele_xuanying:
+    title: 沧溟古碑
+    steps:
+      - { node_id: xuanying_hall, npc_id: npc_p3_xuanying_xie_wuying, hint: 切磋请碑 }
+  rumor_anping_six_steles:
+    title: 六块古碑
+    steps:
+      - when:
+          all:
+            - { type: has_key_item, item_id: key_p3_stele_xuanzhen }
+            - { type: has_key_item, item_id: key_p3_stele_bagua }
+            - { type: has_key_item, item_id: key_p3_stele_lingxue }
+            - { type: has_key_item, item_id: key_p3_stele_huajian }
+            - { type: has_key_item, item_id: key_p3_stele_chilian }
+            - { type: has_key_item, item_id: key_p3_stele_xuanying }
+            - { type: stat, key: morals, op: "<", value: 100 }
+        node_id: guixu_altar
+        npc_id: npc_p3_guixu_mingxin
+        hint: 归墟渡劫
+      - when:
+          all:
+            - { type: has_key_item, item_id: key_p3_stele_xuanzhen }
+            - { type: has_key_item, item_id: key_p3_stele_bagua }
+            - { type: has_key_item, item_id: key_p3_stele_lingxue }
+            - { type: has_key_item, item_id: key_p3_stele_huajian }
+            - { type: has_key_item, item_id: key_p3_stele_chilian }
+            - { type: has_key_item, item_id: key_p3_stele_xuanying }
+        node_id: guixu_altar
+        npc_id: npc_p3_guixu_shadow
+        hint: 归墟决战
+      - when: { not: { type: has_key_item, item_id: key_p3_stele_xuanzhen } }
+        node_id: yuntai_hall
+        npc_id: npc_p2_yuntai_xuanwei
+        hint: 切磋请碑
+      - when: { not: { type: has_key_item, item_id: key_p3_stele_bagua } }
+        node_id: zhenyuan_hall
+        npc_id: npc_p2_bagua_yan_zidian
+        hint: 切磋请碑
+      - when: { not: { type: has_key_item, item_id: key_p3_stele_lingxue } }
+        node_id: hanmei_hall
+        npc_id: npc_p2_lingxue_bai_chenshuang
+        hint: 切磋请碑
+      - when: { not: { type: has_key_item, item_id: key_p3_stele_huajian } }
+        node_id: huajian_chamber
+        npc_id: npc_p3_huajian_li_qingyi
+        hint: 切磋请碑
+      - when: { not: { type: has_key_item, item_id: key_p3_stele_chilian } }
+        node_id: chilian_hall
+        npc_id: npc_p3_chilian_yu_canglan
+        hint: 切磋请碑
+      - { node_id: xuanying_hall, npc_id: npc_p3_xuanying_xie_wuying, hint: 切磋请碑 }
+  rumor_p3_mingxin_guixu:
+    title: 归墟之约
+    steps:
+      - when:
+          all:
+            - { type: has_key_item, item_id: key_p3_stele_xuanzhen }
+            - { type: has_key_item, item_id: key_p3_stele_bagua }
+            - { type: has_key_item, item_id: key_p3_stele_lingxue }
+            - { type: has_key_item, item_id: key_p3_stele_huajian }
+            - { type: has_key_item, item_id: key_p3_stele_chilian }
+            - { type: has_key_item, item_id: key_p3_stele_xuanying }
+        node_id: guixu_altar
+        npc_id: npc_p3_guixu_mingxin
+        hint: 赴归墟坛
+      - { node_id: central_south_road, npc_id: null, hint: 察六碑槽 }

@@ -596,7 +596,7 @@ describe('v1.0.5 Wave 1: Cubic Idle Curve, Monotonic Patch M1~M3 Combat Growth, 
     expect(observedParryChipEq1).toBe(true);
   });
 
-  it('W1-3: scales bounty rewardExp & rewardPot cubically with tierLv while preserving BOUNTY_GOLD_CAP <= 15,000', () => {
+  it('W1-3: scales bounty rewardExp & rewardPot cubically with tierLv while preserving BOUNTY_GOLD_CAP <= 25,000', () => {
     const reg = loadWorldRegistry();
     const issuerNpc = reg.npcs.find((n) => n.bounty_board === 'righteous');
     expect(issuerNpc).toBeDefined();

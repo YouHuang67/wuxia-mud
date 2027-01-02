@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { createNewGame, step } from '../src/engine.js';
 import { MAX_WXM1_LENGTH, decodeSaveCode, encodeSaveCode } from '../src/save.js';
 import {
+  explainConditions,
   selectAsciiMap,
   selectDialogueTextFrame,
+  selectRestMenuPreview,
   selectSectAffinityHints,
   selectStatusHeader,
 } from '../src/queries.js';
@@ -166,5 +168,55 @@ describe('Real Anping Demo Bundle End-to-End Integration', () => {
     expect(code.length).toBeLessThanOrEqual(MAX_WXM1_LENGTH);
     const decoded = decodeSaveCode(code);
     expect(decoded.ok).toBe(true);
+  });
+
+  it('W2-ENG-P1-01: produces readable Chinese fallbacks (never bare "!") on frozen anping-demo without world_copy', () => {
+    const reg = loadAnpingDemoRegistry();
+    expect(reg.bundle.world_copy).toBeUndefined();
+    let s = createNewGame(
+      { name: '陆沉', gender: 0, innate: { str: 20, agi: 20, int: 20, bon: 20 }, seed: 20261227 },
+      reg,
+    );
+    const assertReadable = (txt: string | undefined) => {
+      expect(txt).toBeTruthy();
+      expect(txt?.trim()).not.toBe('!');
+      expect(txt).not.toContain('!');
+      expect(txt).not.toMatch(/\{\d+\}/);
+    };
+
+    // 1) REST_AT_INN outside inn + LEARN_SKILL
+    const restRej = step(s, { type: 'REST_AT_INN', duration: 'nap' }, reg);
+    expect(restRej.accepted).toBe(false);
+    assertReadable(restRej.rejectReason);
+
+    const learnOk = step(s, { type: 'LEARN_SKILL', npcId: 'npc_wu_instructor', skillId: 'basic_sword' }, reg);
+    expect(learnOk.accepted).toBe(true);
+    assertReadable(learnOk.textBlocks.map((b) => b.spans.map((sp) => sp.text).join('')).join(''));
+    s = learnOk.nextState;
+
+    // 2) Move north -> spar -> MOVE rejected -> COMBAT_FLEE -> readable Chinese notices
+    s = step(s, { type: 'MOVE', targetNodeId: 'anping_north_road' }, reg).nextState;
+    s = step(s, { type: 'START_COMBAT', npcId: 'npc_evil_ruffian', mode: 'spar' }, reg).nextState;
+    if (s.activeCombat) {
+      const moveRej = step(s, { type: 'MOVE', targetNodeId: 'anping_west' }, reg);
+      expect(moveRej.accepted).toBe(false);
+      assertReadable(moveRej.rejectReason);
+
+      const fleeRes = step(s, { type: 'COMBAT_FLEE' }, reg);
+      expect(fleeRes.accepted).toBe(true);
+      const fleeTxt = fleeRes.textBlocks.map((b) => b.spans.map((sp) => sp.text).join('')).join('');
+      assertReadable(fleeTxt);
+      expect(fleeTxt).toContain('疤面恶徒');
+      s = fleeRes.nextState;
+    }
+
+    // 3) Rest preview healReqStr & explainConditions on demo bundle (zero dirty unpackMap key)
+    s.player.maxhp = Math.max(1, s.player.fullHp - 20);
+    const restPrev = selectRestMenuPreview(s, reg);
+    assertReadable(restPrev.heal.disabledReason);
+    const exps = explainConditions(s, { type: 'stat', key: 'exp', op: '>=', value: 500 }, reg);
+    expect(exps.length).toBe(1);
+    assertReadable(exps[0]?.label);
+    expect(exps[0]?.label).toContain('500');
   });
 });

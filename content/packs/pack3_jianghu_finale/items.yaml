@@ -409,6 +409,34 @@ items:
     usable_out_of_combat: false
     consumable: false
 
+  - id: item_misc_stolen_ingot
+    name: 劫掠官银锭
+    desc: 自劫镖匪首处夺回的私铸官银，可赴当铺或行商处兑银。
+    type: misc
+    key_item: false
+    stackable: true
+    price: 1500
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
+  - id: item_misc_tribute_jade
+    name: 贡银玉匣
+    desc: 劫匪自商队抢掠的雕花玉匣，赴当铺或行商处可兑重金。
+    type: misc
+    key_item: false
+    stackable: true
+    price: 4000
+    droppable: true
+    sellable: true
+    burnable: false
+    usable_in_combat: false
+    usable_out_of_combat: false
+    consumable: false
+
   # ============================================================================
   # 逍遥散人高阶 2 部秘籍（Gate-M3 + #475 防误锁明示）
   # ============================================================================

@@ -14,6 +14,7 @@ import {
   type CultivationTickOutcome,
 } from './cultivation.js';
 import { step } from './engine.js';
+import { wcExt } from './forge.js';
 import type {
   BatchPlan,
   BatchStepResult,
@@ -76,10 +77,10 @@ function buildCultivationBatchSummary(
     const endMaxFp = state.player.maxfp;
     const endFp = state.player.fp;
     if (plan.meditateMode === 'condense') {
-      return `潜能修内完成（${executedSteps} 次）：内力上限 ${startMaxFp} → ${endMaxFp}，气血上限升至 ${state.player.fullHp}。`;
+      return wcExt(reg, 110, '修内完成', executedSteps, startMaxFp, endMaxFp, state.player.fullHp);
     }
     if (endMaxFp > startMaxFp) {
-      return `打坐修内完成：内力上限 ${startMaxFp} → ${endMaxFp}，气血上限升至 ${state.player.fullHp}。`;
+      return wcExt(reg, 111, '打坐修内：{0}→{1}，血{2}', startMaxFp, endMaxFp, state.player.fullHp);
     }
     if (endFp > endMaxFp) {
       const target = Math.max(
@@ -463,7 +464,7 @@ export function stepBatch(
         if (anyBreakthrough) {
           applyFullHpGrowth(workState, derived.fullHp, reg);
           if (executedSteps === 1) {
-            lastTickSummary = `打坐修内完成：内力上限 ${startMaxFp} → ${p.maxfp}，气血上限升至 ${p.fullHp}！`;
+            lastTickSummary = wcExt(reg, 30, '打坐修内：{0}→{1}，血限{2}', startMaxFp, p.maxfp, p.fullHp);
           }
         }
         if (totalDeltaSec > 0) accumulateCultivationTime(workState, totalDeltaSec, reg);

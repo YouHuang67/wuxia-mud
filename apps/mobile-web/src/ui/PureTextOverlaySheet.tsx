@@ -7,6 +7,7 @@ import {
   deriveSkillTier,
   formatCompactNumber,
   formatShichen,
+  planTravelRoute,
   resolveCombatNpc,
   resolvePlayerItemDef,
   selectAsciiMap,
@@ -14,7 +15,9 @@ import {
   selectEndingSummary,
   selectFlyAnchorsTextList,
   selectInventoryTextList,
+  selectMapGuidance,
   selectNpcTextSheet,
+  selectQuickLandmarks,
   selectRestMenuPreview,
   selectRoomQuickSummary,
   selectSkillsTextList,
@@ -42,6 +45,7 @@ import {
   getInnerQiLabel,
   getInternalInjuryBand,
   getInternalInjuryLabel,
+  uiCopy,
   type GameStoreState,
   type InstantBatchInput,
   type OverlayTab,
@@ -53,6 +57,8 @@ import {
   COMPASS_DIR_LABELS,
   LEARN_GRANULARITY_OPTIONS,
   WEAPON_TYPE_LABELS,
+  pinLandmark,
+  renderMoneyGuideBtns,
 } from './ContextQuickTextRow.js';
 import { bd, bdc, bn, cb, dm, dv, dvk, dvkt, dvt, fr, fsStyle, ib, ir, jn, mkOpts, pb, rb, rw, sb, sc, seg, sl, sn, snt, trunc } from './CyclingTextControl.js';
 import { COMBAT_SPEED_OPTIONS, formatActiveMoveMeta, getFpPlusCycle } from './PureTextStatusHeader.js';
@@ -189,7 +195,7 @@ export function PureTextOverlaySheet({
       const activeRumorCount = state.rumors.filter((r) => r.status !== 'resolved').length;
       const endCount = state.completedEndings?.length ?? 0;
       const navEntries: ReadonlyArray<readonly [OverlayTab, string]> = [
-        ['help', '属性 · 基本功 · 打坐 · 加力 · 战斗速查'],
+        ['help', uiCopy(registry, 7, '属性·武学·战斗')],
         ['map', `${locationText} · 已去过 ${state.visitedNodeIds.length} 处`],
         [
           'journal',
@@ -325,8 +331,19 @@ export function PureTextOverlaySheet({
 
       const renderLearnBtn = (sk: SkillTextItem) =>
         ib('请教', () => runBatch({ kind: 'learn', npcId: sk.teacherHint!.npcId, skillId: sk.skillId }), `inline-learn-${sk.skillId}`, { c: 'nowrap' });
+      const guideTeacherBtn = (sk: SkillTextItem, cls = 'ds nowrap') => {
+        const h = sk.teacherHint;
+        return h && !h.inCurrentRoom && !h.canLearnNow && !h.blockedReason && h.nodeId
+          ? ib(
+              fmtTeacherShort(h),
+              () => s.pinMapGuide({ id: `teacher:${h.npcId}`, title: h.npcName, nodeId: h.nodeId, npcId: h.npcId, hint: '向师父请教' }),
+              `skill-guide-teacher-${sk.skillId}`,
+              { c: cls },
+            )
+          : null;
+      };
 
-      const injuryNote = p.maxhp < d.fullHp ? dv('span-damage ms', '身负内伤：吃金创药、客栈休息或运功疗伤。') : null;
+      const injuryNote = p.maxhp < d.fullHp ? dv('span-damage ms', uiCopy(registry, 8, '身负内伤，请先疗伤')) : null;
       if (!allSkills.length) return dv('dn', dv('', '尚未学武，去武馆找师父。'), teacherNode, injuryNote);
 
       const eq = p.equippedSkills;
@@ -336,7 +353,7 @@ export function PureTextOverlaySheet({
 
       return fr(
         !sectSkills.some((sk) => sk.level >= 1)
-          ? dvt('soft-card sn', 'skills-basic-only-note', '当前均以基本功应敌；学门派武功或内功后可装配')
+          ? dvt('soft-card sn', 'skills-basic-only-note', uiCopy(registry, 9, '暂按基本功应敌'))
           : fr(
               rb(sn('sc-l', '上场配招'), ib('自动配招', () => send({ type: 'AUTO_EQUIP_BEST' }), 'skills-auto-equip-btn')),
               equippedSlotRows.length > 0
@@ -375,9 +392,9 @@ export function PureTextOverlaySheet({
                         ),
                       );
                     }),
-                    equippedSlotRows.length < SKILL_SLOTS.length ? dvt('cl-row ds', 'skills-empty-slots-summary', '其余槽位暂按基本功应敌') : null,
+                    equippedSlotRows.length < SKILL_SLOTS.length ? dvt('cl-row ds', 'skills-empty-slots-summary', uiCopy(registry, 10, '暂按基本功应敌')) : null,
                   )
-                : dv('soft-card ds', '未配门派招式，当前暂按基本功应敌'),
+                : dv('soft-card ds', uiCopy(registry, 11, '暂按基本功应敌')),
             ),
         rb(
           snt('sc-l', 'skills-list-header', `已学武功（${allSkills.length}）`),
@@ -491,13 +508,12 @@ export function PureTextOverlaySheet({
                       ? dvt(
                           'ds sh-inf',
                           `skill-hard-blocked-${sid}`,
-                          `${isCapBlk ? '自练：' : ''}${sk.hardBlockedReason}${
-                            isCapBlk && !canLearn && sk.teacherHint
-                              ? ` · 请教：${fmtTeacherShort(sk.teacherHint)}`
-                              : !sk.allowPractice && forceNote
-                                ? ` · ${forceNote}`
-                                : ''
-                          }`,
+                          `${isCapBlk ? '自练：' : ''}${sk.hardBlockedReason}`,
+                          isCapBlk && !canLearn && sk.teacherHint
+                            ? fr(' · 请教：', guideTeacherBtn(sk, 'ds') ?? fmtTeacherShort(sk.teacherHint))
+                            : !sk.allowPractice && forceNote
+                              ? ` · ${forceNote}`
+                              : null,
                         )
                       : sk.allowPractice
                         ? sk.canPractice
@@ -510,7 +526,7 @@ export function PureTextOverlaySheet({
                             'ds sh-inf',
                             canLearn
                               ? forceNote || '师父在场可请教'
-                              : `${fmtTeacherShort(sk.teacherHint, '需找师父学')}${forceNote ? ` · ${forceNote}` : ''}`,
+                              : fr(guideTeacherBtn(sk, 'ds') ?? fmtTeacherShort(sk.teacherHint, '需找师父学'), forceNote ? ` · ${forceNote}` : null),
                           ),
                     canPot || canLearn
                       ? ir(
@@ -541,9 +557,10 @@ export function PureTextOverlaySheet({
                     const sid = sk.skillId;
                     const def = registry.getSkill(sid);
                     const canLearn = Boolean(sk.teacherHint?.canLearnNow && !sk.hardBlockedReason);
+                    const tBtn = !canLearn && !sk.hardBlockedReason ? guideTeacherBtn(sk) : null;
                     const rawReason = sk.hardBlockedReason ?? sk.teacherHint?.blockedReason;
                     const shortTag = sk.hardBlockedReason ? shortenSkillBlockReason(sk.hardBlockedReason) : fmtTeacherShort(sk.teacherHint);
-                    const isLong = !canLearn && (shortTag.length > 7 || shortTag.endsWith('…'));
+                    const isLong = !canLearn && !tBtn && (shortTag.length > 7 || shortTag.endsWith('…'));
                     const prog = `进度 ${sk.progress}/${sk.nextThreshold}`;
                     const ps = def?.passive_stat_bonus;
                     const hc = def?.hp_cap_bonus;
@@ -573,7 +590,7 @@ export function PureTextOverlaySheet({
                         sk.tier ? dm(prog, pas) : null,
                         isLong ? dm(rawReason ?? shortTag) : null,
                       ),
-                      canLearn ? renderLearnBtn(sk) : isLong ? null : <span className="ds nowrap" title={rawReason}>{shortTag}</span>,
+                      canLearn ? renderLearnBtn(sk) : tBtn ?? (isLong ? null : <span className="ds nowrap" title={rawReason}>{shortTag}</span>),
                     );
                   }),
                 ),
@@ -672,6 +689,8 @@ export function PureTextOverlaySheet({
     if (tab === 'map') {
       const quickRoom = selectRoomQuickSummary(state, registry);
       const anchors = selectFlyAnchorsTextList(state, registry);
+      const landmarks = selectQuickLandmarks(state, registry);
+      const recFlyAnchorId = selectMapGuidance(state, registry, { pinned: s.pinnedGuide, activeGuideId: s.activeGuideId }).active?.route.fly?.anchorId ?? null;
       const visitedSet = new Set(state.visitedNodeIds);
       const mapBlock = mapScope === 'region' ? selectAsciiMap(state, registry, 'region') : null;
       return fr(
@@ -683,7 +702,7 @@ export function PureTextOverlaySheet({
               rw(
                 quickRoom.exits.map((ex, idx) =>
                   cb(
-                    fr(sn('cp-d', `${COMPASS_DIR_LABELS[ex.dir] ?? ex.dir}·`), ex.label),
+                    fr(sn('cp-d', `${COMPASS_DIR_LABELS[ex.dir] ?? ex.dir}·`), sn('cp-n', ex.label)),
                     () => send({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir }),
                     `map-exit-${ex.targetNodeId}`,
                     { d: !ex.enabled, t: ex.disabledReason, c: 'compass-btn', k: `${ex.dir}_${ex.targetNodeId}_${idx}` },
@@ -708,20 +727,49 @@ export function PureTextOverlaySheet({
                     }
                   }
                   const sects = registry.sectsMeta.flatMap((m) => (sids.has(m.id) ? [m.name] : []));
+                  const isCurReg = curRegId === region.region_id;
+                  const targetNode = region.nodes.find((n) => n.fly_anchor) ?? region.nodes[0];
+                  const regRoute = !isCurReg && targetNode ? planTravelRoute(state, targetNode.id, registry) : null;
                   return dvkt(
                     'fl-row',
                     region.region_id,
                     `world-region-${region.region_id}`,
                     dv(
-                      '',
-                      dv('', bd(region.region_name), curRegId === region.region_id ? sn('span-accent ds', ' · 当前在此') : null),
+                      'sh-inf',
+                      dv('', bd(region.region_name), isCurReg ? sn('span-accent ds', ' · 当前在此') : null),
                       sects.length > 0 ? dm(`门派：${sects.join('、')}`) : null,
                     ),
-                    sn('ms nowrap', `已去过 ${visited}/${region.nodes.length} 处`),
+                    dv(
+                      'sh-act',
+                      sn('ms nowrap', `已去过 ${visited}/${region.nodes.length} 处`),
+                      isCurReg || !targetNode
+                        ? null
+                        : regRoute?.mode === 'unreachable'
+                          ? sn('ds nowrap', '暂未通路')
+                          : ib('引路', () => s.pinMapGuide({ id: `reg:${region.region_id}`, title: region.region_name, nodeId: targetNode.id }), `world-region-guide-${region.region_id}`, { c: 'nowrap' }),
+                    ),
                   );
                 }),
               );
             })(),
+        landmarks.length > 0
+          ? dvt(
+              '',
+              'map-quick-landmarks',
+              sl('常用地标'),
+              rw(
+                landmarks.map((lm) => {
+                  const isCur = lm.nodeId === state.currentNodeId;
+                  return pb(
+                    `${lm.label}${isCur ? '·当前' : ''}`,
+                    () => pinLandmark(s, lm),
+                    `map-landmark-${lm.id}`,
+                    { k: lm.id, d: isCur, a: s.pinnedGuide?.id === `lm:${lm.id}`, t: `${lm.nodeName}（${lm.route.stepSummary}）` },
+                  );
+                }),
+              ),
+            )
+          : null,
         anchors.length > 0
           ? dvt(
               '',
@@ -729,10 +777,11 @@ export function PureTextOverlaySheet({
               sl(`轻功速行（已去过 ${anchors.length} 处）`),
               anchors.map((a) => {
                 const req = `需轻功 ${a.minDodgeEffLv} 级 · 耗 ${a.fpCost} 内力`;
+                const isRec = Boolean(!a.isCurrent && a.enabled && recFlyAnchorId === a.anchorId);
                 return dvk(
-                  'fl-row',
+                  isRec ? 'fl-row is-guide' : 'fl-row',
                   a.anchorId,
-                  dv('sh-inf', dv('', bd(a.label), a.regionName ? sn('ds', ` · ${a.regionName}`) : null), dm(a.isCurrent ? '当前所在' : a.enabled ? req : (a.disabledReason ?? req))),
+                  dv('sh-inf', dv('', bd(a.label), a.regionName ? sn('ds', ` · ${a.regionName}`) : null, isRec ? sn('span-accent ds', ' · 推荐') : null), dm(a.isCurrent ? '当前所在' : a.enabled ? req : (a.disabledReason ?? req))),
                   pb(a.isCurrent ? '当前所在' : '前往', () => send({ type: 'FLY_TO_ANCHOR', anchorId: a.anchorId }), `fly-anchor-${a.anchorId}`, { d: !a.enabled }),
                 );
               }),
@@ -749,6 +798,15 @@ export function PureTextOverlaySheet({
       const steleCount = state.keyCollectibles.filter((id) => id.includes('stele')).length;
       const bounty = state.activeBounty ?? null;
       const completedEndings = state.completedEndings ?? [];
+      const guidance = selectMapGuidance(state, registry, { pinned: s.pinnedGuide, activeGuideId: s.activeGuideId });
+      const bountyTarget = guidance.targets.find((t) => t.kind === 'bounty') ?? null;
+      const rumorGuideById = new Map(guidance.targets.filter((t) => t.kind === 'rumor').map((t) => [t.id.slice(6), t]));
+      const emptyBtns = !bounty ? renderMoneyGuideBtns(s, state, 'journal-guide') : [];
+      const hasStreak = Boolean(bounty && (Number(state.vars['bounty_streak'] ?? 0) > 0 || (bounty.streakRank ?? 1) > 1));
+      const trackBtn = (id: string, tid: string) =>
+        guidance.active?.id === id
+          ? snt('span-accent ds nowrap', `${tid}-tracking`, '追踪中')
+          : ib('引路', () => s.cycleMapGuide(id), tid, { c: 'nowrap' });
 
       return fr(
         rb(sn('sn', `已访 ${state.visitedNodeIds.length} 处`), steleCount > 0 || state.rumors.some((r) => r.text.includes('玄岳古碑')) ? snt('ms span-emphasis', 'journal-steles-progress', `玄岳古碑 ${steleCount} / 6`) : null),
@@ -757,14 +815,19 @@ export function PureTextOverlaySheet({
               'soft-card gt',
               'journal-active-bounty-card',
               rb(
-                bd(`${bounty.track === 'righteous' ? '官府通缉' : '暗榜悬赏'} · ${bounty.targetTitle} ${bounty.targetName}`),
-                ib('放弃悬赏', () => ask('b', 'abandon-bounty', [`放弃【${bounty.targetName}】悬赏？（${bounty.status === 'completed' ? '将失奖励！' : '可重接'}）`, '继续', '确认放弃'], () => send({ type: 'ABANDON_BOUNTY' })), 'journal-abandon-bounty-btn', { c: 'span-damage ms' }),
+                bd(`${bounty.track === 'righteous' ? '官府通缉' : '暗榜悬赏'}（第${bounty.streakRank ?? 1}/5环） · ${bounty.targetTitle} ${bounty.targetName}`),
+                ir(
+                  bountyTarget ? trackBtn(bountyTarget.id, 'journal-bounty-guide') : null,
+                  ib('放弃悬赏', () => ask('b', 'abandon-bounty', [`放弃【${bounty.targetName}】悬赏？（${bounty.status === 'completed' ? '将失奖励！' : '可重接'}${hasStreak ? '，且将重置连缉至第1环' : ''}）`, '继续', '确认放弃'], () => send({ type: 'ABANDON_BOUNTY' })), 'journal-abandon-bounty-btn', { c: 'span-damage ms nowrap' }),
+                ),
               ),
-              sb(`地点：${((rn) => (rn ? `${rn}·` : ''))(registry.getRegionForNode(bounty.targetNodeId)?.region_name)}${bounty.targetNodeName} · ${bounty.status === 'completed' ? `已击败，回【${registry.getNpc(bounty.issuerNpcId)?.name ?? bounty.issuerNpcId}】领赏` : '追缉中'}`),
+              sb(`地点：${((rn) => (rn ? `${rn}·` : ''))(registry.getRegionForNode(bounty.targetNodeId)?.region_name)}${bounty.targetNodeName} · ${bounty.status === 'completed' ? `已击败，回【${registry.getNpc(bounty.issuerNpcId)?.name ?? bounty.issuerNpcId}】领赏` : '追缉中'}${bountyTarget ? ` · ${bountyTarget.stepSummary}` : ''}`),
               dm(`奖励：银两 ${bounty.rewardGold} 两 · 实战经验 ${bounty.rewardExp} · 潜能 ${bounty.rewardPot}`),
               cf('b'),
             )
-          : null,
+          : emptyBtns.length
+            ? dvt('soft-card gt rb', 'journal-empty-bounty-guide', sn('sn', '暂无悬赏'), ir(...emptyBtns))
+            : null,
         completedEndings.length > 0
           ? dvt(
               '',
@@ -777,7 +840,21 @@ export function PureTextOverlaySheet({
         state.rumors.length === 0
           ? dv('dn', '暂无传闻。')
           : fr(
-              activeRumors.length > 0 ? dvt('soft-card', 'journal-active-rumors', activeRumors.map((r) => dvk('', r.id, r.text))) : dv('dn', '无新传闻。'),
+              activeRumors.length > 0
+                ? dvt(
+                    'soft-card pf-cd',
+                    'journal-active-rumors',
+                    activeRumors.map((r) => {
+                      const rg = rumorGuideById.get(r.id);
+                      return dvk(
+                        'cl-row',
+                        r.id,
+                        dv('sh-inf', dv('', r.text), rg ? dm(`${rg.title} · ${rg.nodeName} · ${rg.stepSummary}`) : null),
+                        rg ? trackBtn(rg.id, `journal-rumor-guide-${r.id}`) : null,
+                      );
+                    }),
+                  )
+                : dv('dn', '无新传闻。'),
               resolvedRumors.length > 0
                 ? dv(
                     '',

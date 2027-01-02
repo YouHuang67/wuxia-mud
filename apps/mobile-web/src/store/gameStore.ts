@@ -10,6 +10,7 @@ import {
   formatCompactNumber,
   formatDialogueBlock,
   formatDialogueChoicesBlock,
+  getInjuryText,
   previewPendingIdle,
   reconcileStateWithRegistry,
   resolveCombatNpc,
@@ -18,6 +19,7 @@ import {
   selectCombatTextDeck,
   selectDialogueTextFrame,
   selectEndingSummary,
+  selectMapGuidance,
   selectRoomQuickSummary,
   selectSceneTextView,
   step,
@@ -33,6 +35,7 @@ import {
   type IdleRateTuple,
   type LiveResourceOverrides,
   type PendingIdlePreview,
+  type PinnedGuideInput,
   type TextBlock,
 } from '@wuxia/engine';
 import type { StoreApi } from 'zustand';
@@ -148,6 +151,9 @@ export interface GameStoreState {
   batchGranularity: BatchGranularity;
   pFrame: CombatFrameSnapshot | null;
   pMeta: PresentedCombatMeta | null;
+  lastPt: readonly [number, number];
+  pinnedGuide: PinnedGuideInput | null;
+  activeGuideId: string | null;
   beatProgress: Record<string, number>;
   isPlayingBeats: boolean;
   autoCombatActive: boolean;
@@ -174,6 +180,9 @@ export interface GameStoreState {
   openEndingSummary(endingId: string): void;
   toggleQuickDrawer(next: QuickDrawerState): void;
   openNpcFromDialogue(npcId: string, focusSection?: NpcDrawerFocusSection): void;
+  pinMapGuide(target: PinnedGuideInput): void;
+  cycleMapGuide(targetId?: string): void;
+  clearPinnedGuide(): void;
   setBatchGranularity(granularity: BatchGranularity): void;
   runInstantBatch(plan: InstantBatchInput): void;
   settleIdleNow(nowUnixMs?: number): void;
@@ -192,6 +201,20 @@ export interface GameStoreState {
 }
 
 const SAVE_ERR_MSG = '本地存档写入失败，建议导出存档码备份。';
+export const ZERO_PT: readonly [number, number] = [0, 0];
+export const uiCopy = (reg: ContentRegistry, i: number, fb = ''): string => reg.bundle.world_copy?.ui?.[i] ?? fb;
+
+export function mergePt(
+  prev: readonly [number, number],
+  snap?: CombatFrameSnapshot | null,
+): readonly [number, number] {
+  if (!snap) return prev;
+  const f = (o: number, c: number | undefined, h: number) => (h <= 0 || c === -1 ? 0 : c && c > 0 ? c : o);
+  const a = f(prev[0], snap.pt?.[0], snap.actorHp);
+  const b = f(prev[1], snap.pt?.[1], snap.targetHp);
+  return a === prev[0] && b === prev[1] ? prev : [a, b];
+}
+
 const CLEAR_PLAYBACK = {
   pFrame: null,
   pMeta: null,
@@ -209,6 +232,9 @@ const RESET_PLAY_SESSION = {
   activeEnding: null as EndingSummaryVM | null,
   ...CLEAR_OVERLAY_CHROME,
   ...CLEAR_PLAYBACK,
+  lastPt: ZERO_PT,
+  pinnedGuide: null as PinnedGuideInput | null,
+  activeGuideId: null as string | null,
   autoCombatActive: false,
   acMsg: null as string | null,
   sparRun: null as ContinuousSparRun | null,
@@ -310,10 +336,7 @@ export function getInjuryScaleIndex(hp: number, fullHp: number): number {
   return hp <= 0 ? 7 : HP_SCALE[computeInjuryTierIndex(hp, fullHp)] ?? 6;
 }
 
-export function getEnemyExternalInjury(hp: number, fullHp: number, reg: ContentRegistry): string {
-  const levels = reg.realms.injury_levels;
-  return levels[clampInt(computeInjuryTierIndex(hp, fullHp), 0, levels.length - 1)]?.external_desc ?? '气息尚稳';
-}
+export const getEnemyExternalInjury = getInjuryText;
 
 export function getExternalInjuryShort(hp: number, fullHp: number, reg: ContentRegistry, raw?: string): string {
   return reg.bundle.combat_prose?.hp?.[getInjuryScaleIndex(hp, fullHp)] ?? (hp <= 0 ? '已落败' : (raw ?? getEnemyExternalInjury(hp, fullHp, reg)).split('，')[0]!);
@@ -858,7 +881,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       set({
         ...(block ? { blocks: upsertCombatBlock(cur.blocks, block) } : {}),
         ...(kind > 0 ? { beatProgress: { ...cur.beatProgress, [blockId]: beatCount ?? 1 } } : {}),
-        ...(applyFrame !== undefined ? { pFrame: applyFrame } : {}),
+        ...(applyFrame !== undefined ? { pFrame: applyFrame, lastPt: mergePt(cur.lastPt, applyFrame) } : {}),
       });
     };
 
@@ -869,7 +892,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         activeStageRound = null;
         playerFirstPendingNote = false;
         stopAutoCombatInternal();
-        set({ ...CLEAR_PLAYBACK, blocks, postRep, batId: null });
+        set({ ...CLEAR_PLAYBACK, lastPt: ZERO_PT, blocks, postRep, batId: null });
         const advToken = pendingSparAdvance;
         pendingSparAdvance = null;
         if (advToken !== null && advToken === sparRunToken) {
@@ -1081,14 +1104,34 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         sparBoutEnded = true;
       }
 
+      let nextPinned = snap.pinnedGuide;
+      let nextGuideId = snap.activeGuideId;
       if (command.type === 'INTERACT_NPC' && res.accepted) {
         drawer = { kind: 'npc', npcId: command.npcId };
         overlay = null;
+      } else if (command.type === 'ACCEPT_BOUNTY' && res.accepted) {
+        nextPinned = null;
+        nextGuideId = null;
+        drawer = null;
+      } else if ((command.type === 'CLAIM_BOUNTY' || command.type === 'ABANDON_BOUNTY') && res.accepted) {
+        if (nextPinned?.nodeId === nextState.currentNodeId) nextPinned = null;
+        if (!nextPinned || nextGuideId !== nextPinned.id) nextGuideId = null;
       } else if (MOVE_CLOSE_COMMANDS.has(cmdType)) {
         drawer = null;
         if (cmdType !== 'TELEPORT' && (cmdType !== 'FLY_TO_ANCHOR' || res.accepted)) overlay = null;
       } else if (isManualCombat(cmdType) || (prevCombat && !isNowInCombat)) {
         drawer = null;
+      }
+      if (
+        nextPinned &&
+        prevState.currentNodeId === nextPinned.nodeId &&
+        (nextState.currentNodeId !== prevState.currentNodeId ||
+          ((command.type === 'TALK_NPC' || command.type === 'START_COMBAT') &&
+            res.accepted &&
+            nextPinned.npcId === command.npcId))
+      ) {
+        if (nextGuideId === nextPinned.id) nextGuideId = null;
+        nextPinned = null;
       }
       if (nextState.activeDialogue) drawer = overlay = null;
       if (endingEv) {
@@ -1142,6 +1185,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         activeEnding: nextEnding,
         overlayFeedback: overlay !== null ? feedback : null,
         newSkills: nextNewSkills,
+        pinnedGuide: nextPinned,
+        activeGuideId: nextGuideId,
         ...(!prevCombat !== !isNowInCombat || nextState.currentNodeId !== prevState.currentNodeId || wasInDialogue !== (nextState.activeDialogue !== null) ? { isReviewing: false } : {}),
       };
 
@@ -1215,8 +1260,11 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           } else pendingPostCombatStage = post;
         }
         const head = { committedState: nextState, combatReplays: replays, batId: actBid, selectedReplayBattleId: selReplay, postRep: postMeta, sparRun: nextSparRun, ...chrome };
+        const startPt = !prevCombat ? ZERO_PT : snap.lastPt;
         if (!anim) {
-          set({ ...head, ...CLEAR_PLAYBACK, blocks: [...baseStage, ...inc] });
+          let nextPt = isNowInCombat ? startPt : ZERO_PT;
+          if (isNowInCombat) for (const b of stepBlocks) nextPt = mergePt(nextPt, b.frameSnapshot);
+          set({ ...head, ...CLEAR_PLAYBACK, lastPt: nextPt, blocks: [...baseStage, ...inc] });
           if (sparBoutEnded && nextSparRun) settleSpar(nextSparRun);
         } else {
           const metaEnemyId = prevCombat ? prevCombat.enemyId : startEnemyId;
@@ -1248,7 +1296,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
               : [[0, blk.id, blk, undefined, blk.frameSnapshot]],
           );
           if (sparBoutEnded && nextSparRun) pendingSparAdvance = sparRunToken;
-          set({ ...head, blocks: baseStage, pFrame, pMeta, beatProgress: {}, isPlayingBeats: true, overlayFeedback: null });
+          set({ ...head, blocks: baseStage, pFrame, pMeta, lastPt: startPt, beatProgress: {}, isPlayingBeats: true, overlayFeedback: null });
           stepBeat();
         }
       } else {
@@ -1271,7 +1319,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           nextBlocks = applyExplorationStageBlocks(onceChanged ? [hdr, ...snap.blocks.filter((b) => b.kind !== 'room_header')] : snap.blocks, [...autoIdleBlocks, ...stepBlocks], hdr);
           if (nextPostReplay && !nextBlocks.some((b) => b.id === nextPostReplay![2])) nextPostReplay = null;
         }
-        set({ committedState: nextState, blocks: nextBlocks, postRep: nextPostReplay, ...chrome, ...CLEAR_PLAYBACK });
+        set({ committedState: nextState, blocks: nextBlocks, postRep: nextPostReplay, lastPt: ZERO_PT, ...chrome, ...CLEAR_PLAYBACK });
       }
       void persistAutoSave(nextState, curSlot, debounced);
     };
@@ -1382,7 +1430,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           haltCombatAnim();
           await flushPendingSaveNow();
           await refreshSlotsQuietly();
-          set({ screen: 'create', activeOverlay: null, noticeBanner: null, sparRun: null, newSkills: [], ...CLEAR_OVERLAY_CHROME });
+          set({ screen: 'create', activeOverlay: null, noticeBanner: null, sparRun: null, newSkills: [], lastPt: ZERO_PT, pinnedGuide: null, activeGuideId: null, ...CLEAR_OVERLAY_CHROME });
           return { ok: true };
         });
       },
@@ -1446,6 +1494,28 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           if (clearSkillsLeave()) return;
           set({ quickDrawer: focusSection ? { kind: 'npc', npcId, focusSection } : { kind: 'npc', npcId }, activeOverlay: null });
         }
+      },
+
+      pinMapGuide(target: PinnedGuideInput) {
+        if (!clearSkillsLeave()) set({ pinnedGuide: target, activeGuideId: target.id, activeOverlay: null, ...CLEAR_OVERLAY_CHROME });
+      },
+
+      cycleMapGuide(targetId?: string) {
+        if (targetId) {
+          if (!clearSkillsLeave()) set({ pinnedGuide: null, activeGuideId: targetId, activeOverlay: null, ...CLEAR_OVERLAY_CHROME });
+          return;
+        }
+        const st = getSt();
+        const cur = get();
+        const g = st ? selectMapGuidance(st, registry, { pinned: cur.pinnedGuide, activeGuideId: cur.activeGuideId }) : null;
+        if (g && g.targets.length >= 2) {
+          set({ activeGuideId: g.targets[(g.targets.findIndex((t) => t.id === g.active?.id) + 1) % g.targets.length]!.id });
+        }
+      },
+
+      clearPinnedGuide() {
+        const cur = get();
+        set({ pinnedGuide: null, ...(cur.pinnedGuide && cur.activeGuideId === cur.pinnedGuide.id ? { activeGuideId: null } : {}) });
       },
 
       setBatchGranularity: (batchGranularity: BatchGranularity) => set({ batchGranularity }),

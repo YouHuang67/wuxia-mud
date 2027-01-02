@@ -13,6 +13,7 @@ import {
 import {
   CONTENT_SCHEMA_VERSION,
   type BalanceOverridesDef,
+  type BountyPoolDef,
   type CombatProseBankDef,
   type ContentBundle,
   type ContentValidationIssue,
@@ -23,7 +24,9 @@ import {
   type NpcDef,
   type PackPatchesDef,
   type RegionMapDef,
+  type RumorGuideDef,
   type SkillDef,
+  type WorldCopyBundle,
 } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -478,7 +481,10 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
         'npc_patches' in record ||
         'skill_patches' in record ||
         'ui_guide' in record ||
-        'combat_prose' in record
+        'combat_prose' in record ||
+        'world_copy' in record ||
+        'bounty_pool' in record ||
+        'rumor_guides' in record
       ) {
         const parsedPatches = PackPatchesDefSchema.safeParse(record);
         if (!parsedPatches.success) {
@@ -552,6 +558,9 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
   // Apply append-only cross-pack patches in pack declaration order, keeping bundle.nodes and regions[].nodes 100% synced ([ENG-V100-02])
   let uiGuide: string | undefined;
   let combatProse: CombatProseBankDef | undefined;
+  let worldCopy: WorldCopyBundle | undefined;
+  let bountyPool: BountyPoolDef | undefined;
+  let rumorGuides: Record<string, RumorGuideDef> | undefined;
   if (preIssues.length === 0 && pendingPatches.length > 0) {
     const patchMeta = applyPendingPatchesInPlace(
       pendingPatches,
@@ -564,6 +573,9 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
     );
     uiGuide = patchMeta.uiGuide;
     combatProse = patchMeta.combatProse;
+    worldCopy = patchMeta.worldCopy;
+    bountyPool = patchMeta.bountyPool;
+    rumorGuides = patchMeta.rumorGuides;
   }
 
   if (preIssues.length > 0) {
@@ -585,6 +597,9 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
     dialogues: dialogues as DialogueDef[],
     ...(uiGuide !== undefined ? { ui_guide: uiGuide } : {}),
     ...(combatProse !== undefined ? { combat_prose: combatProse } : {}),
+    ...(worldCopy !== undefined ? { world_copy: worldCopy } : {}),
+    ...(bountyPool !== undefined ? { bounty_pool: bountyPool } : {}),
+    ...(rumorGuides !== undefined ? { rumor_guides: rumorGuides } : {}),
   };
 
   const initialHash = computeContentBundleHash(draftWithoutHash);
@@ -621,7 +636,13 @@ function applyPendingPatchesInPlace(
   dialogues: Array<Record<string, unknown>>,
   skills: Array<Record<string, unknown>>,
   issues: ContentValidationIssue[],
-): { uiGuide?: string; combatProse?: CombatProseBankDef } {
+): {
+  uiGuide?: string;
+  combatProse?: CombatProseBankDef;
+  worldCopy?: WorldCopyBundle;
+  bountyPool?: BountyPoolDef;
+  rumorGuides?: Record<string, RumorGuideDef>;
+} {
   const nodeById = new Map<string, Record<string, unknown>>();
   const regionNodeById = new Map<string, Record<string, unknown>>();
   for (const n of nodes) {
@@ -651,6 +672,9 @@ function applyPendingPatchesInPlace(
 
   let uiGuide: string | undefined;
   let combatProse: CombatProseBankDef | undefined;
+  let worldCopy: WorldCopyBundle | undefined;
+  let bountyPool: BountyPoolDef | undefined;
+  let rumorGuides: Record<string, RumorGuideDef> | undefined;
 
   for (const { relPath, patches } of pendingPatches) {
     if (patches.ui_guide !== undefined) {
@@ -658,6 +682,18 @@ function applyPendingPatchesInPlace(
     }
     if (patches.combat_prose !== undefined) {
       combatProse = structuredClone(patches.combat_prose);
+    }
+    if (patches.world_copy !== undefined) {
+      worldCopy = structuredClone(patches.world_copy);
+    }
+    if (patches.bounty_pool !== undefined) {
+      bountyPool = structuredClone(patches.bounty_pool);
+    }
+    if (patches.rumor_guides !== undefined) {
+      rumorGuides = {
+        ...(rumorGuides ?? {}),
+        ...structuredClone(patches.rumor_guides),
+      };
     }
 
     patches.skill_patches?.forEach((sp, pIdx) => {
@@ -992,6 +1028,9 @@ function applyPendingPatchesInPlace(
   return {
     ...(uiGuide !== undefined ? { uiGuide } : {}),
     ...(combatProse !== undefined ? { combatProse } : {}),
+    ...(worldCopy !== undefined ? { worldCopy } : {}),
+    ...(bountyPool !== undefined ? { bountyPool } : {}),
+    ...(rumorGuides !== undefined ? { rumorGuides } : {}),
   };
 }
 

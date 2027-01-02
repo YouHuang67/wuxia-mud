@@ -7,6 +7,7 @@ import {
   type FlyAnchorLookupEntry,
   type NodeDef,
   type RegionMapDef,
+  type RumorGuideDef,
   type SkillDef,
   type WeaponType,
 } from './types.js';
@@ -55,6 +56,7 @@ export function createContentRegistry(bundle: ContentBundle): ContentRegistry {
   const itemsById = toMap(bundle.items);
   const dialoguesById = toMap(bundle.dialogues);
   const rumorTextById = extractRumorTextMap(bundle);
+  const rumorGuidesById = new Map<string, RumorGuideDef>(Object.entries(bundle.rumor_guides ?? {}));
   const realmTitles = Object.freeze(bundle.realms.realms.map((r) => r.title));
   const sectsMeta = Object.freeze([...bundle.naming.sects]);
 
@@ -86,6 +88,7 @@ export function createContentRegistry(bundle: ContentBundle): ContentRegistry {
     dialoguesById,
     flyAnchorsById,
     rumorTextById,
+    rumorGuidesById,
     getNode: (id: string) => nodesById.get(id),
     getRegionForNode: (nodeId: string) => regionByNodeId.get(nodeId),
     getNpc: (id: string) => npcsById.get(id),

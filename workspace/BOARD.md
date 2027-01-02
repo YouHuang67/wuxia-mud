@@ -2,7 +2,7 @@
 
 # Workspace Board — wuxia-mud
 
-**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 77
+**Active**: 0 | **Paused**: 0 | **Blocked**: 0 | **Stale Leases**: 0 | **Sealed**: 80
 
 ## Active Tasks
 
@@ -16,6 +16,9 @@ _None._
 
 | ID | Resolution | Sealed At | Outcome |
 |---|---|---|---|
+| `20270102_v116_release_and_verify` | done | 2027-01-02T16:55:06+08:00 | v1.1.6 passed all 12 WSL release gates & Dual Release CR (req-align-auditor #1262 PASS P0=0/P1=0/P2=0, v116-cr-eng #1263 PASS P0=0/P1=0/P2=0) and coordinator authorization (#1264); code_gzip9=183,564 B (-527 B vs v1.1.5), world_gzip9=123,985 B, 63/63 files 391/391 tests PASS, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=116, anchorCount=10), 8/8 high-res 3-theme screenshots verified, ready for main merge, v1.1.6 tag & live deploy |
+| `20270102_v116_wave2_web_guidance_combat_tags_ui` | done | 2027-01-02T16:37:06+08:00 | v1.1.6 Wave 2 R2 tripartite PASS: req-align-auditor (#1243 PASS), v116-cr-ux (#1253 8/8 high-res PASS), v116-cr-eng (#1254 PASS P0=0 P1=0 P2=0); code_gzip9=183564 B, world_gzip9=123985 B, sw_sri=6/6, zod_leaks=0, 63/63 files 391/391 tests PASS, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK, anping-demo 0 diff |
+| `20270102_v116_wave1_schema_content_engine_slimming` | done | 2027-01-02T14:26:55+08:00 | v1.1.6 Wave 1 dual R2 CR PASS (P0=0, P1=0); code_gzip9=183175 B, world_gzip9=119734 B, sw_sri=6/6, zod_leaks=0, anping-demo 0 diff, vitest 62/62 387/387 PASS, balance 786/0/0 + Gate-M5F 92/0/0 |
 | `20270102_v115_release_and_verify` | done | 2027-01-02T12:26:22+08:00 | v1.1.5 passed all 12 WSL gates & Dual Release CR (v115-pm-puretext #1185 PASS, v115-cr-eng #1186 PASS, req-align-auditor #1173 PASS; 0 P0/P1), code_gzip9=184,091 B <= 184,120 B < 184,320 B, world_gzip9=112,220 B, 61/61 files 381/381 tests PASS, 786/0/0 balance, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123), 6 high-res 3-theme screenshots verified, ready for live deploy |
 | `20270102_v115_wave2_bar_removal_and_puretext_ui` | done | 2027-01-02T12:09:37+08:00 | v1.1.5 Wave 2 passed unanimous 3-way CR (v115-pm-puretext #1172 PASS 0 P0/P1, req-align-auditor #1173 PASS, v115-cr-eng #1174 PASS 0 P0/P1) + 6 high-res 3-theme screenshots verified, code_gzip9=184,091 B <= 184,120 B, 61/61 files 381/381 tests PASS, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123), 786/0/0 balance, anping-demo 0 diff |
 | `20270102_v115_wave1_lexicon_schema_and_engine` | done | 2027-01-02T11:17:07+08:00 | v1.1.5 Wave 1 passed dual independent CR (0 P0/P1), code_gzip9=184,081 B (+88 B), 38/38 files 257/257 tests PASS, 786/0/0 |
@@ -23,6 +26,3 @@ _None._
 | `20270102_v114_wave2_mobile_web_prose_and_harmony` | done | 2027-01-02T02:43:21+08:00 | v1.1.4 Wave 2 passed 3x independent CR + 7 high-res 3-theme screenshots (0 P0/P1), code_gzip9=183,993 B (-113 B vs v1.1.3), 59/59 files 372/372 tests PASS |
 | `20270101_v114_wave1_prose_schema_and_engine` | done | 2027-01-02T01:23:50+08:00 | v1.1.4 Wave 1 passed 3x independent CR (R1/R2 0 P0/P1), code_gzip9=184,079 B (-27 B vs v1.1.3), 37/37 files 252/252 tests PASS |
 | `20270101_v113_release_and_verify` | done | 2027-01-01T23:41:40+08:00 | v1.1.3 passed all 12 WSL gates & Dual Release CR (0 P0/P1), code_gzip9=184,106 B <= 184,120 B, ready for live deploy |
-| `20270101_v113_wave1_settlement_and_proficiency` | done | 2027-01-01T23:25:36+08:00 | v1.1.3 Wave 1 passed 3x independent CR (0 P0/P1) + 7,150-battle chaos fuzzing (0 violations), code_gzip9=184,106 B <= 184,120 B |
-| `v112_release_and_verify` | done | 2027-01-01T21:00:19+08:00 | v1.1.2 Wave 3 passed unanimous dual-model release CR (Domain #1050 PASS, Eng #1051 PASS; delivery #1047). Decimal version bump 1.1.2, docs & acceptance report refreshed, all 12 WSL gates PASS (55/55 files 336/336 tests, 786/0/0 balance, code_gzip9=183966 B <= 184050 B, sw_sri=6/6, VIEWPORT_SMOKE_OK, dist-pwa/cap JS SHA-256 identical with 1.1.2 x2 / 1.1.1 x0, anping-demo & pnpm-lock 0 diff). Ready for clean commit, ff-merge to main, tag v1.1.2, push, Actions monitoring, and live 6/6 SRI verification. |
-| `v112_wave2_mastery_ui_and_renders` | done | 2027-01-01T20:37:10+08:00 | v1.1.2 Wave 2 passed unanimous 3-way R2 CR (Domain #1042 PASS, PM #1043 PASS, Eng #1044 PASS; implementation #1030/#1038). Minimal pure-text cross-sect mastery UI (character 2x2 aligned stats + 1-2 lines mastery, skills 1-line summary + extraFullFp preview, rest idle masteryPotPct tag with zero orphan middot), 55/55 files 336/336 tests PASS, code_gzip9=183966B <= 184050B < 184320B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK, 3x 360x780@2x renders visually verified, anping-demo SHA-256 0 diff. |

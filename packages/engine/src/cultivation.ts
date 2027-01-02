@@ -2,7 +2,7 @@ import type { ContentRegistry, SkillDef } from '@wuxia/content-schema';
 import { advanceVirtualTime, formatIdleDurationZh } from './clock.js';
 import { evaluateCondition, findLivingStaticRoomNpc, formatUnmetReason, getLivingStaticNodeNpcs } from './conditions.js';
 import { checkRestSpotState, executeRestAtSpotInPlace, hasInventoryItem } from './effects.js';
-import { resolvePlayerItemDef } from './forge.js';
+import { resolvePlayerItemDef, wcExt, wcMsg } from './forge.js';
 import {
   computeExpGateForSkillLevel,
   computeInhaleOutcome,
@@ -449,7 +449,7 @@ function checkAcquireSkillGates(
 ): string | null {
   const ch = reg.balance.character;
   if (!learned && Object.keys(state.player.skills).length >= ch.max_learned_skills) {
-    return `已学武功已达上限（${ch.max_learned_skills} 门），无法再${verb}新武功。`;
+    return wcExt(reg, 14, '已达上限', ch.max_learned_skills, verb);
   }
   const lv = learned?.level ?? 0;
   if (lv >= maxLevel || lv >= ch.max_skill_level) {
@@ -458,7 +458,7 @@ function checkAcquireSkillGates(
   if (skillDef.slot_category !== 'knowledge') {
     const expRequired = computeExpGateForSkillLevel(lv);
     if (state.player.exp < expRequired) {
-      return `实战经验不足（【${skillDef.name}】升级需实战经验 ≥ ${expRequired}，当前 ${state.player.exp}）。`;
+      return wcExt(reg, 15, '经验不足', skillDef.name, expRequired, state.player.exp);
     }
   }
   return null;
@@ -487,7 +487,7 @@ function prepareLearnLevel(
     skillDef,
     existing,
     teachEntry.max_level,
-    `你的【${skillDef.name}】已达【${npc.name}】所能传授的上限（${teachEntry.max_level} 级）。`,
+    wcExt(reg, 16, '已达上限', skillDef.name, npc.name, teachEntry.max_level),
     '学',
     reg,
   );
@@ -496,7 +496,7 @@ function prepareLearnLevel(
   const tuitionCheck = computeLearnTuitionCost(state, skillDef, reg);
   const tuitionPaid = tuitionCheck.goldCost;
   if (tuitionPaid > 0 && state.player.gold < tuitionPaid) {
-    return `学费银两不足（当前等级需 ${tuitionPaid} 两，现有 ${state.player.gold} 两）。`;
+    return wcExt(reg, 17, '学费银两不足', tuitionPaid, state.player.gold);
   }
 
   const learned = existing ?? { level: 0, progress: 0 };
@@ -511,8 +511,8 @@ function prepareLearnLevel(
     reg,
     (bt) =>
       bt
-        ? `你向【${npc.name}】学武【${skillDef.name}】${tuitionNote}，豁然开朗，升至第 ${learned.level} 级！`
-        : `你向【${npc.name}】学武【${skillDef.name}】${tuitionNote}，颇有所得${fmtSkillProg(learned)}。`,
+        ? wcExt(reg, 18, '学武【{1}】升至 {3} 级！', npc.name, skillDef.name, tuitionNote, learned.level)
+        : wcExt(reg, 19, '学武【{1}】{3}。', npc.name, skillDef.name, tuitionNote, fmtSkillProg(learned)),
   );
 }
 
@@ -530,22 +530,22 @@ function preparePracticeLevel(
 
   const derived = derivePlayerStats(state.player, reg);
   if (skillDef.practice_constraints.require_no_internal_injury && state.player.maxhp < derived.fullHp) {
-    return '身负内伤，强行练功恐走火入魔，请先运功疗伤或服药痊愈。';
+    return wcMsg(reg, 8, '身负内伤，请先疗伤');
   }
   if (skillDef.slot_category === 'weapon' && (!derived.hasWeapon || derived.weaponType !== skillDef.weapon_type)) {
     const wLabel = skillDef.weapon_type ? (WEAPON_TYPE_LABELS_ZH[skillDef.weapon_type] ?? '对应') : '对应';
-    return `演练【${skillDef.name}】需先去「行囊」装备${wLabel}类兵器。`;
+    return wcExt(reg, 20, '条件不足', skillDef.name, wLabel);
   }
   const reqBasicLv = skillDef.required_basic ? (state.player.skills[skillDef.required_basic]?.level ?? 0) : 0;
   const effLv = Math.floor(reqBasicLv / 2) + learned.level;
   const requiredMaxFp = effLv * skillDef.practice_constraints.require_maxfp_ratio;
   if (state.player.maxfp < requiredMaxFp) {
-    return `内力上限不足（演练需 ≥ ${requiredMaxFp}，当前 ${state.player.maxfp}；可点「休整→打坐修内」提升，或找师父用潜能学）。`;
+    return wcExt(reg, 21, '内力不足', requiredMaxFp, state.player.maxfp);
   }
 
   return mkPrep(state, skillId, learned, skillDef, F_PRAC | F_AUTO, 0, reg, (bt) =>
     bt
-      ? `你反复拆解演练【${skillDef.name}】，招意贯通，突破至第 ${learned.level} 级！`
+      ? wcExt(reg, 22, '已升级', skillDef.name, learned.level)
       : `你潜心演练【${skillDef.name}】${fmtSkillProg(learned)}。`,
   );
 }
@@ -565,7 +565,7 @@ function prepareStudyPotLevel(
 
   return mkPrep(state, skillId, learned, skillDef, F_POT, 0, reg, (bt) =>
     bt
-      ? `耗潜能练【${skillDef.name}】，融会贯通，升至 ${learned.level} 级！`
+      ? wcExt(reg, 23, '已升级', skillDef.name, learned.level)
       : `耗潜能练【${skillDef.name}】${fmtSkillProg(learned)}。`,
   );
 }
@@ -729,11 +729,12 @@ export function formatForceCapMsg(
   fullFp: number,
   fullSentence: boolean,
   capWord = '',
+  reg?: ContentRegistry,
 ): string {
   return maxfp > fullFp
-    ? `当前所配内功极限为 ${fullFp}（已修内力 ${maxfp}），暂无法借此内功继续提升${fullSentence ? '。' : ''}`
+    ? wcExt(reg, 24, '当前所配内功极限为 {0}', fullFp, maxfp, fullSentence ? '。' : '')
     : fullSentence
-      ? `当前内力${capWord}已达修为上限（${maxfp}/${fullFp}），请先升级内功或积累实战经验。`
+      ? wcExt(reg, 25, '已达上限', capWord, maxfp, fullFp)
       : `已达当前修为上限（${maxfp}/${fullFp}）`;
 }
 
@@ -765,16 +766,16 @@ export function meditateFpInPlace(
   const derived = derivePlayerStats(p, reg);
   const forceSlot = derived.slots.force;
   if (!isActiveSectForce(forceSlot)) {
-    return rejectCult('需先习得并装配门派/武馆内功（仅基本内功不能打坐）。');
+    return rejectCult(wcExt(reg, 26, '需装门派/武馆内功'));
   }
 
   const clk = reg.balance.clock;
   const mode: MeditateFpMode = options?.mode ?? 'breakthrough';
   const refillDoneMsg = (): string =>
-    `你运转【${forceSlot.activeSkill.name}】打坐回气，内力已回满至 ${p.fp}/${p.maxfp}。`;
+    wcExt(reg, 27, '内力已满', forceSlot.activeSkill.name, p.fp, p.maxfp);
 
   if (mode === 'refill') {
-    if (p.maxfp <= 0) return rejectCult('尚未修出内力上限（当前上限为 0），请先在安全区「打坐修内」。');
+    if (p.maxfp <= 0) return rejectCult(wcMsg(reg, 9, '请先打坐修内'));
     if (p.fp >= p.maxfp) return rejectCult(`当前内力已满（${p.fp}/${p.maxfp}），无需回气。`);
     const exactDeltaSec = (clk.meditate_fill_only_sec * (p.maxfp - p.fp)) / p.maxfp;
     p.fp = p.maxfp;
@@ -782,15 +783,15 @@ export function meditateFpInPlace(
     return okCult(state, 'meditate_fp', refillDoneMsg(), true, options?.silentLog, true);
   }
 
-  if (derived.fullFp <= 0) return rejectCult('当前内功等级尚浅，暂无可提升的内力上限。');
+  if (derived.fullFp <= 0) return rejectCult(wcExt(reg, 28, '条件不足'));
 
   const rejectFpCap = (capWord: string): CultivationTickOutcome =>
-    rejectCult(formatForceCapMsg(p.maxfp, derived.fullFp, true, capWord));
+    rejectCult(formatForceCapMsg(p.maxfp, derived.fullFp, true, capWord, reg));
   const oldMaxFp = p.maxfp;
 
   if (mode === 'condense') {
     if (oldMaxFp >= derived.fullFp) return rejectFpCap('上限');
-    if (p.potential < 1) return rejectCult('潜能不足，无法潜能修内（回安全区且无内伤可免费打坐修内）。');
+    if (p.potential < 1) return rejectCult(wcMsg(reg, 10, '潜能不足'));
     p.potential -= 1;
     p.maxfp = Math.min(derived.fullFp, oldMaxFp + Math.max(3, Math.floor(derived.bon / 7)));
     p.fp = Math.max(p.fp, p.maxfp);
@@ -799,7 +800,7 @@ export function meditateFpInPlace(
     return okCult(
       state,
       'meditate_fp',
-      `潜能修内完成：消耗 1 点潜能，内力上限 +${p.maxfp - oldMaxFp}（${oldMaxFp} → ${p.maxfp}），气血上限升至 ${p.fullHp}！`,
+      wcExt(reg, 29, '修内完成', p.maxfp - oldMaxFp, oldMaxFp, p.maxfp, p.fullHp),
       true,
       options?.silentLog,
       true,
@@ -810,10 +811,10 @@ export function meditateFpInPlace(
   if (!belowCap && p.fp >= oldMaxFp) return rejectFpCap('');
   if (belowCap) {
     if (!reg.getNode(state.currentNodeId)?.safe_zone) {
-      return rejectCult('此地非安全区，无法免费打坐修内（请先回安全区再免费打坐）。');
+      return rejectCult(wcMsg(reg, 11, '非安全区'));
     }
     if (p.maxhp < derived.fullHp) {
-      return rejectCult('身负内伤，无法免费打坐修内（请先疗伤、吃金创药或去客栈休息）。');
+      return rejectCult(wcMsg(reg, 12, '身负内伤，请先疗伤'));
     }
   }
 
@@ -842,12 +843,12 @@ export function meditateFpInPlace(
 
   const summary =
     breakthrough && belowCap
-      ? `打坐修内完成：内力上限 ${oldMaxFp} → ${p.maxfp}，气血上限升至 ${p.fullHp}！`
+      ? wcExt(reg, 30, '打坐修内：{0}→{1}，血限{2}', oldMaxFp, p.maxfp, p.fullHp)
       : breakthrough
         ? refillDoneMsg()
         : belowCap
           ? `打坐聚气：已蓄 ${p.fp}/${targetBreakthrough}，满后上限 +1。`
-          : `你运转【${forceSlot.activeSkill.name}】打坐回气，内力恢复至 ${p.fp}/${p.maxfp}。`;
+          : wcExt(reg, 31, '已回气', forceSlot.activeSkill.name, p.fp, p.maxfp);
 
   return okCult(state, 'meditate_fp', summary, breakthrough, options?.silentLog);
 }
@@ -861,9 +862,8 @@ export function meditateMpInPlace(
   options?: CultivationTickOptions,
 ): CultivationTickOutcome {
   void state;
-  void reg;
   void options;
-  return rejectCult('江湖武学专修内家真气，无道法冥思一脉。');
+  return rejectCult(wcExt(reg, 32, '无道法冥思'));
 }
 
 /**
@@ -881,11 +881,11 @@ export function recoverHpOutOfCombatInPlace(
   if (missingHp <= 0) {
     return rejectCult(
       p.maxhp < derived.fullHp
-        ? '外伤气血已满，吸气无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。'
+        ? wcMsg(reg, 13, '外伤已满，无法疗内伤')
         : '当前气血已满，无需吸气补血。',
     );
   }
-  if (p.fp <= 0) return rejectCult('内力枯竭，无法吸气补血（请先打坐聚气或赴客栈歇息）。');
+  if (p.fp <= 0) return rejectCult(wcMsg(reg, 14, '内力不足'));
 
   const [spentFp, recoveredHp] = computeInhaleOutcome(missingHp, p.fp, derived.slots.force.effectiveLevel);
   p.fp = Math.max(0, p.fp - spentFp);
@@ -896,7 +896,7 @@ export function recoverHpOutOfCombatInPlace(
   return okHeal(
     state,
     p.hp >= p.maxhp,
-    `你深吸一口真气平复外伤，耗内力 ${spentFp}，气血回复 +${recoveredHp}（当前 ${p.hp}/${p.maxhp}${injuryHint}）。`,
+    wcExt(reg, 33, '吸气耗内{0}回血+{1}({2}/{3}{4})', spentFp, recoveredHp, p.hp, p.maxhp, injuryHint),
     [{ type: 'STAT_CHANGED', summary: `吸气回复气血 +${recoveredHp}` }],
   );
 }
@@ -905,7 +905,7 @@ export function healInjuryInPlace(
   state: GameState,
   reg: ContentRegistry,
 ): CultivationTickOutcome {
-  if (state.activeCombat) return rejectCult('激战正酣，不可运功疗伤！战中请用吸气回血或服药，脱战后再疗内伤。');
+  if (state.activeCombat) return rejectCult(wcMsg(reg, 15, '战中不可运功疗伤'));
   const p = state.player;
   const cfg = reg.balance.cultivation;
   const derived = derivePlayerStats(p, reg);
@@ -916,13 +916,13 @@ export function healInjuryInPlace(
     p.maxhp >= derived.fullHp
       ? '你并无内伤在身，无需运功疗伤。'
       : fpKfLv < cfg.heal_min_force_lv
-        ? `内功修为不足（需 ≥ ${cfg.heal_min_force_lv} 级，当前 ${fpKfLv} 级；可先吃金创药或去客栈休息）。`
+        ? wcExt(reg, 34, '内功不足({0}/{1})', cfg.heal_min_force_lv, fpKfLv)
         : p.maxfp < cfg.heal_min_maxfp
-          ? `内力上限不足（需 ≥ ${cfg.heal_min_maxfp}，当前 ${p.maxfp}；可吃金创药或去客栈休息）。`
+          ? wcExt(reg, 35, '内力上限不足({0}/{1})', cfg.heal_min_maxfp, p.maxfp)
           : p.maxhp < minMaxHp
-            ? '内伤过重（上限不足三成），无法自行运功疗伤，请快吃【金创药】或去客栈休息！'
+            ? wcMsg(reg, 16, '内伤过重，请服药')
             : p.fp < cfg.heal_min_fp
-              ? `当前内力不足（需 ≥ ${cfg.heal_min_fp}，现有 ${p.fp}，请先打坐聚气）。`
+              ? wcExt(reg, 36, '内力不足({0}/{1})', cfg.heal_min_fp, p.fp)
               : null;
   if (err) return rejectCult(err);
 
@@ -930,7 +930,7 @@ export function healInjuryInPlace(
   return okHeal(
     state,
     p.maxhp >= derived.fullHp,
-    `你盘膝运功逼出淤血，耗内力 ${cfg.heal_fp_cost}，内伤好转（血上限 +${actual}，当前 ${p.hp}/${p.maxhp}/${derived.fullHp}）。`,
+    wcExt(reg, 37, '疗伤+{1}({2}/{3}/{4})', cfg.heal_fp_cost, actual, p.hp, p.maxhp, derived.fullHp),
     [{ type: 'STAT_CHANGED', summary: `运功疗伤 maxhp +${actual}` }],
   );
 }
@@ -949,7 +949,7 @@ export function autoRecoverInPlace(
   state: GameState,
   reg: ContentRegistry,
 ): CultivationTickOutcome {
-  if (state.activeCombat) return rejectCult('战斗中无法一键恢复，请使用吸气或吃药。');
+  if (state.activeCombat) return rejectCult(wcMsg(reg, 17, '战中不可恢复'));
 
   const p = state.player;
   const d0 = derivePlayerStats(p, reg);
@@ -965,7 +965,7 @@ export function autoRecoverInPlace(
   // Boundary 2: Uncooled inn -> direct inn rest
   if (spot === 'inn' && restCdRem === 0) {
     const restRes = executeRestAtSpotInPlace(state, 'inn', reg, events);
-    return okHeal(state, true, restRes.narrations.join('\n') || '你在客栈休息片刻，气血、内伤与内力已全部回满。', events, false);
+    return okHeal(state, true, restRes.narrations.join('\n') || wcExt(reg, 38, '客栈休息已全满'), events, false);
   }
 
   const startTimeSec = state.virtualTimeSec;
@@ -980,7 +980,16 @@ export function autoRecoverInPlace(
     usedBedRest = true;
     const dAfterBed = derivePlayerStats(p, reg);
     if (p.maxhp >= dAfterBed.fullHp) {
-      const summary = `床榻休息完毕（耗时 ${formatIdleDurationZh(state.virtualTimeSec - startTimeSec)}）：气血与内力已全部恢复，现血 ${p.hp}/${p.maxhp} · 内 ${p.fp}/${p.maxfp}。`;
+      const summary = wcExt(
+        reg,
+        39,
+        '床榻恢复({0})：血{1}/{2} 内{3}/{4}',
+        formatIdleDurationZh(state.virtualTimeSec - startTimeSec),
+        p.hp,
+        p.maxhp,
+        p.fp,
+        p.maxfp,
+      );
       return okHeal(state, true, summary, events);
     }
   }
@@ -990,12 +999,11 @@ export function autoRecoverInPlace(
   const hasActiveSectForce = isActiveSectForce(forceSlot);
   const fpKfLv = forceSlot.effectiveLevel;
 
-  const drugOrInn = '吃【金创药】或去客栈休息';
   if (!usedBedRest && hasActiveSectForce && p.maxfp === 0) {
     return rejectCult(
       p.maxhp < d0.fullHp
-        ? `身负内伤且内力上限为 0，无法自行恢复，请先${drugOrInn}治好内伤。`
-        : '尚未修出内力上限（当前上限为 0），请先在安全区「打坐修内」，或吃伤药/去客栈休息。',
+        ? wcExt(reg, 40, '身负内伤，请吃金创药或客栈休息')
+        : wcMsg(reg, 18, '请先打坐修内'),
     );
   }
 
@@ -1029,16 +1037,16 @@ export function autoRecoverInPlace(
     const injured = p.maxhp < dEnd.fullHp;
     return rejectCult(
       injured && p.maxhp < endMinMaxHp
-        ? `内伤过重（上限不足三成），无法自行运功疗伤，请快${drugOrInn}。`
+        ? wcExt(reg, 41, '内伤过重，请吃金创药或客栈')
         : injured && !endMeetsLvFp
           ? spot === 'inn' && restCdRem > 0
-            ? `客栈刚休息过（还需 ${restCdRem} 秒），且当前内功尚不足以自行疗伤，请吃【金创药】或稍候再歇。`
-            : `内功修为不足（疗伤需内功修为 ≥ ${cfg.heal_min_force_lv} 级且内力上限 ≥ ${cfg.heal_min_maxfp}；可先${drugOrInn}）。`
+            ? wcExt(reg, 42, '冷却中', restCdRem)
+            : wcExt(reg, 43, '条件不足', cfg.heal_min_force_lv, cfg.heal_min_maxfp)
           : !hasActiveSectForce && p.fp <= 0
-            ? '尚未装配门派内功且当前内力已空，请先装配门派内功、吃药或去客栈休息。'
+            ? wcMsg(reg, 19, '请先装门派内功')
             : !hasActiveSectForce && p.fp < p.maxfp
-              ? '需先装配门派内功才能打坐回气，或去客栈休息/喝清水补内。'
-              : '当前状态暂无法通过恢复进一步回血，请吃药或去客栈休息。',
+              ? wcMsg(reg, 20, '需装门派内功')
+              : wcMsg(reg, 21, '请吃药或休息'),
     );
   }
 
@@ -1108,14 +1116,14 @@ function prepareStudyManualLevel(
     : manualEntries.length === 1
       ? manualEntries[0]
       : undefined;
-  if (!entry) return `【${itemDef.name}】中未记载该门武学，请指明要研读的篇目。`;
+  if (!entry) return wcExt(reg, 44, '暂不可用', itemDef.name);
   const skillDef = reg.getSkill(entry.skill_id);
   if (!skillDef) return '秘籍记载的武学数据缺失。';
 
   const [litName, curLit, whereHint] = getLiteracyHintInfo(state, reg);
   const minLit = Math.max(1, entry.min_literacy ?? 1);
   if (curLit < minLit) {
-    return `研读【${itemDef.name}】需【${litName}】≥ ${minLit} 级（当前 ${curLit} 级${whereHint}）。`;
+    return wcExt(reg, 45, '条件不足', itemDef.name, litName, minLit, curLit, whereHint);
   }
   if (entry.condition && !evaluateCondition(state, entry.condition, reg)) {
     return formatUnmetReason(state, entry.condition, reg) ?? '尚不满足研读此秘籍的条件。';
@@ -1128,7 +1136,7 @@ function prepareStudyManualLevel(
     skillDef,
     existing,
     entry.max_level,
-    `你的【${skillDef.name}】已研读至【${itemDef.name}】所载上限（${entry.max_level} 级）。`,
+    wcExt(reg, 46, '已达上限', skillDef.name, itemDef.name, entry.max_level),
     '研习',
     reg,
   );
@@ -1145,7 +1153,7 @@ function prepareStudyManualLevel(
     reg,
     (bt, joinedNote) => {
       const core = bt
-        ? `你细细研读【${itemDef.name}】，悟透【${skillDef.name}】要义，升至第 ${learned.level} 级！`
+        ? wcExt(reg, 47, '已升级', itemDef.name, skillDef.name, learned.level)
         : `你研读【${itemDef.name}】体悟【${skillDef.name}】${fmtSkillProg(learned)}。`;
       return joinedNote ? `${joinedNote}${core}` : core;
     },

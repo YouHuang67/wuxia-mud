@@ -10,7 +10,7 @@ import type {
   SkillDef,
   TeachableSkillDef,
 } from '@wuxia/content-schema';
-import { getBountyEligibility, resolveCombatNpc } from './bounty.js';
+import { BOUNTY_ENEMY_ID_PREFIX, getBountyEligibility, resolveCombatNpc } from './bounty.js';
 import { computeIdleRates } from './clock.js';
 import { buildPostCombatChoiceBlock, collectPlayerCombatActives } from './combat.js';
 import {
@@ -41,6 +41,8 @@ import {
   computeReforgeRequirements,
   formatForgeConditionUnmetReason,
   resolvePlayerItemDef,
+  wcExt,
+  wcMsg,
 } from './forge.js';
 import {
   CROWD_FOLD_THRESHOLD,
@@ -344,18 +346,18 @@ export function evaluateFlyToAnchorEligibility(
   if (state.activeCombat) return deny('战斗中无法施展轻功速行');
   const curNode = reg.getNode(state.currentNodeId);
   if (!curNode?.outdoor && !curNode?.safe_zone) {
-    return deny('险境室内无处借力，须行至室外空旷处或安全区方可起飞');
+    return deny(wcMsg(reg, 22, '险境室内禁飞'));
   }
   if (nodeId === state.currentNodeId) return deny('你已身在此处');
   const dodgeEffLv = derivePlayerStats(state.player, reg).slots.dodge.effectiveLevel;
   if (dodgeEffLv < anchor.min_dodge_efflv) {
-    return deny(`轻功修为需 ${anchor.min_dodge_efflv} 级（当前 ${dodgeEffLv} 级，练基本轻功并装配轻功身法可提升）`);
+    return deny(wcExt(reg, 79, '条件不足', anchor.min_dodge_efflv, dodgeEffLv));
   }
   if (state.player.maxfp < anchor.fp_cost) {
-    return deny(`内力上限需 ${anchor.fp_cost}（当前 ${state.player.maxfp}，需先学门派内功并打坐提上限）`);
+    return deny(wcExt(reg, 80, '内力不足', anchor.fp_cost, state.player.maxfp));
   }
   if (state.player.fp < anchor.fp_cost) {
-    return deny(`当前内力不足（需 ${anchor.fp_cost}，当前 ${state.player.fp}，可在休整中打坐回气或休息）`);
+    return deny(wcExt(reg, 81, '内力不足', anchor.fp_cost, state.player.fp));
   }
   return { allowed: true };
 }
@@ -635,7 +637,7 @@ export function selectNpcTextSheet(
   const killed = isNpcKilled(effectiveState, npcId);
   const perceived = resolvePerceivedNpcRealm(effectiveState.player, npc, reg);
   const duelConfirmSpec: ConfirmSpec | undefined =
-    !perceived.known && perceived.duelWarning
+    !npc.id.startsWith(BOUNTY_ENEMY_ID_PREFIX) && !perceived.known && perceived.duelWarning
       ? mkConfirm(perceived.duelWarning, '仍要决斗', '暂且作罢')
       : undefined;
 
@@ -923,9 +925,9 @@ export function selectCharacterTextSheet(
       ? '官府悬赏赏银 +15%'
       : p.morals >= MORALS_MIDLINE
         ? '可接正道悬赏'
-        : p.morals >= 100
-          ? '可接暗榜悬赏'
-          : '魔道恶名，可接暗榜悬赏';
+        : p.morals <= 96
+          ? '魔道恶名，暗榜悬赏赏银 +15%'
+          : '可接暗榜悬赏';
 
   const nextRealmName =
     d.realmIndex + 1 < reg.realmTitles.length
@@ -976,7 +978,7 @@ export function selectCharacterTextSheet(
   }
   const masterySkillLine =
     masteryLines.length > 0
-      ? `博采众长（兼修${m.excessCount}门生效）：已汇入人物四维血内${m.idlePotPct > 0 ? ` · 潜能+${m.idlePotPct}%` : ''} · 同系追赶+35%`
+      ? wcExt(reg, 137, '博采众长', m.excessCount, m.idlePotPct > 0 ? ` · 潜能+${m.idlePotPct}%` : '')
       : undefined;
 
   return {
@@ -1103,6 +1105,7 @@ export function selectSkillsTextList(
         teacherHint = {
           npcId: npc.id,
           npcName: npc.name,
+          nodeId: node.id,
           nodeName: node.name,
           inCurrentRoom,
           canLearnNow: inCurrentRoom && ev.canLearn,
@@ -1363,7 +1366,7 @@ export function selectRestMenuPreview(
     : computeInhaleOutcome(missingHp, p.fp, forceSlot.effectiveLevel);
 
   const [minHealMaxHp, meetsHealLvFp, estimatedRecover] = getHealInjuryGate(p, d.fullHp, forceSlot.effectiveLevel, cfg);
-  const healReqStr = `内功修为${cfg.heal_min_force_lv}级·内力上限${cfg.heal_min_maxfp}；可先吃金创药或去客栈休息`;
+  const healReqStr = wcExt(reg, 82, '内功修为{0}级·内力上限{1}', cfg.heal_min_force_lv, cfg.heal_min_maxfp);
   const healDisabledReason = inCombat
     ? '战中不可运功疗伤'
     : !hasInternalInjury
@@ -1371,7 +1374,7 @@ export function selectRestMenuPreview(
       : !meetsHealLvFp
         ? `需${healReqStr}`
         : p.maxhp < minHealMaxHp
-          ? '内伤过重（上限不足三成），请快吃【金创药】或去客栈休息'
+          ? wcExt(reg, 83, '内伤过重，请吃金创药或客栈')
           : p.fp < cfg.heal_min_fp
             ? `当前内力不足${cfg.heal_min_fp}（请先打坐回气）`
             : undefined;
@@ -1381,7 +1384,7 @@ export function selectRestMenuPreview(
         '战中不可休息',
         '需去客栈或床榻',
         '气血与内力已满，无需休息',
-        '床榻仅复外伤与内力，内伤请疗伤或去客栈休息',
+        wcExt(reg, 84, '床榻不疗内伤'),
         `刚休息过，还需 ${cooldownRemainingSec} 秒`,
       ][restCode - 1]
     : undefined;
@@ -1404,7 +1407,7 @@ export function selectRestMenuPreview(
         ? undefined
         : hasActiveSectForce && p.maxfp === 0
           ? hasInternalInjury
-            ? '有内伤且内力上限为 0，请先吃金创药或去客栈休息治好内伤'
+            ? wcExt(reg, 85, '有内伤，请吃金创药或客栈休息')
             : '内力上限为 0，请先打坐修内'
           : (canHealByForce && (p.fp >= cfg.heal_min_fp || (hasActiveSectForce && p.maxfp >= cfg.heal_min_fp))) ||
               (p.hp < p.maxhp && (p.fp > 0 || (hasActiveSectForce && p.maxfp > 0))) ||
@@ -1428,20 +1431,20 @@ export function selectRestMenuPreview(
   const meditateDisabledReason = inCombat
     ? '战中不可打坐'
     : !hasActiveSectForce
-      ? '需先学并装配门派/武馆内功（仅基本内功不能打坐）'
+      ? wcExt(reg, 86, '需装门派/武馆内功')
       : d.fullFp <= 0
         ? '内功等级尚浅'
         : p.maxfp < d.fullFp
           ? canBreakthrough
             ? undefined
             : !isSafeZone && hasInternalInjury
-              ? '此地非安全区且身负内伤，请先治好内伤并回安全区免费打坐'
+              ? wcMsg(reg, 23, '身负内伤且非安全区')
               : hasInternalInjury
-                ? '身负内伤，请先疗伤、吃金创药或去客栈休息后再免费打坐'
-                : '此地非安全区，请先回安全区免费打坐修内'
+                ? wcMsg(reg, 24, '身负内伤，请先疗伤')
+                : wcMsg(reg, 25, '回安全区打坐修内')
           : recommendedMode === 'refill'
             ? undefined
-            : formatForceCapMsg(p.maxfp, d.fullFp, false);
+            : formatForceCapMsg(p.maxfp, d.fullFp, false, '', reg);
 
   const en = <T extends object>(reason: string | undefined, extra: T) => ({ enabled: !reason, ...extra, ...dis(reason) });
   return {
@@ -1467,7 +1470,7 @@ export function selectRestMenuPreview(
   };
 }
 
-const DIR_HINT_ZH = unpackMap(
+export const DIR_HINT_ZH = unpackMap(
   'north:北 south:南 east:东 west:西 northeast:东北 northwest:西北 southeast:东南 southwest:西南 up:上 down:下 enter:内 out:外',
 ) as Record<Direction, string>;
 
@@ -1570,9 +1573,9 @@ export function selectNextStepHint(
 
   // 1) HP or internal injury damaged
   if (p.hp < d.fullHp || p.maxhp < d.fullHp) {
-    if (curNode?.rest_spot === 'inn') return tip('气血有损，点右下「休整 → 客栈休息」免费回满');
+    if (curNode?.rest_spot === 'inn') return tip(wcExt(reg, 87, '客栈休息'));
     const innNode = reg.nodes.find((n) => n.rest_spot === 'inn');
-    return tip(innNode ? `气血有损，点右下「休整」恢复，或去${innNode.name}免费休息` : '气血有损，点右下「休整」恢复气血');
+    return tip(innNode ? wcExt(reg, 88, '去{0}', innNode.name) : '气血有损，点右下「休整」恢复气血');
   }
 
   // 2) Completed active bounty -> guide back to issuer NPC to claim reward (prioritized above rumors)
@@ -1672,9 +1675,9 @@ export function selectNextStepHint(
         return tip(
           dSkill
             ? dCond
-              ? `「${reg.getSkill(dCond[0])?.name ?? dCond[0]}」已达 ${dCond[1]} 级，点「${dNpc.name}」交谈可领${dSkill.name}与实战经验`
-              : `点「${dNpc.name}」交谈「${dChoice.label}」，可领${dSkill.name}与实战经验`
-            : `${expLead}，点「${dNpc.name}」交谈「${dChoice.label}」可得实战经验`,
+              ? wcExt(reg, 89, '交谈可领', reg.getSkill(dCond[0])?.name ?? dCond[0], dCond[1], dNpc.name, dSkill.name)
+              : wcExt(reg, 90, '交谈可领', dNpc.name, dChoice.label, dSkill.name)
+            : wcExt(reg, 91, '交谈可得经验', expLead, dNpc.name, dChoice.label),
         );
       }
 
@@ -1749,7 +1752,7 @@ export function selectNextStepHint(
   }
 
   if (learnedNonBasicForce && !hasActiveSectForce) {
-    return tip(`${spLead}已学门派内功【${learnedNonBasicForce.name}】，点「武学」装配后即可在「休整」免费打坐修出内力`);
+    return tip(wcExt(reg, 92, '去武学装配内功', spLead, learnedNonBasicForce.name));
   }
 
   const medTip = '点右下「休整 → 打坐修内」';
@@ -1773,7 +1776,7 @@ export function selectNextStepHint(
       starterRegionId !== undefined && reg.getRegionForNode(es.currentNodeId)?.region_id === starterRegionId
         ? '出镇'
         : '';
-    return tip(`根基已成，可${leavePrefix}前往中原各处寻访门派拜师，或研读秘籍成散人（点左上地名可看江湖总览）`);
+    return tip(wcExt(reg, 93, '前往中原拜师', leavePrefix));
   }
 
   // 7) Latest unresolved rumor

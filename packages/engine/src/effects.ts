@@ -9,7 +9,7 @@ import type {
 import { advanceVirtualTime } from './clock.js';
 import { countItemInInventory, readStatValue } from './conditions.js';
 import { computeEndingEpitaph, resolveEndingTitleAndSummary } from './ending.js';
-import { resolvePlayerItemDef } from './forge.js';
+import { resolvePlayerItemDef, wcExt } from './forge.js';
 import { clampInt } from './formulas.js';
 import type { GameEvent } from './protocol-types.js';
 import type { GameState, GearSlotKey } from './state-types.js';
@@ -56,16 +56,17 @@ export function computePawnSellPrice(itemPrice: number, reg: ContentRegistry): n
 export function isItemPawnable(
   state: GameState,
   itemDef: ItemDef,
+  reg?: ContentRegistry,
 ): { ok: boolean; availableQty: number; equippedCount: number; reason?: string } {
   const deny = (reason: string, equippedCount = 0) => ({ ok: false, availableQty: 0, equippedCount, reason });
   if (itemDef.key_item || !itemDef.sellable || itemDef.price <= 0) {
-    return deny(`【${itemDef.name}】属于贵重信物或不可收购物品，无法典当。`);
+    return deny(wcExt(reg, 104, '不可典当', itemDef.name));
   }
   let equippedCount = 0;
   for (const eqId of Object.values(state.player.equippedGear)) if (eqId === itemDef.id) equippedCount += 1;
   const availableQty = Math.max(0, countItemInInventory(state, itemDef.id) - equippedCount);
   if (equippedCount > 0 && availableQty <= 0) {
-    return deny(`【${itemDef.name}】正在装备中，请先卸下后再典当。`, equippedCount);
+    return deny(wcExt(reg, 105, '请卸下', itemDef.name), equippedCount);
   }
   return { ok: true, availableQty, equippedCount };
 }
@@ -415,7 +416,7 @@ export function checkItemUseEffectiveness(
     if (targetKinds.has('water')) return noUse('当前饮水已满', '再饮用');
     if (targetKinds.has('fp')) {
       return p.maxfp === 0
-        ? deny('你当前内力上限为 0，请先学并装配门派内功，再去安全区「打坐修内」。')
+        ? deny(wcExt(reg, 106, '内力上限为 0'))
         : noUse(`当前内力已满（${p.fp}/${p.maxfp}）`);
     }
   }
@@ -486,8 +487,8 @@ export function executeRestAtSpotInPlace(
 
   const text =
     spot === 'inn'
-      ? '你在客栈休息片刻，气血、内伤与内力已全部回满。'
-      : '你在床榻小憩片刻，外伤气血与内力已恢复（内伤需运功疗伤、吃金创药或去客栈休息）。';
+      ? wcExt(reg, 38, '客栈休息已全满')
+      : wcExt(reg, 107, '床榻恢复外伤与内力');
   if (!silentLog) {
     pushRecentLog(state, text);
   }
@@ -512,7 +513,7 @@ export function consumeUsableItemInPlace(
   }
   const c = state.activeCombat;
   if (inCombat && c && state.config.combatFreeActionMode === 'balanced' && c.usedItemThisRound) {
-    return '本回合已服药一次（平衡模式每回合限免费 1 次），请出招或下回合再用。';
+    return wcExt(reg, 108, '暂不可用');
   }
   if (!hasInventoryItem(state, itemId)) {
     return `行囊中已无【${item.name}】。`;
@@ -603,7 +604,7 @@ export function applyEffectsInPlace(
         } else if (tot > 0) {
           narrations.push(
             res.toOverflow > 0
-              ? `获得【${itemName}】×${cnt}（背包已满，其中 ${res.toOverflow} 件转入临时存放）。`
+              ? wcExt(reg, 109, '已存入临时存放', itemName, cnt, res.toOverflow)
               : `获得【${itemName}】×${res.added}。`,
           );
           outEvents.push({ type: 'ITEM_CHANGED', itemId: eff.item_id, delta: tot, toOverflow: res.toOverflow > 0 });

@@ -20,6 +20,7 @@ import {
   getInnerQiTierIndex,
   getInternalInjuryBand,
   getInternalInjuryLabel,
+  mergePt,
   type GameStoreState,
   type OverlayTab,
 } from '../store/gameStore.js';
@@ -53,69 +54,83 @@ export function formatActiveMoveMeta(
 }
 
 const META_VALS = Object.values(COMBAT_STATUS_META);
-const STATUS_PRIORITY_TOKENS = ['定身', ...META_VALS.flatMap(([a, , b]) => (!b ? [a] : a === '加攻' ? [a, b] : [b, a]))];
-const fmtStatusDesc = (b: string, pos: boolean) => (b.length > 2 ? b : `${b}${pos ? '提升' : '降低'}`);
+const STATUS_PRIORITY_TOKENS = [
+  '定身',
+  '自滞',
+  '缴械',
+  '中毒',
+  '寒毒',
+  ...META_VALS.flatMap((m) => (m[2] ? [m[2]] : [])),
+  ...META_VALS.flatMap((m) => (m[0] === '缴械' || m[0] === '中毒' ? [] : [m[0]])),
+  '回稳',
+];
 const splitStatusLabel = (lb: string, enemyName: string, self: boolean) =>
   /^([^\d(（]+)(?:[（(]?(\d+)合[）)]?)?/.exec((self ? lb.slice(2) : lb.startsWith(enemyName) ? lb.slice(enemyName.length) : lb).trim());
 
+const statusDescOf = (w: string, self: boolean): string => {
+  if (w === '定身' || w === '僵直') return self ? '无法出招' : '暂难反击';
+  if (w === '自滞') return `收招微滞，${self ? '无法出招' : '暂难反击'}`;
+  if (w === '回稳') return '暂免定身';
+  if (w === '寒毒') return '每合损耗气血';
+  for (const [p, b, n] of META_VALS) if (w === p || w === n) return b.length > 2 ? b : `${b}${w === p ? '提升' : '降低'}`;
+  return '';
+};
+
+export interface CombatStatusSource {
+  playerStunRounds: number;
+  enemyStunRounds: number;
+  playerStunFromTarget?: boolean;
+  enemyStunFromTarget?: boolean;
+  playerStunImmunityRounds?: number;
+  enemyStunImmunityRounds?: number;
+  activeStatuses?: readonly CombatStatusEntry[];
+}
+
 export function collectCombatStatusItems(
-  ac: {
-    playerStunRounds: number;
-    enemyStunRounds: number;
-    playerStunImmunityRounds?: number;
-    enemyStunImmunityRounds?: number;
-    activeStatuses?: readonly CombatStatusEntry[];
-  },
+  ac: CombatStatusSource,
   enemyName: string,
-  selfStunWord = '定身',
   labels?: readonly string[] | null,
 ): Array<readonly [string, string]> {
   if (labels) {
     return labels.map((lb) => {
       const self = lb.startsWith('自身');
-      const w = (splitStatusLabel(lb, enemyName, self)?.[1] ?? '').trim();
-      let d = w === '定身' || w === '僵直' ? (self ? '无法出招' : '暂难反击') : w === '回稳' ? '暂免定身' : '';
-      if (!d) for (const [p, b, n] of META_VALS) if (w === p || w === n) d = fmtStatusDesc(b, w === p);
-      return [lb, d] as const;
+      return [lb, statusDescOf((splitStatusLabel(lb, enemyName, self)?.[1] ?? '').trim(), self)] as const;
     });
   }
   const out: Array<readonly [string, string]> = [];
-  const pushSide = (pfx: string, stun: number, imm: number | undefined, sw: string, sd: string) => {
-    if (stun) out.push([`${pfx}${sw}(${stun}合)`, sd]);
-    else if (imm) out.push([`${pfx}回稳(${imm}合)`, '暂免定身']);
+  const pushSide = (pfx: string, stun: number, imm: number | undefined, fromTarget: boolean | undefined, self: boolean) => {
+    const w = stun > 0 ? (fromTarget ? '定身' : '自滞') : imm ? '回稳' : '';
+    if (w) out.push([`${pfx}${w}(${stun || imm}合)`, statusDescOf(w, self)]);
   };
-  pushSide('自身', ac.playerStunRounds, ac.playerStunImmunityRounds, selfStunWord, '无法出招');
-  pushSide(enemyName, ac.enemyStunRounds, ac.enemyStunImmunityRounds, '定身', '暂难反击');
+  pushSide('自身', ac.playerStunRounds, ac.playerStunImmunityRounds, ac.playerStunFromTarget, true);
+  pushSide(enemyName, ac.enemyStunRounds, ac.enemyStunImmunityRounds, ac.enemyStunFromTarget, false);
   for (const st of ac.activeStatuses ?? []) {
-    if (st.remainingRounds) {
+    if (st.remainingRounds > 0) {
       const m = COMBAT_STATUS_META[st.kind];
-      out.push([`${st.side === 'player' ? '自身' : enemyName}${(st.delta < 0 && m[2]) || m[0]}(${st.remainingRounds}合)`, fmtStatusDesc(m[1], st.delta >= 0)]);
+      const w = st.kind === 'poison' && st.sourceName === '寒毒' ? '寒毒' : (st.delta < 0 && m[2]) || m[0];
+      out.push([`${st.side === 'player' ? '自身' : enemyName}${w}(${st.remainingRounds}合)`, statusDescOf(w, st.side === 'player')]);
     }
   }
   return out;
 }
+
 function parseStatusTokens(
   labels: readonly string[] | null,
   enemyName: string,
   isSelf: boolean,
-  fallbackStatuses?: readonly CombatStatusEntry[],
-  fallbackStunRounds = 0,
+  ac?: CombatStatusSource | null,
 ): Array<readonly [string, number | null]> {
   const raw: Array<readonly [string, number | null]> = [];
-  for (const lb of labels ??
-    collectCombatStatusItems(
-      { playerStunRounds: isSelf ? fallbackStunRounds : 0, enemyStunRounds: isSelf ? 0 : fallbackStunRounds, activeStatuses: fallbackStatuses },
-      enemyName,
-    ).map(([k]) => k)) {
+  for (const lb of labels ?? (ac ? collectCombatStatusItems(ac, enemyName).map(([k]) => k) : [])) {
     const self = lb.startsWith('自身');
     if (self !== isSelf) continue;
     const m = splitStatusLabel(lb, enemyName, self);
     const w = m?.[1]?.trim();
-    if (!w || w === '回稳') continue;
-    raw.push([w === '僵直' ? '定身' : w, m![2] ? +m![2] : null]);
+    if (w) raw.push([w === '僵直' ? '定身' : w, m![2] ? +m![2] : null]);
   }
   return raw.sort((a, b) => (STATUS_PRIORITY_TOKENS.indexOf(a[0]) + 1 || 99) - (STATUS_PRIORITY_TOKENS.indexOf(b[0]) + 1 || 99));
 }
+
 export function formatCompactStatusBadges(
   labels: readonly string[] | null,
   enemyName: string,
@@ -124,7 +139,13 @@ export function formatCompactStatusBadges(
   fallbackStunRounds = 0,
   maxBadges = 2,
 ): string[] {
-  const badges = parseStatusTokens(labels, enemyName, isSelf, fallbackStatuses, fallbackStunRounds).map(([w, r]) => (r ? `[${w}${r}合]` : `[${w}]`));
+  const badges = parseStatusTokens(labels, enemyName, isSelf, {
+    playerStunRounds: isSelf ? fallbackStunRounds : 0,
+    enemyStunRounds: isSelf ? 0 : fallbackStunRounds,
+    playerStunFromTarget: isSelf && fallbackStunRounds > 0,
+    enemyStunFromTarget: !isSelf && fallbackStunRounds > 0,
+    activeStatuses: fallbackStatuses,
+  }).map(([w, r]) => (r ? `[${w}${r}合]` : `[${w}]`));
   const cap = Math.max(1, maxBadges);
   return badges.length <= cap ? badges : [...badges.slice(0, cap), `+${badges.length - cap}`];
 }
@@ -195,17 +216,31 @@ export function PureTextStatusHeader({
         rb(dv('vs-l', sn(e ? 'vs-tag is-e' : 'vs-tag', e ? '敌' : '我'), bd(nm), sub ? sn('ds vs-rl', sub) : null), dv('vs-r', r)),
         ...body,
       );
-    const mkPills = (self: boolean, tid: string) => {
-      const tokens = parseStatusTokens(pf ? pf.activeStatusLabels : null, enemyName, self, ac?.activeStatuses, self ? ac?.playerStunRounds : ac?.enemyStunRounds);
-      const list = tokens.slice(0, 4).map(([w, r]) => {
-        const idx = STATUS_PRIORITY_TOKENS.indexOf(w);
-        const cc = idx === 0;
-        return sn(
-          cc ? 'hcb' : idx > 0 && idx < 3 ? 'span-damage' : META_VALS.some((m) => m[2] === w) ? 'span-accent' : 'span-heal',
-          `${w}${r ? ` ${r}合` : ''}${cc ? (self ? ' · 无法出招' : ' · 暂难反击') : ''}`,
-        );
+    const curPt = mergePt(s.lastPt, pf);
+    const ptBank = registry.bundle.combat_prose?.pt;
+    const mkPills = (self: boolean, tid: string, hp: number, ptCode: number) => {
+      const tokens = parseStatusTokens(pf ? pf.activeStatusLabels : null, enemyName, self, ac);
+      const maxCap = tokens.some(([w]) => w === '定身' || w === '自滞') ? 3 : 4;
+      const ovf = tokens.length > maxCap;
+      const list = (ovf ? tokens.slice(0, maxCap - 1) : tokens).map(([w, r]) => {
+        const wide = w === '定身' || w === '自滞';
+        const cls =
+          w === '定身'
+            ? 'hcb'
+            : w === '缴械' || w === '中毒' || w === '寒毒'
+              ? 'span-damage'
+              : w === '自滞' || META_VALS.some((m) => m[2] === w)
+                ? 'span-accent'
+                : w === '回稳'
+                  ? 'span-parry'
+                  : 'span-heal';
+        return sn(cls, `${w}${r ? ` ${r}合` : ''}${wide ? (self ? ' · 无法出招' : ' · 暂难反击') : ''}`);
       });
-      if (tokens.length > 4) list.push(sn('span-accent', `+${tokens.length - 4}`));
+      if (ovf) list.push(sn('span-accent', `+${tokens.length - maxCap + 1}`));
+      else if (tokens.length < maxCap && hp > 0 && ptBank && ptCode >= 1 && ptCode <= ptBank.length) {
+        const [ptWord, , ptSev] = ptBank[ptCode - 1]!;
+        list.push(sn(`vs-pt span-${ptSev === 'd' ? 'damage' : ptSev === 'a' ? 'accent' : 'parry'}`, ptWord));
+      }
       return list.length ? dvt('vs-sts', tid, ...list) : null;
     };
     const showFp = Boolean(aMaxFp || aFp || collectPlayerCombatActives(state, registry).length);
@@ -220,7 +255,7 @@ export function PureTextStatusHeader({
           )
         : null;
     const enemyIn = inNode(tMaxHp, tFullHp, false, 'combat-enemy-internal-injury');
-    const enemyPills = mkPills(false, 'combat-enemy-status-badges');
+    const enemyPills = mkPills(false, 'combat-enemy-status-badges', tHp, curPt[1]);
     const round = isPlayingBeats && pMeta ? pMeta.round : combatMeta.round;
     const sr = s.sparRun;
 
@@ -260,7 +295,7 @@ export function PureTextStatusHeader({
             derived.realmTitle,
             injNode(aHp, aFullHp, true),
             selfMeta,
-            mkPills(true, 'combat-self-status-badges'),
+            mkPills(true, 'combat-self-status-badges', aHp, curPt[0]),
           ),
           card(
             true,

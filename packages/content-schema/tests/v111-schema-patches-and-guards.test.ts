@@ -253,7 +253,11 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
       bundleId: 'anping-demo',
     });
     expect(demoInMem.ok).toBe(true);
-    expect('combat_prose' in (demoInMem.bundle as unknown as Record<string, unknown>)).toBe(false);
+    const demoRec = demoInMem.bundle as unknown as Record<string, unknown>;
+    expect('combat_prose' in demoRec).toBe(false);
+    expect('world_copy' in demoRec).toBe(false);
+    expect('bounty_pool' in demoRec).toBe(false);
+    expect('rumor_guides' in demoRec).toBe(false);
 
     const worldRes = compileContentFromDir({
       contentDir: DEFAULT_CONTENT_DIR,
@@ -272,6 +276,7 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
       'in',
       'm',
       'p',
+      'pt',
       'pv',
       'rl',
       'rls',
@@ -279,6 +284,16 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
       'st',
       'ts',
     ]);
+    expect(cp.pt).toHaveLength(12);
+    expect(cp.pt![0]).toEqual(['背水反扑', '危血反击，攻势骤烈', 'a']);
+    expect(cp.pt![11]).toEqual(['吐纳调息', '吐纳归元，气息渐复', 'p']);
+    expect(worldRes.bundle!.world_copy?.ed).toHaveLength(11);
+    expect(worldRes.bundle!.world_copy?.es).toHaveLength(4);
+    expect(worldRes.bundle!.world_copy?.fp).toHaveLength(50);
+    expect(worldRes.bundle!.world_copy?.ui).toHaveLength(13);
+    expect(worldRes.bundle!.world_copy?.m).toHaveLength(26);
+    expect(worldRes.bundle!.bounty_pool?.archetypes).toHaveLength(24);
+    expect(Object.keys(worldRes.bundle!.rumor_guides ?? {})).toHaveLength(29);
     expect(cp.hp).toEqual([
       '毫发无伤',
       '略受微伤',
@@ -353,6 +368,45 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     const badSsBasic = structuredClone(worldRes.bundle!);
     badSsBasic.combat_prose!.ss!['basic_sword'] = '基础剑法';
     expect(validateContentBundle(badSsBasic).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    // Rejects invalid pt length / bad word length / digit in pt
+    const badPtShort = structuredClone(worldRes.bundle!);
+    badPtShort.combat_prose!.pt = badPtShort.combat_prose!.pt!.slice(0, 11);
+    expect(validateContentBundle(badPtShort).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    const badPtLongWord = structuredClone(worldRes.bundle!);
+    badPtLongWord.combat_prose!.pt![0] = ['五个字超长', '危血反击，攻势骤烈', 'a'];
+    expect(validateContentBundle(badPtLongWord).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    // Rejects invalid world_copy length / Emoji
+    const badWcLen = structuredClone(worldRes.bundle!);
+    badWcLen.world_copy!.m = badWcLen.world_copy!.m.slice(0, 25);
+    expect(validateContentBundle(badWcLen).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    const badWcEmoji = structuredClone(worldRes.bundle!);
+    badWcEmoji.world_copy!.ui[0] = '带表情\u{1F525}';
+    expect(validateContentBundle(badWcEmoji).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    // Rejects bounty_pool dangling skill & weapon slot mismatch
+    const badBountySkill = structuredClone(worldRes.bundle!);
+    badBountySkill.bounty_pool!.archetypes[0]!.atk_skill = 'skill_nonexistent_x';
+    expect(validateContentBundle(badBountySkill).issues.some((i) => i.code === 'L2A_DANGLING_REF')).toBe(true);
+
+    const badBountyWeapon = structuredClone(worldRes.bundle!);
+    badBountyWeapon.bounty_pool!.weapons.sword[0] = 'item_iron_blade';
+    expect(validateContentBundle(badBountyWeapon).issues.some((i) => i.code === 'L2A_SLOT_MISMATCH')).toBe(true);
+
+    // Rejects rumor_guides unknown rumor_id / unknown node_id / title > 8 chars
+    const badRumorKey = structuredClone(worldRes.bundle!);
+    badRumorKey.rumor_guides!['rumor_nonexistent_foo'] = {
+      title: '测试',
+      steps: [{ node_id: 'anping_yamen', hint: '测试' }],
+    };
+    expect(validateContentBundle(badRumorKey).issues.some((i) => i.code === 'L2A_DANGLING_REF')).toBe(true);
+
+    const badRumorTitle = structuredClone(worldRes.bundle!);
+    badRumorTitle.rumor_guides!['rumor_wuguan_badge']!.title = '九个汉字超长标题了';
+    expect(validateContentBundle(badRumorTitle).issues.some((i) => i.code === 'L1_GATE_M1_VIOLATION')).toBe(true);
 
     // Standalone combat_prose YAML file (not named patches.yaml) is recognized and overrides earlier pack
     withTempContentDir((tmpDir) => {

@@ -571,7 +571,7 @@ describe('v1.1.2 Wave 1: Cross-Sect Mastery B1, 6 High-Tier Walls A, 255 Caps & 
     expect(castRes.textBlocks.some((b) => b.spans.some((sp) => sp.kind === 'stamp' && sp.text.includes('自滞')))).toBe(true);
     expect(
       castRes.textBlocks[0]!.frameSnapshot?.activeStatusLabels.some((l) =>
-        l.includes(`自身定身(${selfStunMove.self_stun_rounds}合)`),
+        l.includes(`自身自滞(${selfStunMove.self_stun_rounds}合)`),
       ),
     ).toBe(true);
     expect(castLog).not.toContain('自身自定身');

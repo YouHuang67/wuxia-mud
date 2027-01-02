@@ -21,7 +21,7 @@ import {
 } from './formulas.js';
 import type { GameEvent, TextBlock } from './protocol-types.js';
 import type { GameState, SkillSlotKey } from './state-types.js';
-import { SKILL_SLOT_LABELS_ZH, createNoticeBlock, pushRecentLog, rejectOutcome } from './state-utils.js';
+import { SKILL_SLOT_LABELS_ZH, createNoticeBlock, pushRecentLog, rejectOutcome, wcExt } from './state-utils.js';
 import {
   derivePlayerStats,
   isParryWeaponMatched,
@@ -186,7 +186,7 @@ export function selectBestLoadout(
 
   let weaponBlindSpotWarning: string | undefined;
   if (derived.hasWeapon && derived.weaponItem && bestWeapon === null && bestUnarmed !== null) {
-    weaponBlindSpotWarning = `当前持【${derived.weaponItem.name}】尚无匹配武学，卸下兵刃方可施展拳脚`;
+    weaponBlindSpotWarning = wcExt(reg, 121, '【{0}】卸下兵刃方可施展拳脚', derived.weaponItem.name);
   }
 
   return {
@@ -215,7 +215,7 @@ export function applyAutoEquipBestInPlace(
   const warningSuffix = plan.weaponBlindSpotWarning ? `（${plan.weaponBlindSpotWarning}）` : '';
 
   if (plan.changes.length === 0) {
-    const msg = `当前装配已是最优方案，无需调整。${warningSuffix}`;
+    const msg = wcExt(reg, 122, '最优方案，无需调整{0}', warningSuffix);
     return {
       accepted: true,
       plan,
@@ -236,7 +236,7 @@ export function applyAutoEquipBestInPlace(
     const targetName = ch.toSkillId ? `【${reg.getSkill(ch.toSkillId)?.name ?? ch.toSkillId}】` : '默认基本功';
     return `${SKILL_SLOT_LABELS_ZH[ch.slot]}→${targetName}`;
   });
-  const msg = `自动配招完成：${changeDescs.join('、')}。${warningSuffix}`;
+  const msg = wcExt(reg, 123, '自动配招{1}', changeDescs.join('、'), warningSuffix);
   pushRecentLog(state, msg);
 
   return {
@@ -325,16 +325,15 @@ export function chooseBestCombatDecision(
   if (!Number.isFinite(minActiveCost)) minActiveCost = 0;
 
   const checkSurvival = (): AutoCombatDecision | null => {
-    const pauseTail = '，已暂停自动战斗，请亲自';
     const healFloor = (pct: number): boolean => inhaleRecover >= Math.floor(p.maxhp * pct);
     if (isDuel) {
       if (poisonDmg > 0 && (hpRatio < 0.5 || p.hp - poisonDmg <= d.fullHp * 0.3)) {
-        return pause(`身中剧毒且气血偏低${pauseTail}服用解毒丹或回血！`);
+        return pause(wcExt(reg, 124, '已暂停自动战斗'));
       }
       if (!viableInhale) {
-        if (hpRatio <= 0.3) return pause(`气血危急且无法吸气回血${pauseTail}吃药或逃跑！`);
+        if (hpRatio <= 0.3) return pause(wcExt(reg, 125, '已暂停自动战斗'));
         if (p.maxhp < d.fullHp * 0.45 && hpRatio < 0.4) {
-          return pause(`内伤较重无法靠吸气抬血${pauseTail}吃药或逃跑！`);
+          return pause(wcExt(reg, 126, '已暂停自动战斗'));
         }
       } else if (
         (!isBalanced && hpRatio < 0.7 && p.fp - inhaleCost >= fpReserve) ||

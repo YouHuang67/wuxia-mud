@@ -1754,3 +1754,241 @@ npcs:
       gold_drop: 0
       exp_reward: 12000
       pot_reward: 8000
+
+  # ============================================================================
+  # 驿道 4 档护镖劫匪首领（孤立对话触发强制真决斗，不挂 node.npcs）
+  # ============================================================================
+  - id: npc_p3_escort_bandit_1
+    name: 拦路山魁
+    title: 劫道头目
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 0
+    look_desc: 专在安平官道伏击商车的粗豪悍匪，拳脚刚猛沉重，见镖车过境便率众拦路劫货。
+    killable: false
+    can_spar: false
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: null
+    teachable_skills: []
+    drops:
+      - { item_id: item_jinchuang_yao, chance: 0.7, min: 1, max: 1 }
+    combat_stats:
+      age: 34
+      str: 26
+      agi: 24
+      int: 20
+      bon: 26
+      hp: 420
+      maxhp: 420
+      full_hp: 420
+      fp: 320
+      maxfp: 320
+      fp_plus: 14
+      mp: 0
+      maxmp: 0
+      exp: 12000
+      atk: 18
+      pdef: 12
+      hit: 12
+      eva: 10
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 55
+        basic_dodge: 55
+        basic_parry: 55
+        basic_force: 55
+        skill_chilian_pozhen_fist: 45
+        skill_wuguan_yanhui_step: 45
+        skill_guiyuan_force: 45
+      equipped_skills:
+        unarmed: skill_chilian_pozhen_fist
+        weapon: null
+        dodge: skill_wuguan_yanhui_step
+        force: skill_guiyuan_force
+        parry: skill_chilian_pozhen_fist
+        magic: null
+      gold_drop: 900
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_escort_bandit_2
+    name: 赤风刀魁
+    title: 官道悍匪
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 0
+    look_desc: 横行中原官道的凶恶刀魁，手提厚背镇远战刀，专挑满载货银的中原商队下手。
+    killable: false
+    can_spar: false
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: null
+    teachable_skills: []
+    drops:
+      - { item_id: item_med_shengji_paste, chance: 0.6, min: 1, max: 1 }
+      - { item_id: item_misc_stolen_ingot, chance: 0.45, min: 1, max: 1 }
+    combat_stats:
+      age: 38
+      str: 36
+      agi: 34
+      int: 28
+      bon: 36
+      hp: 1050
+      maxhp: 1050
+      full_hp: 1050
+      fp: 1050
+      maxfp: 1050
+      fp_plus: 26
+      mp: 0
+      maxmp: 0
+      exp: 120000
+      atk: 34
+      pdef: 26
+      hit: 24
+      eva: 22
+      equipped_weapon_id: item_weapon_zhenyuan_blade
+      skill_levels:
+        basic_blade: 125
+        basic_unarmed: 125
+        basic_dodge: 125
+        basic_parry: 125
+        basic_force: 125
+        skill_bagua_kaishan_blade: 105
+        skill_bagua_zhuanbu_palm: 105
+        skill_bagua_tagang_step: 105
+        skill_bagua_zhenyue_force: 105
+      equipped_skills:
+        unarmed: skill_bagua_zhuanbu_palm
+        weapon: skill_bagua_kaishan_blade
+        dodge: skill_bagua_tagang_step
+        force: skill_bagua_zhenyue_force
+        parry: skill_bagua_kaishan_blade
+        magic: null
+      gold_drop: 4200
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_escort_bandit_3
+    name: 寒鸦毒首
+    title: 幽谷毒客
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 0
+    look_desc: 潜伏在剑炉古道劫掠玄铁重镖的幽谷毒首，身法鬼魅、掌风阴狠，常怀私铸官银。
+    killable: false
+    can_spar: false
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: null
+    teachable_skills: []
+    drops:
+      - { item_id: item_med_jiedu_pill, chance: 0.7, min: 1, max: 1 }
+      - { item_id: item_misc_stolen_ingot, chance: 0.45, min: 2, max: 2 }
+    combat_stats:
+      age: 42
+      str: 44
+      agi: 46
+      int: 38
+      bon: 44
+      hp: 1650
+      maxhp: 1650
+      full_hp: 1650
+      fp: 1850
+      maxfp: 1850
+      fp_plus: 38
+      mp: 0
+      maxmp: 0
+      exp: 420000
+      atk: 46
+      pdef: 36
+      hit: 34
+      eva: 32
+      equipped_weapon_id: null
+      skill_levels:
+        basic_unarmed: 185
+        basic_dodge: 185
+        basic_parry: 185
+        basic_force: 185
+        skill_xiaoyao_chisha_claw: 160
+        skill_xuanying_mizong_step: 160
+        skill_xuanying_cangming_force: 160
+      equipped_skills:
+        unarmed: skill_xiaoyao_chisha_claw
+        weapon: null
+        dodge: skill_xuanying_mizong_step
+        force: skill_xuanying_cangming_force
+        parry: skill_xiaoyao_chisha_claw
+        magic: null
+      gold_drop: 10500
+      exp_reward: 0
+      pot_reward: 0
+
+  - id: npc_p3_escort_bandit_4
+    name: 沧溟总魁
+    title: 九州镖枭
+    gender: male
+    role_tag: hostile
+    sect_id: sect_none
+    alignment: evil
+    kill_morals_delta: 0
+    look_desc: 统领九州劫镖大帮的绝顶枭雄，刀势如怒潮断浪，专截六派贡镖，行囊藏有雕花玉匣。
+    killable: false
+    can_spar: false
+    is_boss: false
+    ai_profile: master
+    spawn_condition: null
+    dialogue_root: null
+    teachable_skills: []
+    drops:
+      - { item_id: item_med_huiyang_pill, chance: 0.35, min: 1, max: 1 }
+      - { item_id: item_misc_tribute_jade, chance: 0.5, min: 1, max: 1 }
+    combat_stats:
+      age: 48
+      str: 54
+      agi: 54
+      int: 48
+      bon: 54
+      hp: 2750
+      maxhp: 2750
+      full_hp: 2750
+      fp: 2900
+      maxfp: 2900
+      fp_plus: 56
+      mp: 0
+      maxmp: 0
+      exp: 1050000
+      atk: 58
+      pdef: 48
+      hit: 42
+      eva: 40
+      equipped_weapon_id: item_weapon_duanchao_blade
+      skill_levels:
+        basic_blade: 230
+        basic_unarmed: 230
+        basic_dodge: 230
+        basic_parry: 230
+        basic_force: 230
+        skill_xuanying_duanchao_blade: 205
+        skill_xuanying_wuding_fist: 205
+        skill_xuanying_mizong_step: 205
+        skill_xuanying_cangming_force: 205
+      equipped_skills:
+        unarmed: skill_xuanying_wuding_fist
+        weapon: skill_xuanying_duanchao_blade
+        dodge: skill_xuanying_mizong_step
+        force: skill_xuanying_cangming_force
+        parry: skill_xuanying_duanchao_blade
+        magic: null
+      gold_drop: 20000
+      exp_reward: 0
+      pot_reward: 0

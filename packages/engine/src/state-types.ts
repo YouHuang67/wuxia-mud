@@ -146,6 +146,8 @@ export interface ActiveBountyState {
   rewardPot: number;
   moralsDelta: number;
   status: 'active' | 'completed';
+  archId?: string;
+  streakRank?: number;
 }
 
 export interface OfflineSessionState {

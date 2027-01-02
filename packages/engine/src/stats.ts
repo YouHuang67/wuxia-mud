@@ -6,7 +6,7 @@ import type {
   SkillDef,
   WeaponType,
 } from '@wuxia/content-schema';
-import { resolvePlayerItemDef } from './forge.js';
+import { resolvePlayerItemDef, wcExt } from './forge.js';
 import {
   clampInt,
   computeCompositeRealmScore,
@@ -228,51 +228,41 @@ function resolveSlotSkillCore(
     degraded,
     ...(mismatchWarning ? { mismatchWarning } : {}),
   });
-  const autoFix = '（点「自动配招」可一键修正）。';
-  const swapOrAuto = '（换对应兵刃或点「自动配招」即可）。';
   const deg = (msg: string): EffectiveSlotSkill => mk(basicSkill, 0, true, msg);
 
   if (!equippedSkill) return mk(basicSkill, 0, false, undefined, basicSkill, basicLevel, null);
 
   const specialLevel = getLv(equippedSkill.id);
   if (!isSkillAllowedInSlot(equippedSkill, slot)) {
-    return deg(`所配武功与该槽位不配套，暂按基本功出招${autoFix}`);
+    return deg(wcExt(reg, 112, '槽位不配套'));
   }
 
   if (equippedSkill.is_basic) {
     if (slot === 'weapon' && (!hasWeapon || equippedSkill.weapon_type !== weaponType)) {
-      return deg(
-        hasWeapon
-          ? '所持兵刃与当前兵刃武功不配套，暂按当前兵刃基本功出招。'
-          : '未装备对应兵刃，当前兵刃武功无法施展（去「行囊」装备即可）。',
-      );
+      return deg(hasWeapon ? wcExt(reg, 113, '兵刃不配套') : wcExt(reg, 114, '未装备兵刃'));
     }
     if (slot === 'parry' && equippedSkill.slot_category !== 'parry') {
-      return deg(`基本攻击武功不可充当招架，暂按基本招架应敌${autoFix}`);
+      return deg(wcExt(reg, 115, '不可充当招架'));
     }
     return mk(equippedSkill, 0, false, undefined, equippedSkill, specialLevel);
   }
 
   if (slot === 'weapon') {
     if (!hasWeapon) {
-      return mk(null, 0, true, '未装备对应兵刃，所配兵刃武功无法施展（去「行囊」装备或点「自动配招」即可）。', null, 0);
+      return mk(null, 0, true, wcExt(reg, 116, '未装备兵刃'), null, 0);
     }
     if (equippedSkill.weapon_type !== weaponType) {
-      return deg(`所持兵刃与当前兵刃武功不配套，暂按基本功出招${swapOrAuto}`);
+      return deg(wcExt(reg, 117, '兵刃不配套'));
     }
   }
 
   if (slot === 'parry') {
     if (equippedSkill.parry_requires_matching_attack) {
       if (!isParryWeaponMatched(equippedSkill, hasWeapon, weaponType)) {
-        return deg(
-          equippedSkill.weapon_type === null
-            ? `手持兵刃时无法用空手武功招架，暂按基本招架应敌${autoFix}`
-            : `所持兵刃与招架武功不配套，暂按基本招架应敌${swapOrAuto}`,
-        );
+        return deg(equippedSkill.weapon_type === null ? wcExt(reg, 118, '持兵不可空手招架') : wcExt(reg, 119, '招架不配套'));
       }
       if (activeAttackSkill !== undefined && activeAttackSkill?.id !== equippedSkill.id) {
-        return deg('招架武功需与当前主攻武功配套，点「自动配招」可一键修正。');
+        return deg(wcExt(reg, 120, '招架需与主攻配套'));
       }
     }
     return mk(equippedSkill, specialLevel, false);
@@ -685,12 +675,13 @@ export function resolvePerceivedNpcRealm(
     duelWarning: string,
   ): PerceivedNpcRealm => ({ known: false, threatLevel, displayLabel, perceivedRealmIndex: null, detailHint, duelWarning });
 
+  const adv = npc.can_spar === false ? '建议继续练功或备齐丹药再战。' : '建议先切磋试探或继续练功。';
   if (realmGap >= 12 || (realmGap >= 2 && powerRatio >= 50)) {
-    return concealed('overwhelming', '不可估量', '实力悬殊，远非敌手', '对方实力与你悬殊过大，生死决斗几乎必败，建议先切磋试探或继续练功。');
+    return concealed('overwhelming', '不可估量', '实力悬殊，远非敌手', `对方实力与你悬殊过大，生死决斗几乎必败，${adv}`);
   }
 
   if (realmGap >= 5 || (realmGap >= 2 && (powerRatio >= 12 || (powerRatio >= 8 && hpRatio >= 1.5)))) {
-    return concealed('high_gap', '看不透深浅', '实力远高于你', '对方实力远高于你，生死决斗胜算极低，建议先切磋试探或继续练功。');
+    return concealed('high_gap', '看不透深浅', '实力远高于你', `对方实力远高于你，生死决斗胜算极低，${adv}`);
   }
 
   return {

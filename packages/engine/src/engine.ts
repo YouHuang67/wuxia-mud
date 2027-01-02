@@ -43,6 +43,7 @@ import {
   reforgeCustomWeaponInPlace,
   resolvePlayerItemDef,
   resolveReforgeInPlace,
+  wcExt,
 } from './forge.js';
 import {
   formatAsciiMapBlock,
@@ -321,7 +322,7 @@ export function step(
     }
 
     case 'MOVE': {
-      if (next.activeCombat) return rej('战斗中无法随意走动，请先分出胜负或尝试逃跑。');
+      if (next.activeCombat) return rej(wcExt(reg, 94, '战斗中无法走动。'));
       const curNode = reg.getNode(next.currentNodeId);
       if (!curNode) return rej('当前场景数据缺失。');
       const matched = getVisibleNodeExits(next, curNode, reg).find(
@@ -361,7 +362,7 @@ export function step(
       const err = checkUnmet(ins.enable_condition, '当前尚无法探查此处。');
       if (err) return rej(err);
       if (ins.once && next.inspectedOnceIds.includes(ins.action_id)) {
-        const repeatText = ins.already_inspected_text ?? `你再次打量了【${ins.keyword}】，未发现新的线索。`;
+        const repeatText = ins.already_inspected_text ?? wcExt(reg, 95, '无新线索', ins.keyword);
         events.push({ type: 'SCENE_INSPECTED', actionId: ins.action_id, text: repeatText });
         narr(repeatText);
       } else {
@@ -491,13 +492,13 @@ export function step(
       } else {
         itemDef = resolvePlayerItemDef(next.player, reg, command.itemId);
         if (!itemDef) return rej('未找到该物品。');
-        const pawnCheck = isItemPawnable(next, itemDef);
+        const pawnCheck = isItemPawnable(next, itemDef, reg);
         if (!pawnCheck.ok) return rej(pawnCheck.reason ?? `【${itemDef.name}】不可典当。`);
         const lackMsg = `背包中【${itemDef.name}】数量不足。`;
         if (qty > pawnCheck.availableQty) {
           return rej(
             pawnCheck.equippedCount > 0
-              ? `背包中可典当的闲置【${itemDef.name}】仅余 ${pawnCheck.availableQty} 件（装备中不可典当）。`
+              ? wcExt(reg, 96, '闲置不足', itemDef.name, pawnCheck.availableQty)
               : lackMsg,
           );
         }
@@ -511,8 +512,8 @@ export function step(
       );
       return logNoticeOk(
         isBuy
-          ? `花费 ${-goldDelta} 两，向【${npc.name}】购得【${itemDef.name}】×${qty}（余银 ${next.player.gold} 两）。`
-          : `将【${itemDef.name}】×${qty} 典当给【${npc.name}】，换得 ${goldDelta} 两银子（现有 ${next.player.gold} 两）。`,
+          ? wcExt(reg, 97, '已购买', -goldDelta, npc.name, itemDef.name, qty, next.player.gold)
+          : wcExt(reg, 98, '已典当', itemDef.name, qty, npc.name, goldDelta, next.player.gold),
         'emphasis',
       );
     }
@@ -530,7 +531,7 @@ export function step(
       else next.player.mpPlus = v;
       notice(
         isFp
-          ? `运劲调至「${buildEnergyPlusCycle(v, maxAllowed, 'SET_FP_PLUS', '').currentLabel}」（每招耗内 ${v}，上限 ${maxAllowed}；调为「收力」则不耗内力）。`
+          ? wcExt(reg, 99, '已调整', buildEnergyPlusCycle(v, maxAllowed, 'SET_FP_PLUS', '').currentLabel, v, maxAllowed)
           : `法力法点已调至 ${v}（上限 ${maxAllowed}）。`,
       );
       return ok();
@@ -570,7 +571,7 @@ export function step(
 
     case 'EQUIP_ITEM': {
       if (next.activeCombat && next.config.combatFreeActionMode === 'balanced') {
-        return rej('平衡模式下不可在战斗中更换全身装备。');
+        return rej(wcExt(reg, 100, '暂不可用'));
       }
       const res = equipItemInPlace(next, command.itemId, reg);
       if (!res.ok) return rej(res.message);
@@ -593,7 +594,7 @@ export function step(
       if (next.activeCombat) return rej('战斗中无法整理背包丢弃物品。');
       const item = resolvePlayerItemDef(next.player, reg, command.itemId);
       if (!item) return rej('未找到该物品。');
-      if (item.key_item || !item.droppable) return rej(`【${item.name}】为重要信物或不可丢弃物品，无法丢弃。`);
+      if (item.key_item || !item.droppable) return rej(wcExt(reg, 101, '不可丢弃', item.name));
       const qty = Math.max(1, Math.floor(command.count ?? 1));
       if (!removeItemInPlace(next, command.itemId, qty, reg)) return rej(`背包中【${item.name}】数量不足，无法丢弃。`);
       events.push({ type: 'ITEM_CHANGED', itemId: command.itemId, delta: -qty });
@@ -607,7 +608,7 @@ export function step(
         return rej(
           [
             '战斗中无法休息。',
-            '此处没有床榻或客栈可供休息，请前往客栈或自家小院。',
+            wcExt(reg, 102, '此处无法休息。'),
             '你气血和内力均已全满，无需休息。',
             '外伤与内力均已回满，床榻小憩无法治愈内伤，请运功疗伤、吃金创药或去客栈休息。',
             `你刚刚休息过，还需等待 ${cdRem} 秒后才能再休息。`,
@@ -648,7 +649,7 @@ export function step(
       if (!entry || !targetNode) return rej('轻功速行目标地点不存在。');
       advanceVirtualTime(next, reg.balance.clock.walk_step_sec, { consumeSurvival: false }, reg);
       next.player.fp = Math.max(0, next.player.fp - entry.anchor.fp_cost);
-      const flyMsg = `你施展轻功速行，耗内 ${entry.anchor.fp_cost}，须臾飞渡至【${targetNode.name}】！`;
+      const flyMsg = wcExt(reg, 103, '飞渡至【{1}】', entry.anchor.fp_cost, targetNode.name);
       notice(flyMsg, 'emphasis');
       pushRecentLog(next, flyMsg);
       events.push({ type: 'STAT_CHANGED', summary: `fp -${entry.anchor.fp_cost}` });
@@ -663,7 +664,7 @@ export function step(
       return wrap(acceptBountyInPlace(next, command.npcId, reg));
 
     case 'ABANDON_BOUNTY':
-      return wrap(abandonBountyInPlace(next));
+      return wrap(abandonBountyInPlace(next, reg));
 
     case 'CLAIM_BOUNTY':
       return wrap(claimBountyInPlace(next, command.npcId, reg));

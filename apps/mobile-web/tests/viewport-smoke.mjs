@@ -926,10 +926,37 @@ async function main() {
       `21px combat deck error: ${JSON.stringify(combatDeck21)}`,
     );
 
-    // Switch speed to 瞬 (慢 -> 快 -> 瞬) and trigger Auto-Combat -> auto runs until post_combat_choice!
+    // Switch speed to 瞬 (慢 -> 快 -> 瞬), execute 1 attack to verify v1.1.6 dashed posture tag (.vs-pt) & headerHeight <= 210, then Auto-Combat!
     await clickSelector(cdp, '[data-testid="combat-speed-cycle"]');
     await clickSelector(cdp, '[data-testid="combat-speed-cycle"]');
-    await clickSelector(cdp, '[data-testid="combat-auto-btn"]');
+    await clickSelector(cdp, '[data-testid="combat-attack-btn"]');
+    const combatPtCheck = await cdp.evalJson(`
+      const header = document.querySelector('[data-testid="pure-text-status-header"]');
+      const pts = [...document.querySelectorAll('.vs-sts > .vs-pt')];
+      const inCombat = Boolean(document.querySelector('[data-testid="combat-command-deck"]'));
+      return {
+        inCombat,
+        scrollWidth: document.documentElement.scrollWidth,
+        headerHeight: header ? Math.round(header.getBoundingClientRect().height) : 0,
+        barCount: document.querySelectorAll('.vs-bar, .vs-fill, .vs-cap, progress, meter').length,
+        ptCount: pts.length,
+        ptDashed: pts.every((el) => getComputedStyle(el).borderStyle === 'dashed'),
+        ptWeight: pts.every((el) => getComputedStyle(el).fontWeight === '400'),
+      };
+    `);
+    assert(
+      combatPtCheck.scrollWidth <= 360 &&
+        combatPtCheck.barCount === 0 &&
+        (!combatPtCheck.inCombat ||
+          (combatPtCheck.headerHeight <= 210 &&
+            combatPtCheck.ptCount >= 1 &&
+            combatPtCheck.ptDashed &&
+            combatPtCheck.ptWeight)),
+      `v1.1.6 posture tag combat check error: ${JSON.stringify(combatPtCheck)}`,
+    );
+    if (combatPtCheck.inCombat) {
+      await clickSelector(cdp, '[data-testid="combat-auto-btn"]');
+    }
 
     // Wait up to 8s for auto-combat to finish duel & pause cleanly at post_combat_choice
     await waitForSelector(cdp, '[data-testid$="-trigger-danger"]', 8000);
@@ -1019,9 +1046,29 @@ async function main() {
 
     await importWxm1ViaSettings(cdp, encodeWxm1Payload(payload));
 
-    // 6a. Accept righteous bounty from 陈捕头 & check Journal (active bounty + 6/6 steles + collapsed resolved rumors + 400ms abandon)
+    // 6a. Accept righteous bounty from 陈捕头 -> auto-closes drawer & renders .gd-bar -> check Journal (第1/5环 + 6/6 steles + collapsed resolved rumors + 400ms abandon)
     await clickSelector(cdp, '[data-testid="quick-npc-direct-npc_anping_chen_butou"]');
     await clickSelector(cdp, '[data-testid="npc-action-ACCEPT_BOUNTY"]');
+    await waitForSelector(cdp, '[data-testid="map-guide-bar"]');
+    const guideBarCheck = await cdp.evalJson(`
+      const bar = document.querySelector('[data-testid="map-guide-bar"]');
+      const btns = bar ? [...bar.querySelectorAll('button')] : [];
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        drawerClosed: !document.querySelector('[data-testid="quick-npc-sheet"]'),
+        barText: bar?.textContent ?? '',
+        btnCount: btns.length,
+        hasStepSpan: Boolean(bar?.querySelector('.gd-st')),
+      };
+    `);
+    assert(
+      guideBarCheck.scrollWidth <= 360 &&
+        guideBarCheck.drawerClosed &&
+        guideBarCheck.barText.includes('赏·') &&
+        guideBarCheck.btnCount <= 2 &&
+        guideBarCheck.hasStepSpan,
+      `v1.1.6 map-guide-bar error: ${JSON.stringify(guideBarCheck)}`,
+    );
     await clickSelector(cdp, '[data-testid="tab-more"]');
     await clickSelector(cdp, '[data-testid="more-open-journal"]');
     await waitForSelector(cdp, '[data-testid="journal-active-bounty-card"]');
@@ -1029,33 +1076,48 @@ async function main() {
       return {
         scrollWidth: document.documentElement.scrollWidth,
         hasBounty: Boolean(document.querySelector('[data-testid="journal-active-bounty-card"]')),
+        hasRingText: (document.querySelector('[data-testid="journal-active-bounty-card"]')?.textContent ?? '').includes('第1/5环'),
         stelesText: document.querySelector('[data-testid="journal-steles-progress"]')?.textContent ?? '',
         resolvedHidden: !document.querySelector('[data-testid="journal-resolved-rumors"]'),
       };
     `);
     assert(
-      journalV100.scrollWidth <= 360 && journalV100.hasBounty && journalV100.stelesText.includes('6 / 6') && journalV100.resolvedHidden,
+      journalV100.scrollWidth <= 360 &&
+        journalV100.hasBounty &&
+        journalV100.hasRingText &&
+        journalV100.stelesText.includes('6 / 6') &&
+        journalV100.resolvedHidden,
       `v1.0.0 Journal check error: ${JSON.stringify(journalV100)}`,
     );
     await clickSelector(cdp, '[data-testid="journal-abandon-bounty-btn"]');
     await sleep(460);
     await clickSelector(cdp, '[data-testid="abandon-bounty-accept-btn"]');
 
-    // 6b. Map -> 江湖总览 -> plain-text region list + 9 fly anchors -> fly to 剑炉谷口
+    // 6b. Map -> 江湖总览 -> plain-text region list + quick landmarks above 10 fly anchors -> fly to 剑炉谷口
     await clickSelector(cdp, '[data-testid="back-to-more-btn"]');
     await clickSelector(cdp, '[data-testid="more-open-map"]');
     await clickSelector(cdp, '[data-testid="map-scope-world"]');
     await waitForSelector(cdp, '[data-testid="world-region-list"]');
+    await waitForSelector(cdp, '[data-testid="map-quick-landmarks"]');
     await waitForSelector(cdp, '[data-testid="fly-anchor-list"]');
     const flyMetrics = await cdp.evalJson(`
       const regionList = document.querySelector('[data-testid="world-region-list"]');
+      const lmRect = document.querySelector('[data-testid="map-quick-landmarks"]')?.getBoundingClientRect();
+      const flyRect = document.querySelector('[data-testid="fly-anchor-list"]')?.getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
         hasRegionList: Boolean(regionList && regionList.textContent.includes('当前在此') && regionList.textContent.includes('已去过')),
+        landmarksAboveFly: Boolean(lmRect && flyRect && lmRect.top < flyRect.top),
         anchorCount: document.querySelectorAll('[data-testid^="fly-anchor-anchor_"]').length,
       };
     `);
-    assert(flyMetrics.scrollWidth <= 360 && flyMetrics.hasRegionList && flyMetrics.anchorCount === 9, `9-anchor fly check error: ${JSON.stringify(flyMetrics)}`);
+    assert(
+      flyMetrics.scrollWidth <= 360 &&
+        flyMetrics.hasRegionList &&
+        flyMetrics.landmarksAboveFly &&
+        flyMetrics.anchorCount === 10,
+      `10-anchor fly check error: ${JSON.stringify(flyMetrics)}`,
+    );
     await clickSelector(cdp, '[data-testid="fly-anchor-anchor_jianlu_gate"]');
     await waitForSelector(cdp, '[data-testid="exploration-quick-row"]');
 

@@ -19,6 +19,7 @@ export * from './auto.js';
 export * from './cultivation.js';
 export * from './formatter.js';
 export * from './queries.js';
+export * from './navigation.js';
 export * from './parser.js';
 export * from './engine.js';
 export * from './batch.js';

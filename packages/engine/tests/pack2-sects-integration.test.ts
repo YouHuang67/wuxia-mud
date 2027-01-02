@@ -339,6 +339,7 @@ describe('v1.0.0 Wave B Pack 2 (Three Sects + Crossroads + Free-Practitioner + D
     const rTargetNode = s.activeBounty!.targetNodeId;
     const rEnemyId = s.activeBounty!.enemyId;
     s.player.exp = 500_000;
+    s.player.skills['basic_force'] = { level: 160, progress: 0 };
     s.player.maxfp = 2000;
     s.player.fp = 2000;
     s.player.fpPlus = 60;
@@ -349,7 +350,8 @@ describe('v1.0.0 Wave B Pack 2 (Three Sects + Crossroads + Free-Practitioner + D
     s = step(s, { type: 'TELEPORT', targetNodeId: rTargetNode }, reg).nextState;
     s = step(s, { type: 'START_COMBAT', npcId: rEnemyId, mode: 'duel' }, reg).nextState;
     for (let i = 0; i < 60 && s.activeCombat; i += 1) {
-      s.player.hp = s.player.maxhp;
+      s.player.maxhp = dr.fullHp;
+      s.player.hp = dr.fullHp;
       s = step(s, { type: 'COMBAT_ATTACK' }, reg).nextState;
     }
     expect(s.activeBounty?.status).toBe('completed');

@@ -1,4 +1,4 @@
-import type { GenderId, WeaponType } from '@wuxia/content-schema';
+import type { ContentRegistry, GenderId, WeaponType } from '@wuxia/content-schema';
 import { nextFloat, nextInt, pickOne, type RngState } from './prng.js';
 import type {
   CombatBeat,
@@ -9,6 +9,20 @@ import type {
   TextSpan,
 } from './protocol-types.js';
 import type { GameState, GearSlotKey, GenderCode, SkillSlotKey } from './state-types.js';
+
+export function wcMsg(reg: ContentRegistry | undefined, idx: number, fb: string): string {
+  return reg?.bundle.world_copy?.m?.[idx] ?? fb;
+}
+
+export function wcExt(
+  reg: ContentRegistry | undefined,
+  idx: number,
+  fb: string,
+  ...args: (string | number)[]
+): string {
+  const tpl = reg?.bundle.world_copy?.x?.[idx] ?? fb;
+  return args.length ? tpl.replace(/\{(\d+)\}/g, (_, k) => String(args[+k] ?? '')) : tpl;
+}
 
 export function rollInt(state: { rngState: RngState }, max: number): number {
   const r = nextInt(state.rngState, max);
@@ -36,7 +50,7 @@ export function unpackPairs(raw: string): ReadonlyArray<readonly [string, string
 }
 
 export function unpackMap(raw: string): Record<string, string> {
-  return Object.fromEntries(unpackPairs(raw));
+  return raw ? Object.fromEntries(unpackPairs(raw)) : {};
 }
 
 export const SKILL_SLOT_LABELS_ZH = unpackMap(

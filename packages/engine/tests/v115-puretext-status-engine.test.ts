@@ -240,6 +240,7 @@ describe('v1.1.5 Wave 1: 14-key realistic lexicon, critStamp dual-channel, inhal
       'in',
       'm',
       'p',
+      'pt',
       'pv',
       'rl',
       'rls',

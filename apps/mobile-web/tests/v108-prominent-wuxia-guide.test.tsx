@@ -278,6 +278,8 @@ describe('v1.0.8: Prominent Wuxia Guide, 5 zero-clutter entries & combat versus 
     critSt.player.fp = 480;
     critSt.activeCombat!.playerStunRounds = 2;
     critSt.activeCombat!.enemyStunRounds = 1;
+    critSt.activeCombat!.playerStunFromTarget = true;
+    critSt.activeCombat!.enemyStunFromTarget = true;
     critSt.activeCombat!.enemyMaxHp = 580;
     critSt.activeCombat!.enemyHp = 410;
     critSt.activeCombat!.activeStatuses = [

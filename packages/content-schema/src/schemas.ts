@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   CONTENT_SCHEMA_VERSION,
   type AsciiLayoutDef,
+  type BountyArchetypeDef,
+  type BountyPoolDef,
   type CombatProseBankDef,
   type ConditionExpr,
   type ContentBundle,
@@ -12,7 +14,10 @@ import {
   type NodeDef,
   type PackManifestDef,
   type PackPatchesDef,
+  type RumorGuideDef,
+  type RumorGuideStepDef,
   type SkillDef,
+  type WorldCopyBundle,
 } from './types.js';
 
 const NonEmptyIdSchema = z
@@ -126,6 +131,37 @@ const MultiHitProseTemplateSchema = NoDigitNoEmojiProseSchema.superRefine((text,
   }
 });
 
+const CleanCopyTextSchema = NonEmptyTextSchema.superRefine((text, ctx) => {
+  if (text.trim().length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'copy text must not be blank or whitespace-only',
+    });
+  }
+  if (EMOJI_CHAR_REGEX.test(text)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `copy text must not contain Emoji: "${text}"`,
+    });
+  }
+});
+
+const CombatProsePostureShortSchema = CombatProsePlainTextSchema.superRefine((text, ctx) => {
+  const len = Array.from(text).length;
+  if (len < 2 || len > 4) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `combat_prose.pt short label "${text}" must be 2..4 characters, got ${len}`,
+    });
+  }
+});
+
+const CombatProsePostureTupleSchema = z.tuple([
+  CombatProsePostureShortSchema,
+  CombatProsePlainTextSchema,
+  z.enum(['p', 'a', 'd']),
+]);
+
 const CombatProsePoolSchema = z.array(CombatProsePlainTextSchema).min(1);
 const MultiHitProsePoolSchema = z.array(MultiHitProseTemplateSchema).min(1);
 const InjuryTierKeySchema = z
@@ -212,6 +248,7 @@ export const CombatProseBankDefSchema: z.ZodType<CombatProseBankDef> = z
       .optional(),
     ih: z.tuple([CombatProsePlainTextSchema, CombatProsePlainTextSchema]).optional(),
     ss: z.record(NonEmptyIdSchema, CombatProsePlainTextSchema).optional(),
+    pt: z.array(CombatProsePostureTupleSchema).length(12).optional(),
   })
   .strict();
 
@@ -1422,6 +1459,70 @@ export const SkillPatchDefSchema = z
   })
   .strict();
 
+export const WorldCopyBundleSchema: z.ZodType<WorldCopyBundle> = z
+  .object({
+    ed: z.array(CleanCopyTextSchema).length(11),
+    es: z.array(CleanCopyTextSchema).length(4),
+    fp: z.array(CleanCopyTextSchema).length(50),
+    ui: z.array(CleanCopyTextSchema).length(13),
+    m: z.array(CleanCopyTextSchema).length(26),
+    x: z.array(CleanCopyTextSchema).min(1).optional(),
+  })
+  .strict();
+
+const WeaponTierIdsSchema = z.tuple([
+  NonEmptyIdSchema,
+  NonEmptyIdSchema,
+  NonEmptyIdSchema,
+  NonEmptyIdSchema,
+]);
+
+export const BountyArchetypeDefSchema: z.ZodType<BountyArchetypeDef> = z
+  .object({
+    id: NonEmptyIdSchema,
+    track: NpcBountyBoardTrackSchema,
+    name: CleanCopyTextSchema,
+    title: CleanCopyTextSchema,
+    gender: GenderIdSchema,
+    min_tier: z.number().int().min(1).max(4),
+    weapon_type: WeaponTypeSchema.nullable(),
+    atk_skill: NonEmptyIdSchema,
+    unarmed_skill: NonEmptyIdSchema,
+    dodge_skill: NonEmptyIdSchema,
+    force_skill: NonEmptyIdSchema,
+  })
+  .strict();
+
+export const BountyPoolDefSchema: z.ZodType<BountyPoolDef> = z
+  .object({
+    weapons: z
+      .object({
+        sword: WeaponTierIdsSchema,
+        blade: WeaponTierIdsSchema,
+        staff: WeaponTierIdsSchema,
+        whip: WeaponTierIdsSchema,
+      })
+      .strict(),
+    archetypes: z.array(BountyArchetypeDefSchema).min(1),
+  })
+  .strict();
+
+export const RumorGuideStepDefSchema: z.ZodType<RumorGuideStepDef> = z
+  .object({
+    when: ConditionExprSchema.nullable().optional(),
+    node_id: NonEmptyIdSchema,
+    npc_id: NonEmptyIdSchema.nullable().optional(),
+    hint: CleanCopyTextSchema,
+  })
+  .strict();
+
+export const RumorGuideDefSchema: z.ZodType<RumorGuideDef> = z
+  .object({
+    title: CleanCopyTextSchema,
+    steps: z.array(RumorGuideStepDefSchema).min(1),
+  })
+  .strict();
+
 export const PackPatchesDefSchema: z.ZodType<PackPatchesDef> = z
   .object({
     node_patches: z.array(NodePatchDefSchema).optional(),
@@ -1430,6 +1531,9 @@ export const PackPatchesDefSchema: z.ZodType<PackPatchesDef> = z
     skill_patches: z.array(SkillPatchDefSchema).optional(),
     ui_guide: z.string().min(1).optional(),
     combat_prose: CombatProseBankDefSchema.optional(),
+    world_copy: WorldCopyBundleSchema.optional(),
+    bounty_pool: BountyPoolDefSchema.optional(),
+    rumor_guides: z.record(NonEmptyIdSchema, RumorGuideDefSchema).optional(),
   })
   .strict();
 
@@ -1453,6 +1557,9 @@ export const ContentBundleSchema: z.ZodType<ContentBundle> = z
     dialogues: z.array(DialogueDefSchema),
     ui_guide: z.string().min(1).optional(),
     combat_prose: CombatProseBankDefSchema.optional(),
+    world_copy: WorldCopyBundleSchema.optional(),
+    bounty_pool: BountyPoolDefSchema.optional(),
+    rumor_guides: z.record(NonEmptyIdSchema, RumorGuideDefSchema).optional(),
   })
   .strict();
 
@@ -2643,7 +2750,156 @@ export function validateContentBundle(
   });
 
   // 12. L2a Static Rumor Text Consistency (L2A_RUMOR_TEXT_CONFLICT)
-  extractRumorTextMap(bundle, issues);
+  const rumorTextById = extractRumorTextMap(bundle, issues);
+
+  // 12b. L2a bounty_pool validation (weapons, skills, slot/weapon matching, dedup, name/title length)
+  if (bundle.bounty_pool) {
+    for (const [wType, tierIds] of Object.entries(bundle.bounty_pool.weapons)) {
+      tierIds.forEach((itemId, tIdx) => {
+        const wPath = `bounty_pool.weapons.${wType}[${tIdx}]`;
+        const item = itemById.get(itemId);
+        if (!item) {
+          issues.push({
+            level: 'error',
+            code: 'L2A_DANGLING_REF',
+            path: wPath,
+            message: `bounty_pool weapon "${itemId}" does not exist in items`,
+          });
+        } else if (item.equip_slot !== 'weapon' || item.weapon_type !== wType) {
+          issues.push({
+            level: 'error',
+            code: 'L2A_SLOT_MISMATCH',
+            path: wPath,
+            message: `bounty_pool weapon "${itemId}" must be equip_slot="weapon" with weapon_type="${wType}"`,
+          });
+        }
+      });
+    }
+
+    const seenArchIds = new Set<string>();
+    bundle.bounty_pool.archetypes.forEach((arch, aIdx) => {
+      const aPath = `bounty_pool.archetypes[${aIdx}]`;
+      if (seenArchIds.has(arch.id)) {
+        issues.push({
+          level: 'error',
+          code: 'L1_DUPLICATE_ID',
+          path: `${aPath}.id`,
+          message: `Duplicate bounty_pool archetype id "${arch.id}"`,
+        });
+      }
+      seenArchIds.add(arch.id);
+
+      if (codePointLength(arch.name) > 6) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `${aPath}.name`,
+          message: `bounty_pool archetype "${arch.id}" name "${arch.name}" exceeds 6 characters`,
+        });
+      }
+      if (codePointLength(arch.title) > 6) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `${aPath}.title`,
+          message: `bounty_pool archetype "${arch.id}" title "${arch.title}" exceeds 6 characters`,
+        });
+      }
+
+      const atkSk = skillById.get(arch.atk_skill);
+      if (!atkSk) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${aPath}.atk_skill`,
+          message: `bounty_pool archetype "${arch.id}" references unknown atk_skill "${arch.atk_skill}"`,
+        });
+      } else if (arch.weapon_type === null) {
+        if (atkSk.slot_category !== 'unarmed') {
+          issues.push({
+            level: 'error',
+            code: 'L2A_SLOT_MISMATCH',
+            path: `${aPath}.atk_skill`,
+            message: `bounty_pool unarmed archetype "${arch.id}" atk_skill "${arch.atk_skill}" must have slot_category="unarmed"`,
+          });
+        }
+      } else if (atkSk.slot_category !== 'weapon' || atkSk.weapon_type !== arch.weapon_type) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_SLOT_MISMATCH',
+          path: `${aPath}.atk_skill`,
+          message: `bounty_pool armed archetype "${arch.id}" atk_skill "${arch.atk_skill}" must match weapon_type="${arch.weapon_type}"`,
+        });
+      }
+
+      const slotChecks: ReadonlyArray<[string, string, 'unarmed' | 'dodge' | 'force']> = [
+        ['unarmed_skill', arch.unarmed_skill, 'unarmed'],
+        ['dodge_skill', arch.dodge_skill, 'dodge'],
+        ['force_skill', arch.force_skill, 'force'],
+      ];
+      for (const [field, skId, expectedSlot] of slotChecks) {
+        const sk = skillById.get(skId);
+        if (!sk) {
+          issues.push({
+            level: 'error',
+            code: 'L2A_DANGLING_REF',
+            path: `${aPath}.${field}`,
+            message: `bounty_pool archetype "${arch.id}" references unknown ${field} "${skId}"`,
+          });
+        } else if (sk.slot_category !== expectedSlot) {
+          issues.push({
+            level: 'error',
+            code: 'L2A_SLOT_MISMATCH',
+            path: `${aPath}.${field}`,
+            message: `bounty_pool archetype "${arch.id}" ${field} "${skId}" must have slot_category="${expectedSlot}"`,
+          });
+        }
+      }
+    });
+  }
+
+  // 12c. L2a rumor_guides validation (rumorId in rumorTextById, node/npc/condition refs, title length <= 8)
+  if (bundle.rumor_guides) {
+    for (const [rumorId, guide] of Object.entries(bundle.rumor_guides)) {
+      const gPath = `rumor_guides.${rumorId}`;
+      if (!rumorTextById.has(rumorId)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: gPath,
+          message: `rumor_guides key "${rumorId}" does not match any rumor_id in bundle`,
+        });
+      }
+      if (codePointLength(guide.title) > 8) {
+        issues.push({
+          level: 'error',
+          code: 'L1_GATE_M1_VIOLATION',
+          path: `${gPath}.title`,
+          message: `rumor_guides "${rumorId}" title "${guide.title}" exceeds 8 characters`,
+        });
+      }
+      guide.steps.forEach((step, sIdx) => {
+        const sPath = `${gPath}.steps[${sIdx}]`;
+        if (!nodeSet.has(step.node_id)) {
+          issues.push({
+            level: 'error',
+            code: 'L2A_DANGLING_REF',
+            path: `${sPath}.node_id`,
+            message: `rumor_guides "${rumorId}" references unknown node_id "${step.node_id}"`,
+          });
+        }
+        if (step.npc_id && !npcSet.has(step.npc_id)) {
+          issues.push({
+            level: 'error',
+            code: 'L2A_DANGLING_REF',
+            path: `${sPath}.npc_id`,
+            message: `rumor_guides "${rumorId}" references unknown npc_id "${step.npc_id}"`,
+          });
+        }
+        validateConditionRefs(step.when, `${sPath}.when`, refs, issues);
+      });
+    }
+  }
 
   // 13. L2a Graph Connectivity & Zero-FP Unconditional Escape BFS (strictly excluding fly_anchor! [PM-V100-P1-02])
   if (bundle.nodes.length > 0 && nodeSet.has(bundle.balance.character.starter_node_id)) {

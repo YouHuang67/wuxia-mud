@@ -423,9 +423,10 @@ describe('v1.0.0 Wave C Pack 3 (Remaining 3 Sects + Jianlu Forge + Six Ridges + 
     expect(s.inventory.some((i) => i.itemId === 'item_weapon_liuxia_whip')).toBe(true);
     expect(s.rumors.find((r) => r.id === 'rumor_p3_q10_liuxia_whip')?.status).toBe('resolved');
 
-    // --- All 9 Fly Anchors & All 11 Regions 14-Col Pure Fullwidth Maps ---
+    // --- All 10 Fly Anchors & All 11 Regions 14-Col Pure Fullwidth Maps ---
     const allAnchorNodes = [
       'anping_west',
+      'anping_yamen',
       'central_crossroads',
       'yuntai_foot',
       'zhenyuan_gate',
@@ -438,7 +439,7 @@ describe('v1.0.0 Wave C Pack 3 (Remaining 3 Sects + Jianlu Forge + Six Ridges + 
     for (const nid of allAnchorNodes) {
       s = step(s, { type: 'TELEPORT', targetNodeId: nid }, reg).nextState;
     }
-    expect(selectFlyAnchorsTextList(s, reg)).toHaveLength(9);
+    expect(selectFlyAnchorsTextList(s, reg)).toHaveLength(10);
 
     s = step(s, { type: 'TELEPORT', targetNodeId: 'anping_west' }, reg).nextState;
     const flyToJianlu = step(s, { type: 'FLY_TO_ANCHOR', anchorId: 'anchor_jianlu_gate' }, reg);

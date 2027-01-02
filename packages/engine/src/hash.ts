@@ -1,45 +1,28 @@
 /**
  * Pure ES2022 UTF-8, Base64URL, CRC32, and SHA-256 utilities.
- * Zero reliance on Node crypto/Buffer or DOM TextEncoder/atob/btoa.
+ * Uses runtime global TextEncoder/TextDecoder (ES2022 / WHATWG) without Node or DOM lib coupling.
  */
 
+interface Utf8EncoderLike {
+  encode(input?: string): Uint8Array;
+}
+interface Utf8DecoderLike {
+  decode(input?: Uint8Array): string;
+}
+
+const _g = globalThis as unknown as {
+  TextEncoder: new () => Utf8EncoderLike;
+  TextDecoder: new (label: string, options?: { fatal?: boolean; ignoreBOM?: boolean }) => Utf8DecoderLike;
+};
+const utf8Enc = new _g.TextEncoder();
+const utf8Dec = new _g.TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
 export function stringToUtf8Bytes(input: string): Uint8Array {
-  const bytes: number[] = [];
-  for (const ch of input) {
-    const cp = ch.codePointAt(0)!;
-    if (cp < 0x80) bytes.push(cp);
-    else if (cp < 0x800) bytes.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
-    else if (cp < 0x10000) bytes.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
-    else bytes.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
-  }
-  return new Uint8Array(bytes);
+  return utf8Enc.encode(input);
 }
 
 export function utf8BytesToString(bytes: Uint8Array): string {
-  let out = '';
-  const bad = () => {
-    throw new Error('Invalid UTF-8');
-  };
-  for (let i = 0; i < bytes.length; ) {
-    const b0 = bytes[i]!;
-    if (b0 < 0x80) {
-      out += String.fromCharCode(b0);
-      i += 1;
-      continue;
-    }
-    const len = (b0 & 0xe0) === 0xc0 ? 2 : (b0 & 0xf0) === 0xe0 ? 3 : (b0 & 0xf8) === 0xf0 ? 4 : 0;
-    if (!len || i + len > bytes.length) bad();
-    let cp = b0 & (0x7f >> len);
-    for (let j = 1; j < len; j += 1) {
-      const bj = bytes[i + j]!;
-      if ((bj & 0xc0) !== 0x80) bad();
-      cp = (cp << 6) | (bj & 0x3f);
-    }
-    if (cp < (len === 2 ? 0x80 : len === 3 ? 0x800 : 0x10000) || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) bad();
-    out += String.fromCodePoint(cp);
-    i += len;
-  }
-  return out;
+  return utf8Dec.decode(bytes);
 }
 
 const B64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';

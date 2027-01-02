@@ -14,7 +14,7 @@ import { GEAR_SLOT_LABELS_ZH, SKILL_SLOT_LABELS_ZH, cloneState, markNodeVisited 
 import { applyFullHpGrowth, isUnaffiliatedSect, syncPlayerDerivedCaps } from './stats.js';
 
 export const CURRENT_SAVE_SCHEMA_VERSION = 1;
-export const ENGINE_VERSION = '1.1.5';
+export const ENGINE_VERSION = '1.1.6';
 export const WXM1_PREFIX = 'WXM1';
 export const MAX_WXM1_LENGTH = 3000;
 export const MAX_RAW_WXM1_INPUT_LENGTH = 16_384;
@@ -265,7 +265,9 @@ function isValidActiveBounty(v: unknown): boolean {
       v,
       'scaledExp scaledHp scaledAtk scaledPdef scaledStr scaledAgi scaledInt scaledBon scaledEffLv rewardGold rewardExp rewardPot moralsDelta',
       isFiniteNumber,
-    )
+    ) &&
+    isOpt(v['archId'], isStr) &&
+    isOpt(v['streakRank'], isFiniteNumber)
   );
 }
 

@@ -206,6 +206,7 @@ describe('v1.0.5 Wave 2: Flat Combat Specials Grid, Dynamic Combat Help Drawer &
     stMod.player.fp = 38; // < 42 (太和护脉 -> 内力38/42), >= 35 (霓裳轻身)
     stMod.activeCombat!.playerCooldowns['act_huajian_nichang'] = 2; // 冷2合
     stMod.activeCombat!.enemyStunRounds = 1;
+    stMod.activeCombat!.enemyStunFromTarget = true;
     stMod.activeCombat!.activeStatuses = [
       { id: 'player:disarm', side: 'player', kind: 'disarm', delta: 0, remainingRounds: 2 },
       { id: 'enemy:pdef', side: 'enemy', kind: 'pdef', delta: -10, remainingRounds: 3 },

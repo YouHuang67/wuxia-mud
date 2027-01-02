@@ -69,20 +69,20 @@ npcs:
   # ============================================================================
   - id: npc_p2_shen_shaoyou
     name: 沈少游
-    title: 驿道茶客
+    title: 商队行商
     gender: male
     role_tag: merchant
     sect_id: sect_none
     alignment: neutral
     kill_morals_delta: -8
-    look_desc: 身着月白丝绸衫的潇洒游商，摇着竹骨折扇品茗赏景，行囊里备着各路中阶兵甲，最贪甜糯糕点。
+    look_desc: 身着月白丝绸衫的潇洒行商，摇着竹骨折扇打理往来镖货，备着各路中阶兵甲亦收七折旧货赃物，最贪甜糯糕点。
     killable: false
     can_spar: true
     is_boss: false
     spawn_condition: null
     dialogue_root: dlg_p2_shen_shaoyou
     shop:
-      mode: buy
+      mode: both
       stock:
         - { item_id: item_weapon_qingshuang_blade }
         - { item_id: item_weapon_hanmei_sword }

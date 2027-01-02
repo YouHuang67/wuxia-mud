@@ -99,7 +99,7 @@ describe('v1.0.0 Wave C Full 44-Node Jianghu World (Pack 1+2+3) Bundle Audit', (
     expect(gzBytes).toBeLessThanOrEqual(262_144);
   });
 
-  it('verifies exact 44 nodes, 11 regions, 9 fly anchors, 59 NPCs (<=3/room), 49 skills, 14 key items, bidirectional 0-FP graph, and 14-col maps', () => {
+  it('verifies exact 44 nodes, 11 regions, 10 fly anchors, 63 NPCs (59 placed <=3/room + 4 isolated escort), 49 skills, 14 key items, bidirectional 0-FP graph, and 14-col maps', () => {
     const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
     const validation = validateContentBundle(raw, { strictPureWuxiaGates: true });
     expect(validation.ok).toBe(true);
@@ -110,13 +110,14 @@ describe('v1.0.0 Wave C Full 44-Node Jianghu World (Pack 1+2+3) Bundle Audit', (
 
     expect(reg.nodes).toHaveLength(44);
     expect(reg.regions).toHaveLength(11);
-    expect(reg.npcs).toHaveLength(59);
+    expect(reg.npcs).toHaveLength(63);
     expect(reg.skills).toHaveLength(49);
 
-    // Exact 9 fly anchors (Six Ridges & Guixu Altar deliberately have NO fly anchors)
+    // Exact 10 fly anchors (including anchor_anping_yamen; Six Ridges & Guixu Altar deliberately have NO fly anchors)
     const anchorIds = [...reg.flyAnchorsById.keys()].sort();
     expect(anchorIds).toEqual([
       'anchor_anping_west',
+      'anchor_anping_yamen',
       'anchor_central_crossroads',
       'anchor_chilian_post',
       'anchor_hanmei_pass',

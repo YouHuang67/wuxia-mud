@@ -11,7 +11,7 @@ import type {
   TextBlock,
 } from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { createNoticeBlock, pushRecentLog, rejectOutcome } from './state-utils.js';
+import { createNoticeBlock, pushRecentLog, rejectOutcome, wcExt } from './state-utils.js';
 import {
   applyFullHpGrowth,
   computeBestLearnedCombatEffLevels,
@@ -107,7 +107,7 @@ export function formatIdleDurationZh(totalSec: number): string {
  * Computes deterministic continuous idle rates (per hour) strictly from current GameState (v1.0.5 cubic curve):
  * - basePot/h  = 900 * (1 + 0.35*r + 0.020*r^2 + 0.00025*r^3) * pace
  * - baseExp/h  = 480 * (1 + 0.45*r + 0.032*r^2 + 0.00055*r^3) * pace
- * - baseGold/h = 36  * (1 + 0.30*r) * pace (STRICTLY isolated from M_idle!)
+ * - baseGold/h = 36  * (1 + 0.30*r + 0.015*r^2) * pace (STRICTLY isolated from M_idle!)
  * - ZHOUTIAN-CR-02: M_force requires non-basic sect force with specialLevel > 0.
  */
 export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRateSnapshot {
@@ -125,7 +125,7 @@ export function computeIdleRates(state: GameState, reg: ContentRegistry): IdleRa
 
   const basePotPerHour = 900 * (1 + 0.35 * rEff + 0.02 * r2 + 0.00025 * r3) * paceScale;
   const baseExpPerHour = 480 * (1 + 0.45 * rEff + 0.032 * r2 + 0.00055 * r3) * paceScale;
-  const baseGoldPerHour = 36 * (1 + 0.3 * rEff) * paceScale;
+  const baseGoldPerHour = 36 * (1 + 0.3 * rEff + 0.015 * r2) * paceScale;
 
   const forceSlot = d.slots.force;
   const hasActiveSectForce = isActiveSectForce(forceSlot);
@@ -320,7 +320,7 @@ export function resolveWallIdleInPlace(
     return rejectOutcome('挂机结算时长异常，本次未入账。');
   }
   if (state.activeCombat !== null) {
-    return rejectOutcome('战斗中暂缓挂机结算，待脱战后自动入账。');
+    return rejectOutcome(wcExt(reg, 136, '暂不可用'));
   }
 
   // Idempotently clear any legacy v0.1.0/v0.1.1 offlineSession so old saves never double-settle.
@@ -397,7 +397,17 @@ export function resolveWallIdleInPlace(
     if (agedYears > 0) metaParts.push(`年长 +${agedYears} 岁`);
 
     const vitalTail = vitalsRecovered ? ` · 气血内力已回满${p.maxhp < derivedAfter.fullHp ? ' · 尚有内伤' : ''}` : '';
-    const summary = `挂机收益（${formatIdleDurationZh(tick.cappedSec)}）：潜能 +${tick.deltaPot} · 经验 +${tick.deltaExp} · 银两 +${tick.deltaGold}两${metaParts.length > 0 ? `（${metaParts.join(' · ')}）` : ''}${vitalTail}`;
+    const summary = wcExt(
+      reg,
+      135,
+      '挂机收益（{0}）：潜能 +{1} · 经验 +{2} · 银两 +{3}两{4}{5}',
+      formatIdleDurationZh(tick.cappedSec),
+      tick.deltaPot,
+      tick.deltaExp,
+      tick.deltaGold,
+      metaParts.length > 0 ? `（${metaParts.join(' · ')}）` : '',
+      vitalTail,
+    );
     pushRecentLog(state, summary);
     textBlocks.push(createNoticeBlock(state, summary, 'emphasis'));
   }

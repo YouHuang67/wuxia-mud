@@ -264,7 +264,7 @@ export function CharacterCreateView({
                         hints
                           .filter((h) => h.fit === 'mismatch' && registry.getSectMeta(h.sectId)?.hard_innate_gate && okGen(h.sectId))
                           .map((w) => dvk('ds', w.sectId, snt('', `sect-gate-warn-${w.sectId}`, w.hint))),
-                        gender !== 0 ? dvt('ds', 'gender-sect-hint', '注：八卦门仅收男弟子，花间阁仅收女弟子') : null,
+                        gender !== 0 ? dvt('ds', 'gender-sect-hint', registry.bundle.world_copy?.ui?.[12] ?? '八卦男·花间女') : null,
                       )}
 
                       <button type="submit" disabled={sum !== targetSum} className="pi-b" data-testid="start-game-btn">

@@ -1,4 +1,4 @@
-import type { WeaponType } from '@wuxia/content-schema';
+import type { Direction, WeaponType } from '@wuxia/content-schema';
 import type {
   ActiveBountyState,
   BriefMode,
@@ -62,6 +62,7 @@ export interface CombatFrameSnapshot {
   targetFullHp: number;
   targetInjuryText: string;
   activeStatusLabels: string[];
+  pt?: readonly [number, number];
 }
 
 export interface TextSpan {
@@ -340,6 +341,66 @@ export interface FlyAnchorTextItem {
   disabledReason?: string;
 }
 
+export interface TravelFlyHop {
+  anchorId: string;
+  nodeId: string;
+  label: string;
+  fpCost: number;
+  walkAfterFly: number;
+}
+
+export interface TravelRoutePlan {
+  targetNodeId: string;
+  targetNodeName: string;
+  mode: 'arrived' | 'walk' | 'fly' | 'unreachable';
+  totalSteps: number;
+  firstDir?: Direction;
+  firstHopId?: string;
+  firstHopName?: string;
+  fly?: TravelFlyHop | null;
+  stepSummary: string;
+}
+
+export interface PinnedGuideInput {
+  id: string;
+  title: string;
+  nodeId: string;
+  npcId?: string | null;
+  hint?: string;
+}
+
+export interface MapGuidanceTarget {
+  id: string;
+  kind: 'pin' | 'bounty' | 'rumor';
+  badge: '引' | '赏' | '任';
+  title: string;
+  nodeId: string;
+  nodeName: string;
+  npcId?: string | null;
+  npcName?: string | null;
+  hint?: string;
+  route: TravelRoutePlan;
+  stepSummary: string;
+}
+
+export interface MapGuidanceVM {
+  targets: MapGuidanceTarget[];
+  active: MapGuidanceTarget | null;
+}
+
+export type QuickLandmarkCategory = 'teacher' | 'bounty' | 'escort' | 'pawn' | 'inn' | 'forge';
+
+export interface QuickLandmarkVM {
+  id: string;
+  category: QuickLandmarkCategory;
+  label: string;
+  nodeId: string;
+  nodeName: string;
+  npcId?: string | null;
+  npcName?: string | null;
+  route: TravelRoutePlan;
+}
+
 export interface StatusHeaderVM {
   locationText: string;
   timeText: string;
@@ -587,6 +648,7 @@ export interface CharacterTextSheetVM {
 export interface SkillTeacherHint {
   npcId: string;
   npcName: string;
+  nodeId: string;
   nodeName: string;
   inCurrentRoom: boolean;
   canLearnNow: boolean;

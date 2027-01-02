@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.6] - 2027-01-02
+
+### Added
+
+- **24 流派动态悬赏真决斗、快缉连缉与正邪对称（Wave 1 + Wave 2）**：
+  - 在 `content/packs/pack3_jianghu_finale/patches.yaml` 固化 24 套（12 正 / 12 邪）独立流派悬赏池 `bounty_pool` 与 4 档兵刃，按 `sp = ceil(2*eff/3)` 与 `b = (eff - sp) * 2` 精确恒等拆分（`1..382` 全区间解锁 Tier 2/3 绝招、全流派配同档 `unarmed`、`r_liuxia`/`e_liuxia` 设 `min_tier: 3`、2 档起启用 `master` AI）；
+  - `anping_yamen` 补轻功飞锚，收敛 7 处室外快缉点并防连抽；严守切磋严格 `0` 银两 / `0` 掉落、保留 `* 18` 赏银基准、新增 5 环连缉倍率 `[1.0, 1.1, 1.2, 1.3, 1.5]`（悬赏卡显 `第 N/5 环`、弃单重置连缉并在弹窗明示）、正邪对称 `+15%`（`>= 160` 官府 / `<= 96` 暗榜，人物页同步提示）与 `25,000` 两封顶（A1 整单结赏），动态悬赏全面豁免「建议先切磋试探」弹窗（`ActiveBountyState` 仅增可选 `archId?`/`streakRank?`，`SaveEnvelope v1` / `WXM1` 100% 兼容）。
+- **中原驿道沈少游 4 档护镖遇劫直战、兼营当铺与剑炉缺银 2 步直达（Wave 1 + Wave 2）**：
+  - 中原驿道沈少游更名「商队行商」并升级 `mode: both` 兼营七折当铺（存在可当物时 `典当换银（7折）` 置顶货架之上），经 `pack3_jianghu_finale/patches.yaml` 挂载 4 档商队护镖遇劫强制真决斗（拦路山魁 / 赤风刀魁 / 寒鸦毒首 / 沧溟总魁 + 2 件七折可当赃物，三档设经验上限防满级刷钱、`0` 虚冷、`combat.ts` 纳入 `0.4x` 重复成长缩放并精确保护归墟终局双 Boss 战后叙事）；挂机盘缠调整为 `36 * (1 + 0.3r + 0.015r^2)`（`r=0` 仍恒 `36`），百炼剑炉缺银时现场提供 `[引路接悬赏]` / `[引路去护镖]` 2 步直达引路。
+- **全 29 传闻 / 悬赏 / 地标统一纯文字 BFS + 轻功地图指引与罗盘角标（Wave 1 + Wave 2）**：
+  - 全部 29 条 `rumor_guides` 统一固化于 `pack3_jianghu_finale/patches.yaml`，新增纯函数 `packages/engine/src/navigation.ts`（`planTravelRoute` 省步 `>= 2` 才推荐轻功飞锚、`selectMapGuidance` 依 `pin > bounty > latest rumor` 择优、`selectQuickLandmarks` 6 类常用地标）；
+  - 探索页单行 `.gd-bar`（0 新增底部 Tab / 0 新增常驻行，同节点名省略重复括号、步数 `nowrap`、到房显 `已抵达·点「NPC」`、最多 2 键互斥、仅非钉选且重伤 `< 40%` 退让并保留 `data-testid="next-step-hint"`）；`ACCEPT_BOUNTY` 清旧钉选并自动收屉；罗盘以 `.cp-n` 保护古金 `赏`/`任`/`引` 角标 `360px` 零裁切；到房目标 NPC 高亮；地图页 `常用地标` 置顶于 `轻功速行` 之上、匹配飞锚高亮 `· 推荐`、不可达区域灰显 `暂未通路`，卷宗与武学页全面接入 `[引路]`。
+- **战斗 12 枚克制虚线态势签、机械真源解封与区分自滞 / 定身（Wave 1 + Wave 2）**：
+  - 保留 `v1.1.5` 写实 7/3/6 主档与 `.vs-m` 结构，将 `combat_prose` 扩至 15 键新增 12 枚全活高频虚线态势签 `pt`（`font-weight: 400` + `--bgp` 底 + 虚线框、0 新增颜色变量），以 `CombatFrameSnapshot.pt` 三态单侧保持协议（`1..12` 覆写 / `0` 保持 / `-1` 阵亡清零）配合前端纯内存 `lastPt` 逐帧归并杜绝顶栏跳动与错拍；
+  - 建立三路单一真源 `collectCombatStatusItems` 同步驱动顶栏、`pFrame` 与 `combat_help` 抽屉，解封 `[回稳 1合]` / `[寒毒 N合]` 并明确区分 `[自滞]` 与 `[定身]`（含白话释义）；机械签始终优先于态势签，单卡总胶囊严格上限 `<= 4` 枚（含宽签 `定身`/`自滞` 缩至 `<= 3` 枚、超限折叠 `+N`），`360px` 21px 特大字极限头高实测 `200px <= 204px <= 210px`。
+
+### Changed
+
+- **Step 0 `world_copy` 安全瘦身逆势降容、全量 12 项门禁验真与十进制升版 `1.1.6`**：
+  - 新增可选 `world_copy` 外置管线（`ed`/`es`/`fp`/`ui`/`m`/`x` 6 段共 242 条文案，含 `x[0..137]` 138 条长句，零 `.default(...)` 且保留全量可读中文 `anping-demo` / CLI 兜底），叠加 `hash.ts` 原生 `TextEncoder`/`TextDecoder({ fatal: true, ignoreBOM: true })` 与前端共享纯等价精简，在交付全三支柱后将 PWA 代码包实测逆势压至 **`code_gzip9 = 183,564 B <= 183,800 B <= 184,120 B < 184,320 B`**（JS `179,066 B` + CSS `4,498 B`，**较 `v1.1.5` `184,091 B` 净降 `-527 B`**，距 180 KiB 硬红线余 **`+756 B`**；GNU `gzip -9 = 183,010 B`）、`world_gzip9 = 123,985 B <= 262,144 B`（余 **`+138,159 B`** / `134.92 KiB`）、`sw_sri = 6/6`、`zod_leaks = 0`、`dist-cap = 5` 文件 `0` SW；
+  - 全仓 **`63/63` 测试文件、`391/391` 用例全绿**（完整迁移全仓 14 份必迁测试并新增 `v116-bounty-escort-nav-tags.test.ts`、`v116-guidance-and-combat-tags-ui.test.tsx` 与 `W2-ENG-P1-01` 回归用例）、`content:balance-check` 原 **`786/0/0`** 零漂移 + 新增 **`Gate-M5F` `92/0/0`**（总 `878` 场 `0` 平 `0` 异）、`check:cleanroom`（174 文件）与 `check:zero-graphics`（5 清单 + 97 文件）均 `0` 违规、`VIEWPORT_SMOKE_OK`（`barCount=0`、`headerHeight=116 <= 210`、`anchorCount=10`、`landmarksAboveFly=true`、`scrollWidth=360`、`consoleErrors=0`、`pageExceptions=0`）及 8 张 `360×780 @ 2x` 三主题真实 `dist-pwa` 高清实拍图逐帧像素通过；
+  - 按十进制规范将 5 份 `package.json`、`ENGINE_VERSION` 及 3 处引擎版本单测断言同步升至 **`1.1.6`**（`CURRENT_SAVE_SCHEMA_VERSION = 1` 不变，`SaveEnvelope v1` / `WXM1` 100% 兼容老档，`pnpm-lock.yaml`、`vite.config.ts`、`content/core/**`、`content/packs/anping_demo/**` 与 `anping-demo.bundle.json` 严格 `0` diff）。
+
 ## [1.1.5] - 2027-01-02
 
 ### Changed

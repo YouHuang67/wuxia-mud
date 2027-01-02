@@ -133,7 +133,7 @@ export function renderTextBlock(
         ? 'ct-s'
         : block.actorSide === 'enemy'
           ? 'ct-e'
-          : t0.startsWith('【你') || t0.startsWith('└ 你')
+          : t0.startsWith('【你')
             ? 'ct-s'
             : t0.startsWith('【') || (t0.startsWith('└ ') && sp0[0]?.kind === 'damage')
               ? 'ct-e'

@@ -7,8 +7,10 @@ import {
   resolveCombatNpc,
   selectCombatTextDeck,
   selectInventoryTextList,
+  selectMapGuidance,
   selectNextStepHint,
   selectNpcTextSheet,
+  selectQuickLandmarks,
   selectRestMenuPreview,
   selectRoomQuickSummary,
   selectSkillsTextList,
@@ -18,6 +20,7 @@ import {
   type GameCommand,
   type GameState,
   type PendingIdlePreview,
+  type QuickLandmarkVM,
   type RoomQuickExitItem,
   type SkillSlotKey,
 } from '@wuxia/engine';
@@ -26,10 +29,12 @@ import type React from 'react';
 import {
   buildLiveResources,
   formatIdleRateSummary,
+  mergePt,
+  uiCopy,
   type GameStoreState,
   type NpcDrawerFocusSection,
 } from '../store/gameStore.js';
-import { CyclingTextControl, bd, bn, cb, dm, dv, dvk, dvt, fr, ir, jn, mkOpts, pb, rb, rw, sb, sc, seg, sl, sn, snt, trunc } from './CyclingTextControl.js';
+import { CyclingTextControl, bd, bn, cb, dm, dv, dvk, dvt, fr, ib, ir, jn, mkOpts, pb, rb, rw, sb, sc, seg, sl, sn, snt, trunc } from './CyclingTextControl.js';
 import { collectCombatStatusItems, formatActiveMoveMeta, getFpPlusCycle } from './PureTextStatusHeader.js';
 import { useDirectConfirm } from './TwoStepConfirmPrompt.js';
 
@@ -55,6 +60,23 @@ export const COMPASS_DIR_LABELS = unpackMap(
 const TIER_SHORT = ['', '入·', '上·', '绝·'] as const;
 
 const fcn = formatCompactNumber;
+
+export const pinLandmark = (s: GameStoreState, lm: QuickLandmarkVM) =>
+  s.pinMapGuide({ id: `lm:${lm.id}`, title: lm.label, nodeId: lm.nodeId, npcId: lm.npcId });
+
+export function renderMoneyGuideBtns(
+  s: GameStoreState,
+  state: GameState,
+  pfx: string,
+): React.JSX.Element[] {
+  const lms = selectQuickLandmarks(state, s.registry);
+  const b = lms.find((l) => l.category === 'bounty');
+  const e = lms.find((l) => l.category === 'escort');
+  return [
+    b ? ib('引路接悬赏', () => pinLandmark(s, b), `${pfx}-bounty-btn`, { c: 'nowrap', k: 'b' }) : null,
+    e ? ib('引路去护镖', () => pinLandmark(s, e), `${pfx}-escort-btn`, { c: 'nowrap', k: 'e' }) : null,
+  ].filter(Boolean) as React.JSX.Element[];
+}
 
 function helpList(tid: string, title: string, rows: ReadonlyArray<false | null | undefined | readonly [string, string]>) {
   return dvt('', tid, sl(title), rows.flatMap((r, i) => (r ? [dvk('ds', i, bd(r[0]), `：${r[1]}`)] : [])));
@@ -206,7 +228,19 @@ export function ContextQuickTextRow({
         [fleeAction.label, isSparMode ? '收手复原' : '脱战(首领/定身禁)'],
         [`${isPlayingBeats ? '快进/' : ''}回放/速度`, '战报/切速'],
       ];
-      const statusNotes = collectCombatStatusItems(ac, deck.enemyName, '定身', pf ? pf.activeStatusLabels : null);
+      const statusNotes = collectCombatStatusItems(ac, deck.enemyName, pf ? pf.activeStatusLabels : null);
+      const postureNotes: Array<readonly [string, string]> = [];
+      const ptBank = registry.bundle.combat_prose?.pt;
+      if (ptBank) {
+        const curPt = mergePt(s.lastPt, pf);
+        const tHp = pf ? pf.targetHp : ac.enemyHp;
+        for (const [code, hp, pfx] of [[curPt[0], hHp, '自身'], [curPt[1], tHp, deck.enemyName]] as const) {
+          if (hp > 0 && code >= 1 && code <= ptBank.length) {
+            const [w, d] = ptBank[code - 1]!;
+            postureNotes.push([`${pfx}${w}`, d]);
+          }
+        }
+      }
       combatHelpNode = drawerBox(
         'combat-help-drawer',
         bd('战斗说明'),
@@ -220,11 +254,7 @@ export function ContextQuickTextRow({
             '',
             'combat-help-specials',
             sl('本战绝招'),
-            dvt(
-              'ds',
-              'combat-help-special-howto',
-              '用法：在「武学」装配门派武功自动上场，内力够即点施放；缺内力战后「休整→打坐修内」（点虚线招可看缺项）。',
-            ),
+            dvt('ds', 'combat-help-special-howto', uiCopy(registry, 0, '武学装配招式')),
             specials.length > 0
               ? specials.map((sp) =>
                   dvk(
@@ -235,10 +265,11 @@ export function ContextQuickTextRow({
                     sb(sp.desc),
                   ),
                 )
-              : dm('当前未装配带绝招的门派武功，在「武学」装配门派招式即自动上场。'),
+              : dm(uiCopy(registry, 1, '未装门派武功')),
           ),
           helpList('combat-help-controls', '本战操作', ctrlNotes),
           statusNotes.length > 0 ? helpList('combat-help-statuses', '当前状态', statusNotes) : null,
+          postureNotes.length > 0 ? helpList('combat-help-postures', '当前态势', postureNotes) : null,
         ),
         closeDrawer,
       );
@@ -362,6 +393,8 @@ export function ContextQuickTextRow({
   const roomSummary = selectRoomQuickSummary(state, registry);
   const restVm = selectRestMenuPreview(state, registry, liveOverrides);
   const nextStepHint = selectNextStepHint(state, registry, liveOverrides);
+  const guidance = selectMapGuidance(state, registry, { pinned: s.pinnedGuide, activeGuideId: s.activeGuideId });
+  const guide = guidance.active && (guidance.active.kind === 'pin' || p.hp * 100 >= derived.fullHp * 40) ? guidance.active : null;
   const npcSheet = npcDrawer ? selectNpcTextSheet(state, npcDrawer.npcId, registry, liveOverrides) : null;
   const hasAnyInjury = p.hp < p.maxhp || p.maxhp < derived.fullHp;
   const openHelp = () => s.setActiveOverlay('help');
@@ -381,13 +414,16 @@ export function ContextQuickTextRow({
     dir?: string,
     disabled?: boolean,
     title?: string,
+    isGuide?: boolean,
+    ariaLabel?: string,
   ) => (
     <button
       key={key}
       type="button"
       disabled={disabled}
-      className="ca-b compass-btn"
+      className={isGuide ? 'ca-b compass-btn is-guide' : 'ca-b compass-btn'}
       title={title}
+      aria-label={ariaLabel}
       data-testid={tid}
       data-dir={dir}
       data-back={isBack ? 'true' : undefined}
@@ -405,15 +441,23 @@ export function ContextQuickTextRow({
       const isBack = !backMarked && ex.targetNodeId === roomSummary.backLink?.targetNodeId;
       if (isBack) backMarked = true;
       const w = COMPASS_DIR_LABELS[ex.dir] ?? ex.dir;
+      const isGuide = Boolean(guide?.route.mode === 'walk' && guide.route.firstDir === ex.dir && guide.route.firstHopId === ex.targetNodeId);
       return compassBtn(
         `${ex.dir}_${ex.targetNodeId}_${idx}`,
         first ? `quick-exit-${ex.targetNodeId}` : `quick-exit-${ex.targetNodeId}-${ex.dir}-${idx}`,
-        fr(sn('cp-d', `${list.length >= 2 ? `${w}${idx + 1}` : w}·`), ex.label, isBack ? sn('cp-d', '(回)') : null),
+        fr(
+          sn('cp-d', `${list.length >= 2 ? `${w}${idx + 1}` : w}·`),
+          sn('cp-n', ex.label),
+          isBack && !isGuide ? sn('cp-d', '(回)') : null,
+          isGuide ? sn('cp-g', guide!.badge) : null,
+        ),
         () => send({ type: 'MOVE', targetNodeId: ex.targetNodeId, dir: ex.dir }),
         isBack,
         ex.dir,
         !ex.enabled,
         ex.disabledReason,
+        isGuide,
+        isGuide ? `${w}·${ex.label}，${guide!.badge}指引方向` : undefined,
       );
     });
   };
@@ -465,7 +509,7 @@ export function ContextQuickTextRow({
       'quick-meditate-fp-btn',
       hasForce && isMeditateRefill ? '打坐回气' : '打坐修内',
       !hasForce
-        ? '需先装内功，如「归元吐纳功」'
+        ? uiCopy(registry, 2, '需装归元吐纳功')
         : md.enabled
           ? isMeditateRefill
             ? `回满内力 ${md.currentFp}/${md.maxFp}`
@@ -583,7 +627,7 @@ export function ContextQuickTextRow({
                 `实战经验不足（当前 ${fcn(liveExp)}，下级需 ${fcn(npcSheet.blockedByExpMinReq!)}）：交谈、义工、除恶或自动增长（约 +${Math.max(1, Math.round((idle?.expPerHour ?? restVm.idleRates.expPerHour) / 60))}/分）`,
               )
             : null,
-          livePot === 0 ? dvt('ds gt', 'npc-learn-zero-pot-hint', '潜能不足：等待自动增长、做日常义工或击败野外恶徒均可获得潜能') : null,
+          livePot === 0 ? dvt('ds gt', 'npc-learn-zero-pot-hint', uiCopy(registry, 3, '潜能不足')) : null,
           condFootnotes.length > 0 ? dm(`解锁条件：${condFootnotes.join('；')}`) : null,
         ),
       );
@@ -597,6 +641,7 @@ export function ContextQuickTextRow({
       const [minExp, goldCost, disabledReason, canAction] = isInit
         ? [forge.forgeMinExp, forge.forgeGoldCost, forge.forgeDisabledReason, forge.canForge && Boolean(nc?.ok)]
         : [forge.reforgeMinExp, forge.reforgeGoldCost, forge.reforgeDisabledReason, forge.canReforge && (!trimmed || Boolean(nc?.ok))];
+      const fMoneyBtns = !pendingWeapon && liveGold < goldCost ? renderMoneyGuideBtns(s, state, 'forge-guide') : [];
       wrapSec(
         'forge',
         'npc-forge-section',
@@ -632,9 +677,10 @@ export function ContextQuickTextRow({
                   data-testid="forge-name-input"
                 />,
               ),
-              isInit && !trimmed ? dvt('ds', 'forge-name-empty-hint', '请先输入 2~4 个汉字神兵名') : null,
+              isInit && !trimmed ? dvt('ds', 'forge-name-empty-hint', uiCopy(registry, 4, '2~4汉字')) : null,
               nc && !nc.ok ? dvt('span-damage ds', 'forge-name-error', nc.reason) : null,
               disabledReason ? dvt('ds', 'forge-disabled-reason', disabledReason) : null,
+              fMoneyBtns.length ? dvt('rw', 'forge-gold-guide-row', sn('ds', '缺银：'), ...fMoneyBtns) : null,
               pb(
                 `${isInit ? '铸造' : '重铸'}神兵（${fcn(goldCost)}两）`,
                 () => {
@@ -668,7 +714,8 @@ export function ContextQuickTextRow({
     const shopRow = (k: string, info: React.ReactNode, ...acts: React.ReactNode[]) =>
       dvk('sh-row', k, dv('sh-inf', info), dv('sh-act', ...acts));
 
-    if (shop && shop.buyItems.length > 0) {
+    const addShopBuy = () => {
+      if (!shop || shop.buyItems.length === 0) return;
       const buy = (itemId: string, count: number) => send({ type: 'BUY_ITEM', npcId, itemId, count });
       wrapSec(
         'shop_buy',
@@ -693,9 +740,10 @@ export function ContextQuickTextRow({
           ),
         ),
       );
-    }
+    };
 
-    if (shop?.canPawnSell) {
+    const addShopPawn = () => {
+      if (!shop?.canPawnSell) return;
       const sell = (itemId: string, count: number) => send({ type: 'SELL_ITEM', npcId, itemId, count });
       wrapSec(
         'shop_pawn',
@@ -730,6 +778,14 @@ export function ContextQuickTextRow({
           cf(2),
         ),
       );
+    };
+
+    if (shop?.canPawnSell && shop.pawnItems.length > 0) {
+      addShopPawn();
+      addShopBuy();
+    } else {
+      addShopBuy();
+      addShopPawn();
     }
   }
 
@@ -797,7 +853,7 @@ export function ContextQuickTextRow({
                   act.disabledReason ? dvk('ds', idx, snt('', `npc-action-reason-${act.command.type}`, `${act.label}：${act.disabledReason}`)) : null,
                 )}
                 {npcSparAct
-                  ? dvt('ds', 'npc-spar-growth-hint', '切磋点到为止、战后气血内息复原，亦可获历练与招意精进；决斗分生死，除恶赏丰')
+                  ? dvt('ds', 'npc-spar-growth-hint', uiCopy(registry, 5, '切磋复原；决斗分生死'))
                   : null}
               </div>
             ) : null,
@@ -840,7 +896,7 @@ export function ContextQuickTextRow({
                     sn('ms', bd(`加力 · ${restFpCycle.currentLabel}`), p.fpPlus > 0 ? `（每招耗内 ${p.fpPlus}）` : ''),
                     seg(restFpCycle.options, p.fpPlus, (value) => send({ type: 'SET_FP_PLUS', value }, { debounceSave: true }), 'rest-fp-plus', '战外加力', true),
                   ),
-                  dm('分四档运劲增伤；非「收力」时余内亦灌入劲力'),
+                  dm(uiCopy(registry, 6, '四档运劲')),
                 )
               : null,
             dvt('ds gt', 'rest-idle-rate-note', formatIdleRateSummary(restVm.idleRates, registry.balance.clock)),
@@ -853,7 +909,27 @@ export function ContextQuickTextRow({
     !showNpc && qk !== 'cultivate'
       ? dv(
           'context-dock',
-          nextStepHint ? dvt('nsh', 'next-step-hint', nextStepHint) : null,
+          guide
+            ? dvt(
+                'gd-bar',
+                'map-guide-bar',
+                sn('sh-inf gd-tx', `${guide.badge}·${guide.title === guide.nodeName ? guide.title : `${guide.title}(${guide.nodeName})`}`),
+                sn('nowrap gd-st', guide.stepSummary),
+                dv(
+                  'sh-act',
+                  guide.route.fly
+                    ? cb('速行', () => send({ type: 'FLY_TO_ANCHOR', anchorId: guide.route.fly!.anchorId }), 'map-guide-fly-btn')
+                    : null,
+                  guide.kind === 'pin'
+                    ? cb('×', () => s.clearPinnedGuide(), 'map-guide-clear-btn', { al: '取消引路' })
+                    : guidance.targets.length >= 2
+                      ? cb('换', () => s.cycleMapGuide(), 'map-guide-cycle-btn', { al: '切换引路目标' })
+                      : null,
+                ),
+              )
+            : nextStepHint
+              ? dvt('nsh', 'next-step-hint', nextStepHint)
+              : null,
           dvt(
             'cq-r',
             'exploration-entity-row',
@@ -877,11 +953,12 @@ export function ContextQuickTextRow({
                             : d?.role_tag === 'hostile' || npc.roleGroup === 'hostile'
                               ? '敌'
                               : '';
+                const isGuideNpc = Boolean(guide?.route.mode === 'arrived' && guide.npcId === npc.npcId);
                 return pb(
                   fr(npc.name, badge ? sn('npc-rg', `·${badge}`) : null),
                   () => onToggleDrawer({ kind: 'npc', npcId: npc.npcId }),
                   `quick-npc-direct-${npc.npcId}`,
-                  { c: 'dnb', k: npc.npcId },
+                  { c: isGuideNpc ? 'dnb is-guide' : 'dnb', k: npc.npcId },
                 );
               }),
             ),
@@ -910,7 +987,7 @@ export function ContextQuickTextRow({
                     ? compassBtn(
                         'back',
                         `quick-exit-${unmatchedBackLink.targetNodeId}`,
-                        fr(sn('cp-d', '返回·'), unmatchedBackLink.label.replace(/^(?:←\s*)?返回\s*/, '')),
+                        fr(sn('cp-d', '返回·'), sn('cp-n', unmatchedBackLink.label.replace(/^(?:←\s*)?返回\s*/, ''))),
                         () => send({ type: 'GO_BACK' }),
                         true,
                       )

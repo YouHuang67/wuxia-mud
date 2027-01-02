@@ -251,7 +251,7 @@ describe('v0.1.1 AUD-01, AUD-09 & AUD-13: 3-Beat Newline Combat Prose, Multi-Hit
     const spBlock = sp.textBlocks.find(
       (b) => b.kind === 'combat_turn' && b.spans.some((t) => t.text.includes('疾风连刺')),
     );
-    expect(spBlock?.frameSnapshot?.activeStatusLabels.some((l) => l.includes('自身定身'))).toBe(true);
+    expect(spBlock?.frameSnapshot?.activeStatusLabels.some((l) => l.includes('自身自滞'))).toBe(true);
 
     s = sp.nextState;
     expect(s.activeCombat).not.toBeNull();

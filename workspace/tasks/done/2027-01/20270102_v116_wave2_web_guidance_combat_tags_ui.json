@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "task_id": "20270102_v116_wave2_web_guidance_combat_tags_ui",
+  "rev": 5,
+  "title": "v116_wave2_web_guidance_combat_tags_ui",
+  "goal": "v1.1.6 Wave 2: mobile-web Step 0 slimming, bounty/escort/pawn/forge UX loops, unified BFS pure-text map guidance, two-layer combat status tags, 6 test migrations + new test + 8 360x780@2x screenshots",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-02T14:26:55+08:00",
+  "updated_at": "2027-01-02T16:37:06+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web",
+    "packages/engine/src",
+    "packages/engine/tests/anping-demo-integration.test.ts",
+    "packages/content-schema/src",
+    "content/packs/anping_town/patches.yaml",
+    "packages/content-schema/dist/wuxia-world.bundle.json"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270102_v116_wave2_web_guidance_combat_tags_ui",
+  "progress": {
+    "step": "",
+    "next_action": "Wave 2 independent cross-CR review (code + UI + 8 screenshots), then Wave 3 release bump (1.1.5 -> 1.1.6) and deployment verification.",
+    "evidence": [
+      "content:build+lint OK; anping-demo sha256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff); -r typecheck 4/4; lint 0/0; -r test 63 files/390 tests (content-schema 6/33, engine 29/221, cli-runner 4/9, mobile-web 24/127); content:balance-check Gate-M6 786/0/0 + Gate-M5F 92/0/0; check:cleanroom 174 files 0 violations; check:zero-graphics 5 manifests + 97 files 0 violations; build:pwa + build:cap + check:pwa-artifacts --all code_gzip9=183123 B (JS 178625 B + CSS 4498 B) world_gzip9=123985 B sw_sri=6/6 zod_leaks=0 dist-cap 5 files 0 SW; test:viewport VIEWPORT_SMOKE_OK (360x780@2x barCount=0 headerHeight=116 anchorCount=10 landmarksAboveFly=true consoleErrors=0 pageExceptions=0); 8 360x780@2x screenshots visually audited at high resolution (Night 21px extreme headerHeight=200px <= 204px).",
+      "R2 fixes verified: W2-UX-P1-01 (.rw align-items:center + Shot 8 recaptured & visually verified), W2-ENG-P1-01 (0 bare '!' fallbacks, unpackMap empty guard, CLI demo repro clean, anping-demo-integration W2-ENG-P1-01 regression test added -> 63 files / 391 tests pass), code_gzip9=183564 B <= 183800 B < 184320 B (JS 179066 B + CSS 4498 B), world_gzip9=123985 B, sw_sri=6/6, zod_leaks=0, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK, anping-demo SHA-256 0 diff.",
+      "docs/reviews/v1.1.6/wave2-cr-pm.md",
+      "docs/reviews/v1.1.6/wave2-cr-ux.md",
+      "docs/reviews/v1.1.6/wave2-cr-eng.md"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v116-wave2-web-dev",
+    "to": null,
+    "handed_off_at": "2027-01-02T15:35:21+08:00",
+    "summary": "v1.1.6 Wave 2 completed: Step 0 frontend slimming (L-A4/L-B2/L-B3/L-B4), Pillar 1 bounty/pawn/forge UX loops, Pillar 2 unified pure-text BFS map guidance (.gd-bar/compass .cp-n+.cp-g/same-room NPC highlight/Map landmarks above fly/Journal & Skills guide hooks), Pillar 3 two-layer combat status tags (3-arg collectCombatStatusItems, lastPt tri-state merge, dashed .vs-pt, <=4/wide<=3 cap with +N, <=204px XL header), plus coordinator #1233 authorized safe bundle slimming (navigation.ts compaction + optional world_copy.x 138 verbatim entries, anping-demo 0 diff). All 6 Wave 2 tests migrated, v116-guidance-and-combat-tags-ui.test.tsx added, all 8 WSL gates green (code_gzip9=183123 B < 184320 B, world_gzip9=123985 B, sw_sri=6/6, zod_leaks=0, 63 test files/390 tests pass, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK), and 8 360x780@2x dist-pwa screenshots captured and visually verified.",
+    "next_action": "Wave 2 independent cross-CR review (code + UI + 8 screenshots), then Wave 3 release bump (1.1.5 -> 1.1.6) and deployment verification.",
+    "evidence": [
+      "content:build+lint OK; anping-demo sha256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff); -r typecheck 4/4; lint 0/0; -r test 63 files/390 tests (content-schema 6/33, engine 29/221, cli-runner 4/9, mobile-web 24/127); content:balance-check Gate-M6 786/0/0 + Gate-M5F 92/0/0; check:cleanroom 174 files 0 violations; check:zero-graphics 5 manifests + 97 files 0 violations; build:pwa + build:cap + check:pwa-artifacts --all code_gzip9=183123 B (JS 178625 B + CSS 4498 B) world_gzip9=123985 B sw_sri=6/6 zod_leaks=0 dist-cap 5 files 0 SW; test:viewport VIEWPORT_SMOKE_OK (360x780@2x barCount=0 headerHeight=116 anchorCount=10 landmarksAboveFly=true consoleErrors=0 pageExceptions=0); 8 360x780@2x screenshots visually audited at high resolution (Night 21px extreme headerHeight=200px <= 204px)."
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "c3b3a7a63c8eaa374261b04de2f11673ebb9b250",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-02T16:37:06+08:00",
+    "sealed_by": "v116-release-mgr",
+    "resolution": "done",
+    "outcome": "v1.1.6 Wave 2 R2 tripartite PASS: req-align-auditor (#1243 PASS), v116-cr-ux (#1253 8/8 high-res PASS), v116-cr-eng (#1254 PASS P0=0 P1=0 P2=0); code_gzip9=183564 B, world_gzip9=123985 B, sw_sri=6/6, zod_leaks=0, 63/63 files 391/391 tests PASS, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK, anping-demo 0 diff",
+    "evidence": [
+      "content:build+lint OK; anping-demo sha256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff); -r typecheck 4/4; lint 0/0; -r test 63 files/390 tests (content-schema 6/33, engine 29/221, cli-runner 4/9, mobile-web 24/127); content:balance-check Gate-M6 786/0/0 + Gate-M5F 92/0/0; check:cleanroom 174 files 0 violations; check:zero-graphics 5 manifests + 97 files 0 violations; build:pwa + build:cap + check:pwa-artifacts --all code_gzip9=183123 B (JS 178625 B + CSS 4498 B) world_gzip9=123985 B sw_sri=6/6 zod_leaks=0 dist-cap 5 files 0 SW; test:viewport VIEWPORT_SMOKE_OK (360x780@2x barCount=0 headerHeight=116 anchorCount=10 landmarksAboveFly=true consoleErrors=0 pageExceptions=0); 8 360x780@2x screenshots visually audited at high resolution (Night 21px extreme headerHeight=200px <= 204px).",
+      "R2 fixes verified: W2-UX-P1-01 (.rw align-items:center + Shot 8 recaptured & visually verified), W2-ENG-P1-01 (0 bare '!' fallbacks, unpackMap empty guard, CLI demo repro clean, anping-demo-integration W2-ENG-P1-01 regression test added -> 63 files / 391 tests pass), code_gzip9=183564 B <= 183800 B < 184320 B (JS 179066 B + CSS 4498 B), world_gzip9=123985 B, sw_sri=6/6, zod_leaks=0, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK, anping-demo SHA-256 0 diff.",
+      "docs/reviews/v1.1.6/wave2-cr-pm.md",
+      "docs/reviews/v1.1.6/wave2-cr-ux.md",
+      "docs/reviews/v1.1.6/wave2-cr-eng.md"
+    ],
+    "artifacts": [],
+    "git_head": "c3b3a7a63c8eaa374261b04de2f11673ebb9b250",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-02T14:26:55+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v116-wave2-web-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T15:35:21+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v116-wave2-web-dev",
+      "note": "handoff -> any (open): v1.1.6 Wave 2 completed: Step 0 frontend slimming (L-A4/L-B2/L-B3/L-B4), Pillar 1 bounty/pawn/forge UX loops, Pillar 2 unified pure-text BFS map guidance (.gd-bar/compass .cp-n+.cp-g/same-room NPC highlight/Map landmarks above fly/Journal & Skills guide hooks), Pillar 3 two-layer combat status tags (3-arg collectCombatStatusItems, lastPt tri-state merge, dashed .vs-pt, <=4/wide<=3 cap with +N, <=204px XL header), plus coordinator #1233 authorized safe bundle slimming (navigation.ts compaction + optional world_copy.x 138 verbatim entries, anping-demo 0 diff). All 6 Wave 2 tests migrated, v116-guidance-and-combat-tags-ui.test.tsx added, all 8 WSL gates green (code_gzip9=183123 B < 184320 B, world_gzip9=123985 B, sw_sri=6/6, zod_leaks=0, 63 test files/390 tests pass, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK), and 8 360x780@2x dist-pwa screenshots captured and visually verified."
+    },
+    {
+      "ts": "2027-01-02T15:35:46+08:00",
+      "rev": 3,
+      "op": "update",
+      "actor": "v116-wave2-web-dev",
+      "note": "Set status to pending_review for Wave 2 independent cross-CR"
+    },
+    {
+      "ts": "2027-01-02T16:28:57+08:00",
+      "rev": 4,
+      "op": "update",
+      "actor": "v116-wave2-web-dev",
+      "note": "R2 CR fixes (W2-UX-P1-01, W2-ENG-P1-01, W2-ENG-P2-01 scope sync)"
+    },
+    {
+      "ts": "2027-01-02T16:37:06+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "v116-release-mgr",
+      "note": "done: v1.1.6 Wave 2 R2 tripartite PASS: req-align-auditor (#1243 PASS), v116-cr-ux (#1253 8/8 high-res PASS), v116-cr-eng (#1254 PASS P0=0 P1=0 P2=0); code_gzip9=183564 B, world_gzip9=123985 B, sw_sri=6/6, zod_leaks=0, 63/63 files 391/391 tests PASS, Gate-M6 786/0/0 + Gate-M5F 92/0/0, VIEWPORT_SMOKE_OK, anping-demo 0 diff"
+    }
+  ],
+  "extensions": {}
+}

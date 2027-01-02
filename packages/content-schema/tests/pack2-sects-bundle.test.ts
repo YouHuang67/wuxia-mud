@@ -130,10 +130,11 @@ describe('v1.0.0 Wave B Pack 2 (anping_town + pack2_sects) Bundle & Invariants A
     expect(reg.npcs).toHaveLength(34);
     expect(reg.skills).toHaveLength(32);
 
-    // 5 fly anchors
+    // 6 fly anchors (including anchor_anping_yamen)
     const anchorIds = [...reg.flyAnchorsById.keys()].sort();
     expect(anchorIds).toEqual([
       'anchor_anping_west',
+      'anchor_anping_yamen',
       'anchor_central_crossroads',
       'anchor_hanmei_pass',
       'anchor_yuntai_foot',
