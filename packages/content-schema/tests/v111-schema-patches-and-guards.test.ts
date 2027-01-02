@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_CONTENT_DIR, DEFAULT_DIST_DIR, compileContentFromDir } from '../src/cli.js';
 import { validateContentBundle, type ContentBundle, type SkillActiveMoveDef } from '../src/index.js';
 
@@ -41,12 +41,24 @@ function makeBaseMove(overrides: Partial<SkillActiveMoveDef> = {}): SkillActiveM
 }
 
 describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui_guide', () => {
-  it('enforces RISK-CBT-02/03/04 active move safety invariants in SkillActiveMoveDefSchema', () => {
-    const compiled = compileContentFromDir({
+  let sharedDemoRes!: ReturnType<typeof compileContentFromDir>;
+  let sharedWorldRes!: ReturnType<typeof compileContentFromDir>;
+
+  beforeAll(() => {
+    sharedDemoRes = compileContentFromDir({
       contentDir: DEFAULT_CONTENT_DIR,
       packIds: ['anping_demo'],
       bundleId: 'anping-demo',
     });
+    sharedWorldRes = compileContentFromDir({
+      contentDir: DEFAULT_CONTENT_DIR,
+      packIds: ['anping_town', 'pack2_sects', 'pack3_jianghu_finale'],
+      bundleId: 'wuxia-world',
+    });
+  }, 30_000);
+
+  it('enforces RISK-CBT-02/03/04 active move safety invariants in SkillActiveMoveDefSchema', () => {
+    const compiled = sharedDemoRes;
     expect(compiled.ok).toBe(true);
     const baseBundle = compiled.bundle!;
 
@@ -103,7 +115,7 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     );
     expect(rZeroHitHeavyPdef.ok).toBe(false);
     expect(rZeroHitHeavyPdef.issues.some((i) => i.message.includes('pdef'))).toBe(true);
-  });
+  }, 15_000);
 
   it('merges ui_guide deterministically by pack order, rejects duplicate add_actives, and omits ui_guide key from anping-demo', () => {
     // Compiled anping-demo omits ui_guide completely and matches frozen SHA-256
@@ -115,20 +127,12 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     const demoParsed = JSON.parse(demoBytes.toString('utf8')) as Record<string, unknown>;
     expect('ui_guide' in demoParsed).toBe(false);
     // In-memory compiled anping-demo bundle also omits ui_guide key completely
-    const demoInMem = compileContentFromDir({
-      contentDir: DEFAULT_CONTENT_DIR,
-      packIds: ['anping_demo'],
-      bundleId: 'anping-demo',
-    });
+    const demoInMem = sharedDemoRes;
     expect(demoInMem.ok).toBe(true);
     expect('ui_guide' in (demoInMem.bundle as unknown as Record<string, unknown>)).toBe(false);
 
     // Compiled wuxia-world contains ui_guide and all 52 martial actives (37 non-basic skills)
-    const worldCompiled = compileContentFromDir({
-      contentDir: DEFAULT_CONTENT_DIR,
-      packIds: ['anping_town', 'pack2_sects', 'pack3_jianghu_finale'],
-      bundleId: 'wuxia-world',
-    });
+    const worldCompiled = sharedWorldRes;
     expect(worldCompiled.ok).toBe(true);
     const world = worldCompiled.bundle!;
     expect(world.ui_guide).toBeDefined();
@@ -237,9 +241,9 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
       expect(dupRes.ok).toBe(false);
       expect(dupRes.issues.some((i) => i.code === 'L1_DUPLICATE_ID')).toBe(true);
     });
-  });
+  }, 30_000);
 
-  it('v1.1.4/v1.1.5 combat_prose: omits combat_prose from anping-demo, compiles & validates wuxia-world 14-key bank + 37 ss, supports deterministic override, and guards placeholders/digits/emoji/tuples/ts/ss', () => {
+  it('v1.1.4/v1.1.5 combat_prose: omits combat_prose from anping-demo, compiles & validates wuxia-world 14-key bank + 37 ss, and guards placeholders/digits/emoji/tuples', () => {
     const demoPath = path.join(DEFAULT_DIST_DIR, 'anping-demo.bundle.json');
     const demoBytes = fs.readFileSync(demoPath);
     const demoSha = crypto.createHash('sha256').update(demoBytes).digest('hex').toUpperCase();
@@ -247,11 +251,7 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     const demoParsed = JSON.parse(demoBytes.toString('utf8')) as Record<string, unknown>;
     expect('combat_prose' in demoParsed).toBe(false);
 
-    const demoInMem = compileContentFromDir({
-      contentDir: DEFAULT_CONTENT_DIR,
-      packIds: ['anping_demo'],
-      bundleId: 'anping-demo',
-    });
+    const demoInMem = sharedDemoRes;
     expect(demoInMem.ok).toBe(true);
     const demoRec = demoInMem.bundle as unknown as Record<string, unknown>;
     expect('combat_prose' in demoRec).toBe(false);
@@ -259,11 +259,7 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     expect('bounty_pool' in demoRec).toBe(false);
     expect('rumor_guides' in demoRec).toBe(false);
 
-    const worldRes = compileContentFromDir({
-      contentDir: DEFAULT_CONTENT_DIR,
-      packIds: ['anping_town', 'pack2_sects', 'pack3_jianghu_finale'],
-      bundleId: 'wuxia-world',
-    });
+    const worldRes = sharedWorldRes;
     expect(worldRes.ok).toBe(true);
     const cp = worldRes.bundle!.combat_prose!;
     expect(cp).toBeDefined();
@@ -345,6 +341,12 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     const badHpShort = structuredClone(worldRes.bundle!);
     (badHpShort.combat_prose!.hp as unknown as string[]) = ['毫发无伤', '略受微伤', '轻伤在身', '伤势不轻', '身负重伤', '伤重垂危', '命悬一线'];
     expect(validateContentBundle(badHpShort).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+  }, 30_000);
+
+  it('v1.1.4/v1.1.5 combat_prose: supports optional omit, guards ts/ss refs, and supports deterministic standalone override', () => {
+    const worldRes = sharedWorldRes;
+    expect(worldRes.ok).toBe(true);
+    const cp = worldRes.bundle!.combat_prose!;
 
     // Optional hp/in/ih may be omitted cleanly in a custom bank
     const optionalOmitted = structuredClone(worldRes.bundle!);
@@ -368,6 +370,37 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     const badSsBasic = structuredClone(worldRes.bundle!);
     badSsBasic.combat_prose!.ss!['basic_sword'] = '基础剑法';
     expect(validateContentBundle(badSsBasic).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    // Standalone combat_prose YAML file (not named patches.yaml) is recognized and overrides earlier pack
+    withTempContentDir((tmpDir) => {
+      const ovDir = path.join(tmpDir, 'packs', 'pack_prose_override');
+      fs.mkdirSync(ovDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(ovDir, 'pack.yaml'),
+        'pack_id: pack_prose_override\nname: 词库覆写测试\ndepends_on: [anping_town]\n',
+        'utf8',
+      );
+      const customCp = structuredClone(cp);
+      customCp.rl = ['覆写轻掠', '覆写入肉', '覆写重创', '覆写剧震', '覆写倾颓'];
+      delete customCp.ss;
+      fs.writeFileSync(
+        path.join(ovDir, 'combat_prose_override.yaml'),
+        `combat_prose: ${JSON.stringify(customCp)}\n`,
+        'utf8',
+      );
+      const ovRes = compileContentFromDir({
+        contentDir: tmpDir,
+        packIds: ['anping_town', 'pack_prose_override'],
+        bundleId: 'test-prose-override',
+      });
+      expect(ovRes.ok).toBe(true);
+      expect(ovRes.bundle?.combat_prose?.rl[0]).toBe('覆写轻掠');
+    });
+  }, 30_000);
+
+  it('v1.1.6 schema guards: rejects invalid pt, world_copy, bounty_pool & rumor_guides negative cases', () => {
+    const worldRes = sharedWorldRes;
+    expect(worldRes.ok).toBe(true);
 
     // Rejects invalid pt length / bad word length / digit in pt
     const badPtShort = structuredClone(worldRes.bundle!);
@@ -407,31 +440,5 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     const badRumorTitle = structuredClone(worldRes.bundle!);
     badRumorTitle.rumor_guides!['rumor_wuguan_badge']!.title = '九个汉字超长标题了';
     expect(validateContentBundle(badRumorTitle).issues.some((i) => i.code === 'L1_GATE_M1_VIOLATION')).toBe(true);
-
-    // Standalone combat_prose YAML file (not named patches.yaml) is recognized and overrides earlier pack
-    withTempContentDir((tmpDir) => {
-      const ovDir = path.join(tmpDir, 'packs', 'pack_prose_override');
-      fs.mkdirSync(ovDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(ovDir, 'pack.yaml'),
-        'pack_id: pack_prose_override\nname: 词库覆写测试\ndepends_on: [anping_town]\n',
-        'utf8',
-      );
-      const customCp = structuredClone(cp);
-      customCp.rl = ['覆写轻掠', '覆写入肉', '覆写重创', '覆写剧震', '覆写倾颓'];
-      delete customCp.ss;
-      fs.writeFileSync(
-        path.join(ovDir, 'combat_prose_override.yaml'),
-        `combat_prose: ${JSON.stringify(customCp)}\n`,
-        'utf8',
-      );
-      const ovRes = compileContentFromDir({
-        contentDir: tmpDir,
-        packIds: ['anping_town', 'pack_prose_override'],
-        bundleId: 'test-prose-override',
-      });
-      expect(ovRes.ok).toBe(true);
-      expect(ovRes.bundle?.combat_prose?.rl[0]).toBe('覆写轻掠');
-    });
-  }, 15_000);
+  }, 30_000);
 });

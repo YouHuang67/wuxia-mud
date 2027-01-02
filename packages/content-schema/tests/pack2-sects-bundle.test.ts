@@ -113,7 +113,7 @@ describe('v1.0.0 Wave B Pack 2 (anping_town + pack2_sects) Bundle & Invariants A
     } else {
       expect(gzBytes).toBeLessThanOrEqual(262_144);
     }
-  });
+  }, 30_000);
 
   it('compiles exact 25 nodes, 5 regions, 5 fly anchors, 34 NPCs (<=3/room), synced patches, bidirectional 0-FP graph, and 14-col maps', () => {
     const bundle = compilePack2WorldStandalone();

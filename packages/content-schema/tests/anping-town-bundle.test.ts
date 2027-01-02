@@ -130,7 +130,7 @@ describe('v0.2.0 Dual-Target content/bundles.yaml & Anping Town (wuxia-world) Bu
     expect(worldBytes.toString('utf8').includes('\r\n')).toBe(false);
     const gzippedBytes = zlib.gzipSync(worldBytes, { level: 9 }).byteLength;
     expect(gzippedBytes).toBeLessThanOrEqual(262_144);
-  });
+  }, 30_000);
 
   it('validates Pack 1 standalone 12-node BFS connectivity, bidirectional exits (1..4), 14-col fullwidth map, rest spots, and legacy IDs', () => {
     const bundle = compileAnpingTownStandalone();

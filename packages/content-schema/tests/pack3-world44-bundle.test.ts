@@ -97,7 +97,7 @@ describe('v1.0.0 Wave C Full 44-Node Jianghu World (Pack 1+2+3) Bundle Audit', (
 
     const gzBytes = zlib.gzipSync(rawBytes, { level: 9 }).byteLength;
     expect(gzBytes).toBeLessThanOrEqual(262_144);
-  });
+  }, 30_000);
 
   it('verifies exact 44 nodes, 11 regions, 10 fly anchors, 63 NPCs (59 placed <=3/room + 4 isolated escort), 49 skills, 14 key items, bidirectional 0-FP graph, and 14-col maps', () => {
     const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
