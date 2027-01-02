@@ -94,7 +94,7 @@ describe('v0.2.0 SaveEnvelope v1 compatibility & 5-facet reconcileStateWithRegis
     if (!bad.ok) {
       expect(bad.code).toBe('CHECKSUM_MISMATCH');
     }
-    expect(ENGINE_VERSION).toBe('1.1.4');
+    expect(ENGINE_VERSION).toBe('1.1.5');
   });
 
   it('reconciles all 5 facets cleanly including clearing activeDialogue when NPC moved out of current node', () => {

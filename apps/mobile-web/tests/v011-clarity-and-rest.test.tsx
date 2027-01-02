@@ -24,10 +24,10 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
       seed: 20261229,
     });
 
-    // Inject critical HP (<40%) + internal injury (22/96, fullHp 100)
+    // Inject critical HP (<20%) + internal injury (18/96, fullHp 100)
     const crit = cloneState(store.getState().committedState!);
     crit.player.maxhp = 96;
-    crit.player.hp = 22;
+    crit.player.hp = 18;
     await store.getState().importFromWxm1(adapter.exportWxm1Code(crit, reg.contentHash));
 
     render(<App store={store} />);
@@ -35,14 +35,16 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
     // 3 buttons in dual-row exploration header (top-left map, top-right rest, row-2 live resources -> character)
     const header = screen.getByTestId('pure-text-status-header');
     expect(header.querySelectorAll('button')).toHaveLength(3);
-    expect(screen.getByTestId('explore-hp-crit-badge').textContent).toMatch(/^\[危急\] \S+/);
-    expect(screen.getByTestId('explore-internal-injury-tag')).toHaveTextContent('[内伤]');
+    expect(screen.getByTestId('explore-hp-crit-badge').textContent).toMatch(/^\S+$/);
+    expect(screen.getByTestId('explore-hp-crit-badge').textContent).not.toContain('[危急]');
+    expect(screen.getByTestId('explore-internal-injury-tag')).toHaveTextContent('内伤');
+    expect(screen.getByTestId('explore-internal-injury-tag').textContent).not.toContain('[');
 
     // Tap right HP capsule -> opens [休整] drawer directly
     fireEvent.click(screen.getByTestId('header-resource-line'));
     expect(screen.getByTestId('quick-cultivate-drawer')).toBeInTheDocument();
 
-    // MEMO-02: lateGame has maxhp: 14200 < fullHp: 15000 (internal injury!) -> topbar MUST show .span-damage injury word + [内伤] (NOT 气血充盈), while rest drawer shows exact 14200/14200 & 全盛 15000
+    // MEMO-02: lateGame has maxhp: 14200 < fullHp: 14400 (98.6% -> .hp-num.span-parry + pure-text 内伤, NOT 气血充盈), while rest drawer shows exact 14200/14200 & 全盛 14400
     const lateGame = cloneState(store.getState().committedState!);
     lateGame.player.age = 29;
     lateGame.player.maxfp = 56000;
@@ -55,9 +57,10 @@ describe('v0.1.1 Clarity, Two-Row Versus Banner, Single-Frame Focus, Replay Isol
       await store.getState().importFromWxm1(adapter.exportWxm1Code(lateGame, reg.contentHash));
     });
     const lateHpBtn = screen.getByTestId('header-resource-line');
-    expect(lateHpBtn.querySelector('.hp-num.span-damage')).not.toBeNull();
+    expect(lateHpBtn.querySelector('.hp-num.span-parry')).not.toBeNull();
     expect(lateHpBtn.textContent).not.toContain('气血充盈');
-    expect(lateHpBtn.textContent).toContain('[内伤]');
+    expect(lateHpBtn.textContent).toContain('内伤');
+    expect(lateHpBtn.textContent).not.toContain('[');
     fireEvent.click(lateHpBtn);
     const lateRest = screen.getByTestId('quick-cultivate-drawer');
     expect(lateRest.textContent).toContain('气血 14200/14200');

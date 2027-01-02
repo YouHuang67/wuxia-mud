@@ -12,11 +12,23 @@ import {
 } from '@wuxia/engine';
 import type React from 'react';
 import type { CombatPlaybackSpeed } from '../platform/storage.js';
-import { buildLiveResources, getExternalInjuryShort, getInnerQiLabel, type GameStoreState, type OverlayTab } from '../store/gameStore.js';
+import {
+  buildLiveResources,
+  getExternalInjuryShort,
+  getInjuryScaleIndex,
+  getInnerQiLabel,
+  getInnerQiTierIndex,
+  getInternalInjuryBand,
+  getInternalInjuryLabel,
+  type GameStoreState,
+  type OverlayTab,
+} from '../store/gameStore.js';
 import { CyclingTextControl, bd, bn, cb, dv, dvt, fr, jn, mkOpts, rb, sn, snt } from './CyclingTextControl.js';
 
 export const COMBAT_SPEED_OPTIONS = mkOpts<CombatPlaybackSpeed>([['慢', 'beat'], ['快', 'fast'], ['极速', 'instant']]);
 const fcn = formatCompactNumber;
+const HP_CLS = ['span-heal', 'span-parry', 'vs-n', 'span-accent', 'span-damage', 'hcb', 'hcb', 'ds'] as const;
+const FP_CLS = ['span-damage', 'span-damage', 'span-accent', 'vs-n', 'realm-tier-4', 'realm-tier-4'] as const;
 
 export function getFpPlusCycle(p: GameState['player'], derived: ReturnType<typeof derivePlayerStats>) {
   return buildEnergyPlusCycle(p.fpPlus, Math.min(p.maxfp, Math.floor(derived.slots.force.effectiveLevel / 2)), 'SET_FP_PLUS', '');
@@ -143,6 +155,10 @@ export function PureTextStatusHeader({
   const locationText = registry.getNode(state.currentNodeId)?.name ?? state.currentNodeId;
   const ac = state.activeCombat;
   const combatMeta = ac ?? (isPlayingBeats && pMeta ? pMeta : null);
+  const inNode = (maxHp: number, fullHp: number, capped: boolean, tid: string) => {
+    const b = getInternalInjuryBand(maxHp, fullHp);
+    return b ? snt(b === 3 ? 'span-damage' : 'span-accent', tid, getInternalInjuryLabel(maxHp, fullHp, registry, capped)) : null;
+  };
 
   if (combatMeta) {
     const replayRoundCount = (s.batId && s.combatReplays.find((r) => r.battleId === s.batId)?.rounds.length) || 0;
@@ -159,15 +175,18 @@ export function PureTextStatusHeader({
       ? [pf.actorHp, pf.actorMaxHp, pf.actorFullHp, pf.actorFp, pf.actorMaxFp, pf.targetHp, pf.targetMaxHp, pf.targetFullHp]
       : [p.hp, p.maxhp, derived.fullHp, p.fp, p.maxfp, ac?.enemyHp ?? 0, ac?.enemyMaxHp ?? 1, ac?.enemyFullHp ?? 1];
     const isHelpOpen = qk === 'combat_help';
-    const hpBand = (hp: number, full: number) => (hp <= 0 || (full > 0 && hp * 10 <= full * 3) ? 2 : full > 0 && hp * 10 <= full * 6 ? 1 : 0);
-    const selfBand = hpBand(aHp, aFullHp);
-    const isSelfCrit = aFullHp > 0 && selfBand === 2;
-    const selfTone = isSelfCrit ? ' is-d' : selfBand === 1 ? ' is-w' : '';
-    const injNode = (hp: number, full: number, raw?: string, tid?: string) => {
-      const b = hpBand(hp, full);
-      const c = b === 2 ? 'span-damage ds' : b === 1 ? 'span-accent ds' : 'ds';
-      const txt = getExternalInjuryShort(hp, full, registry, raw);
-      return tid ? snt(c, tid, txt) : sn(c, txt);
+    const injNode = (hp: number, full: number, isSelf: boolean, raw?: string, tid?: string) => {
+      const idx = getInjuryScaleIndex(hp, full);
+      return (
+        <span
+          key={hp}
+          className={HP_CLS[idx]}
+          data-testid={isSelf && (idx === 5 || idx === 6) ? 'combat-self-crit-badge' : tid}
+          data-fade={prefs.textFade ? 'true' : undefined}
+        >
+          {getExternalInjuryShort(hp, full, registry, raw)}
+        </span>
+      );
     };
     const card = (e: boolean, tid: string, nm: string, sub: string | undefined, r: React.ReactNode, ...body: React.ReactNode[]) =>
       dvt(
@@ -176,21 +195,7 @@ export function PureTextStatusHeader({
         rb(dv('vs-l', sn(e ? 'vs-tag is-e' : 'vs-tag', e ? '敌' : '我'), bd(nm), sub ? sn('ds vs-rl', sub) : null), dv('vs-r', r)),
         ...body,
       );
-    const bar = (cur: number, max: number, full: number, tid: string, fCls: string, label: string, red?: boolean) => {
-      const fp = fCls === ' is-f';
-      const pv = cur <= 0 ? 0 : full <= 0 ? 100 : cur >= full ? 100 : Math.min(99, Math.round((cur * 100) / full) || 1);
-      const capW = !fp && full > 0 && max < full ? Math.max(1, 100 - Math.round((max * 100) / full)) : 0;
-      return dv(
-        fp ? 'is-f' : '',
-        dv(red ? 'vs-l ds span-damage' : 'vs-l ds', label),
-        dv(
-          'vs-bar',
-          <div className={`vs-fill${fCls}`} style={{ width: `${pv}%` }} data-testid={tid} />,
-          capW > 0 ? <div className="vs-cap" style={{ width: `${capW}%` }} /> : null,
-        ),
-      );
-    };
-    const mkPills = (self: boolean, maxHp: number, fullHp: number, tid: string) => {
+    const mkPills = (self: boolean, tid: string) => {
       const tokens = parseStatusTokens(pf ? pf.activeStatusLabels : null, enemyName, self, ac?.activeStatuses, self ? ac?.playerStunRounds : ac?.enemyStunRounds);
       const list = tokens.slice(0, 4).map(([w, r]) => {
         const idx = STATUS_PRIORITY_TOKENS.indexOf(w);
@@ -201,13 +206,21 @@ export function PureTextStatusHeader({
         );
       });
       if (tokens.length > 4) list.push(sn('span-accent', `+${tokens.length - 4}`));
-      if (fullHp > 0 && maxHp < fullHp) {
-        const heavy = maxHp * 100 < fullHp * 65;
-        list.push(sn(heavy ? 'span-damage' : 'span-accent', heavy ? '重内伤' : '内伤'));
-      }
       return list.length ? dvt('vs-sts', tid, ...list) : null;
     };
-    const enemyPills = mkPills(false, tMaxHp, tFullHp, 'combat-enemy-status-badges');
+    const showFp = Boolean(aMaxFp || aFp || collectPlayerCombatActives(state, registry).length);
+    const fpIdx = getInnerQiTierIndex(aFp, aMaxFp);
+    const selfIn = inNode(aMaxHp, aFullHp, aHp >= aMaxHp, 'combat-self-internal-injury');
+    const selfMeta =
+      showFp || selfIn
+        ? dv(
+            'rb vs-m',
+            showFp ? snt('vs-fp', 'combat-self-fp-text', '内力 ', sn(fpIdx < 0 ? 'ds' : FP_CLS[fpIdx]!, getInnerQiLabel(aFp, aMaxFp, registry))) : null,
+            selfIn,
+          )
+        : null;
+    const enemyIn = inNode(tMaxHp, tFullHp, false, 'combat-enemy-internal-injury');
+    const enemyPills = mkPills(false, 'combat-enemy-status-badges');
     const round = isPlayingBeats && pMeta ? pMeta.round : combatMeta.round;
     const sr = s.sparRun;
 
@@ -245,20 +258,17 @@ export function PureTextStatusHeader({
             'combat-self-line',
             '你',
             derived.realmTitle,
-            isSelfCrit ? snt('hcb', 'combat-self-crit-badge', '气血危急') : injNode(aHp, aFullHp),
-            bar(aHp, aMaxHp, aFullHp, 'combat-self-hp-bar', selfTone, isSelfCrit ? `气血 · ${getExternalInjuryShort(aHp, aFullHp, registry)}` : '气血', isSelfCrit),
-            aMaxFp || aFp || collectPlayerCombatActives(state, registry).length
-              ? bar(aFp, aMaxFp, aMaxFp, 'combat-self-fp-bar', ' is-f', `内力 · ${getInnerQiLabel(aFp, aMaxFp, registry)}`)
-              : null,
-            mkPills(true, aMaxHp, aFullHp, 'combat-self-status-badges'),
+            injNode(aHp, aFullHp, true),
+            selfMeta,
+            mkPills(true, 'combat-self-status-badges'),
           ),
           card(
             true,
             'combat-enemy-line',
             enemyName,
             enemyRealm,
-            injNode(tHp, tFullHp, pf?.targetInjuryText, enemyPills ? undefined : 'combat-enemy-status-badges'),
-            bar(tHp, tMaxHp, tFullHp, 'combat-enemy-hp-bar', ' is-d', '气血'),
+            injNode(tHp, tFullHp, false, pf?.targetInjuryText, enemyPills ? undefined : 'combat-enemy-status-badges'),
+            enemyIn ? dv('rb vs-m', enemyIn) : null,
             enemyPills,
           ),
         )}
@@ -275,9 +285,9 @@ export function PureTextStatusHeader({
     );
   }
 
-  const hasInternalInjury = p.maxhp < derived.fullHp;
+  const expIn = inNode(p.maxhp, derived.fullHp, false, 'explore-internal-injury-tag');
   const [exp, pot, gold] = buildLiveResources(p, idle);
-  const hpPct = derived.fullHp > 0 ? (p.hp * 100) / derived.fullHp : 100;
+  const selfScale = getInjuryScaleIndex(p.hp, derived.fullHp);
   const injShort = getExternalInjuryShort(p.hp, derived.fullHp, registry);
 
   return (
@@ -295,15 +305,15 @@ export function PureTextStatusHeader({
           'ht-t',
           sn(
             'hpc',
-            p.hp >= p.maxhp && !hasInternalInjury
+            p.hp >= p.maxhp && !expIn
               ? fr(
                   sn('hp-num span-heal', '气血充盈'),
                   p.maxfp > 0 && p.fp * 5 < p.maxfp * 4 ? sn('ms', `· ${getInnerQiLabel(p.fp, p.maxfp, registry)}`) : null,
                 )
-              : hpPct < 40
-                ? snt('hcb', 'explore-hp-crit-badge', `[危急] ${injShort}`)
-                : sn(`hp-num ${hpPct > 60 && !hasInternalInjury ? 'span-accent' : 'span-damage'}`, injShort),
-            hasInternalInjury ? snt('span-damage', 'explore-internal-injury-tag', '[内伤]') : null,
+              : selfScale === 5 || selfScale === 6
+                ? snt('hcb', 'explore-hp-crit-badge', injShort)
+                : sn(selfScale === 2 ? 'hp-num' : `hp-num ${HP_CLS[selfScale]!}`, injShort),
+            expIn,
           ),
           () => openDrawer('cultivate'),
           'header-resource-line',

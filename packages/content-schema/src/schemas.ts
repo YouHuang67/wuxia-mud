@@ -87,6 +87,12 @@ export function validateMultiProseTemplatePlaceholders(template: string): string
 }
 
 const NoDigitNoEmojiProseSchema = NonEmptyTextSchema.superRefine((text, ctx) => {
+  if (text.trim().length === 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'combat_prose string must not be blank or whitespace-only',
+    });
+  }
   if (/\d/.test(text)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -182,7 +188,29 @@ export const CombatProseBankDefSchema: z.ZodType<CombatProseBankDef> = z
       CombatProsePlainTextSchema,
       CombatProsePlainTextSchema,
       CombatProsePlainTextSchema,
+      CombatProsePlainTextSchema,
     ]),
+    hp: z
+      .tuple([
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+      ])
+      .optional(),
+    in: z
+      .tuple([
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+        CombatProsePlainTextSchema,
+      ])
+      .optional(),
+    ih: z.tuple([CombatProsePlainTextSchema, CombatProsePlainTextSchema]).optional(),
     ss: z.record(NonEmptyIdSchema, CombatProsePlainTextSchema).optional(),
   })
   .strict();

@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "task_id": "20270102_v115_wave2_bar_removal_and_puretext_ui",
+  "rev": 3,
+  "title": "v115_wave2_bar_removal_and_puretext_ui",
+  "goal": "Remove all HP/FP bars, implement Scheme A realistic pure-text status UI, migrate 8 tests + viewport zero-bar guard & capture 6 screenshots <=184,120 B",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-02T11:17:07+08:00",
+  "updated_at": "2027-01-02T12:09:37+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "apps/mobile-web",
+    "apps/mobile-web/tests/viewport-smoke.mjs"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270102_v115_wave2_bar_removal_and_puretext_ui",
+  "progress": {
+    "step": "",
+    "next_action": "Run Wave 2 independent PM & Engineering CR (including 6 screenshots pixel review) before sealing Wave 2 and starting Wave 3 release",
+    "evidence": [
+      "code_gzip9=184,091 B (JS 179,729 B + CSS 4,362 B), world_gzip9=112,220 B, sw_sri=6/6, zod_leaks=0, CAP=5",
+      "61/61 test files 381/381 tests PASS; typecheck 4/4; lint 0/0; balance 786/0/0; cleanroom 0; zero-graphics 0; VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123)",
+      "anping-demo.bundle.json SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "docs/reviews/v1.1.5/wave2-cr-pm.md",
+      "docs/reviews/v1.1.5/wave2-cr-eng.md",
+      "code_gzip9=184,091 B, world_gzip9=112,220 B, 61/61 files 381/381 tests PASS, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/styles/tokens.css",
+      "apps/mobile-web/tests/v115-bar-free-puretext-ui.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v115-wave2-web-dev",
+    "to": null,
+    "handed_off_at": "2027-01-02T11:53:02+08:00",
+    "summary": "v1.1.5 Wave 2 bar removal + Scheme A pure-text UI complete: 0 progress bars, 7-tier HP + 3-tier internal injury + 6-tier inner qi, 8 tests migrated + v115-bar-free-puretext-ui.test.tsx added, 6 360x780@2x screenshots captured, code_gzip9=184,091 B (<=184,120 B), 61/61 files 381/381 tests PASS, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123), 786/0/0, anping-demo 0 diff",
+    "next_action": "Run Wave 2 independent PM & Engineering CR (including 6 screenshots pixel review) before sealing Wave 2 and starting Wave 3 release",
+    "evidence": [
+      "code_gzip9=184,091 B (JS 179,729 B + CSS 4,362 B), world_gzip9=112,220 B, sw_sri=6/6, zod_leaks=0, CAP=5",
+      "61/61 test files 381/381 tests PASS; typecheck 4/4; lint 0/0; balance 786/0/0; cleanroom 0; zero-graphics 0; VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123)",
+      "anping-demo.bundle.json SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/styles/tokens.css",
+      "apps/mobile-web/tests/v115-bar-free-puretext-ui.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs"
+    ],
+    "open_questions": [],
+    "git_head": "8f2ad2d324cf60075ac05b3dc00564800734137b",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-02T12:09:37+08:00",
+    "sealed_by": "v115-release-mgr",
+    "resolution": "done",
+    "outcome": "v1.1.5 Wave 2 passed unanimous 3-way CR (v115-pm-puretext #1172 PASS 0 P0/P1, req-align-auditor #1173 PASS, v115-cr-eng #1174 PASS 0 P0/P1) + 6 high-res 3-theme screenshots verified, code_gzip9=184,091 B <= 184,120 B, 61/61 files 381/381 tests PASS, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123), 786/0/0 balance, anping-demo 0 diff",
+    "evidence": [
+      "code_gzip9=184,091 B (JS 179,729 B + CSS 4,362 B), world_gzip9=112,220 B, sw_sri=6/6, zod_leaks=0, CAP=5",
+      "61/61 test files 381/381 tests PASS; typecheck 4/4; lint 0/0; balance 786/0/0; cleanroom 0; zero-graphics 0; VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123)",
+      "anping-demo.bundle.json SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "docs/reviews/v1.1.5/wave2-cr-pm.md",
+      "docs/reviews/v1.1.5/wave2-cr-eng.md",
+      "code_gzip9=184,091 B, world_gzip9=112,220 B, 61/61 files 381/381 tests PASS, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123)"
+    ],
+    "artifacts": [
+      "apps/mobile-web/src/store/gameStore.ts",
+      "apps/mobile-web/src/ui/PureTextStatusHeader.tsx",
+      "apps/mobile-web/src/ui/PureTextOverlaySheet.tsx",
+      "apps/mobile-web/src/styles/tokens.css",
+      "apps/mobile-web/tests/v115-bar-free-puretext-ui.test.tsx",
+      "apps/mobile-web/tests/viewport-smoke.mjs"
+    ],
+    "git_head": "8f2ad2d324cf60075ac05b3dc00564800734137b",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-02T11:17:07+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v115-wave2-web-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T11:53:02+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v115-wave2-web-dev",
+      "note": "handoff -> any (pending_review): v1.1.5 Wave 2 bar removal + Scheme A pure-text UI complete: 0 progress bars, 7-tier HP + 3-tier internal injury + 6-tier inner qi, 8 tests migrated + v115-bar-free-puretext-ui.test.tsx added, 6 360x780@2x screenshots captured, code_gzip9=184,091 B (<=184,120 B), 61/61 files 381/381 tests PASS, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123), 786/0/0, anping-demo 0 diff"
+    },
+    {
+      "ts": "2027-01-02T12:09:37+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "v115-release-mgr",
+      "note": "done: v1.1.5 Wave 2 passed unanimous 3-way CR (v115-pm-puretext #1172 PASS 0 P0/P1, req-align-auditor #1173 PASS, v115-cr-eng #1174 PASS 0 P0/P1) + 6 high-res 3-theme screenshots verified, code_gzip9=184,091 B <= 184,120 B, 61/61 files 381/381 tests PASS, VIEWPORT_SMOKE_OK (barCount=0, headerHeight=123), 786/0/0 balance, anping-demo 0 diff"
+    }
+  ],
+  "extensions": {}
+}

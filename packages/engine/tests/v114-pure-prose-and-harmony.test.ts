@@ -590,7 +590,7 @@ describe('v1.1.4 Wave 1: Pure-Prose Combat Narrative, Schema, CLI & Aesthetic Ha
     }
     expect(zeroHitMoves).toHaveLength(15);
 
-    // 8a) act_lingxue_yushuang (cast_prose lacks 「玉霜护体」 -> Beat 1 adds accent 「玉霜护体」; Beat 3 气机护身)
+    // 8a) act_lingxue_yushuang (pure self-buff 0-hit -> 2 beats; Beat 1 adds accent 「玉霜护体」; Beat 2 posture has 气机护身)
     const sBuff = startDuelAgainst(
       makeHero(reg, 150, { seed: 12340, forceSkillId: 'skill_lingxue_hanyu_force' }),
       'npc_wu_instructor',
@@ -603,10 +603,11 @@ describe('v1.1.4 Wave 1: Pure-Prose Combat Narrative, Schema, CLI & Aesthetic Ha
     assertCleanCombatBlocks(rBuff.textBlocks);
     const bBuff = rBuff.textBlocks[0]!;
     expect(bBuff.actorSide).toBe('player');
+    expect(bBuff.beats).toHaveLength(2);
     expect(getBeat(bBuff, 'opening')?.spans.some((x) => x.kind === 'accent' && x.text === '「玉霜护体」')).toBe(true);
-    expect(getBeat(bBuff, 'posture')?.spans[0]).toMatchObject({ kind: 'parry', text: '气机护身' });
+    expect(getBeat(bBuff, 'posture')?.spans.some((x) => x.kind === 'parry' && x.text === '气机护身')).toBe(true);
 
-    // 8b) act_bagua_ningzhang (cast_prose lacks 「凝掌成锋」 -> Beat 1 adds accent 「凝掌成锋」; Beat 3 蓄势待发)
+    // 8b) act_bagua_ningzhang (pure self-buff 0-hit -> 2 beats; Beat 1 adds accent 「凝掌成锋」; Beat 2 posture has 蓄势待发)
     const sAtkBuff = startDuelAgainst(
       makeHero(reg, 150, {
         seed: 12341,
@@ -623,10 +624,11 @@ describe('v1.1.4 Wave 1: Pure-Prose Combat Narrative, Schema, CLI & Aesthetic Ha
     expect(rAtkBuff.accepted).toBe(true);
     assertCleanCombatBlocks(rAtkBuff.textBlocks);
     const bAtk = rAtkBuff.textBlocks[0]!;
+    expect(bAtk.beats).toHaveLength(2);
     expect(getBeat(bAtk, 'opening')?.spans.some((x) => x.kind === 'accent' && x.text === '「凝掌成锋」')).toBe(true);
-    expect(getBeat(bAtk, 'posture')?.spans[0]).toMatchObject({ kind: 'parry', text: '蓄势待发' });
+    expect(getBeat(bAtk, 'posture')?.spans.some((x) => x.kind === 'parry' && x.text === '蓄势待发')).toBe(true);
 
-    // 8c) act_xuanying_miyan (0-hit debuff -> Beat 3 暗劲骤发, accent)
+    // 8c) act_xuanying_miyan (enemy-debuff 0-hit -> keeps 3 beats; Beat 3 暗劲骤发, accent)
     const sDeb = startDuelAgainst(
       makeHero(reg, 150, { seed: 12342, forceSkillId: 'skill_xuanying_cangming_force' }),
       'npc_wu_instructor',
@@ -639,6 +641,7 @@ describe('v1.1.4 Wave 1: Pure-Prose Combat Narrative, Schema, CLI & Aesthetic Ha
     assertCleanCombatBlocks(rDeb.textBlocks);
     const bDeb = rDeb.textBlocks[0]!;
     expect(bDeb.actorSide).toBe('player');
+    expect(bDeb.beats).toHaveLength(3);
     expect(getBeat(bDeb, 'posture')?.spans[0]).toMatchObject({ kind: 'accent', text: '暗劲骤发' });
   });
 
@@ -1107,7 +1110,8 @@ describe('v1.1.4 Wave 1: Pure-Prose Combat Narrative, Schema, CLI & Aesthetic Ha
         if (eBlk) {
           const impSpans = getBeat(eBlk, 'impact')!.spans;
           const impTxt = impSpans.map((x) => x.text).join('');
-          expect(impSpans.some((x) => x.kind === 'stamp' && x.text === '命悬一线')).toBe(true);
+          const expectedCrit = computeInjuryTierIndex(st.player.hp, st.player.fullHp) >= 9 ? '命悬一线' : '己垂危';
+          expect(impSpans.some((x) => x.kind === 'stamp' && x.text === expectedCrit)).toBe(true);
           expect(impTxt, `slotC unexpectedly wiped on critical parry: ${impTxt}`).toContain('——');
           expect(estImpactWidth(impSpans)).toBeLessThanOrEqual(19.05);
           sawCritHeavyParry = true;

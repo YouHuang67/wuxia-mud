@@ -117,23 +117,20 @@ button, input, textarea { font: inherit; color: inherit; }
 .sth.is-combat { height: auto; }
 .cb-bar { height: 36px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 4px; border-bottom: 1px solid var(--ln); }
 .cb-bar .ca-b, .ub .ca-b { min-width: 36px; min-height: 36px; padding: 0 5px; }
-.vs-box { padding: 8px 12px; background: var(--bg2); display: flex; flex-direction: column; gap: 8px; }
-.vs-c { padding: 8px 10px; background: var(--bgp); border: 1px solid var(--ln); border-left: 4px solid var(--hl); border-radius: 4px; display: flex; flex-direction: column; gap: 6px; }
+.vs-box { padding: 6px 10px; background: var(--bg2); display: flex; flex-direction: column; gap: 6px; }
+.vs-c { padding: 6px 10px; background: var(--bgp); border: 1px solid var(--ln); border-left: 3px solid var(--hl); border-radius: 4px; display: flex; flex-direction: column; gap: 4px; }
 .vs-c.is-e { border-left-color: var(--dmg); }
 .vs-l, .vs-r { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .vs-l { flex: 1 1 auto; overflow: hidden; }
-.vs-r { flex: 0 0 auto; }
+.vs-r { flex: 0 0 auto; white-space: nowrap; font-size: 13.5px; }
+.vs-n { color: var(--ink); font-weight: 600; }
+.vs-m { font-size: 12.5px; line-height: 1.35; color: var(--ink2); }
+.vs-m > :not(.vs-fp) { margin-left: auto; }
 .vs-rl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vs-tag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 3px; background: var(--hl); color: var(--bg); font-size: 12px; font-weight: 700; line-height: 1; flex: 0 0 auto; }
-.vs-tag.is-e, .vs-fill.is-d { background: var(--dmg); }
+.vs-tag.is-e { background: var(--dmg); }
 .vs-c strong { font-size: 15px; white-space: nowrap; }
-.vs-bar { position: relative; height: 10px; margin-top: 3px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
-.vs-cap { position: absolute; top: 0; right: 0; bottom: 0; background: var(--bd); }
-.is-f .vs-bar { height: 6px; }
-.vs-fill { height: 100%; background: var(--hl); border-radius: 4px; }
-.vs-fill.is-w { background: var(--acc); }
-.is-f .vs-fill { background: var(--lnk); }
-.vs-sts > span { padding: 2px 8px; border: 1px solid; border-radius: 4px; background: var(--bg2); font-size: 12.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.vs-sts > span { padding: 1px 7px; border: 1px solid; border-radius: 4px; background: var(--bg2); font-size: 12px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
 .vs-sts > .hcb { background: var(--df); border-color: var(--df); }
 
 .hc-ttl { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -172,9 +169,9 @@ button, input, textarea { font: inherit; color: inherit; }
 .ct-hd { font-size: 0.84em; font-weight: 600; color: var(--ink2); }
 .tbk.i-sn { color: var(--ink2); line-height: 1.65; }
 .tbk.i-pc { margin-top: 0.5em; line-height: 2.1; }
-.tbk[data-fade="true"] { animation: fi 150ms ease-out; }
+:is(.tbk, .vs-r > span)[data-fade="true"] { animation: fi 150ms ease-out; }
 @keyframes fi { from { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .tbk[data-fade="true"] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.tbk, .vs-r > span)[data-fade="true"] { animation: none; } }
 
 .span-emphasis, .span-parry, .vs-c .span-heal, .i-ct .span-heal { font-weight: 600; }
 .span-accent, .span-damage { font-weight: 700; }
@@ -188,7 +185,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .span-stamp.is-d { background: var(--df); border-color: var(--df); color: var(--dt); }
 .span-stamp.is-w { color: var(--acc); }
 [data-theme="terminal"] .span-parry, [data-theme="terminal"] .span-stamp.is-i { color: var(--rt4); }
-[data-theme="terminal"] .i-ct .span-accent { border-bottom: 1px dotted var(--acc); }
+[data-theme="terminal"] :is(.i-ct, .vs-r, .vs-m, .hpc) .span-accent { border-bottom: 1px dotted var(--acc); }
 
 .realm-tier-1 { color: var(--ink3); }
 .realm-tier-2, .sk-t0 { color: var(--ink2); }

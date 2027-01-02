@@ -239,7 +239,7 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     });
   });
 
-  it('v1.1.4 combat_prose: omits combat_prose from anping-demo, compiles & validates wuxia-world 11-key bank + 37 ss, supports deterministic override, and guards placeholders/digits/ts/ss', () => {
+  it('v1.1.4/v1.1.5 combat_prose: omits combat_prose from anping-demo, compiles & validates wuxia-world 14-key bank + 37 ss, supports deterministic override, and guards placeholders/digits/emoji/tuples/ts/ss', () => {
     const demoPath = path.join(DEFAULT_DIST_DIR, 'anping-demo.bundle.json');
     const demoBytes = fs.readFileSync(demoPath);
     const demoSha = crypto.createHash('sha256').update(demoBytes).digest('hex').toUpperCase();
@@ -263,7 +263,36 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     expect(worldRes.ok).toBe(true);
     const cp = worldRes.bundle!.combat_prose!;
     expect(cp).toBeDefined();
-    expect(Object.keys(cp).sort()).toEqual(['d', 'ft', 'fx', 'm', 'p', 'pv', 'rl', 'rls', 'ss', 'st', 'ts']);
+    expect(Object.keys(cp).sort()).toEqual([
+      'd',
+      'ft',
+      'fx',
+      'hp',
+      'ih',
+      'in',
+      'm',
+      'p',
+      'pv',
+      'rl',
+      'rls',
+      'ss',
+      'st',
+      'ts',
+    ]);
+    expect(cp.hp).toEqual([
+      '毫发无伤',
+      '略受微伤',
+      '轻伤在身',
+      '伤势不轻',
+      '身负重伤',
+      '伤重垂危',
+      '命悬一线',
+      '已落败',
+    ]);
+    expect(cp.in).toEqual(['轻内伤', '内伤颇重', '内伤沉重', '吸气已满']);
+    expect(cp.ft).toEqual(['气海枯竭', '丹田将空', '真气不济', '真气半耗', '真气尚足', '真气充盈']);
+    expect(cp.ih).toEqual(['真气见底，仅略缓伤势', '外伤已平，内伤犹存']);
+    expect(cp.ts['9']).toBe('气若游丝，难支数合');
     expect(Object.keys(cp.ss ?? {})).toHaveLength(37);
 
     // Rejects invalid multi placeholder -> L1_PROSE_TEMPLATE_INVALID
@@ -273,12 +302,41 @@ describe('v1.1.1 Schema Guards (RISK-CBT-01..04), skill_patches.add_actives & ui
     expect(badPhRes.ok).toBe(false);
     expect(badPhRes.issues.some((i) => i.code === 'L1_PROSE_TEMPLATE_INVALID')).toBe(true);
 
-    // Rejects Arabic digits in combat_prose -> L1_SCHEMA_INVALID
+    // Rejects Arabic digits / Emoji / empty string / wrong tuple length in combat_prose -> L1_SCHEMA_INVALID
     const badDigit = structuredClone(worldRes.bundle!);
     badDigit.combat_prose!.rl[0] = '轻掠1未深';
-    const badDigitRes = validateContentBundle(badDigit);
-    expect(badDigitRes.ok).toBe(false);
-    expect(badDigitRes.issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+    expect(validateContentBundle(badDigit).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    const badHpDigit = structuredClone(worldRes.bundle!);
+    badHpDigit.combat_prose!.hp![1] = '微伤1分';
+    expect(validateContentBundle(badHpDigit).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    const badInEmoji = structuredClone(worldRes.bundle!);
+    badInEmoji.combat_prose!.in![0] = '轻内伤\u{1F525}';
+    expect(validateContentBundle(badInEmoji).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    const badIhEmpty = structuredClone(worldRes.bundle!);
+    badIhEmpty.combat_prose!.ih![0] = '   ';
+    expect(validateContentBundle(badIhEmpty).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    const badIhZero = structuredClone(worldRes.bundle!);
+    badIhZero.combat_prose!.ih![1] = '';
+    expect(validateContentBundle(badIhZero).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    const badFtShort = structuredClone(worldRes.bundle!);
+    (badFtShort.combat_prose!.ft as unknown as string[]) = ['气海枯竭', '丹田将空', '真气不济', '真气半耗', '真气充盈'];
+    expect(validateContentBundle(badFtShort).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    const badHpShort = structuredClone(worldRes.bundle!);
+    (badHpShort.combat_prose!.hp as unknown as string[]) = ['毫发无伤', '略受微伤', '轻伤在身', '伤势不轻', '身负重伤', '伤重垂危', '命悬一线'];
+    expect(validateContentBundle(badHpShort).issues.some((i) => i.code === 'L1_SCHEMA_INVALID')).toBe(true);
+
+    // Optional hp/in/ih may be omitted cleanly in a custom bank
+    const optionalOmitted = structuredClone(worldRes.bundle!);
+    delete optionalOmitted.combat_prose!.hp;
+    delete optionalOmitted.combat_prose!.in;
+    delete optionalOmitted.combat_prose!.ih;
+    expect(validateContentBundle(optionalOmitted).ok).toBe(true);
 
     // Rejects out-of-range ts key -> L1_SCHEMA_INVALID
     const badTsKey = structuredClone(worldRes.bundle!);

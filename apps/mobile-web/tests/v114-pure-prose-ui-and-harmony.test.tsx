@@ -62,14 +62,17 @@ describe('v1.1.4 Wave 2: pure-prose combat UI, 3-theme CSS & out-of-combat harmo
     expect(css).toMatch(/\.tbk\.i-ct\s*\{[^}]*line-height:\s*1\.62;[^}]*color:\s*var\(--ink\)/);
     expect(css).toMatch(/\.osh\s+\.soft-card\s*\{\s*padding:\s*8px 10px;\s*\}/);
 
-    // Parry, stamp, internal injury cap bar, and terminal overrides
-    expect(css).toContain('.vs-cap {');
+    // Zero progress bars + Scheme A pure-text status tokens + terminal accent guard
+    expect(css).not.toMatch(/\.vs-bar\b|\.vs-fill\b|\.vs-cap\b/);
+    expect(css).toContain('.vs-n {');
+    expect(css).toContain('.vs-m > :not(.vs-fp) { margin-left: auto; }');
+    expect(css).toContain(':is(.tbk, .vs-r > span)[data-fade="true"]');
     expect(css).toContain('.span-parry { color: var(--rt3); }');
     expect(css).toContain('.span-stamp {');
     expect(css).toContain('.span-stamp.is-d {');
     expect(css).toContain('.span-stamp.is-w {');
     expect(css).toMatch(/\[data-theme="terminal"\]\s+\.span-parry,\s*\[data-theme="terminal"\]\s+\.span-stamp\.is-i\s*\{\s*color:\s*var\(--rt4\);/);
-    expect(css).toMatch(/\[data-theme="terminal"\]\s+\.i-ct\s+\.span-accent\s*\{\s*border-bottom:\s*1px dotted var\(--acc\);/);
+    expect(css).toMatch(/\[data-theme="terminal"\]\s+:is\(\.i-ct,\s*\.vs-r,\s*\.vs-m,\s*\.hpc\)\s+\.span-accent\s*\{\s*border-bottom:\s*1px dotted var\(--acc\);/);
   });
 
   it('renders TextSpanButton parry/stamp (with safe severity fallback) and TextBlockView actorSide + beats', () => {
@@ -134,7 +137,7 @@ describe('v1.1.4 Wave 2: pure-prose combat UI, 3-theme CSS & out-of-combat harmo
     tv.unmount();
   });
 
-  it('renders 100% pure-prose combat dual cards, .vs-cap internal injury zone, 5-tier inner qi, combat_help vitals, and replay .tbk.i-ct', async () => {
+  it('renders 100% bar-free pure-prose combat dual cards, 3-tier internal injury in .vs-m, 6-tier inner qi, combat_help vitals, and replay .tbk.i-ct', async () => {
     const reg = loadWorldRegistry();
     const adapter = new WebPlatformAdapter(`test_v114_combat_${Date.now()}`);
     const store = createGameStore(adapter, reg);
@@ -147,13 +150,14 @@ describe('v1.1.4 Wave 2: pure-prose combat UI, 3-theme CSS & out-of-combat harmo
     });
     store.getState().updatePreferences({ combatSpeed: 'instant' });
 
-    // Verify all 5 inner qi tiers + maxfp <= 0 guard
+    // Verify all 6 inner qi tiers + maxfp <= 0 guard
     expect(getInnerQiLabel(0, 0, reg)).toBe('尚未修内');
     expect(getInnerQiLabel(0, 1000, reg)).toBe('气海枯竭');
-    expect(getInnerQiLabel(200, 1000, reg)).toBe('真气微弱');
-    expect(getInnerQiLabel(400, 1000, reg)).toBe('内息半耗');
-    expect(getInnerQiLabel(700, 1000, reg)).toBe('真气犹丰');
-    expect(getInnerQiLabel(800, 1000, reg)).toBe('内息充盈');
+    expect(getInnerQiLabel(100, 1000, reg)).toBe('丹田将空');
+    expect(getInnerQiLabel(250, 1000, reg)).toBe('真气不济');
+    expect(getInnerQiLabel(450, 1000, reg)).toBe('真气半耗');
+    expect(getInnerQiLabel(700, 1000, reg)).toBe('真气尚足');
+    expect(getInnerQiLabel(800, 1000, reg)).toBe('真气充盈');
 
     const st = cloneState(store.getState().committedState!);
     st.currentNodeId = 'anping_wuguan';
@@ -192,9 +196,10 @@ describe('v1.1.4 Wave 2: pure-prose combat UI, 3-theme CSS & out-of-combat harmo
     const curP = store.getState().committedState!.player;
     const curInj = getExternalInjuryShort(curP.hp, curP.fullHp, reg);
     expect((selfCard.textContent ?? '').split(curInj).length - 1).toBe(1);
-    expect(selfCard.textContent).toContain('内力 · 真气犹丰');
+    expect(selfCard.textContent).toContain('内力 真气尚足');
+    expect(selfCard.querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
 
-    // Inject moderate internal injury (70% of derived.fullHp -> 内伤 + .vs-cap) & then heavy internal injury (55% -> 重内伤)
+    // Inject moderate internal injury (70% of derived.fullHp -> 内伤颇重 in .vs-m) & capped state (·吸气已满)
     const modInj = cloneState(store.getState().committedState!);
     const dFull = modInj.player.fullHp;
     modInj.player.maxhp = Math.round(dFull * 0.7);
@@ -203,11 +208,10 @@ describe('v1.1.4 Wave 2: pure-prose combat UI, 3-theme CSS & out-of-combat harmo
     await act(async () => {
       store.setState({ committedState: modInj });
     });
-    const capBar1 = screen.getByTestId('combat-self-line').querySelector('.vs-cap') as HTMLElement | null;
-    expect(capBar1).not.toBeNull();
-    expect(capBar1?.style.width).toBe('30%');
-    expect(screen.getByTestId('combat-self-status-badges').textContent).toContain('内伤');
-    expect(screen.getByTestId('combat-self-status-badges').textContent).not.toContain('重内伤');
+    expect(screen.getByTestId('combat-self-line').querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
+    expect(screen.getByTestId('combat-self-fp-text')).toHaveTextContent('内力 真气半耗');
+    expect(screen.getByTestId('combat-self-internal-injury')).toHaveTextContent('内伤颇重');
+    expect(screen.getByTestId('combat-self-internal-injury').textContent).not.toContain('吸气已满');
 
     // combat_help shows exact vitals lookup line + 长按收力
     fireEvent.click(screen.getByTestId('combat-help-btn'));
@@ -217,15 +221,23 @@ describe('v1.1.4 Wave 2: pure-prose combat UI, 3-theme CSS & out-of-combat harmo
     expect(screen.getByTestId('combat-help-controls').textContent).toContain('增伤耗内，长按收力');
     fireEvent.click(screen.getByText('收起'));
 
-    // Heavy internal injury (<65% maxhp) + critical HP (<=30%) -> 重内伤 + 气血危急
+    // Heavy internal injury (<55% maxhp -> 0.50 avoids rounding edge) + critical HP (<20% -> 0.15) -> 内伤沉重 + 伤重垂危
     const heavyInj = cloneState(store.getState().committedState!);
-    heavyInj.player.maxhp = Math.round(dFull * 0.55);
-    heavyInj.player.hp = Math.round(dFull * 0.24);
+    heavyInj.player.maxhp = Math.round(dFull * 0.5);
+    heavyInj.player.hp = Math.round(dFull * 0.15);
     await act(async () => {
       store.setState({ committedState: heavyInj });
     });
-    expect(screen.getByTestId('combat-self-crit-badge')).toHaveTextContent('气血危急');
-    expect(screen.getByTestId('combat-self-status-badges').textContent).toContain('重内伤');
+    expect(screen.getByTestId('combat-self-crit-badge')).toHaveTextContent('伤重垂危');
+    expect(screen.getByTestId('combat-self-internal-injury')).toHaveTextContent('内伤沉重');
+
+    // Self HP capped at internal-injury ceiling -> appends ·吸气已满
+    const cappedInj = cloneState(heavyInj);
+    cappedInj.player.hp = cappedInj.player.maxhp;
+    await act(async () => {
+      store.setState({ committedState: cappedInj });
+    });
+    expect(screen.getByTestId('combat-self-internal-injury')).toHaveTextContent('内伤沉重·吸气已满');
 
     // Execute 1 attack and verify replay renders .tbk.i-ct inside .osh .soft-card
     act(() => {
@@ -262,57 +274,61 @@ describe('v1.1.4 Wave 2: pure-prose combat UI, 3-theme CSS & out-of-combat harmo
     render(<App store={store} />);
     const hpBtn = () => screen.getByTestId('header-resource-line');
 
-    // Tier 1a: Full HP, no internal injury, fp >= 80% -> 青玉 气血充盈 only (never · 内息充盈)
+    // Tier 1a: Full HP, no internal injury, fp >= 80% -> 青玉 气血充盈 only (never · 真气充盈)
     expect(hpBtn().querySelector('.hp-num.span-heal')).toHaveTextContent('气血充盈');
-    expect(hpBtn().textContent).not.toContain('内息充盈');
+    expect(hpBtn().textContent).not.toContain('真气充盈');
 
-    // Tier 1b: Full HP, fp < 80% -> 气血充盈 · 真气犹丰
+    // Tier 1b: Full HP, fp < 80% -> 气血充盈 · 真气尚足
     const lowFp = cloneState(store.getState().committedState!);
     lowFp.player.fp = 700;
     await act(async () => {
       store.setState({ committedState: lowFp });
     });
     expect(hpBtn().querySelector('.hp-num.span-heal')).toHaveTextContent('气血充盈');
-    expect(hpBtn().textContent).toContain('· 真气犹丰');
+    expect(hpBtn().textContent).toContain('· 真气尚足');
 
-    // Tier 2: 61~99% HP, no internal injury -> 古金 .span-accent
+    // Tier 2: 60~79% HP, no internal injury -> plain .hp-num (700 weight, NOT .vs-n) 轻伤在身
     const light = cloneState(store.getState().committedState!);
     light.player.hp = Math.round(full * 0.75);
     light.player.maxhp = full;
     await act(async () => {
       store.setState({ committedState: light });
     });
-    expect(hpBtn().querySelector('.hp-num.span-accent')).not.toBeNull();
-    expect(hpBtn().textContent).not.toContain('[内伤]');
+    const lightNum = hpBtn().querySelector('.hp-num');
+    expect(lightNum).toHaveTextContent('轻伤在身');
+    expect(lightNum?.className).toBe('hp-num');
+    expect(hpBtn().textContent).not.toContain('内伤');
 
-    // Tier 3a: 40~60% HP, no internal injury -> 朱砂 .span-damage
+    // Tier 3a: 40~59% HP, no internal injury -> 古金 .hp-num.span-accent 伤势不轻
     const mid = cloneState(store.getState().committedState!);
     mid.player.hp = Math.round(full * 0.5);
     mid.player.maxhp = full;
     await act(async () => {
       store.setState({ committedState: mid });
     });
-    expect(hpBtn().querySelector('.hp-num.span-damage')).not.toBeNull();
-    expect(hpBtn().textContent).not.toContain('[内伤]');
+    expect(hpBtn().querySelector('.hp-num.span-accent')).toHaveTextContent('伤势不轻');
+    expect(hpBtn().textContent).not.toContain('内伤');
 
-    // Tier 3b: >= 40% with internal injury -> 朱砂 .span-damage + [内伤]
+    // Tier 3b: 85% maxhp & hp===maxhp -> 略受微伤 (.hp-num.span-parry) + 轻内伤 (never ·吸气已满 on explore topbar)
     const internal = cloneState(store.getState().committedState!);
     internal.player.maxhp = Math.round(full * 0.85);
     internal.player.hp = internal.player.maxhp;
     await act(async () => {
       store.setState({ committedState: internal });
     });
-    expect(hpBtn().querySelector('.hp-num.span-damage')).not.toBeNull();
-    expect(hpBtn().textContent).toContain('[内伤]');
+    expect(hpBtn().querySelector('.hp-num.span-parry')).toHaveTextContent('略受微伤');
+    expect(screen.getByTestId('explore-internal-injury-tag')).toHaveTextContent('轻内伤');
+    expect(hpBtn().textContent).not.toContain('吸气已满');
     expect(hpBtn().textContent).not.toContain('气血充盈');
 
-    // Tier 4: < 40% -> 反白红 .hcb [危急]
+    // Tier 4: < 20% -> 反白红 .hcb 原词 伤重垂危 (NO [危急] prefix)
     const crit = cloneState(store.getState().committedState!);
-    crit.player.hp = Math.round(full * 0.25);
+    crit.player.hp = Math.round(full * 0.15);
     await act(async () => {
       store.setState({ committedState: crit });
     });
-    expect(screen.getByTestId('explore-hp-crit-badge').textContent).toMatch(/^\[危急\] \S+/);
+    expect(screen.getByTestId('explore-hp-crit-badge')).toHaveTextContent('伤重垂危');
+    expect(screen.getByTestId('explore-hp-crit-badge').textContent).not.toContain('[危急]');
 
     store.getState().disposeTimers();
     await adapter.close();
@@ -378,8 +394,8 @@ describe('v1.1.4 Wave 2: pure-prose combat UI, 3-theme CSS & out-of-combat harmo
     // 1) Character page: injury/inner-qi prefix + single-source 运劲 tier + preserved 基础/装备加成/出手 (0 力道)
     fireEvent.click(screen.getByTestId('tab-character'));
     const charText = screen.getByTestId('overlay-sheet-character').textContent ?? '';
-    expect(charText).toContain('气血 气息匀长');
-    expect(charText).toContain('内力 内息充盈');
+    expect(charText).toContain('气血 毫发无伤');
+    expect(charText).toContain('内力 真气充盈');
     expect(charText).toMatch(/· 运劲：(收力|半力|三分力|七分力|全力)/);
     expect(charText).toContain('装备加成：');
     expect(charText).toContain('· 出手');

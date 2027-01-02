@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.js';
 import { WebPlatformAdapter } from '../src/platform/storage.js';
-import { createGameStore } from '../src/store/gameStore.js';
+import { createGameStore, getExternalInjuryShort } from '../src/store/gameStore.js';
 import { CyclingTextControl } from '../src/ui/CyclingTextControl.js';
 import { TwoStepConfirmPrompt } from '../src/ui/TwoStepConfirmPrompt.js';
 
@@ -196,11 +196,11 @@ describe('4-Beat Anti-Spoiler Combat Playback Queue (PT-E1-03 #3)', () => {
       store.getState().fastForwardBeats();
     });
 
-    const toBarWidth = (hp: number, full: number) =>
-      hp <= 0 ? '0%' : hp >= full ? '100%' : `${Math.min(99, Math.round((hp * 100) / full) || 1)}%`;
     const hpBeforeAttack = store.getState().committedState!.activeCombat!.enemyHp;
-    const widthBefore = toBarWidth(hpBeforeAttack, 85);
-    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(widthBefore);
+    const wordBefore = getExternalInjuryShort(hpBeforeAttack, 85, reg);
+    expect(wordBefore).toBe('气息匀长');
+    expect(screen.getByTestId('combat-enemy-line').querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
+    expect(screen.getByTestId('combat-enemy-line').textContent).toContain(wordBefore);
     expect(screen.getByTestId('combat-enemy-line').textContent).not.toMatch(/血\s*\d+\/\d+/);
 
     // Execute attack steps until we land a strike that deals > 0 damage
@@ -221,24 +221,27 @@ describe('4-Beat Anti-Spoiler Combat Playback Queue (PT-E1-03 #3)', () => {
     }
 
     expect(hpAfterAttack).toBeLessThan(hpBeforeAttack);
-    const widthAfter = toBarWidth(hpAfterAttack, 85);
-    expect(parseInt(widthAfter, 10)).toBeLessThan(parseInt(widthBefore, 10));
+    const wordAfter = getExternalInjuryShort(hpAfterAttack, 85, reg);
+    expect(wordAfter).not.toBe(wordBefore);
 
-    // At t = 0ms (Beat 1 opening): header bar MUST STILL show pre-strike widthBefore (zero spoiler!)
+    // At t = 0ms (Beat 1 opening): header MUST STILL show pre-strike wordBefore (zero spoiler!)
     expect(store.getState().isPlayingBeats).toBe(true);
-    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(widthBefore);
+    expect(screen.getByTestId('combat-enemy-line').textContent).toContain(wordBefore);
+    expect(screen.getByTestId('combat-enemy-line').textContent).not.toContain(wordAfter);
 
-    // Advance 360ms -> Beat 2 (exchange): header bar MUST STILL show widthBefore!
+    // Advance 360ms -> Beat 2 (exchange): header MUST STILL show wordBefore!
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(widthBefore);
+    expect(screen.getByTestId('combat-enemy-line').textContent).toContain(wordBefore);
+    expect(screen.getByTestId('combat-enemy-line').textContent).not.toContain(wordAfter);
 
-    // Advance another 360ms -> Beat 3 (impact, applyFrameAtBeat: true): header bar now drops to widthAfter!
+    // Advance another 360ms -> Beat 3 (impact, applyFrameAtBeat: true): header now updates to wordAfter with 0 bars!
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(widthAfter);
+    expect(screen.getByTestId('combat-enemy-line').textContent).toContain(wordAfter);
+    expect(screen.getByTestId('combat-enemy-line').querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
 
     store.getState().disposeTimers();
     vi.useRealTimers();

@@ -240,30 +240,28 @@ describe('v1.0.8: Prominent Wuxia Guide, 5 zero-clutter entries & combat versus 
 
     expect(selfCard.textContent).toContain('我');
     expect(selfCard.textContent).toContain('你');
-    expect(selfCard.textContent).toContain('气血');
-    expect(selfCard.textContent).toContain('内力 · ');
+    expect(selfCard.querySelector('.vs-r > span')?.textContent).toMatch(/^\S+$/);
+    expect(selfCard.textContent).not.toContain('气血');
+    expect(selfCard.textContent).toContain('内力 ');
     expect(selfCard.textContent).not.toContain('(加力');
     expect(selfCard.textContent).not.toMatch(/\d+\/\d+/);
     expect(selfCard.querySelector('.vs-hp')).toBeNull();
     expect(screen.getByTestId('combat-fp-plus-cycle').textContent).toMatch(/^加力·(收力|半力|三分|七分|全力)$/);
 
-    // Healthy self HP (> 30%) uses non-critical bar (no .is-d, no crit badge)
+    // Healthy self HP (>= 20%) uses non-critical pure-text status with zero bars
     expect(screen.queryByTestId('combat-self-crit-badge')).not.toBeInTheDocument();
-    expect(screen.getByTestId('combat-self-hp-bar').className).not.toContain('is-d');
+    expect(selfCard.querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
 
     expect(enemyCard.textContent).toContain('敌');
     expect(enemyCard.textContent).toContain('周教头');
-    expect(enemyCard.textContent).toContain('气血');
+    expect(enemyCard.querySelector('.vs-r > span')?.textContent).toMatch(/^\S+$/);
+    expect(enemyCard.textContent).not.toContain('气血');
     expect(enemyCard.textContent).not.toMatch(/\d+\/\d+/);
     expect(screen.getByTestId('combat-enemy-status-badges')).toBeInTheDocument();
 
-    // Pure-CSS HP & FP bars present with valid percentage widths
-    const selfBar = screen.getByTestId('combat-self-hp-bar');
-    const selfFpBar = screen.getByTestId('combat-self-fp-bar');
-    const enemyBar = screen.getByTestId('combat-enemy-hp-bar');
-    expect(selfBar.style.width).toMatch(/^\d+%$/);
-    expect(selfFpBar.style.width).toMatch(/^\d+%$/);
-    expect(enemyBar.style.width).toMatch(/^\d+%$/);
+    // Zero progress bars across entire combat header, pure-text inner qi present
+    expect(container.querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
+    expect(screen.getByTestId('combat-self-fp-text').textContent).toMatch(/^内力 \S+$/);
 
     // Combat turn log distinguishes self (.ct-s) vs enemy (.ct-e) and renders structured opening header (.ct-hd) without obsolete .ct-sub
     expect(container.querySelector('.ct-s')).not.toBeNull();
@@ -271,12 +269,12 @@ describe('v1.0.8: Prominent Wuxia Guide, 5 zero-clutter entries & combat versus 
     expect(container.querySelector('.ct-hd')).not.toBeNull();
     expect(container.querySelector('.ct-sub')).toBeNull();
 
-    // Critical HP (<=30%) + internal injury + multiple status pills on both sides
+    // Critical HP (<20%) + internal injury + multiple status pills on both sides
     const critSt = structuredClone(store.getState().committedState!);
     critSt.player.maxfp = 2436;
     critSt.player.fullHp = 709;
     critSt.player.maxhp = 520;
-    critSt.player.hp = 160;
+    critSt.player.hp = 120;
     critSt.player.fp = 480;
     critSt.activeCombat!.playerStunRounds = 2;
     critSt.activeCombat!.enemyStunRounds = 1;
@@ -292,19 +290,19 @@ describe('v1.0.8: Prominent Wuxia Guide, 5 zero-clutter entries & combat versus 
     });
 
     const critSelfCard = screen.getByTestId('combat-self-line');
-    expect(screen.getByTestId('combat-self-crit-badge')).toHaveTextContent('气血危急');
-    expect(critSelfCard.querySelector('.vs-cap')).not.toBeNull();
-    expect(screen.getByTestId('combat-self-hp-bar').className).toContain('is-d');
+    expect(screen.getByTestId('combat-self-crit-badge')).toHaveTextContent('伤重垂危');
+    expect(critSelfCard.querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
+    expect(screen.getByTestId('combat-self-internal-injury')).toHaveTextContent('内伤颇重');
     const selfBadges = screen.getByTestId('combat-self-status-badges');
     expect(selfBadges.textContent).toContain('定身 2合 · 无法出招');
     expect(selfBadges.textContent).toContain('中毒 3合');
     expect(selfBadges.textContent).toContain('破防 2合');
-    expect(selfBadges.textContent).toContain('内伤');
+    expect(selfBadges.textContent).not.toContain('内伤');
     expect(selfBadges.textContent).not.toContain('(满709)');
 
     // combat_help exposes exact vitals lookup line
     fireEvent.click(screen.getByTestId('combat-help-btn'));
-    expect(screen.getByTestId('combat-help-vitals')).toHaveTextContent('当前体魄：气血 160/520（全盛 709） · 内力 480/2436');
+    expect(screen.getByTestId('combat-help-vitals')).toHaveTextContent('当前体魄：气血 120/520（全盛 709） · 内力 480/2436');
     fireEvent.click(screen.getByText('收起'));
 
     const enemyBadges = screen.getByTestId('combat-enemy-status-badges');

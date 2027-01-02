@@ -332,25 +332,27 @@ describe('v1.1.0 Wave 2 Pillar 3: Combat symmetry, 定身/自定N合/免合, bar
     expect(selfCard.textContent).not.toContain('清风剑法');
     expect(enemyCard.textContent).toContain('凌霜教习');
 
-    // 2) Pure-prose bar width precision: 679/680 -> 99% width with zero bare % text, <=60% amber injury, specials keep 自定N合 / 免合
-    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe('99%');
+    // 2) Pure-text 7-tier injury precision: 679/680 -> 99% 略受微伤 (never 毫发无伤, zero bare % or bars), 53% amber 伤势不轻, specials keep 自定N合 / 免合
+    expect(enemyCard.querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
     expect(enemyCard.textContent).not.toContain('99%');
-    expect(enemyCard.textContent).toContain('衣角微损');
-    expect(selfCard.querySelector('.vs-r .span-accent')).not.toBeNull();
+    expect(enemyCard.textContent).toContain('略受微伤');
+    expect(enemyCard.textContent).not.toContain('毫发无伤');
+    expect(selfCard.querySelector('.vs-r .span-accent')).toHaveTextContent('伤势不轻');
     const specialsText = screen.getByTestId('combat-specials-row').textContent ?? '';
     expect(specialsText).toContain('自定1合');
     expect(specialsText).toContain('免合');
     expect(specialsText).not.toContain('停1');
 
-    // 3) Stunned + 5/0 FP -> 100%, 定身 unified (0 停手), aria-disabled 吸气/逃跑 with 0 save writes
+    // 3) Stunned + 5/0 FP -> 尚未修内 safely (0 bars), 定身 unified (0 停手), aria-disabled 吸气/逃跑 with 0 save writes
     const stunned = cloneState(store.getState().committedState!);
     stunned.player.maxfp = 0;
-    stunned.player.fp = 5; // 5/0 -> 100%!
+    stunned.player.fp = 5; // 5/0 -> 尚未修内!
     stunned.activeCombat!.playerStunRounds = 2;
     act(() => {
       store.setState({ committedState: stunned });
     });
-    expect(screen.getByTestId('combat-self-fp-bar').style.width).toBe('100%');
+    expect(screen.getByTestId('combat-self-fp-text')).toHaveTextContent('内力 尚未修内');
+    expect(screen.getByTestId('combat-self-line').querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
     expect(screen.getByTestId('combat-self-status-badges').textContent).toContain('定身 2合 · 无法出招');
     expect(screen.getByTestId('combat-self-line').textContent).not.toContain('停手');
     // combat_help also uses 定身 (0 停手)

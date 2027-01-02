@@ -304,22 +304,42 @@ function parseWallIdleMeta(raw: unknown, skills?: GameState['player']['skills'])
     : null;
 }
 
+const HP_SCALE = [0, 1, 1, 1, 2, 3, 4, 4, 5, 6, 6];
+
+export function getInjuryScaleIndex(hp: number, fullHp: number): number {
+  return hp <= 0 ? 7 : HP_SCALE[computeInjuryTierIndex(hp, fullHp)] ?? 6;
+}
+
 export function getEnemyExternalInjury(hp: number, fullHp: number, reg: ContentRegistry): string {
   const levels = reg.realms.injury_levels;
   return levels[clampInt(computeInjuryTierIndex(hp, fullHp), 0, levels.length - 1)]?.external_desc ?? '气息尚稳';
 }
 
 export function getExternalInjuryShort(hp: number, fullHp: number, reg: ContentRegistry, raw?: string): string {
-  return hp <= 0 ? '已落败' : (raw ?? getEnemyExternalInjury(hp, fullHp, reg)).split('，')[0]!;
+  return reg.bundle.combat_prose?.hp?.[getInjuryScaleIndex(hp, fullHp)] ?? (hp <= 0 ? '已落败' : (raw ?? getEnemyExternalInjury(hp, fullHp, reg)).split('，')[0]!);
+}
+
+export function getInternalInjuryBand(maxhp: number, fullHp: number): 0 | 1 | 2 | 3 {
+  return fullHp <= 0 || maxhp >= fullHp ? 0 : maxhp * 100 >= fullHp * 80 ? 1 : maxhp * 100 >= fullHp * 55 ? 2 : 3;
+}
+
+export function getInternalInjuryLabel(maxhp: number, fullHp: number, reg: ContentRegistry, capped = false): string {
+  const b = getInternalInjuryBand(maxhp, fullHp);
+  if (!b) return '';
+  const bank = reg.bundle.combat_prose?.in;
+  return bank ? `${bank[b - 1]!}${capped ? `·${bank[3]!}` : ''}` : b === 3 ? '重内伤' : '内伤';
 }
 
 const DEFAULT_FP_TIERS = '气海枯竭 真气微弱 内息半耗 真气犹丰 内息充盈'.split(' ');
 
+export function getInnerQiTierIndex(fp: number, maxfp: number): number {
+  return maxfp <= 0 ? -1 : fp <= 0 ? 0 : fp * 100 < maxfp * 15 ? 1 : fp * 100 < maxfp * 35 ? 2 : fp * 100 < maxfp * 55 ? 3 : fp * 5 < maxfp * 4 ? 4 : 5;
+}
+
 export function getInnerQiLabel(fp: number, maxfp: number, reg: ContentRegistry): string {
-  if (maxfp <= 0) return '尚未修内';
-  const tiers = reg.bundle.combat_prose?.ft ?? DEFAULT_FP_TIERS;
-  const idx = fp <= 0 ? 0 : fp * 4 < maxfp ? 1 : fp * 2 < maxfp ? 2 : fp * 5 < maxfp * 4 ? 3 : 4;
-  return tiers[idx] ?? DEFAULT_FP_TIERS[idx]!;
+  const idx = getInnerQiTierIndex(fp, maxfp);
+  if (idx < 0) return '尚未修内';
+  return reg.bundle.combat_prose?.ft?.[idx] ?? DEFAULT_FP_TIERS[idx > 1 ? idx - 1 : idx]!;
 }
 
 export function applyExplorationStageBlocks(

@@ -790,8 +790,14 @@ export interface CombatProseBankDef {
   pv: [string[], string[], string[], string[], string[], string[]];
   /** 杂项与印章短语：[0]=internal_hit[], [1]=poison_tick[], [2]=inhale_steady[], [3]=lifesteal, [4]=guiyuan, [5]=handu, [6]=fp_drain, [7]=self_burn */
   fx: [string[], string[], string[], string, string, string, string, string];
-  /** 5 档内息意境词 [气海枯竭, 真气微弱, 内息半耗, 真气犹丰, 内息充盈] */
-  ft: [string, string, string, string, string];
+  /** 6 档写实内力意境词 [气海枯竭, 丹田将空, 真气不济, 真气半耗, 真气尚足, 真气充盈] */
+  ft: [string, string, string, string, string, string];
+  /** 7 阶写实气血词 [0..6] + 击倒态 [7]（已落败） */
+  hp?: [string, string, string, string, string, string, string, string];
+  /** 3 阶写实内伤词 [0..2] + 战斗我方撞顶词 [3]（吸气已满） */
+  in?: [string, string, string, string];
+  /** 2 条吸气分流尾句：[0]=内力见底部分吸气, [1]=外伤已平内伤撞顶 */
+  ih?: [string, string];
   /** 37 门非基础战斗/轻/内功流派特长精校表（skill_id -> 特长词，0 硬编码进 JS） */
   ss?: Record<string, string>;
 }

@@ -40,6 +40,8 @@ import {
   formatIdleRateSummary,
   getExternalInjuryShort,
   getInnerQiLabel,
+  getInternalInjuryBand,
+  getInternalInjuryLabel,
   type GameStoreState,
   type InstantBatchInput,
   type OverlayTab,
@@ -226,6 +228,7 @@ export function PureTextOverlaySheet({
       const { derived: d, innate: inn } = charVm;
       const sg = (n: number | undefined, lb: string) => (n ? ` · ${lb} ${n > 0 ? `+${n}` : n}` : '');
       const fpTier = charVm.maxfp > 0 ? getFpPlusCycle(p, derived!).currentLabel : '';
+      const charInBand = getInternalInjuryBand(charVm.maxhp, charVm.fullHp);
       return fr(
         sc(
           rb(bd(charVm.name), sn('sn nowrap', `${charVm.sectName}${charVm.teacherName ? ` · 师从${charVm.teacherName}` : ''}`)),
@@ -249,8 +252,8 @@ export function PureTextOverlaySheet({
           dv(
             '',
             `气血 ${getExternalInjuryShort(charVm.hp, charVm.fullHp, registry)}（${charVm.hp}/${charVm.maxhp}）`,
-            charVm.maxhp < charVm.fullHp
-              ? fr(' ', sn('span-damage', `内伤（满血上限 ${charVm.fullHp}）`), ' ', restVm.heal.enabled ? ib('运功疗伤', () => send({ type: 'HEAL_INJURY' })) : sn('ds', `（${restVm.heal.disabledReason}）`))
+            charInBand
+              ? fr(' ', sn(charInBand === 3 ? 'span-damage' : 'span-accent', `${getInternalInjuryLabel(charVm.maxhp, charVm.fullHp, registry)}（满血上限 ${charVm.fullHp}）`), ' ', restVm.heal.enabled ? ib('运功疗伤', () => send({ type: 'HEAL_INJURY' })) : sn('ds', `（${restVm.heal.disabledReason}）`))
               : null,
           ),
           charVm.maxfp > 0 || charVm.fullFp > 0

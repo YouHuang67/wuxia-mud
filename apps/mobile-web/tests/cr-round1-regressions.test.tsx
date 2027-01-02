@@ -510,13 +510,9 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
       store.getState().fastForwardBeats();
     });
 
-    let preFinishHp = store.getState().committedState?.activeCombat?.enemyHp ?? 85;
-    let preFinishMaxHp = store.getState().committedState?.activeCombat?.enemyMaxHp ?? 85;
     let safety = 0;
     while (store.getState().committedState?.activeCombat !== null && safety < 15) {
       safety += 1;
-      preFinishHp = store.getState().committedState!.activeCombat!.enemyHp;
-      preFinishMaxHp = store.getState().committedState!.activeCombat!.enemyMaxHp;
       act(() => {
         store.getState().fastForwardBeats();
         store.getState().dispatchCommand({ type: 'COMBAT_ATTACK' });
@@ -524,28 +520,25 @@ describe('Wave 3B CR Round 1 Regression Suite (P0 + P1 + P2)', () => {
     }
 
     // committedState.activeCombat is now null (spar ended!), yet at Beat 1 & Beat 2:
-    // Combat header MUST stay visible, bottom-tab-nav MUST stay hidden, and enemy HP bar MUST stay pre-finish (>0%)!
-    const expectedPreWidth = `${preFinishHp >= preFinishMaxHp ? 100 : Math.min(99, Math.round((preFinishHp * 100) / preFinishMaxHp) || 1)}%`;
+    // Combat header MUST stay visible, bottom-tab-nav MUST stay hidden, zero HP bars, and enemy text MUST stay pre-finish (not 已落败)!
     expect(store.getState().committedState?.activeCombat).toBeNull();
     expect(store.getState().isPlayingBeats).toBe(true);
     expect(screen.getByTestId('combat-header-title')).toHaveTextContent('切磋');
     expect(screen.queryByTestId('bottom-tab-nav')).not.toBeInTheDocument();
-    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(expectedPreWidth);
+    expect(screen.queryByTestId('combat-enemy-hp-bar')).toBeNull();
     expect(screen.getByTestId('combat-enemy-line').textContent).not.toContain('已落败');
 
-    // Beat 2 (t = 360ms): still pre-finish width, still in combat shell!
+    // Beat 2 (t = 360ms): still pre-finish injury text, still in combat shell!
     act(() => {
       vi.advanceTimersByTime(360);
     });
     expect(screen.queryByTestId('bottom-tab-nav')).not.toBeInTheDocument();
-    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe(expectedPreWidth);
     expect(screen.getByTestId('combat-enemy-line').textContent).not.toContain('已落败');
 
-    // Beat 3 (t = 720ms, applyFrameAtBeat: true): enemy HP bar now drops to 0% & shows 已落败!
+    // Beat 3 (t = 720ms, applyFrameAtBeat: true): enemy status now updates to 已落败!
     act(() => {
       vi.advanceTimersByTime(360);
     });
-    expect(screen.getByTestId('combat-enemy-hp-bar').style.width).toBe('0%');
     expect(screen.getByTestId('combat-enemy-line')).toHaveTextContent('已落败');
 
     // Flush final beat & spar victory notice -> cleanly returns to exploration tabs

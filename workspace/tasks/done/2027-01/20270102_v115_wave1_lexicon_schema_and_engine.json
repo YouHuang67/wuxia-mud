@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "task_id": "20270102_v115_wave1_lexicon_schema_and_engine",
+  "rev": 3,
+  "title": "v115_wave1_lexicon_schema_and_engine",
+  "goal": "Implement v1.1.5 Wave 1 14-key realistic status lexicon, schema validation, critStamp/inhale/2-beat self-buff engine & tests",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-02T10:30:46+08:00",
+  "updated_at": "2027-01-02T11:17:07+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema",
+    "content/packs/anping_town/patches.yaml",
+    "packages/engine"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270102_v115_wave1_lexicon_schema_and_engine",
+  "progress": {
+    "step": "",
+    "next_action": "Run Wave 1 independent engineering CR (v115-cr-eng) and proceed to Wave 2 mobile-web bar removal & UI status unification.",
+    "evidence": [
+      "content:build + content:lint PASS (wuxia-world sha256=74a4032e..., anping-demo SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 0 diff)",
+      "pnpm -r typecheck PASS (4/4); pnpm lint PASS (0 errors, 0 warnings)",
+      "Vitest PASS: content-schema 6/6 (33/33), engine 28/28 (215/215), cli-runner 4/4 (9/9) -> 38/38 files 257/257 tests",
+      "content:balance-check PASS (786/0/0); check:cleanroom 0 violations; check:zero-graphics 0 violations",
+      "build:pwa + build:cap + check:pwa-artifacts -- --all PASS: code_gzip9=184081 B (JS 179693 B + CSS 4388 B, +88 B vs 183993 B), world_gzip9=112220 B, sw_sri=6/6, zod_leaks=0",
+      "docs/reviews/v1.1.5/wave1-cr-pm.md",
+      "docs/reviews/v1.1.5/wave1-cr-eng.md"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/types.ts",
+      "packages/content-schema/src/schemas.ts",
+      "content/packs/anping_town/patches.yaml",
+      "packages/engine/src/combat.ts",
+      "packages/content-schema/tests/v111-schema-patches-and-guards.test.ts",
+      "packages/engine/tests/v114-pure-prose-and-harmony.test.ts",
+      "packages/engine/tests/v115-puretext-status-engine.test.ts"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v115-wave1-dev",
+    "to": "v115-cr-eng",
+    "handed_off_at": "2027-01-02T10:59:53+08:00",
+    "summary": "Completed v1.1.5 Wave 1 on feat/v1.1.5-puretext-status-and-bar-removal: 14-key realistic status lexicon & schema validation (hp/in/ih/ft6/ts9/ui_guide), shared critStamp across strike+poison, inhale partial/internal-cap branching with 1-pt boundary guard, 2-beat compression for all 14 pure self-buff 0-hit postures vs 3-beat act_xuanying_miyan, test migrations + new v115 engine suite, and full WSL gates passed.",
+    "next_action": "Run Wave 1 independent engineering CR (v115-cr-eng) and proceed to Wave 2 mobile-web bar removal & UI status unification.",
+    "evidence": [
+      "content:build + content:lint PASS (wuxia-world sha256=74a4032e..., anping-demo SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 0 diff)",
+      "pnpm -r typecheck PASS (4/4); pnpm lint PASS (0 errors, 0 warnings)",
+      "Vitest PASS: content-schema 6/6 (33/33), engine 28/28 (215/215), cli-runner 4/4 (9/9) -> 38/38 files 257/257 tests",
+      "content:balance-check PASS (786/0/0); check:cleanroom 0 violations; check:zero-graphics 0 violations",
+      "build:pwa + build:cap + check:pwa-artifacts -- --all PASS: code_gzip9=184081 B (JS 179693 B + CSS 4388 B, +88 B vs 183993 B), world_gzip9=112220 B, sw_sri=6/6, zod_leaks=0"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/types.ts",
+      "packages/content-schema/src/schemas.ts",
+      "content/packs/anping_town/patches.yaml",
+      "packages/engine/src/combat.ts",
+      "packages/content-schema/tests/v111-schema-patches-and-guards.test.ts",
+      "packages/engine/tests/v114-pure-prose-and-harmony.test.ts",
+      "packages/engine/tests/v115-puretext-status-engine.test.ts"
+    ],
+    "open_questions": [],
+    "git_head": "8f2ad2d324cf60075ac05b3dc00564800734137b",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-02T11:17:07+08:00",
+    "sealed_by": "youhu",
+    "resolution": "done",
+    "outcome": "v1.1.5 Wave 1 passed dual independent CR (0 P0/P1), code_gzip9=184,081 B (+88 B), 38/38 files 257/257 tests PASS, 786/0/0",
+    "evidence": [
+      "content:build + content:lint PASS (wuxia-world sha256=74a4032e..., anping-demo SHA-256 BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 0 diff)",
+      "pnpm -r typecheck PASS (4/4); pnpm lint PASS (0 errors, 0 warnings)",
+      "Vitest PASS: content-schema 6/6 (33/33), engine 28/28 (215/215), cli-runner 4/4 (9/9) -> 38/38 files 257/257 tests",
+      "content:balance-check PASS (786/0/0); check:cleanroom 0 violations; check:zero-graphics 0 violations",
+      "build:pwa + build:cap + check:pwa-artifacts -- --all PASS: code_gzip9=184081 B (JS 179693 B + CSS 4388 B, +88 B vs 183993 B), world_gzip9=112220 B, sw_sri=6/6, zod_leaks=0",
+      "docs/reviews/v1.1.5/wave1-cr-pm.md",
+      "docs/reviews/v1.1.5/wave1-cr-eng.md"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/types.ts",
+      "packages/content-schema/src/schemas.ts",
+      "content/packs/anping_town/patches.yaml",
+      "packages/engine/src/combat.ts",
+      "packages/content-schema/tests/v111-schema-patches-and-guards.test.ts",
+      "packages/engine/tests/v114-pure-prose-and-harmony.test.ts",
+      "packages/engine/tests/v115-puretext-status-engine.test.ts"
+    ],
+    "git_head": "8f2ad2d324cf60075ac05b3dc00564800734137b",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-02T10:30:46+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v115-wave1-dev",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T10:59:53+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v115-wave1-dev",
+      "note": "handoff -> v115-cr-eng (open): Completed v1.1.5 Wave 1 on feat/v1.1.5-puretext-status-and-bar-removal: 14-key realistic status lexicon & schema validation (hp/in/ih/ft6/ts9/ui_guide), shared critStamp across strike+poison, inhale partial/internal-cap branching with 1-pt boundary guard, 2-beat compression for all 14 pure self-buff 0-hit postures vs 3-beat act_xuanying_miyan, test migrations + new v115 engine suite, and full WSL gates passed."
+    },
+    {
+      "ts": "2027-01-02T11:17:07+08:00",
+      "rev": 3,
+      "op": "seal",
+      "actor": "youhu",
+      "note": "done: v1.1.5 Wave 1 passed dual independent CR (0 P0/P1), code_gzip9=184,081 B (+88 B), 38/38 files 257/257 tests PASS, 786/0/0"
+    }
+  ],
+  "extensions": {}
+}

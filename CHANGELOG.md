@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.5] - 2027-01-02
+
+### Changed
+
+- **彻底移除战斗气血条/内力条与 ASCII 伪条，落地方案 A「素笺双联精简卡」与全端写实纯文字状态标尺（Wave 1 + Wave 2 · 6 张 `360×780 @ 2x` 实拍验真）**：
+  - **14 键写实状态词库下沉 YAML 与纯文字引擎同步（Wave 1）**：将 `CombatProseBankDef` 由 11 键扩至 14 键（`ft` 升 6 元组，新增可选 `hp` 8 元组、`in` 4 元组、`ih` 2 元组，保持 `.strict()` 并校验 0 空白/0 数字/0 Emoji/0 非法占位符），在 `content/packs/anping_town/patches.yaml` 下沉写实 7 阶气血（`毫发无伤 -> 略受微伤 -> 轻伤在身 -> 伤势不轻 -> 身负重伤 -> 伤重垂危 -> 命悬一线` + `已落败`）、3 阶内伤（`轻内伤 / 内伤颇重 / 内伤沉重` + `吸气已满`）、6 阶内力（`气海枯竭 / 丹田将空 / 真气不济 / 真气半耗 / 真气尚足 / 真气充盈`）、2 项吸气分流短语（`ih`）及 `ts["9"] = 气若游丝，难支数合`，同步修订 `ui_guide` 第五章（仅合入 `wuxia-world.bundle.json`，`anping-demo.bundle.json` 严格 `0` diff、`zod_leaks = 0`）；
+  - **受击/毒发垂危同频、吸气分流与 14 招纯自益 2 拍收束（Wave 1）**：`packages/engine/src/combat.ts` 抽出共享 `critStamp(isEnemy, tier)` 同步覆盖受击（`emitStrikeTurn`）与毒发（`emitPoison`），使我方 `10~19%` 盖 `[己垂危]`、`1~9%` 盖 `[命悬一线]` 与顶栏严格同频；`resolveCombatInhaleInPlace` 消费 `partial && p.hp < p.maxhp`（拦截 1 点外伤边界）与 `p.hp >= p.maxhp && p.maxhp < fullHp` 精准分流部分吸气与内伤撞顶战报（`anping-demo` 零新兜底串安全回退 `'气息渐稳'`）；将全部 14 招纯自益 0 段架势技（含 `掠雪惊鸿`）压为 2 拍（合并起手与态势至 Beat 2 并同步刷卡），1 招敌向减益 0 段技（`act_xuanying_miyan`）保持 3 拍，`block.spans`/`recentLogs` 完整等价、`Xoshiro128**` PRNG `0` 漂移；
+  - **真·零条方案 A 素笺双联精简卡与三主题古屏护栏（Wave 2）**：彻底删除 `PureTextStatusHeader.tsx` 全部 3 处 `bar()` 与 `tokens.css` 7 条进度条规则（全端 0 条形控件、0 ASCII 伪条、0 新增 JS 中文兜底串、0 新增颜色变量），落地 `.vs-n` 主墨类、`.vs-r { white-space: nowrap; }`、`.vs-m > :not(.vs-fp) { margin-left: auto; }` 与 `key={hp}` + `:is(.tbk, .vs-r > span)[data-fade="true"]` `150ms` 同档轻脉动（`prefers-reduced-motion` 自动关闭）；统一 7 阶写实气血（`hp <= 0` 优先短路 `已落败` `.ds` 不进 `.hcb`）、3 阶内伤（仅战斗我方撞顶拼 `·吸气已满`）与 6 阶统一前缀 `内力`（`5/0 -> 尚未修内`）；`getExternalInjuryShort` 优先查 `combat_prose?.hp` 一处根治播放期闪词；古屏虚底线精确收窄至 `[data-theme="terminal"] :is(.i-ct, .vs-r, .vs-m, .hpc) .span-accent`，完整保护 `.vs-sts > span` 胶囊四边实线边框；探索顶栏（去 `[危急]`/`[内伤]` 方括号、阶 2 直用 `hp-num` 700 字重）、人物页 `L253`（3 阶内伤词）与 `combat_help` 精确体魄速览全端口径统一。
+- **全门禁验真与十进制升版 `1.1.5`**：
+  - 全仓 **`61/61` 测试文件、`381/381` 用例全绿**（迁移 10 份测试含 `viewport-smoke.mjs` 永久 `barCount === 0` 守卫，新增 `v115-puretext-status-engine.test.ts` 与 `v115-bar-free-puretext-ui.test.tsx`）、`content:balance-check` **`786` 场 `0` 平 `0` 异**、`check:cleanroom`（171 文件）与 `check:zero-graphics`（5 清单 + 96 文件）均 `0` 违规、`VIEWPORT_SMOKE_OK`（`barCount=0`、`headerHeight=123 <= 210`、`scrollWidth=360`、`consoleErrors=0`、`pageExceptions=0`）及 6 张宣纸/夜墨/古屏 `360×780 @ 2x` 真实 `dist-pwa` 高清实拍图逐帧通过；
+  - PWA 生产包体实测 **`code_gzip9 = 184,091 B <= 184,120 B < 184,320 B`**（JS `179,729 B` + CSS `4,362 B`，CSS 较 `v1.1.4` 净降 `-26 B`，距 180 KiB 硬红线余 **`+229 B`**；GNU `gzip -9 = 183,290 B`）、`world_gzip9 = 112,220 B <= 262,144 B`（余 **`+149,924 B`**）、`sw_sri = 6/6`、`zod_leaks = 0`、`dist-cap = 5` 文件 `0` SW；按十进制规范将 5 份 `package.json`、`ENGINE_VERSION` 及 3 处引擎版本单测断言同步升至 **`1.1.5`**（`CURRENT_SAVE_SCHEMA_VERSION = 1` 不变，`SaveEnvelope v1` / `WXM1` 100% 兼容老档，`pnpm-lock.yaml`、`vite.config.ts`、`content/core/**`、`content/packs/anping_demo/**` 与 `anping-demo.bundle.json` 严格 `0` diff）。
+
 ## [1.1.4] - 2027-01-02
 
 ### Added

@@ -85,7 +85,8 @@ describe('v1.0.6 Wave 2: R1~R6 Entry Slots, Multi-Character Isolation, Special G
 
     expect(screen.getByTestId('combat-self-line').textContent).toContain('尚未修内');
     expect(screen.getByTestId('combat-self-line').textContent).not.toContain('内力 0/0');
-    expect(screen.getByTestId('combat-self-fp-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('combat-self-fp-text')).toHaveTextContent('内力 尚未修内');
+    expect(screen.getByTestId('combat-self-line').querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
     const row = screen.getByTestId('combat-specials-row');
     expect(row.className).toContain('is-single');
     const spBtn = screen.getByTestId('combat-special-item-act_liuyun_jici');
@@ -160,7 +161,8 @@ describe('v1.0.6 Wave 2: R1~R6 Entry Slots, Multi-Character Isolation, Special G
     });
     expect(screen.getByTestId('combat-self-line').textContent).not.toContain('尚未修内');
     expect(screen.getByTestId('combat-self-line').textContent).not.toContain('内力 0/0');
-    expect(screen.queryByTestId('combat-self-fp-bar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('combat-self-fp-text')).not.toBeInTheDocument();
+    expect(screen.getByTestId('combat-self-line').querySelectorAll('.vs-bar, .vs-fill, .vs-cap')).toHaveLength(0);
 
     // R3: Finish spar via attack + flee -> verify post-combat settlement uses plain 武功进度 without 熟练： or 免耗潜能
     act(() => {
