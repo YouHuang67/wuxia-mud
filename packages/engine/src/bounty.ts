@@ -34,111 +34,51 @@ export interface BountyActionOutcome {
   textBlocks: TextBlock[];
 }
 
-export function buildBountyTargetNpc(
-  bounty: ActiveBountyState,
-  reg: ContentRegistry,
-): NpcDef {
-  const basicUnarmed = reg.getBasicSkillForSlot('unarmed');
-  const basicDodge = reg.getBasicSkillForSlot('dodge');
-  const basicParry = reg.getBasicSkillForSlot('parry');
-  const basicForce = reg.getBasicSkillForSlot('force');
-
-  const skillLevels: Record<string, number> = {};
-  const equippedSkills: NpcDef['combat_stats']['equipped_skills'] = {};
-
-  const targetEffLv = clampInt(bounty.scaledEffLv, 1, 382);
-  const tier = resolveBountyTier(targetEffLv);
-  // Exact identity split: floor(pairedBasicLv / 2) + pairedSpecialLv === targetEffLv across 1..382
-  const pairedSpecialLv = clampInt(Math.ceil((targetEffLv * 2) / 3), 1, 255);
-  const pairedBasicLv = clampInt((targetEffLv - pairedSpecialLv) * 2, 1, 255);
-  const fallbackBasicLv = clampInt(targetEffLv * 2, 1, 255);
-
-  const assignSlot = (
-    slot: 'unarmed' | 'weapon' | 'dodge' | 'parry' | 'force',
-    basic: { id: string } | undefined,
-    sp: { id: string } | undefined,
-  ): void => {
+export function buildBountyTargetNpc(b: ActiveBountyState, reg: ContentRegistry): NpcDef {
+  const bU = reg.getBasicSkillForSlot('unarmed'), bD = reg.getBasicSkillForSlot('dodge'), bP = reg.getBasicSkillForSlot('parry');
+  const lv = clampInt(b.scaledEffLv, 1, 382), tier = resolveBountyTier(lv);
+  const spLv = clampInt(Math.ceil((lv * 2) / 3), 1, 255), bsLv = clampInt((lv - spLv) * 2, 1, 255), fbLv = clampInt(lv * 2, 1, 255);
+  const skill_levels: Record<string, number> = {}, equipped_skills: NpcDef['combat_stats']['equipped_skills'] = {};
+  const setS = (slot: 'unarmed' | 'weapon' | 'dodge' | 'parry' | 'force', basic: { id: string } | undefined, sp: { id: string } | undefined) => {
     if (!basic) return;
-    if (sp && targetEffLv >= 2) {
-      skillLevels[basic.id] = pairedBasicLv;
-      skillLevels[sp.id] = pairedSpecialLv;
-      equippedSkills[slot] = sp.id;
-    } else {
-      skillLevels[basic.id] = fallbackBasicLv;
-      equippedSkills[slot] = basic.id;
-    }
+    if (sp && lv >= 2) { skill_levels[basic.id] = bsLv; skill_levels[sp.id] = spLv; equipped_skills[slot] = sp.id; }
+    else { skill_levels[basic.id] = fbLv; equipped_skills[slot] = basic.id; }
   };
-
-  const pool = reg.bundle.bounty_pool;
-  const arch = bounty.archId && pool ? pool.archetypes.find((a) => a.id === bounty.archId) : undefined;
-  let equippedWeaponId: string | null = null;
-  let atk = bounty.scaledAtk;
-
+  const pool = reg.bundle.bounty_pool, arch = b.archId && pool ? pool.archetypes.find((a) => a.id === b.archId) : undefined;
+  let eqW: string | null = null, atk = b.scaledAtk;
   if (arch && pool) {
-    const unarmedSp = reg.getSkill(arch.unarmed_skill);
-    assignSlot('unarmed', basicUnarmed, unarmedSp);
+    const uSp = reg.getSkill(arch.unarmed_skill);
+    setS('unarmed', bU, uSp);
     if (arch.weapon_type !== null) {
-      const basicWeapon = reg.getBasicSkillForSlot('weapon', arch.weapon_type);
-      const weaponSp = reg.getSkill(arch.atk_skill);
-      assignSlot('weapon', basicWeapon, weaponSp);
-      equippedWeaponId = pool.weapons[arch.weapon_type][tier - 1] ?? null;
-      const weaponAtk = equippedWeaponId ? (reg.getItem(equippedWeaponId)?.equip_stats?.atk ?? 0) : 0;
-      atk = Math.max(bounty.scaledAtk, weaponAtk + 6);
-      assignSlot('parry', basicParry, weaponSp ?? unarmedSp);
-    } else {
-      assignSlot('parry', basicParry, unarmedSp);
-    }
-    assignSlot('dodge', basicDodge, reg.getSkill(arch.dodge_skill));
-    assignSlot('force', basicForce, reg.getSkill(arch.force_skill));
+      const wSp = reg.getSkill(arch.atk_skill);
+      setS('weapon', reg.getBasicSkillForSlot('weapon', arch.weapon_type), wSp);
+      eqW = pool.weapons[arch.weapon_type][tier - 1] ?? null;
+      atk = Math.max(b.scaledAtk, (eqW ? (reg.getItem(eqW)?.equip_stats?.atk ?? 0) : 0) + 6);
+      setS('parry', bP, wSp ?? uSp);
+    } else setS('parry', bP, uSp);
+    setS('dodge', bD, reg.getSkill(arch.dodge_skill));
+    setS('force', reg.getBasicSkillForSlot('force'), reg.getSkill(arch.force_skill));
   } else {
-    const pickSpecial = (cat: 'unarmed' | 'dodge', basicId?: string) =>
-      reg.skills
-        .filter((s) => !s.is_basic && s.slot_category === cat && (!s.required_basic || s.required_basic === basicId))
-        .sort((a, b) => a.actives.length - b.actives.length || a.id.localeCompare(b.id))[0];
-    const specialUnarmed = pickSpecial('unarmed', basicUnarmed?.id);
-    const specialDodge = pickSpecial('dodge', basicDodge?.id);
-    assignSlot('unarmed', basicUnarmed, specialUnarmed);
-    assignSlot('dodge', basicDodge, specialDodge);
-    assignSlot('parry', basicParry, specialUnarmed);
+    const pick = (cat: 'unarmed' | 'dodge', bid?: string) =>
+      reg.skills.filter((s) => !s.is_basic && s.slot_category === cat && (!s.required_basic || s.required_basic === bid))
+        .sort((x, y) => x.actives.length - y.actives.length || x.id.localeCompare(y.id))[0];
+    const sU = pick('unarmed', bU?.id);
+    setS('unarmed', bU, sU);
+    setS('dodge', bD, pick('dodge', bD?.id));
+    setS('parry', bP, sU);
   }
-
+  const fp = Math.floor(b.scaledEffLv * 8);
   return {
-    id: bounty.enemyId,
-    name: bounty.targetName,
-    title: bounty.targetTitle,
-    gender: arch?.gender ?? 'male',
-    role_tag: 'hostile',
-    alignment: bounty.track === 'righteous' ? 'evil' : 'righteous',
-    kill_morals_delta: 0,
-    look_desc: wcExt(reg, 6, '{0}【{1}】', bounty.track === 'righteous' ? '通缉要犯' : '暗榜目标', bounty.targetName, bounty.targetTitle),
-    killable: false,
-    can_spar: false,
-    is_boss: false,
-    ai_profile: tier >= 2 ? 'master' : 'basic',
-    teachable_skills: [],
-    drops: [],
+    id: b.enemyId, name: b.targetName, title: b.targetTitle, gender: arch?.gender ?? 'male', role_tag: 'hostile',
+    alignment: b.track === 'righteous' ? 'evil' : 'righteous', kill_morals_delta: 0,
+    look_desc: wcExt(reg, 6, '{0}【{1}】', b.track === 'righteous' ? '通缉要犯' : '暗榜目标', b.targetName, b.targetTitle),
+    killable: false, can_spar: false, is_boss: false, ai_profile: tier >= 2 ? 'master' : 'basic', teachable_skills: [], drops: [],
     combat_stats: {
-      str: bounty.scaledStr,
-      agi: bounty.scaledAgi,
-      int: bounty.scaledInt,
-      bon: bounty.scaledBon,
-      hp: bounty.scaledHp,
-      maxhp: bounty.scaledHp,
-      full_hp: bounty.scaledHp,
-      fp: Math.floor(bounty.scaledEffLv * 8),
-      maxfp: Math.floor(bounty.scaledEffLv * 8),
-      fp_plus: clampInt(Math.floor(bounty.scaledEffLv / 6), 0, 50),
-      exp: bounty.scaledExp,
-      atk,
-      pdef: clampInt(bounty.scaledPdef, 2, 115),
-      hit: clampInt(Math.floor(bounty.scaledEffLv / 10), 0, 50),
-      eva: clampInt(Math.floor(bounty.scaledEffLv / 12), 0, 50),
-      equipped_weapon_id: equippedWeaponId,
-      skill_levels: skillLevels,
-      equipped_skills: equippedSkills,
-      gold_drop: 0,
-      exp_reward: 0,
-      pot_reward: 0,
+      str: b.scaledStr, agi: b.scaledAgi, int: b.scaledInt, bon: b.scaledBon,
+      hp: b.scaledHp, maxhp: b.scaledHp, full_hp: b.scaledHp, fp, maxfp: fp,
+      fp_plus: clampInt(Math.floor(b.scaledEffLv / 6), 0, 50), exp: b.scaledExp, atk,
+      pdef: clampInt(b.scaledPdef, 2, 115), hit: clampInt(Math.floor(b.scaledEffLv / 10), 0, 50), eva: clampInt(Math.floor(b.scaledEffLv / 12), 0, 50),
+      equipped_weapon_id: eqW, skill_levels, equipped_skills, gold_drop: 0, exp_reward: 0, pot_reward: 0,
     },
   };
 }
@@ -174,8 +114,8 @@ export function getBountyEligibility(
     }
     return deny(
       active.status === 'completed'
-        ? '已有已完成悬赏待回发榜人处领赏'
-        : `已有在身悬赏（目标：${active.targetName}）`,
+        ? wcExt(reg, 342, '悬赏待领')
+        : wcExt(reg, 343, '已有悬赏', active.targetName),
     );
   }
 
@@ -190,175 +130,91 @@ export function getBountyEligibility(
   return { canAccept: true, canClaim: false };
 }
 
-export function acceptBountyInPlace(
-  state: GameState,
-  npcId: string,
-  reg: ContentRegistry,
-): BountyActionOutcome {
-  if (state.activeCombat) return rejectOutcome('战斗中无法接取悬赏。');
-  const npc = findLivingStaticRoomNpc(state, npcId, reg);
-  const curNode = reg.getNode(state.currentNodeId);
-  if (!curNode || !npc) return rejectOutcome('此处并无发榜之人。');
-  if (!npc.bounty_board) return rejectOutcome(`【${npc.name}】不负责发榜悬赏。`);
-
+export function acceptBountyInPlace(state: GameState, npcId: string, reg: ContentRegistry): BountyActionOutcome {
+  if (state.activeCombat) return rejectOutcome(wcExt(reg, 344, '战斗中不可用'));
+  const npc = findLivingStaticRoomNpc(state, npcId, reg), cur = reg.getNode(state.currentNodeId);
+  if (!cur || !npc) return rejectOutcome(wcExt(reg, 345, '目标不存在'));
+  if (!npc.bounty_board) return rejectOutcome(wcExt(reg, 346, '不发悬赏', npc.name));
   const elig = getBountyEligibility(state, npc, reg);
-  if (!elig.canAccept) return rejectOutcome(elig.disabledReason ?? '当前无法接取该悬赏。');
+  if (!elig.canAccept) return rejectOutcome(elig.disabledReason ?? wcExt(reg, 347, '无法接赏'));
 
-  const p = state.player;
-  const track = npc.bounty_board;
-  const d = derivePlayerStats(p, reg);
-
-  const reachableNodeIds = new Set<string>([
-    curNode.id,
-    ...bfsReachableNodes(state, curNode.id, reg).map((e) => e.node.id),
-  ]);
-  const visitedSet = new Set(state.visitedNodeIds);
-  const nearVisitedAnchorIds = new Set<string>();
+  const p = state.player, track = npc.bounty_board, d = derivePlayerStats(p, reg);
+  const reach = new Set([cur.id, ...bfsReachableNodes(state, cur.id, reg).map((e) => e.node.id)]);
+  const vis = new Set(state.visitedNodeIds), near = new Set<string>();
   for (const n of reg.nodes) {
-    if (!n.fly_anchor || !visitedSet.has(n.id)) continue;
-    nearVisitedAnchorIds.add(n.id);
+    if (!n.fly_anchor || !vis.has(n.id)) continue;
+    near.add(n.id);
     for (const ex of n.exits) {
-      if (
-        (!ex.visibility_condition || evaluateCondition(state, ex.visibility_condition, reg)) &&
-        (!ex.enable_condition || evaluateCondition(state, ex.enable_condition, reg))
-      ) {
-        nearVisitedAnchorIds.add(ex.target);
-      }
+      if ((!ex.visibility_condition || evaluateCondition(state, ex.visibility_condition, reg)) && (!ex.enable_condition || evaluateCondition(state, ex.enable_condition, reg))) near.add(ex.target);
     }
   }
-  const hasBossNpc = (n: NodeDef): boolean =>
-    n.npcs.some((id) => {
-      const x = reg.getNpc(id);
-      return x?.is_boss === true || x?.ai_profile === 'boss';
-    });
-  const otherNodes = reg.nodes.filter((n) => reachableNodeIds.has(n.id) && n.id !== curNode.id);
-  const allDanger = otherNodes.filter((n) => n.safe_zone !== true);
-  const visitedDanger = allDanger.filter((n) => visitedSet.has(n.id));
-  const allOutdoor = allDanger.filter((n) => n.outdoor === true && !hasBossNpc(n));
-  const visitedOutdoor = allOutdoor.filter((n) => visitedSet.has(n.id));
-  const fastOutdoor = visitedOutdoor.filter((n) => nearVisitedAnchorIds.has(n.id));
-  const baseNodePool = [fastOutdoor, visitedOutdoor, allOutdoor, visitedDanger, allDanger, otherNodes, [curNode]].find(
-    (a) => a.length > 0,
-  )!;
-  const lastNodeId = typeof state.vars[BOUNTY_LAST_NODE_VAR_KEY] === 'string' ? state.vars[BOUNTY_LAST_NODE_VAR_KEY] : null;
-  const nodePool = lastNodeId && baseNodePool.length > 1 ? baseNodePool.filter((n) => n.id !== lastNodeId) : baseNodePool;
-  const targetNode = rollPick(state, nodePool) ?? curNode;
+  const hasBoss = (n: NodeDef) => n.npcs.some((id) => { const x = reg.getNpc(id); return x?.is_boss === true || x?.ai_profile === 'boss'; });
+  const other = reg.nodes.filter((n) => reach.has(n.id) && n.id !== cur.id), danger = other.filter((n) => n.safe_zone !== true);
+  const outdoor = danger.filter((n) => n.outdoor === true && !hasBoss(n)), visOut = outdoor.filter((n) => vis.has(n.id));
+  const basePool = [visOut.filter((n) => near.has(n.id)), visOut, outdoor, danger.filter((n) => vis.has(n.id)), danger, other, [cur]].find((a) => a.length > 0)!;
+  const lastN = typeof state.vars[BOUNTY_LAST_NODE_VAR_KEY] === 'string' ? state.vars[BOUNTY_LAST_NODE_VAR_KEY] : null;
+  const targetNode = rollPick(state, lastN && basePool.length > 1 ? basePool.filter((n) => n.id !== lastN) : basePool) ?? cur;
 
-  // Dynamic scaling strictly within 70%..125% of player's experience & combat capability (zero divide-by-zero!)
   const scale = 0.7 + rollFloat(state) * 0.55;
-
-  const baseExp = Math.max(100, p.exp);
-  const scaledExp = Math.max(70, Math.floor(baseExp * scale));
-  const [bestAtkEff, bestDodgeEff, bestParryEff] = computeBestLearnedCombatEffLevels(p, d, reg);
-  const bestComp = computeCompositeRealmScore(bestAtkEff, bestDodgeEff, bestParryEff);
-  const expLv = Math.cbrt(10 * Math.max(100, scaledExp));
-  const tierLv = Math.max(10, expLv, bestComp * Math.cbrt(scale));
-  const equippedAvgEffLv = Math.floor(
-    (d.attackSlot.effectiveLevel + d.slots.dodge.effectiveLevel + d.slots.parry.effectiveLevel) / 3,
-  );
-  const learnedAvgEffLv = Math.floor((bestAtkEff + bestDodgeEff + bestParryEff) / 3);
-  const avgEffLv = Math.max(12, equippedAvgEffLv, learnedAvgEffLv, Math.floor(tierLv * 0.9));
-  const scaledEffLv = clampInt(Math.floor(avgEffLv * scale), 8, 382);
+  const scaledExp = Math.max(70, Math.floor(Math.max(100, p.exp) * scale));
+  const [bA, bD, bP] = computeBestLearnedCombatEffLevels(p, d, reg);
+  const tierLv = Math.max(10, Math.cbrt(10 * Math.max(100, scaledExp)), computeCompositeRealmScore(bA, bD, bP) * Math.cbrt(scale));
+  const scaledEffLv = clampInt(Math.floor(Math.max(12, Math.floor((d.attackSlot.effectiveLevel + d.slots.dodge.effectiveLevel + d.slots.parry.effectiveLevel) / 3), Math.floor((bA + bD + bP) / 3), Math.floor(tierLv * 0.9)) * scale), 8, 382);
   const scaledHp = Math.max(60, Math.floor(Math.max(100, d.fullHp) * (0.72 + (scale - 0.7) * 0.75)));
 
   const tier = resolveBountyTier(scaledEffLv);
   const archPool = reg.bundle.bounty_pool?.archetypes.filter((a) => a.track === track && a.min_tier <= tier) ?? [];
-  const lastArchId = typeof state.vars[BOUNTY_LAST_ARCH_VAR_KEY] === 'string' ? state.vars[BOUNTY_LAST_ARCH_VAR_KEY] : null;
-  const archCandidates = lastArchId && archPool.length > 1 ? archPool.filter((a) => a.id !== lastArchId) : archPool;
-  const pickedArch = archCandidates.length > 0 ? rollPick(state, archCandidates) : undefined;
-  const targetName = pickedArch?.name ?? (track === 'righteous' ? '悍匪' : '游侠');
-  const targetTitle = pickedArch?.title ?? (track === 'righteous' ? '通缉要犯' : '暗榜目标');
+  const lastA = typeof state.vars[BOUNTY_LAST_ARCH_VAR_KEY] === 'string' ? state.vars[BOUNTY_LAST_ARCH_VAR_KEY] : null;
+  const archCands = lastA && archPool.length > 1 ? archPool.filter((a) => a.id !== lastA) : archPool;
+  const picked = archCands.length ? rollPick(state, archCands) : undefined;
+  const targetName = picked?.name ?? (track === 'righteous' ? '悍匪' : '游侠');
+  const targetTitle = picked?.title ?? (track === 'righteous' ? '通缉要犯' : '暗榜目标');
 
-  // Anti-strip floor: consider best owned gear per slot and exp-tier baseline so unequipping gear cannot cheese weak targets.
-  // For weapon slot, only count weapons whose weapon_type the player has learned (lv > 0) AND whose effective level >= best unarmed
-  // so pure-unarmed builds carrying an undroppable forged weapon or unlearned heavy loot are never penalized.
-  let bestUnarmedEff = 0;
-  const bestWeaponEffByType: Partial<Record<WeaponType, number>> = {};
-  for (const [skillId, learned] of Object.entries(p.skills)) {
-    if (learned.level <= 0) continue;
-    const sk = reg.getSkill(skillId);
+  let bestU = 0;
+  const bestW: Partial<Record<WeaponType, number>> = {};
+  for (const [sid, l] of Object.entries(p.skills)) {
+    if (l.level <= 0) continue;
+    const sk = reg.getSkill(sid);
     if (!sk) continue;
-    const eff = getLearnedSkillEffLv(p.skills, sk, learned.level);
-    if (sk.slot_category === 'unarmed') {
-      if (eff > bestUnarmedEff) bestUnarmedEff = eff;
-    } else if (sk.slot_category === 'weapon' && sk.weapon_type) {
-      if (eff > (bestWeaponEffByType[sk.weapon_type] ?? -1)) bestWeaponEffByType[sk.weapon_type] = eff;
-    }
+    const eff = getLearnedSkillEffLv(p.skills, sk, l.level);
+    if (sk.slot_category === 'unarmed') bestU = Math.max(bestU, eff);
+    else if (sk.slot_category === 'weapon' && sk.weapon_type) bestW[sk.weapon_type] = Math.max(bestW[sk.weapon_type] ?? -1, eff);
   }
-  const bestSlot: [Record<string, number>, Record<string, number>] = [{}, {}];
-  for (const entry of state.inventory) {
-    const def = resolvePlayerItemDef(p, reg, entry.itemId);
-    const slot = def?.equip_slot;
-    const es = def?.equip_stats;
-    if (!slot || !es) continue;
-    if (slot === 'weapon') {
-      const wEff = def.weapon_type ? bestWeaponEffByType[def.weapon_type] : undefined;
-      if (wEff === undefined || wEff < bestUnarmedEff) continue;
-    }
-    bestSlot[0][slot] = Math.max(bestSlot[0][slot] ?? 0, es.atk ?? 0);
-    bestSlot[1][slot] = Math.max(bestSlot[1][slot] ?? 0, es.pdef ?? 0);
+  const bs: [Record<string, number>, Record<string, number>] = [{}, {}];
+  for (const e of state.inventory) {
+    const def = resolvePlayerItemDef(p, reg, e.itemId), sl = def?.equip_slot, es = def?.equip_stats;
+    if (!sl || !es || (sl === 'weapon' && ((def.weapon_type ? bestW[def.weapon_type] : undefined) ?? -1) < bestU)) continue;
+    bs[0][sl] = Math.max(bs[0][sl] ?? 0, es.atk ?? 0);
+    bs[1][sl] = Math.max(bs[1][sl] ?? 0, es.pdef ?? 0);
   }
-  const sumO = (o: Record<string, number>): number => Object.values(o).reduce((s, v) => s + v, 0);
-  const scaledAtk = clampInt(Math.floor(Math.max(8, d.atk, sumO(bestSlot[0]), Math.floor(tierLv * 0.4)) * scale), 6, 160);
-  const scaledPdef = clampInt(Math.floor(Math.max(4, d.pdef, sumO(bestSlot[1]), Math.floor(tierLv * 0.35)) * scale * 0.85), 2, 115);
-  const scaleAttr = (v: number): number => clampInt(Math.floor(Math.max(12, v) * Math.min(1.15, scale)), 10, 180);
+  const sumO = (o: Record<string, number>) => Object.values(o).reduce((a, v) => a + v, 0);
+  const scaledAtk = clampInt(Math.floor(Math.max(8, d.atk, sumO(bs[0]), Math.floor(tierLv * 0.4)) * scale), 6, 160);
+  const scaledPdef = clampInt(Math.floor(Math.max(4, d.pdef, sumO(bs[1]), Math.floor(tierLv * 0.35)) * scale * 0.85), 2, 115);
+  const scA = (v: number) => clampInt(Math.floor(Math.max(12, v) * Math.min(1.15, scale)), 10, 180);
 
-  // Safe integer rewards with *18 baseline, symmetric righteous/evil +15%, 5-ring streak & cap 25,000
-  let rawGold = Math.floor((60 + Math.sqrt(Math.max(1, scaledExp)) * 18) * scale);
-  if ((track === 'righteous' && p.morals >= 160) || (track === 'evil' && p.morals <= 96)) {
-    rawGold = Math.floor(rawGold * 1.15);
-  }
+  let rawG = Math.floor((60 + Math.sqrt(Math.max(1, scaledExp)) * 18) * scale);
+  if ((track === 'righteous' && p.morals >= 160) || (track === 'evil' && p.morals <= 96)) rawG = Math.floor(rawG * 1.15);
   const streak = clampInt(Number(state.vars[BOUNTY_STREAK_VAR_KEY] ?? 0), 0, 4);
-  const streakRank = streak + 1;
-  rawGold = Math.floor(rawGold * (STREAK_MULTIPLIERS[streak] ?? 1));
-  const rewardGold = clampInt(rawGold, 40, BOUNTY_GOLD_CAP);
-  const tierLv2 = tierLv * tierLv;
-  const tierLv3 = tierLv2 * tierLv;
-  const rewardExp = Math.max(180, Math.floor((140 + 0.85 * tierLv2 + 0.0055 * tierLv3) * scale));
-  const rewardPot = Math.max(
-    120,
-    Math.round(Math.floor((110 + 18 * tierLv + 0.7 * tierLv2 + 0.0038 * tierLv3) * scale) * (1 + d.mastery.activePotPct / 100)),
-  );
-  const idSuffix = `${state.eventSeq + 1}_${rollInt(state, 100_000)}`;
+  const rewardGold = clampInt(Math.floor(rawG * (STREAK_MULTIPLIERS[streak] ?? 1)), 40, BOUNTY_GOLD_CAP);
+  const t2 = tierLv * tierLv, t3 = t2 * tierLv;
+  const rewardExp = Math.max(180, Math.floor((140 + 0.85 * t2 + 0.0055 * t3) * scale));
+  const rewardPot = Math.max(120, Math.round(Math.floor((110 + 18 * tierLv + 0.7 * t2 + 0.0038 * t3) * scale) * (1 + d.mastery.activePotPct / 100)));
+  const idSuf = `${state.eventSeq + 1}_${rollInt(state, 100_000)}`;
   state.vars[BOUNTY_LAST_NODE_VAR_KEY] = targetNode.id;
-  if (pickedArch) state.vars[BOUNTY_LAST_ARCH_VAR_KEY] = pickedArch.id;
+  if (picked) state.vars[BOUNTY_LAST_ARCH_VAR_KEY] = picked.id;
   state.activeBounty = {
-    id: `bty_${idSuffix}`,
-    track,
-    issuerNpcId: npc.id,
-    targetNodeId: targetNode.id,
-    targetNodeName: targetNode.name,
-    targetName,
-    targetTitle,
-    enemyId: `${BOUNTY_ENEMY_ID_PREFIX}${idSuffix}`,
-    scaledExp,
-    scaledHp,
-    scaledAtk,
-    scaledPdef,
-    scaledStr: scaleAttr(d.str),
-    scaledAgi: scaleAttr(d.agi),
-    scaledInt: scaleAttr(d.int),
-    scaledBon: scaleAttr(d.bon),
-    scaledEffLv,
-    rewardGold,
-    rewardExp,
-    rewardPot,
-    moralsDelta: track === 'righteous' ? 2 : -2,
-    status: 'active',
-    ...(pickedArch ? { archId: pickedArch.id } : {}),
-    streakRank,
+    id: `bty_${idSuf}`, track, issuerNpcId: npc.id, targetNodeId: targetNode.id, targetNodeName: targetNode.name,
+    targetName, targetTitle, enemyId: `${BOUNTY_ENEMY_ID_PREFIX}${idSuf}`, scaledExp, scaledHp, scaledAtk, scaledPdef,
+    scaledStr: scA(d.str), scaledAgi: scA(d.agi), scaledInt: scA(d.int), scaledBon: scA(d.bon), scaledEffLv,
+    rewardGold, rewardExp, rewardPot, moralsDelta: track === 'righteous' ? 2 : -2, status: 'active',
+    ...(picked ? { archId: picked.id } : {}), streakRank: streak + 1,
   };
-
-  const boardLabel = track === 'righteous' ? '正道悬赏' : '邪道暗榜';
-  return okNotice(
-    state,
-    wcExt(reg, 9, '{1}', npc.name, boardLabel, streakRank, targetNode.name, targetTitle, targetName, rewardGold, rewardExp, rewardPot),
-  );
+  return okNotice(state, wcExt(reg, 9, '{1}', npc.name, track === 'righteous' ? '正道悬赏' : '邪道暗榜', streak + 1, targetNode.name, targetTitle, targetName, rewardGold, rewardExp, rewardPot));
 }
 
 export function abandonBountyInPlace(state: GameState, reg?: ContentRegistry): BountyActionOutcome {
-  if (state.activeCombat) return rejectOutcome('战斗中无法放弃悬赏。');
-  if (!state.activeBounty) return rejectOutcome('当前并未接取任何悬赏。');
+  if (state.activeCombat) return rejectOutcome(wcExt(reg, 348, '战斗中不可用'));
+  if (!state.activeBounty) return rejectOutcome(wcExt(reg, 349, '未接悬赏'));
   const name = state.activeBounty.targetName;
   const prevStreak = clampInt(Number(state.vars[BOUNTY_STREAK_VAR_KEY] ?? 0), 0, 4);
   state.vars[BOUNTY_STREAK_VAR_KEY] = 0;
@@ -371,14 +227,14 @@ export function claimBountyInPlace(
   npcId: string,
   reg: ContentRegistry,
 ): BountyActionOutcome {
-  if (state.activeCombat) return rejectOutcome('战斗中无法交付悬赏领赏。');
+  if (state.activeCombat) return rejectOutcome(wcExt(reg, 350, '战斗中不可用'));
   const active = state.activeBounty;
-  if (!active) return rejectOutcome('当前并无在身悬赏可领赏。');
+  if (!active) return rejectOutcome(wcExt(reg, 351, '无赏可领'));
   const npc = findLivingStaticRoomNpc(state, npcId, reg);
-  if (!npc) return rejectOutcome('发榜人并不在此处。');
+  if (!npc) return rejectOutcome(wcExt(reg, 352, '目标不存在'));
   if (active.issuerNpcId !== npc.id) {
     const issuerName = reg.getNpc(active.issuerNpcId)?.name ?? active.issuerNpcId;
-    return rejectOutcome(`请返回发榜人【${issuerName}】处交付悬赏领赏。`);
+    return rejectOutcome(wcExt(reg, 353, '回发榜领赏', issuerName));
   }
   if (active.status !== 'completed') {
     return rejectOutcome(wcExt(reg, 12, '条件不足', active.targetName, active.targetNodeName));

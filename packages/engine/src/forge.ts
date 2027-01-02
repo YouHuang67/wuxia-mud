@@ -43,7 +43,7 @@ const INFIX_DEFS: readonly [
 
 const SUFFIX_STATS: readonly CustomWeaponSuffixStat[] = ['str', 'agi', 'int', 'bon', 'face'];
 
-const SUFFIX_LABELS = unpackMap('str:臂力 agi:敏捷 int:悟性 bon:根骨 face:容貌') as Record<
+export const SUFFIX_LABELS = unpackMap('str:臂力 agi:敏捷 int:悟性 bon:根骨 face:容貌') as Record<
   CustomWeaponSuffixStat,
   string
 >;
@@ -154,50 +154,18 @@ export function computeReforgeRequirements(reforgeCount: number): {
   };
 }
 
-function rollCustomWeaponSpec(
-  state: GameState,
-  weaponType: WeaponType,
-  baseName: string,
-  reforgeCount: number,
-  reg: ContentRegistry,
-): CustomWeaponSpec {
-  // Bounded progression formula ([V100-WA-D1-03]): exp + reforge + luck smoothly scales tier without mid-game endgame spikes
-  const effectiveLuck = clampInt(
-    state.player.baseLuc + state.player.donateTimes,
-    0,
-    reg.balance.character.luck_cap,
-  );
-  const baseIdx =
-    Math.floor(Math.sqrt(Math.max(0, state.player.exp) / 1500)) +
-    Math.min(6, reforgeCount * 2);
-  const randSpan = Math.min(6, Math.floor(effectiveLuck / 25)) + 5; // rolls 0..(luckTier + 4)
-
-  const lastIdx = 49;
-  const prefixIndex = clampInt(baseIdx + rollInt(state, randSpan), 0, lastIdx);
-  const prefixName = reg.bundle.world_copy?.fp?.[prefixIndex] ?? '青锋';
-  const atk = clampInt(55 + Math.round((prefixIndex / lastIdx) * 90), 55, 145);
-
-  const [infixKind, infixName, minVal, maxVal] = INFIX_DEFS[rollInt(state, INFIX_DEFS.length)] ?? INFIX_DEFS[0]!;
-  const infixRange = Math.max(1, maxVal - minVal + 1);
-  const qualityBias = Math.floor((prefixIndex / lastIdx) * Math.floor(infixRange / 3));
-  const infixValue = clampInt(minVal + rollInt(state, infixRange) + qualityBias, minVal, maxVal);
-
-  const suffixStat = SUFFIX_STATS[rollInt(state, SUFFIX_STATS.length)] ?? 'str';
-  const suffixValue = clampInt(2 + rollInt(state, 7), 2, 8);
-
+function rollCustomWeaponSpec(state: GameState, weaponType: WeaponType, baseName: string, reforgeCount: number, reg: ContentRegistry): CustomWeaponSpec {
+  const luck = clampInt(state.player.baseLuc + state.player.donateTimes, 0, reg.balance.character.luck_cap);
+  const idx = clampInt(Math.floor(Math.sqrt(Math.max(0, state.player.exp) / 1500)) + Math.min(6, reforgeCount * 2) + rollInt(state, Math.min(6, Math.floor(luck / 25)) + 5), 0, 49);
+  const [infixKind, infixName, mn, mx] = INFIX_DEFS[rollInt(state, INFIX_DEFS.length)] ?? INFIX_DEFS[0]!;
+  const rng = Math.max(1, mx - mn + 1);
   return {
-    id: CUSTOM_WEAPON_ITEM_ID,
-    weaponType,
-    baseName,
-    prefixIndex,
-    prefixName,
-    infixKind,
-    infixName,
-    infixValue,
-    suffixStat,
-    suffixValue,
-    atk,
-    reforgeCount,
+    id: CUSTOM_WEAPON_ITEM_ID, weaponType, baseName, prefixIndex: idx,
+    prefixName: reg.bundle.world_copy?.fp?.[idx] ?? '青锋', infixKind, infixName,
+    infixValue: clampInt(mn + rollInt(state, rng) + Math.floor((idx / 49) * Math.floor(rng / 3)), mn, mx),
+    suffixStat: SUFFIX_STATS[rollInt(state, SUFFIX_STATS.length)] ?? 'str',
+    suffixValue: clampInt(2 + rollInt(state, 7), 2, 8),
+    atk: clampInt(55 + Math.round((idx / 49) * 90), 55, 145), reforgeCount,
   };
 }
 
@@ -208,7 +176,7 @@ export interface ForgeActionOutcome {
   textBlocks: TextBlock[];
 }
 
-const FORGE_TRIAL_HINT = '需先通过剑炉试炼（与谷口试剑人交谈并切磋胜出）';
+const forgeTrialHint = (reg: ContentRegistry) => wcExt(reg, 455, '需过剑炉试炼');
 
 export function formatForgeConditionUnmetReason(
   state: GameState,
@@ -216,25 +184,19 @@ export function formatForgeConditionUnmetReason(
   reg: ContentRegistry,
 ): string | undefined {
   if (!cond || evaluateCondition(state, cond, reg)) return undefined;
-  if ('type' in cond && cond.type === 'flag') return FORGE_TRIAL_HINT;
-  const raw = formatUnmetReason(state, cond, reg);
-  return !raw || raw === '需先完成前置试炼/剧情'
-    ? FORGE_TRIAL_HINT
-    : raw.replace('需先完成前置试炼/剧情', FORGE_TRIAL_HINT);
+  const h = forgeTrialHint(reg);
+  if ('type' in cond && cond.type === 'flag') return h;
+  const raw = formatUnmetReason(state, cond, reg), pre = wcExt(reg, 451, '需先完成前置');
+  return !raw || raw === pre ? h : raw.replace(pre, h);
 }
 
-function findForgeSmithInRoom(
-  state: GameState,
-  npcId: string,
-  action: string,
-  reg: ContentRegistry,
-): string | ForgeActionOutcome {
-  if (state.activeCombat) return rejectOutcome(`战斗中无法${action}。`);
+function findForgeSmithInRoom(state: GameState, npcId: string, action: string, reg: ContentRegistry): string | ForgeActionOutcome {
+  if (state.activeCombat) return rejectOutcome(wcExt(reg, 314, '战斗中不可用', action));
   const npc = findLivingStaticRoomNpc(state, npcId, reg);
   if (!npc) return rejectOutcome(wcMsg(reg, 0, '无铸剑名师'));
-  if (!npc.forge_smith) return rejectOutcome(`【${npc.name}】不谙神兵锻造之法。`);
+  if (!npc.forge_smith) return rejectOutcome(wcExt(reg, 315, '不谙锻造', npc.name));
   if (npc.forge_condition && !evaluateCondition(state, npc.forge_condition, reg)) {
-    return rejectOutcome(formatForgeConditionUnmetReason(state, npc.forge_condition, reg) ?? FORGE_TRIAL_HINT);
+    return rejectOutcome(formatForgeConditionUnmetReason(state, npc.forge_condition, reg) ?? forgeTrialHint(reg));
   }
   return npc.name;
 }
@@ -274,7 +236,7 @@ export function forgeCustomWeaponInPlace(
   if (p.customWeapon) return rejectOutcome(wcMsg(reg, 1, '已有神兵'));
   if (!isValidWeaponType(weaponType)) return rejectOutcome(wcMsg(reg, 2, '兵刃不符'));
   const nameCheck = validateCustomWeaponBaseName(rawBaseName);
-  if (!nameCheck.ok) return rejectOutcome(nameCheck.reason ?? '神兵本名不合规范。');
+  if (!nameCheck.ok) return rejectOutcome(nameCheck.reason ?? wcExt(reg, 316, '名不合规'));
   const costErr = checkForgeCost(state, FORGE_MIN_EXP, FORGE_BASE_GOLD_COST, '初铸神兵', reg);
   if (costErr) return costErr;
 
@@ -329,7 +291,7 @@ export function reforgeCustomWeaponInPlace(
   let nextName = current.baseName;
   if (rawBaseName !== undefined && rawBaseName.trim().length > 0) {
     const nameCheck = validateCustomWeaponBaseName(rawBaseName);
-    if (!nameCheck.ok) return rejectOutcome(nameCheck.reason ?? '神兵本名不合规范。');
+    if (!nameCheck.ok) return rejectOutcome(nameCheck.reason ?? wcExt(reg, 316, '名不合规'));
     nextName = nameCheck.normalized;
   }
 
@@ -356,7 +318,7 @@ export function reforgeCustomWeaponInPlace(
     msg,
     [{ type: 'STAT_CHANGED', summary: `gold -${req.goldCost}` }],
     'emphasis',
-    `剑炉重铸出炉：${candSum}（待选择）`,
+    wcExt(reg, 317, '重铸出炉', candSum),
   );
 }
 

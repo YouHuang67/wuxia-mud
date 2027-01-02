@@ -24,6 +24,7 @@ import {
   selectSceneTextView,
   step,
   stepBatch,
+  wcExt,
   type BatchGranularity,
   type BatchPlan,
   type CombatFrameSnapshot,
@@ -200,7 +201,6 @@ export interface GameStoreState {
   disposeTimers(): void;
 }
 
-const SAVE_ERR_MSG = '本地存档写入失败，建议导出存档码备份。';
 export const ZERO_PT: readonly [number, number] = [0, 0];
 export const uiCopy = (reg: ContentRegistry, i: number, fb = ''): string => reg.bundle.world_copy?.ui?.[i] ?? fb;
 
@@ -353,6 +353,7 @@ export function getInternalInjuryLabel(maxhp: number, fullHp: number, reg: Conte
   return bank ? `${bank[b - 1]!}${capped ? `·${bank[3]!}` : ''}` : b === 3 ? '重内伤' : '内伤';
 }
 
+
 const DEFAULT_FP_TIERS = '气海枯竭 真气微弱 内息半耗 真气犹丰 内息充盈'.split(' ');
 
 export function getInnerQiTierIndex(fp: number, maxfp: number): number {
@@ -462,6 +463,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
   let playerFirstPendingNote = false;
   let pendingPostCombatStage: readonly [TextBlock[], PostCombatReplayMeta | null] | null = null;
 
+  const wx = (i: number, fb: string, ...a: (string | number)[]) => wcExt(registry, i, fb, ...a);
+  const saveErrMsg = wx(467, '存档失败请备份');
   const npcNameOf = (st: GameState, id: string) => resolveCombatNpc(st, id, registry)?.name ?? id;
 
   const rwLocalMeta = (slotId: SaveSlotId, next?: WallIdleMeta | null): WallIdleMeta | null => {
@@ -537,18 +540,18 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
     };
 
     const fmtSparStats = (r: ContinuousSparRun) =>
-      `已完成 ${r.done}/${r.target} 场 · 胜${r.wins} 负${r.losses}${r.draws ? ` 平${r.draws}` : ''} · 经验+${fcn(r.exp)} · 潜能+${fcn(r.pot)}${r.bt.length ? ` · 武功突破：${r.bt.join('、')}` : ''}`;
+      wx(363, '已完成{0}/{1}场', r.done, r.target, r.wins, r.losses, r.draws ? ` 平${r.draws}` : '', fcn(r.exp), fcn(r.pot), r.bt.length ? ` · 武功突破：${r.bt.join('、')}` : '');
 
     const settleSpar = (r: ContinuousSparRun, stopReason?: string): TextBlock | null => {
       const stats = fmtSparStats(r);
       const done = Boolean(stopReason) || r.gr || r.done >= r.target;
       const text = !done
-        ? `连磋进度（${r.npcName}）：${stats}`
+        ? wx(364, '连磋中', r.npcName, stats)
         : r.gr
-          ? `连磋自动停止（已切磋胜师出师！）：${stats} · 【出师印证】已胜过【${r.npcName}】，可升拜高师或改投他派！`
+          ? wx(365, '连磋出师', stats, r.npcName)
           : r.done >= r.target
-            ? `连磋完成（${r.npcName}）：${stats}`
-            : `连磋已停止（${stopReason}）：${stats}`;
+            ? wx(366, '连磋完', r.npcName, stats)
+            : wx(367, '连磋停', stopReason ?? '', stats);
       if (done) {
         clearSparState();
         set({ sparRun: null });
@@ -599,8 +602,8 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             get().blocks,
             st.eventSeq,
             sr.done
-              ? `连磋已停止${r ? `（${r}）` : ''}：${fmtSparStats(sr)}，本场已切回手操。`
-              : `${r ? `连磋已停止（${r}）` : '已停止连磋'}，本场已切回手操。`,
+              ? wx(468, '连磋已停：{1}', r ? `（${r}）` : '', fmtSparStats(sr))
+              : wx(469, '{0}，切回手操', r ? wx(510, '连磋停({0})', r) : '已停止连磋'),
             r ? 'warning' : 'emphasis',
           ),
         });
@@ -647,7 +650,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
 
     const runSingleAutoCombatStep = (token: number) => {
       if (token !== autoCombatRunToken || !get().autoCombatActive) return;
-      if (isDocHidden()) return stopAutoCombatInternal('后台暂停自动战斗。');
+      if (isDocHidden()) return stopAutoCombatInternal(wx(368, '已停托管'));
       const st = getSt();
       const ac = activeCombatOf(st);
       if (!st || !ac) return stopAutoCombatInternal();
@@ -657,9 +660,9 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       if (token !== autoCombatRunToken || !get().autoCombatActive) return;
       const after = getSt();
       if (!after?.activeCombat || after.activeCombat.phase === 'post_combat_choice') return stopAutoCombatInternal();
-      if (after.eventSeq <= st.eventSeq) return stopAutoCombatInternal('自动未推进，切回手操。', true);
+      if (after.eventSeq <= st.eventSeq) return stopAutoCombatInternal(wx(369, '切回手动'), true);
       if (after.activeCombat.round === ac.round) {
-        if (++consecutiveFreeAutoTurns >= 5) return stopAutoCombatInternal('免合保护，切回手操。', true);
+        if (++consecutiveFreeAutoTurns >= 5) return stopAutoCombatInternal(wx(470, '已切回手操'), true);
       } else consecutiveFreeAutoTurns = 0;
       if (!get().isPlayingBeats) scheduleAutoCombatNextTick(token);
     };
@@ -684,7 +687,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
     };
 
     const withSlotOp = async <T extends { ok: boolean; message?: string }>(fn: () => Promise<T>): Promise<T> => {
-      if (activeSlotOp) return { ok: false, message: '存档操作进行中，请稍候。' } as T;
+      if (activeSlotOp) return { ok: false, message: wx(370, '存档中') } as T;
       const p = fn();
       activeSlotOp = p;
       try {
@@ -698,22 +701,14 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       runOnSaveChain(async () => {
         try {
           await writeSlot(targetSlot, stateToSave, meta);
-          if (get().noticeBanner === SAVE_ERR_MSG) set({ noticeBanner: null });
+          if (get().noticeBanner === saveErrMsg) set({ noticeBanner: null });
           await refreshSlotsQuietly();
         } catch {
-          const cur = get();
-          const st = cur.committedState;
-          const errBlk = st && cur.screen === 'playing' ? mkNotice(st.eventSeq, SAVE_ERR_MSG, 'warning', 'se') : null;
+          const cur = get(), st = cur.committedState;
+          const errBlk = st && cur.screen === 'playing' ? mkNotice(st.eventSeq, saveErrMsg, 'warning', 'se') : null;
           set({
-            noticeBanner: SAVE_ERR_MSG,
-            ...(errBlk
-              ? {
-                  blocks:
-                    st!.activeCombat || st!.activeDialogue
-                      ? upsertCombatBlock(cur.blocks, errBlk)
-                      : applyExplorationStageBlocks(cur.blocks, [errBlk], roomHdrOf(st!)),
-                }
-              : {}),
+            noticeBanner: saveErrMsg,
+            ...(errBlk ? { blocks: st!.activeCombat || st!.activeDialogue ? upsertCombatBlock(cur.blocks, errBlk) : applyExplorationStageBlocks(cur.blocks, [errBlk], roomHdrOf(st!)) } : {}),
           });
         }
       });
@@ -793,7 +788,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       clrSave();
       clearSparState();
       stopAutoCombatInternal();
-      set({ sparRun: null, noticeBanner: '其他页已更新，同步中…' });
+      set({ sparRun: null, noticeBanner: wx(371, '同步中') });
       void withSlotOp(() => loadSlot(slotId));
       return true;
     };
@@ -843,7 +838,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       } else {
         if (nowMs < maxSeenWallMs - 300_000) {
           dropEntry();
-          set({ noticeBanner: '时间回调，挂机计 0。' });
+          set({ noticeBanner: wx(471, '时间回调') });
           return [state, [], false];
         }
         const rawSec = nowMs < lastTickWallMs || nowMs < maxSeenWallMs ? 0 : Math.floor((nowMs - lastTickWallMs) / 1000);
@@ -968,7 +963,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         const postBlock = post ? selectCombatTextDeck(st, registry)?.postCombatChoices : undefined;
         initialBlocks = [
           ...extra,
-          mkNotice(st.eventSeq, post ? `续战：${eName}已败，请选饶命/击杀。` : `续战：${eName}（第${c.round}合）。`, post ? 'plain' : 'emphasis'),
+          mkNotice(st.eventSeq, wx(post ? 372 : 373, '请选饶命或击杀', eName, c.round), post ? 'plain' : 'emphasis'),
           ...(postBlock ? [postBlock] : []),
         ];
       } else if (st.activeDialogue) {
@@ -1017,9 +1012,9 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         (allowActiveFallback ? get().activeSlotId : null) ??
         slots.find((x) => x.status === 'empty')?.slotId ??
         (slots.length === 0 ? 'auto' : null);
-      if (!sid) return reply(false, '4档已满，请覆盖或删除。');
+      if (!sid) return reply(false, wx(374, '档位已满'));
       const hit = slots.find((x) => x.slotId === sid);
-      if (hit?.status === 'future_locked') return reply(false, hit.warn ?? '高版本不可覆盖。');
+      if (hit?.status === 'future_locked') return reply(false, hit.warn ?? wx(375, '高版本保护'));
       await enterPlayingWithState(nextState, extra, source, sid);
       return { ok: true };
     };
@@ -1155,7 +1150,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
       ) {
         const rates = computeIdleRates(nextState, registry);
         if (rates.hasActiveSectForce && rates.bonusPct > 0) {
-          const boost = `挂机 +${rates.potPerHour} 潜能/时（+${rates.bonusPct}%）`;
+          const boost = wx(376, '挂机收益', rates.potPerHour, rates.bonusPct);
           feedback = feedback ? `${feedback} · ${boost}` : boost;
         }
       }
@@ -1206,11 +1201,11 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           if (isNowInCombat) saveWallMeta({ ...ensureWallMeta(prevState, nowMs, curSlot), eventSeq: nextState.eventSeq, combatEntryRates: ratesOf(prevState, true) }, curSlot);
           else if (wallMeta?.combatEntryRates) saveWallMeta({ ...wallMeta, combatEntryRates: undefined }, curSlot);
           battleId = selReplay = `battle_${++battleSeq}`;
-          const enemyFirst = startedEv ? !startedEv.playerFirst : stepBlocks.some(isTurn);
+          const enemyFirst = startedEv ? !startedEv.playerFirst : stepBlocks.some(isTurn), efNote = enemyFirst ? wx(511, '敌先手') : undefined;
           activeStageRound = enemyFirst ? 1 : 0;
           playerFirstPendingNote = Boolean(startedEv?.playerFirst);
-          replays = upsertReplayRound(replays, battleId, startEnemyId, startedEv?.enemyName ?? npcNameOf(nextState, startEnemyId), startMode, 1, enemyFirst ? stepBlocks : [], enemyFirst ? '对方先发制人' : undefined);
-          baseStage = enemyFirst ? [makeRoundHeader(1, nextState.eventSeq, '对方先发制人'), ...autoIdleBlocks] : autoIdleBlocks;
+          replays = upsertReplayRound(replays, battleId, startEnemyId, startedEv?.enemyName ?? npcNameOf(nextState, startEnemyId), startMode, 1, stepBlocks, efNote);
+          baseStage = enemyFirst ? [makeRoundHeader(1, nextState.eventSeq, efNote), ...autoIdleBlocks] : autoIdleBlocks;
           postPrefix = autoIdleBlocks;
           postMeta = null;
         } else {
@@ -1222,11 +1217,10 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             return;
           }
           if (!battleId && stepBlocks.some((b) => isTurn(b) || (isNowInCombat && b.kind === 'system_notice'))) battleId = selReplay = `battle_${++battleSeq}`;
-          const actionRound = prevCombat.round;
-          const note = actionRound === 1 && playerFirstPendingNote ? '你抢得先机' : undefined;
+          const actionRound = prevCombat.round, note = actionRound === 1 && playerFirstPendingNote ? wx(512, '你先手') : undefined;
           if (note) playerFirstPendingNote = false;
           if (battleId) {
-            const toArchive = isNowInCombat ? stepBlocks : stepBlocks.filter(isTurn);
+            const toArchive = isNowInCombat ? stepBlocks : stepBlocks.filter((b) => isTurn(b) || b.kind === 'system_notice');
             if (toArchive.length) replays = upsertReplayRound(replays, battleId, prevCombat.enemyId, npcNameOf(prevState, prevCombat.enemyId), prevCombat.mode, actionRound, toArchive, note);
             selReplay = battleId;
           }
@@ -1239,18 +1233,22 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
           }
         }
 
-        let inc = stepBlocks;
+        const quietMidSpar = Boolean(nextSparRun && nextSparRun.done >= 1 && isNowInCombat && snap.prefs.combatSpeed !== 'beat');
+        let inc = quietMidSpar ? stepBlocks.map((b) => (b.quote ? { ...b, quote: undefined } : b)) : stepBlocks;
         let actBid = isNowInCombat || prevCombat ? battleId : null;
         const anim = snap.prefs.combatSpeed !== 'instant' && stepBlocks.some((b) => (b.beats?.length ?? 0) > 1);
+        const isMidSpar = Boolean(sparBoutEnded && nextSparRun && nextSparRun.done > 1 && nextSparRun.done < nextSparRun.target && !nextSparRun.gr);
         if (!isNowInCombat) {
           const nonTurns = stepBlocks.filter((b) => !isTurn(b));
           const settlement = !prevCombat && !anim ? stepBlocks.slice(-MAX_ROOM_FEEDBACK_BLOCKS) : nonTurns.length ? nonTurns : stepBlocks;
           const rounds = battleId ? (replays.find((r) => r.battleId === battleId)?.rounds.length ?? 0) : 0;
           const lastId = settlement[settlement.length - 1]?.id;
-          const post: readonly [TextBlock[], PostCombatReplayMeta | null] = [
-            [roomHdrOf(nextState), ...postPrefix, ...settlement],
-            battleId && rounds > 0 && lastId ? [battleId, rounds, lastId] : null,
-          ];
+          const post: readonly [TextBlock[], PostCombatReplayMeta | null] = isMidSpar
+            ? [[roomHdrOf(nextState)], null]
+            : [
+                [roomHdrOf(nextState), ...postPrefix, ...settlement],
+                battleId && rounds > 0 && lastId ? [battleId, rounds, lastId] : null,
+              ];
           if (!anim) {
             activeStageRound = null;
             playerFirstPendingNote = false;
@@ -1375,7 +1373,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         parseWallIdleMeta(loaded.envelope.extensions?.['wallIdle'], loaded.envelope.state.player.skills),
         loaded.envelope.saved_at,
       );
-      return reply(true, loaded.recoveredFromBackup ? (loaded.warn ?? '已从备份恢复。') : '已读档。');
+      return reply(true, loaded.recoveredFromBackup ? (loaded.warn ?? wx(430, '已恢复')) : '已读档。');
     };
 
     return {
@@ -1403,7 +1401,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
             [prefs, slotSummaries] = await Promise.all([adapter.loadPreferences(), adapter.listSlots(registry)]);
           } catch {
             prefs = await adapter.loadPreferences().catch(() => ({ ...DEFAULT_UI_PREFERENCES }));
-            noticeBanner = '本地存档不可用，建议随时导出存档码备份。';
+            noticeBanner = wx(377, '请导码备份');
           }
           set({ booted: true, prefs, slotSummaries, ...(noticeBanner ? { noticeBanner } : {}) });
         })().finally(() => {
@@ -1413,7 +1411,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
 
       startNewGame: (options: CreateGameOptions, targetSlotId?: SaveSlotId) =>
         withSlotOp(async () => {
-          const intro = [mkNotice(0, '初到安平镇：点人物交谈学武，按方向走动。')];
+          const intro = [mkNotice(0, wx(378, '初到安平'))];
           const st = createNewGame(options, registry);
           if (!get().booted && !targetSlotId && !pendingDebouncedSave) {
             await enterPlayingWithState(st, intro, 0, 'auto');
@@ -1462,7 +1460,7 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         if (tab === 'replay') return openRep();
         if (tab !== null) { stopSpar('切换界面'); settleIdle(); }
         set({
-          ...(tab !== null && get().noticeBanner === SAVE_ERR_MSG ? {} : { noticeBanner: null }),
+          ...(tab !== null && get().noticeBanner === saveErrMsg ? {} : { noticeBanner: null }),
           activeOverlay: tab,
           ...CLEAR_OVERLAY_CHROME,
         });
@@ -1627,10 +1625,10 @@ export function createGameStore(adapter: PlatformAdapter, registry: ContentRegis
         }),
 
       importFromWxm1: (rawCode: string, targetSlotId?: SaveSlotId) =>
-        restoreExternalPayload(adapter.importWxm1Code(rawCode), '· 已读存档码。', '已导入存档码。', targetSlotId),
+        restoreExternalPayload(adapter.importWxm1Code(rawCode), wx(431, '已读档'), wx(432, '已导入'), targetSlotId),
 
       importFromJson: (rawJson: string, targetSlotId?: SaveSlotId) =>
-        restoreExternalPayload(adapter.importJsonString(rawJson), '· 已载存档文件。', '已导入存档文件。', targetSlotId),
+        restoreExternalPayload(adapter.importJsonString(rawJson), wx(433, '已载档'), wx(434, '已导入'), targetSlotId),
 
       exportCurrentWxm1() {
         const st = getSt();

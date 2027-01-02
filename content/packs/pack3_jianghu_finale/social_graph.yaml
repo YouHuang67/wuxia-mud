@@ -1,0 +1,143 @@
+jianghu_social:
+  nodes:
+    npc_anping_wang_apo: { circle: B, seniority: S3, tp: civilian, it: 2, voice: v_scholar_gentle, tone: formal, self: 老婆子 }
+    npc_anping_mingxin: { circle: B, seniority: S3, tp: cautious, it: 3, voice: v_zen_monk, self: 老衲, ref_title: 明心大师, gossip_ties: [alias] }
+    npc_wu_instructor: { circle: B, seniority: S2, tp: proud_polite, it: 3, voice: v_bold_hero, self: 周某 }
+    npc_anping_tie_laohan: { circle: B, seniority: S3, tp: civilian, it: 2, voice: v_artisan_steady, tone: formal, self: 老汉, gossip_ties: [smithy] }
+    npc_anping_bai_yaoshi: { circle: B, seniority: S3, tp: civilian, it: 2, voice: v_scholar_gentle, tone: formal, self: 老朽 }
+    npc_anping_zhang_tailor: { circle: B, seniority: S3, tp: civilian, it: 2, voice: v_scholar_gentle, tone: formal, self: 老汉 }
+    npc_anping_sun_butcher: { circle: B, seniority: S2, tp: proud_polite, it: 2, voice: v_bold_hero, self: 咱 }
+    npc_anping_pawn_boss: { circle: B, seniority: S3, tp: civilian, it: 2, voice: v_scholar_gentle, tone: formal, self: 小的 }
+    npc_anping_liu_sanniang: { circle: B, seniority: S2, tp: civilian, it: 3, voice: v_scholar_gentle, tone: formal, self: 奴家, gossip_ties: [anping_inn] }
+    npc_anping_mysterious_guest: { circle: B, seniority: S2, tp: cautious, it: 3, voice: v_frost_blade, self: 我, gossip_ties: [alias, anping_inn] }
+    npc_anping_gu_xiansheng: { circle: B, seniority: S3, tp: civilian, it: 2, voice: v_scholar_gentle, tone: formal, self: 老夫 }
+    npc_anping_chen_butou: { circle: B, seniority: S2, tp: proud_polite, it: 3, voice: v_bold_hero, self: 本捕头, gossip_ties: [yamen, bounty_r, group_liuling] }
+    npc_anping_old_angler: { circle: B, seniority: S3, tp: cautious, it: 2, voice: v_jianghu_ranger, self: 老朽 }
+    npc_evil_ruffian: { circle: B, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 爷爷, gossip_ties: [group_liuling] }
+    npc_anping_heifeng_bandit: { circle: B, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 老子, gossip_ties: [group_liuling] }
+    npc_p2_lone_hero_chu: { circle: B, seniority: S4, tp: cautious, it: 3, voice: v_grandmaster, self: 老夫, ref_title: 楚前辈, gossip_ties: [anping_inn] }
+    npc_p2_shen_shaoyou: { circle: C, seniority: S2, tp: cautious, it: 3, voice: v_jianghu_ranger, self: 沈某, gossip_ties: [central_roads, escort, jianlu] }
+    npc_p2_yan_jiuzhen: { circle: C, seniority: S3, tp: cautious, it: 3, voice: v_venom_sinister, self: 阎某, gossip_ties: [yan_jiuzhen, central_roads, bounty_e] }
+    npc_p2_yuntai_daotong: { circle: A, seniority: S1, tp: proud_polite, it: 2, voice: v_scholar_gentle, tone: taoist, self: 小道 }
+    npc_p2_yuntai_traitor: { circle: A, seniority: S2, tp: arrogant, it: 1, voice: v_venom_sinister, self: 某, gossip_ties: [sect_xuanzhen] }
+    npc_p2_yuntai_songfeng: { circle: A, seniority: S2, tp: cautious, it: 2, voice: v_grandmaster, tone: taoist, self: 贫道, ref_title: 松风师叔 }
+    npc_p2_yuntai_heting: { circle: A, seniority: S3, tp: cautious, it: 2, voice: v_grandmaster, tone: taoist, self: 贫道, ref_title: 鹤亭长老 }
+    npc_p2_yuntai_xuanwei: { circle: A, seniority: S4, tp: cautious, it: 3, voice: v_grandmaster, tone: taoist, self: 贫道, ref_title: 玄微真人 }
+    npc_p2_bagua_chenbo: { circle: A, seniority: S3, tp: civilian, it: 2, voice: v_scholar_gentle, tone: formal, self: 老奴, gossip_ties: [sect_bagua] }
+    npc_p2_bagua_traitor: { circle: A, seniority: S2, tp: arrogant, it: 1, voice: v_venom_sinister, self: 某, gossip_ties: [sect_bagua] }
+    npc_p2_bagua_tie_zhenyue: { circle: A, seniority: S2, tp: proud_polite, it: 2, voice: v_bold_hero, self: 某家, ref_title: 铁教习 }
+    npc_p2_bagua_han_qianren: { circle: A, seniority: S3, tp: cautious, it: 2, voice: v_bold_hero, self: 韩某, ref_title: 韩副堡主 }
+    npc_p2_bagua_yan_zidian: { circle: A, seniority: S4, tp: proud_polite, it: 3, voice: v_bold_hero, self: 严某, ref_title: 严堡主 }
+    npc_p2_lingxue_guard: { circle: A, seniority: S1, tp: proud_polite, it: 2, voice: v_jianghu_ranger, self: 在下 }
+    npc_p2_lingxue_bandit: { circle: A, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 老子, gossip_ties: [sect_lingxue, group_liuling] }
+    npc_p2_lingxue_lingshuang: { circle: A, seniority: S2, tp: proud_polite, it: 2, voice: v_frost_blade, self: 我 }
+    npc_p2_lingxue_qin_fengjian: { circle: A, seniority: S2, tp: cautious, it: 2, voice: v_frost_blade, self: 秦某, ref_title: 秦长老 }
+    npc_p2_lingxue_bai_chenshuang: { circle: A, seniority: S4, tp: cautious, it: 3, voice: v_frost_blade, self: 我, ref_title: 白掌门 }
+    npc_p2_lingxue_leopard: { circle: A, seniority: S0, tp: civilian, it: 0, voice: v_beast, tone: none }
+    npc_p3_huajian_meipopo: { circle: A, seniority: S3, tp: cautious, it: 2, voice: v_grandmaster, self: 老婆子 }
+    npc_p3_huajian_qingmo: { circle: A, seniority: S1, tp: proud_polite, it: 2, voice: v_scholar_gentle, self: 清墨 }
+    npc_p3_huajian_su_wanci: { circle: A, seniority: S2, tp: cautious, it: 2, voice: v_heroine_swift, self: 晚词, ref_title: 苏师叔 }
+    npc_p3_huajian_sang_feihong: { circle: A, seniority: S2, tp: proud_polite, it: 2, voice: v_heroine_swift, self: 我, ref_title: 桑长老 }
+    npc_p3_huajian_li_qingyi: { circle: A, seniority: S4, tp: cautious, it: 3, voice: v_grandmaster, self: 本阁, ref_title: 李阁主 }
+    npc_p3_chilian_yishi: { circle: A, seniority: S2, tp: proud_polite, it: 2, voice: v_bold_hero, self: 某家, gossip_ties: [sect_chilian] }
+    npc_p3_chilian_bully: { circle: A, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 老子, gossip_ties: [sect_chilian, group_liuling] }
+    npc_p3_chilian_fang_zhishi: { circle: A, seniority: S2, tp: proud_polite, it: 2, voice: v_bold_hero, self: 方某 }
+    npc_p3_chilian_tangzhu: { circle: A, seniority: S3, tp: cautious, it: 2, voice: v_bold_hero, self: 本座 }
+    npc_p3_chilian_yu_canglan: { circle: A, seniority: S4, tp: proud_polite, it: 3, voice: v_bold_hero, self: 余某, ref_title: 余教主 }
+    npc_p3_xuanying_lu_xiaopang: { circle: A, seniority: S1, tp: cautious, it: 2, voice: v_jianghu_ranger, tone: peer, self: 我 }
+    npc_p3_xuanying_pirate: { circle: A, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 爷爷, gossip_ties: [sect_xuanying, group_liuling] }
+    npc_p3_xuanying_chenyuan: { circle: A, seniority: S2, tp: cautious, it: 2, voice: v_shadow_assassin, self: 某 }
+    npc_p3_xuanying_shen_moyi: { circle: A, seniority: S2, tp: cautious, it: 2, voice: v_shadow_assassin, self: 我, ref_title: 沈长老 }
+    npc_p3_xuanying_xie_wuying: { circle: A, seniority: S4, tp: cautious, it: 3, voice: v_shadow_assassin, self: 本座, ref_title: 谢岛主 }
+    npc_p3_jianlu_shen_qingshuang: { circle: D, seniority: S2, tp: cautious, it: 2, voice: v_frost_blade, self: 我, ref_title: 沈夫人, gossip_ties: [jianlu] }
+    npc_p3_jianlu_feng_bailian: { circle: D, seniority: S4, tp: cautious, it: 3, voice: v_artisan_steady, self: 老夫, ref_title: 风大匠, gossip_ties: [jianlu] }
+    npc_p3_liuling_hanya_chief: { circle: C, seniority: S2, tp: cautious, it: 1, voice: v_shadow_assassin, self: 本寨主, gossip_ties: [group_liuling] }
+    npc_p3_liuling_chiyan_chief: { circle: C, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 本寨主, gossip_ties: [group_liuling] }
+    npc_p3_liuling_duanhun_chief: { circle: C, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 某, gossip_ties: [group_liuling] }
+    npc_p3_liuling_tieji_chief: { circle: C, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 老子, gossip_ties: [group_liuling] }
+    npc_p3_liuling_shuanglang_chief: { circle: C, seniority: S2, tp: cautious, it: 2, voice: v_venom_sinister, self: 本寨主, gossip_ties: [group_liuling] }
+    npc_p3_liuling_heifeng_chief: { circle: C, seniority: S4, tp: arrogant, it: 2, voice: v_fierce_bandit, self: 本舵主, gossip_ties: [group_liuling] }
+    npc_p3_guixu_shadow: { circle: D, seniority: S4, tp: cautious, it: 3, voice: v_frost_blade, self: 我, gossip_ties: [alias] }
+    npc_p3_guixu_mingxin: { circle: D, seniority: S4, tp: cautious, it: 3, voice: v_zen_monk, self: 老衲, ref_title: 明心大师, gossip_ties: [alias] }
+    npc_p3_escort_bandit_1: { circle: C, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 爷爷, gossip_ties: [escort] }
+    npc_p3_escort_bandit_2: { circle: C, seniority: S2, tp: arrogant, it: 1, voice: v_fierce_bandit, self: 老子, gossip_ties: [escort] }
+    npc_p3_escort_bandit_3: { circle: C, seniority: S2, tp: arrogant, it: 1, voice: v_venom_sinister, self: 某, gossip_ties: [escort] }
+    npc_p3_escort_bandit_4: { circle: C, seniority: S3, tp: cautious, it: 2, voice: v_fierce_bandit, self: 本魁, gossip_ties: [escort] }
+
+  ties:
+    - { id: tie_01_alias_mingxin, kind: E6_ALIAS_OF, a: npc_anping_mingxin, b: npc_p3_guixu_mingxin, bi: true }
+    - { id: tie_02_alias_shadow, kind: E6_ALIAS_OF, a: npc_anping_mysterious_guest, b: npc_p3_guixu_shadow, bi: true }
+    - { id: tie_03_tie_feng, kind: E5_LORE_TIE, a: npc_anping_tie_laohan, b: npc_p3_jianlu_feng_bailian, bi: false }
+    - { id: tie_04_jianlu_couple, kind: E5_LORE_TIE, a: npc_p3_jianlu_shen_qingshuang, b: npc_p3_jianlu_feng_bailian, bi: true }
+    - { id: tie_05_shen_liu, kind: E5_LORE_TIE, a: npc_p2_shen_shaoyou, b: npc_anping_liu_sanniang, bi: true }
+    - { id: tie_06_shen_feng, kind: E5_LORE_TIE, a: npc_p2_shen_shaoyou, b: npc_p3_jianlu_feng_bailian, bi: true }
+    - { id: tie_07_gu_qingmo, kind: E5_LORE_TIE, a: npc_anping_gu_xiansheng, b: npc_p3_huajian_qingmo, bi: true }
+    - { id: tie_08_sang_yishi, kind: E5_LORE_TIE, a: npc_p3_huajian_sang_feihong, b: npc_p3_chilian_yishi, bi: true }
+    - { id: tie_09_xiaopang_liu, kind: E5_LORE_TIE, a: npc_p3_xuanying_lu_xiaopang, b: npc_anping_liu_sanniang, bi: true }
+    - { id: tie_10_chen_yan, kind: E5_LORE_TIE, a: npc_anping_chen_butou, b: npc_p2_yan_jiuzhen, bi: true }
+    - { id: tie_11_chen_liuling, kind: E5_LORE_TIE, a: npc_anping_chen_butou, b: group_liuling, bi: false }
+    - { id: tie_12_wang_zhou, kind: E5_LORE_TIE, a: npc_anping_wang_apo, b: npc_wu_instructor, bi: true }
+
+  deeds:
+    - { bit: 0, id: d_guixu_clear, scope: [jianghu, alias], min_it: 1, pri: 20 }
+    - { bit: 1, id: d_beat_xuanwei, scope: [sect_xuanzhen, pact, town, bty_xuanzhen], min_it: 1, pri: 16 }
+    - { bit: 2, id: d_beat_yanzidian, scope: [sect_bagua, pact, town, bty_bagua], min_it: 1, pri: 16 }
+    - { bit: 3, id: d_beat_baichenshuang, scope: [sect_lingxue, pact, town, bty_lingxue], min_it: 1, pri: 16 }
+    - { bit: 4, id: d_beat_liqingyi, scope: [sect_huajian, pact, town, bty_huajian], min_it: 1, pri: 16 }
+    - { bit: 5, id: d_beat_yucanglan, scope: [sect_chilian, pact, town, bty_chilian], min_it: 1, pri: 16 }
+    - { bit: 6, id: d_beat_xiewuying, scope: [sect_xuanying, pact, town, bty_xuanying], min_it: 1, pri: 16 }
+    - { bit: 7, id: d_six_steles, scope: [pact, alias, hubs], min_it: 2, pri: 18 }
+    - { bit: 8, id: d_liuling_cleared, scope: [group_liuling, town, escort, bounty_r, sect_bagua, sect_lingxue], min_it: 1, pri: 17 }
+    - { bit: 9, id: d_liuling_progress, scope: [group_liuling, yamen], min_it: 1, pri: 11 }
+    - { bit: 10, id: d_forged_weapon, scope: [jianlu, smithy, pact, weapon_foes], min_it: 1, pri: 14 }
+    - { bit: 11, id: d_sect_grad, scope: [cur_sect, town], min_it: 1, pri: 12 }
+    - { bit: 12, id: d_bounty_righteous, scope: [yamen, hubs, bounty_r], min_it: 1, pri: 13 }
+    - { bit: 13, id: d_bounty_evil, scope: [yan_jiuzhen, hubs, bounty_e], min_it: 1, pri: 13 }
+    - { bit: 14, id: d_morals_hero, scope: [jianghu], min_it: 1, pri: 10 }
+    - { bit: 15, id: d_morals_evil, scope: [jianghu], min_it: 1, pri: 15 }
+    - { bit: 16, id: d_oneshot_elite, scope: [local, hubs], min_it: 2, pri: 14 }
+    - { bit: 17, id: d_unarmed_vs_armed, scope: [local, hubs], min_it: 2, pri: 13 }
+    - { bit: 18, id: d_spared_boss, scope: [group_liuling, town], min_it: 1, pri: 12 }
+    - { bit: 19, id: d_escort_master, scope: [central_roads, escort, anping_inn], min_it: 1, pri: 14 }
+
+  hubs:
+    anping_inn:
+      sp: 茶客
+      speakers: [npc_anping_liu_sanniang, npc_p2_lone_hero_chu, npc_anping_mysterious_guest]
+      tags: [town, anping_inn]
+    anping_market:
+      sp: 镇民
+      speakers: [npc_anping_sun_butcher, npc_anping_zhang_tailor, npc_anping_pawn_boss]
+      tags: [town]
+    central_crossroads:
+      sp: 过路镖师
+      speakers: [npc_p2_shen_shaoyou, npc_p2_yan_jiuzhen]
+      tags: [central_roads, escort]
+    yuntai_courtyard:
+      sp: 玄真门人
+      speakers: [npc_p2_yuntai_songfeng, npc_p2_yuntai_heting]
+      tags: [sect_xuanzhen]
+    zhenyuan_yard:
+      sp: 堡中弟子
+      speakers: [npc_p2_bagua_tie_zhenyue, npc_p2_bagua_han_qianren]
+      tags: [sect_bagua]
+    hanmei_pass:
+      sp: 巡山剑徒
+      speakers: [npc_p2_lingxue_guard]
+      tags: [sect_lingxue]
+    huajian_path:
+      sp: 花间女官
+      speakers: [npc_p3_huajian_qingmo, npc_p3_huajian_meipopo]
+      tags: [sect_huajian]
+    chilian_square:
+      sp: 赤莲教众
+      speakers: [npc_p3_chilian_fang_zhishi, npc_p3_chilian_tangzhu]
+      tags: [sect_chilian]
+    xuanying_ferry:
+      sp: 渡口水手
+      speakers: [npc_p3_xuanying_lu_xiaopang]
+      tags: [sect_xuanying]
+    jianlu_gate:
+      sp: 试剑过客
+      speakers: [npc_p3_jianlu_shen_qingshuang]
+      tags: [jianlu]

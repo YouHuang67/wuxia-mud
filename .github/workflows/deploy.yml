@@ -32,6 +32,7 @@ jobs:
           pnpm content:lint
           pnpm content:build
           pnpm content:balance-check
+          pnpm check:social-banter
           pnpm -r typecheck
           pnpm lint
           pnpm -r test

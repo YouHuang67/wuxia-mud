@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "task_id": "20270102_v120_wave1_social_banter_engine_and_ui_foundation",
+  "rev": 9,
+  "title": "v120_wave1_social_banter_engine_and_ui_foundation",
+  "goal": "v1.2.0 Wave 1: dual-stage content-schema shard merge + social.ts & banter.ts engine integration + 3-theme lightweight UI rendering + full social_graph & seed YAML + 5-layer check-v120-social-banter.mjs + full gates (code_gzip9<=183800, zod_leaks=0, WXM1<=3000)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-02T18:54:16+08:00",
+  "updated_at": "2027-01-03T01:06:22+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "packages/content-schema/src",
+    "packages/engine/src",
+    "apps/mobile-web/src",
+    "content/packs/pack3_jianghu_finale",
+    "scripts/check-v120-social-banter.mjs",
+    "package.json"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270102_v120_wave1_social_banter_engine_and_ui_foundation",
+  "progress": {
+    "step": "",
+    "next_action": "Dual R3 fast sign-off by v120-cr-eng and req-align-auditor directly to coordinator to launch Wave 2.",
+    "evidence": [
+      "code_gzip9=183789 B (<= 183800 B; JS=179185 B, CSS=4604 B); world_gzip9=150508 B (<= 262144 B); sw_sri=6/6; zod_leaks=0; CAP=5/0",
+      "check:social-banter --seed-mode: [V120-GATE-OK] L1=63+24+2/12ties/20deeds/10hubs; L2=1460 (0 ghost); L3A=9870 (0 Red-01..15); L3B=595/19 stages; L4=403 real bouts (0 PRNG drift)",
+      "WXM1 saturated=2348 chars (<=3000, 4 ext keys stripped); anping-demo SHA-256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "All WSL gates exit 0: content:lint, content:build, -r typecheck (4/4), lint (0/0), -r test (66/66 files: 39+226+9+131=405 tests), balance-check (786/0/0 + M5F 92/0/0), cleanroom (185/0), zero-graphics (5+105/0), test:viewport (VIEWPORT_SMOKE_OK), Table G.2 wcExt (122/0), hygiene (62/0)",
+      "code_gzip9=189559B (<190000B <192512B, css=4604B, js=184955B)",
+      "world_gzip9=148384B (<=262144B), sw_sri=6/6, zod_leaks=0, CAP=5/0",
+      "typecheck 4/4, eslint 0/0, vitest 66/66 files 406/406 tests (0 existing test edits)",
+      "balance-check inhales=79, Gate-M6 786/0/0, Gate-M5F 92/0/0 [BALANCE-GATE-OK]",
+      "check:social-banter --seed-mode & --sample 10: L1=63+24+2/12/20/10, L2=1460, L3A=9945, L3B=601/19, L4=403 [V120-GATE-OK]",
+      "cleanroom 185/0, zero-graphics 105/0, VIEWPORT_SMOKE_OK (0 err, 0 graphic), WXM1=2350 (stripped4Keys=true), anping-demo sha256=bbe50409... (0 diff), hygiene 45/45 0 violations",
+      "code_gzip9=189559B (<=190000B <192512B, css=4604B, js=184955B)",
+      "code_gzip9=189610B (<=190000B <192512B, css=4604B, js=185006B), world_gzip9=148384B, sw_sri=6/6, zod_leaks=0, CAP=5/0",
+      "check:social-banter --seed-mode --sample 10: L1=63+24+2/12/20/10, L2=1460, L3A=9945 (0 RED02A_AGELESS_ADDR_LEAK), L3B=601/19, L4=407 (4/4 escort wins+bit19, 0 PRNG drift) [V120-GATE-OK]",
+      "cleanroom 185/0, zero-graphics 105/0, VIEWPORT_SMOKE_OK (0 err, 0 graphic), WXM1=2350, anping-demo sha256=bbe50409... (0 diff), hygiene 45/45 0 violations",
+      "req-align-auditor #1331 PASS",
+      "v120-cr-eng #1332 PASS",
+      "code_gzip9=189610B, 66/66 tests, balance 786/0/0, L4=407 PASS"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/schemas.ts",
+      "packages/content-schema/src/cli.ts",
+      "packages/content-schema/src/registry.ts",
+      "packages/engine/src/social.ts",
+      "packages/engine/src/banter.ts",
+      "apps/mobile-web/src/ui/TextBlockView.tsx",
+      "content/packs/pack3_jianghu_finale/social_graph.yaml",
+      "scripts/check-v120-social-banter.mjs"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v120-wave1-core",
+    "to": "v120-cr-eng",
+    "handed_off_at": "2027-01-03T00:54:53+08:00",
+    "summary": "Wave 1 R3 complete: fixed all 3 R2 surgical findings (W1-PM-R2-P0-01/W1-CR-R2-P0-01 banter.ts ageless addr fallback for unshocked underestimate_* + L3A & 3-gender engine tests; W1-PM-R2-P1-01/W1-CR-R2-P1-01 combat.ts+queries.ts buildPostCombatChoiceBlock readOnly=true CQRS zero-_br-mutation guard; W1-CR-R2-P1-02 check-v120-social-banter.mjs Sec 4.3 real 4-bout escort duel simulation L4=407 + bit19). code_gzip9=189610B (<=190000B <192512B), 66/66 tests (406/406), inhales=79, all 14 WSL gates PASS.",
+    "next_action": "Dual R3 fast sign-off by v120-cr-eng and req-align-auditor directly to coordinator to launch Wave 2.",
+    "evidence": [
+      "code_gzip9=189610B (<=190000B <192512B, css=4604B, js=185006B), world_gzip9=148384B, sw_sri=6/6, zod_leaks=0, CAP=5/0",
+      "typecheck 4/4, eslint 0/0, vitest 66/66 files 406/406 tests (0 existing test edits)",
+      "balance-check inhales=79, Gate-M6 786/0/0, Gate-M5F 92/0/0 [BALANCE-GATE-OK]",
+      "check:social-banter --seed-mode --sample 10: L1=63+24+2/12/20/10, L2=1460, L3A=9945 (0 RED02A_AGELESS_ADDR_LEAK), L3B=601/19, L4=407 (4/4 escort wins+bit19, 0 PRNG drift) [V120-GATE-OK]",
+      "cleanroom 185/0, zero-graphics 105/0, VIEWPORT_SMOKE_OK (0 err, 0 graphic), WXM1=2350, anping-demo sha256=bbe50409... (0 diff), hygiene 45/45 0 violations"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "304b56884cfc5d4ec5e25cb2f08e083009b7969d",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-03T01:06:22+08:00",
+    "sealed_by": "v120-w2-squad-s",
+    "resolution": "done",
+    "outcome": "Wave 1 R3 dual CR PASS (req-align-auditor #1331 PASS P0=0/P1=0 + v120-cr-eng #1332 PASS P0=0/P1=0); Spec v1.2 code_gzip9=189610 B (<=190000 B <192512 B), world_gzip9=148384 B, 66/66 test files 406/406 passed, balance 786/0/0 + M5F 92/0/0 (inhales=79), check:social-banter seed-mode L4=407 PASS, sw_sri=6/6, zod_leaks=0, anping-demo SHA256 unchanged",
+    "evidence": [
+      "code_gzip9=183789 B (<= 183800 B; JS=179185 B, CSS=4604 B); world_gzip9=150508 B (<= 262144 B); sw_sri=6/6; zod_leaks=0; CAP=5/0",
+      "check:social-banter --seed-mode: [V120-GATE-OK] L1=63+24+2/12ties/20deeds/10hubs; L2=1460 (0 ghost); L3A=9870 (0 Red-01..15); L3B=595/19 stages; L4=403 real bouts (0 PRNG drift)",
+      "WXM1 saturated=2348 chars (<=3000, 4 ext keys stripped); anping-demo SHA-256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6 (0 diff)",
+      "All WSL gates exit 0: content:lint, content:build, -r typecheck (4/4), lint (0/0), -r test (66/66 files: 39+226+9+131=405 tests), balance-check (786/0/0 + M5F 92/0/0), cleanroom (185/0), zero-graphics (5+105/0), test:viewport (VIEWPORT_SMOKE_OK), Table G.2 wcExt (122/0), hygiene (62/0)",
+      "code_gzip9=189559B (<190000B <192512B, css=4604B, js=184955B)",
+      "world_gzip9=148384B (<=262144B), sw_sri=6/6, zod_leaks=0, CAP=5/0",
+      "typecheck 4/4, eslint 0/0, vitest 66/66 files 406/406 tests (0 existing test edits)",
+      "balance-check inhales=79, Gate-M6 786/0/0, Gate-M5F 92/0/0 [BALANCE-GATE-OK]",
+      "check:social-banter --seed-mode & --sample 10: L1=63+24+2/12/20/10, L2=1460, L3A=9945, L3B=601/19, L4=403 [V120-GATE-OK]",
+      "cleanroom 185/0, zero-graphics 105/0, VIEWPORT_SMOKE_OK (0 err, 0 graphic), WXM1=2350 (stripped4Keys=true), anping-demo sha256=bbe50409... (0 diff), hygiene 45/45 0 violations",
+      "code_gzip9=189559B (<=190000B <192512B, css=4604B, js=184955B)",
+      "code_gzip9=189610B (<=190000B <192512B, css=4604B, js=185006B), world_gzip9=148384B, sw_sri=6/6, zod_leaks=0, CAP=5/0",
+      "check:social-banter --seed-mode --sample 10: L1=63+24+2/12/20/10, L2=1460, L3A=9945 (0 RED02A_AGELESS_ADDR_LEAK), L3B=601/19, L4=407 (4/4 escort wins+bit19, 0 PRNG drift) [V120-GATE-OK]",
+      "cleanroom 185/0, zero-graphics 105/0, VIEWPORT_SMOKE_OK (0 err, 0 graphic), WXM1=2350, anping-demo sha256=bbe50409... (0 diff), hygiene 45/45 0 violations",
+      "req-align-auditor #1331 PASS",
+      "v120-cr-eng #1332 PASS",
+      "code_gzip9=189610B, 66/66 tests, balance 786/0/0, L4=407 PASS"
+    ],
+    "artifacts": [
+      "packages/content-schema/src/schemas.ts",
+      "packages/content-schema/src/cli.ts",
+      "packages/content-schema/src/registry.ts",
+      "packages/engine/src/social.ts",
+      "packages/engine/src/banter.ts",
+      "apps/mobile-web/src/ui/TextBlockView.tsx",
+      "content/packs/pack3_jianghu_finale/social_graph.yaml",
+      "scripts/check-v120-social-banter.mjs"
+    ],
+    "git_head": "304b56884cfc5d4ec5e25cb2f08e083009b7969d",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-02T18:54:16+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v120-wave1-core",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T22:23:07+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v120-wave1-core",
+      "note": "handoff -> v120-cr-eng (pending_review): v1.2.0 Wave 1 complete: dual-stage 6-shard social/banter schema (zero-colon IDs, zod_leaks=0, anping-demo 0 diff), engine social.ts + banter.ts + CQRS/combat/queries/save integration (20-bit m/bM, 20 deeds, 5 leaps, 0 PRNG drift, saturated WXM1=2348 chars <=3000), 3-theme light UI (.ct-q/.sn-q/isMidSpar/replay quote/lookAttitude, CSS var test), 6 YAML shards (full 63+24 graph + seed corpus), 5-layer offline gate scripts/check-v120-social-banter.mjs, and all WSL gates green with code_gzip9=183789 B <= 183800 B."
+    },
+    {
+      "ts": "2027-01-02T22:39:06+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "v120-wave1-core",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-03T00:30:02+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "v120-wave1-core",
+      "note": "handoff -> v120-cr-eng (open): Wave 1 R2 complete: fixed all 6 P0 + 6 P1 + 2 P2 CR findings under #1318/#1320 Option A + Spec v1.2; 0 public API renames, 0 out-of-whitelist edits, 0 degraded fallbacks (LAW-120-05), 0 PRNG drift (inhales=79, LAW-120-04); code_gzip9=189559B (<=190000B <192512B), world_gzip9=148384B, 66/66 test files (406/406 tests), WXM1=2350, all 14 WSL gates PASS."
+    },
+    {
+      "ts": "2027-01-03T00:30:33+08:00",
+      "rev": 5,
+      "op": "claim",
+      "actor": "v120-wave1-core",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-03T00:30:34+08:00",
+      "rev": 6,
+      "op": "handoff",
+      "actor": "v120-wave1-core",
+      "note": "handoff -> v120-cr-eng (pending_review): Wave 1 R2 complete: fixed all 6 P0 + 6 P1 + 2 P2 CR findings under #1318/#1320 Option A + Spec v1.2; 0 public API renames, 0 out-of-whitelist edits, 0 degraded fallbacks (LAW-120-05), 0 PRNG drift (inhales=79, LAW-120-04); code_gzip9=189559B (<=190000B <192512B), world_gzip9=148384B, 66/66 test files (406/406 tests), WXM1=2350, all 14 WSL gates PASS."
+    },
+    {
+      "ts": "2027-01-03T00:54:53+08:00",
+      "rev": 7,
+      "op": "claim",
+      "actor": "v120-wave1-core",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-03T00:54:53+08:00",
+      "rev": 8,
+      "op": "handoff",
+      "actor": "v120-wave1-core",
+      "note": "handoff -> v120-cr-eng (pending_review): Wave 1 R3 complete: fixed all 3 R2 surgical findings (W1-PM-R2-P0-01/W1-CR-R2-P0-01 banter.ts ageless addr fallback for unshocked underestimate_* + L3A & 3-gender engine tests; W1-PM-R2-P1-01/W1-CR-R2-P1-01 combat.ts+queries.ts buildPostCombatChoiceBlock readOnly=true CQRS zero-_br-mutation guard; W1-CR-R2-P1-02 check-v120-social-banter.mjs Sec 4.3 real 4-bout escort duel simulation L4=407 + bit19). code_gzip9=189610B (<=190000B <192512B), 66/66 tests (406/406), inhales=79, all 14 WSL gates PASS."
+    },
+    {
+      "ts": "2027-01-03T01:06:22+08:00",
+      "rev": 9,
+      "op": "seal",
+      "actor": "v120-w2-squad-s",
+      "note": "done: Wave 1 R3 dual CR PASS (req-align-auditor #1331 PASS P0=0/P1=0 + v120-cr-eng #1332 PASS P0=0/P1=0); Spec v1.2 code_gzip9=189610 B (<=190000 B <192512 B), world_gzip9=148384 B, 66/66 test files 406/406 passed, balance 786/0/0 + M5F 92/0/0 (inhales=79), check:social-banter seed-mode L4=407 PASS, sw_sri=6/6, zod_leaks=0, anping-demo SHA256 unchanged"
+    }
+  ],
+  "extensions": {}
+}

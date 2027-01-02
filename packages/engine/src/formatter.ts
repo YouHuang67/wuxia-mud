@@ -8,13 +8,14 @@ import type {
 import { buildBountyTargetNpc } from './bounty.js';
 import { evaluateCondition, formatUnmetReason } from './conditions.js';
 import type {
+  CombatQuoteMeta,
   DialogueTextVM,
   RoomQuickNpcItem,
   TextBlock,
   TextSpan,
 } from './protocol-types.js';
 import type { GameState } from './state-types.js';
-import { createTextBlock, isNpcKilled } from './state-utils.js';
+import { createTextBlock, isNpcKilled, wcExt } from './state-utils.js';
 
 export const CROWD_FOLD_THRESHOLD = 4;
 
@@ -108,10 +109,11 @@ export function formatRoomHeaderBlock(
   state: GameState,
   node: NodeDef,
   reg: ContentRegistry,
-  options: { brief: boolean; expand?: 'npcs' | 'exits' | 'all' },
+  options: { brief: boolean; expand?: 'npcs' | 'exits' | 'all'; quote?: CombatQuoteMeta },
 ): TextBlock {
   const visibleExits = getVisibleNodeExits(state, node, reg);
   const visibleNpcs = getVisibleNodeNpcs(state, node, reg);
+  const qOpt = options.quote ? { quote: options.quote } : undefined;
 
   if (options.brief) {
     const spans: TextSpan[] = [
@@ -119,7 +121,7 @@ export function formatRoomHeaderBlock(
       pl(`· 在场 ${visibleNpcs.length} 人 · 去向 ${visibleExits.length} 处`),
       ...(node.brief_desc ? [pl(`\n${node.brief_desc}`)] : []),
     ];
-    return createTextBlock(state, 'room_header', spans);
+    return createTextBlock(state, 'room_header', spans, qOpt);
   }
 
   const spans: TextSpan[] = [
@@ -186,7 +188,7 @@ export function formatRoomHeaderBlock(
     },
   );
 
-  return createTextBlock(state, 'room_header', spans);
+  return createTextBlock(state, 'room_header', spans, qOpt);
 }
 
 function toFullwidthDigits(num: number): string {
@@ -234,72 +236,32 @@ export interface RenderedAsciiGrid {
  * - Undiscovered nodes and any edge touching an undiscovered node are completely omitted
  * - Produces equal-length `gridRows: string[][]` for Web CSS Grid `repeat(N, 1em)`
  */
-export function renderRegionAsciiMapGrid(
-  state: GameState,
-  region: RegionMapDef,
-): RenderedAsciiGrid {
-  const header = `【${region.region_name}地图】`;
-  const layout = region.ascii_layout;
-  if (!layout || layout.cells.length === 0) {
-    return buildAsciiGridResult(header, '【当前所在】　［已探之地］', [padFullwidthRow('（本区域暂无简图绘制）', 14)]);
-  }
-
+export function renderRegionAsciiMapGrid(state: GameState, region: RegionMapDef, reg?: ContentRegistry): RenderedAsciiGrid {
+  const header = `【${region.region_name}地图】`, layout = region.ascii_layout;
+  if (!layout?.cells.length) return buildAsciiGridResult(header, '【当前所在】　［已探之地］', [padFullwidthRow(wcExt(reg, 449, '暂无简图'), 14)]);
   const maxCols = Math.min(14, Math.max(1, layout.max_cols));
-  const visibleCells = layout.cells.filter(
-    (c) =>
-      c.always_visible === true ||
-      c.node_id === state.currentNodeId ||
-      state.visitedNodeIds.includes(c.node_id),
-  );
-
-  if (visibleCells.length === 0) {
-    return buildAsciiGridResult(header, layout.legend, [padFullwidthRow('（尚未探明此地路径）', maxCols)]);
+  const vis = layout.cells.filter((c) => c.always_visible === true || c.node_id === state.currentNodeId || state.visitedNodeIds.includes(c.node_id));
+  if (!vis.length) return buildAsciiGridResult(header, layout.legend, [padFullwidthRow(wcExt(reg, 450, '未探路径'), maxCols)]);
+  const byId = new Map(vis.map((c) => [c.node_id, c]));
+  const grid: string[][] = Array.from({ length: Math.max(...vis.map((c) => c.row)) + 1 }, () => Array<string>(maxCols).fill(FULLWIDTH_SPACE));
+  for (const c of vis) {
+    const row = grid[c.row];
+    if (row) [...(c.node_id === state.currentNodeId ? `【${c.label}】` : `［${c.label}］`)].forEach((ch, i) => { if (c.col + i >= 0 && c.col + i < maxCols) row[c.col + i] = ch; });
   }
-
-  const cellById = new Map(visibleCells.map((c) => [c.node_id, c]));
-  let maxRow = 0;
-  for (const c of visibleCells) {
-    if (c.row > maxRow) maxRow = c.row;
-  }
-
-  const grid: string[][] = Array.from({ length: maxRow + 1 }, () => Array<string>(maxCols).fill(FULLWIDTH_SPACE));
-
-  for (const c of visibleCells) {
-    const chars = [...(c.node_id === state.currentNodeId ? `【${c.label}】` : `［${c.label}］`)];
-    const rowArr = grid[c.row];
-    if (!rowArr) continue;
-    chars.forEach((ch, i) => {
-      if (c.col + i >= 0 && c.col + i < maxCols) rowArr[c.col + i] = ch;
-    });
-  }
-
-  // Draw edges ONLY when BOTH endpoints are visible (zero dangling edges!)
   for (const edge of layout.edges) {
-    const a = cellById.get(edge.from);
-    const b = cellById.get(edge.to);
+    const a = byId.get(edge.from), b = byId.get(edge.to);
     if (!a || !b) continue;
-    const aLen = [...a.label].length + 2;
-    const bLen = [...b.label].length + 2;
-
+    const al = [...a.label].length + 2, bl = [...b.label].length + 2;
     if (a.row === b.row) {
-      const [lc, ll, rc] = a.col <= b.col ? [a, aLen, b] : [b, bLen, a];
-      const rowArr = grid[a.row];
-      if (!rowArr) continue;
-      for (let col = lc.col + ll; col < rc.col; col += 1) {
-        if (col >= 0 && col < maxCols && rowArr[col] === FULLWIDTH_SPACE) rowArr[col] = '－';
-      }
+      const [lc, ll, rc] = a.col <= b.col ? [a, al, b] : [b, bl, a], row = grid[a.row];
+      if (row) for (let col = lc.col + ll; col < rc.col; col += 1) if (col >= 0 && col < maxCols && row[col] === FULLWIDTH_SPACE) row[col] = '－';
     } else {
-      const [tc, tl, bc, bl] = a.row < b.row ? [a, aLen, b, bLen] : [b, bLen, a, aLen];
-      const ovS = Math.max(tc.col, bc.col);
-      const ovE = Math.min(tc.col + tl - 1, bc.col + bl - 1);
-      const vCol = ovS <= ovE ? Math.floor((ovS + ovE) / 2) : tc.col + Math.floor(tl / 2);
-      for (let r = tc.row + 1; r < bc.row; r += 1) {
-        const rowArr = grid[r];
-        if (rowArr && vCol >= 0 && vCol < maxCols && rowArr[vCol] === FULLWIDTH_SPACE) rowArr[vCol] = '｜';
-      }
+      const [tc, tl, bc, bln] = a.row < b.row ? [a, al, b, bl] : [b, bl, a, al];
+      const os = Math.max(tc.col, bc.col), oe = Math.min(tc.col + tl - 1, bc.col + bln - 1);
+      const vc = os <= oe ? Math.floor((os + oe) / 2) : tc.col + Math.floor(tl / 2);
+      for (let r = tc.row + 1; r < bc.row; r += 1) if (grid[r] && vc >= 0 && vc < maxCols && grid[r]![vc] === FULLWIDTH_SPACE) grid[r]![vc] = '｜';
     }
   }
-
   return buildAsciiGridResult(header, layout.legend, grid);
 }
 
@@ -324,10 +286,10 @@ export function formatAsciiMapBlock(
       const shortName = [...region.region_name].slice(0, Math.max(1, 10 - [...countPart].length)).join('');
       return padFullwidthRow(`${tag}${shortName}${FULLWIDTH_SPACE}${countPart}`, 14);
     });
-    if (gridRows.length === 0) gridRows.push(padFullwidthRow('（尚未录得九州地图）', 14));
+    if (gridRows.length === 0) gridRows.push(padFullwidthRow(wcExt(reg, 339, '暂无地图'), 14));
     return makeAsciiBoxBlock(
       state,
-      buildAsciiGridResult('【九州江湖地图】', '【今】所在区域　［录］已录区域', gridRows),
+      buildAsciiGridResult('【九州江湖地图】', wcExt(reg, 340, '【今】所在［录］已录'), gridRows),
     );
   }
 
@@ -335,21 +297,30 @@ export function formatAsciiMapBlock(
   return makeAsciiBoxBlock(
     state,
     region
-      ? renderRegionAsciiMapGrid(state, region)
-      : buildAsciiGridResult('【地图】', '【当前所在】　［已探之地］', [padFullwidthRow('（当前之地未编入地图）', 14)]),
+      ? renderRegionAsciiMapGrid(state, region, reg)
+      : buildAsciiGridResult('【地图】', '【当前所在】　［已探之地］', [padFullwidthRow(wcExt(reg, 341, '未入地图'), 14)]),
   );
 }
 
-export function formatDialogueBlock(state: GameState, vm: DialogueTextVM): TextBlock {
-  return createTextBlock(
-    state,
-    'dialogue',
-    [
-      { kind: 'emphasis', text: `【${vm.speakerTitle ? `${vm.speakerTitle}·` : ''}${vm.speakerName}】` },
-      pl(`\n${vm.visibleLines.join('\n')}`),
-    ],
-    { replaceKey: `dlg_${vm.dialogueId}_${vm.nodeId}` },
-  );
+export function formatDialogueBlock(
+  state: GameState,
+  vm: DialogueTextVM,
+  quote?: CombatQuoteMeta,
+): TextBlock {
+  let lines = vm.visibleLines;
+  if (quote?.replaceOpeningLine === 'first') {
+    lines = lines.slice(1);
+  } else if (quote?.replaceOpeningLine === 'mysterious_stale') {
+    lines = lines.filter((l) => !/初露锋芒|根基尚浅/.test(l));
+  }
+  const spans: TextSpan[] = [
+    { kind: 'emphasis', text: `【${vm.speakerTitle ? `${vm.speakerTitle}·` : ''}${vm.speakerName}】` },
+    ...(lines.length > 0 ? [pl(`\n${lines.join('\n')}`)] : []),
+  ];
+  return createTextBlock(state, 'dialogue', spans, {
+    replaceKey: `dlg_${vm.dialogueId}_${vm.nodeId}`,
+    ...(quote ? { quote } : {}),
+  });
 }
 
 export function formatDialogueChoicesBlock(state: GameState, vm: DialogueTextVM): TextBlock {

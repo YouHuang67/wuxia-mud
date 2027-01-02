@@ -331,3 +331,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .is-combat .tbk { margin-bottom: 0.5em; }
 .is-combat .i-sn { font-size: 12px; color: var(--ink3); }
 .is-combat .i-pc { font-size: 14px; line-height: 2.1; color: var(--ink); }
+.ct-q, .sn-q { background: var(--bg2); color: var(--ink); }
+.ct-q { margin-top: 4px; padding: 3px 8px; border: 1px solid var(--ln); border-radius: 3px; font-size: 0.93em; line-height: 1.5; }
+.sn-q { display: block; margin: 6px 0; padding: 5px 10px; border-left: 2px solid var(--acc); border-radius: 0 3px 3px 0; font-size: max(14px, calc(var(--font-size-body, 17px) - 2px)); line-height: 1.58; }
+[data-theme="terminal"] .ct-q { border-color: var(--bd); }
+[data-theme="terminal"] .sn-q { border-left-color: var(--rt4); }
+.q-sp { font-weight: 600; color: var(--ink2); }
+.sn-st { display: block; margin-top: 4px; font-size: 0.92em; color: var(--ink3); }

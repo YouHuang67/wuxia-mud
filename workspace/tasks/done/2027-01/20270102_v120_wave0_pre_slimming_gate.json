@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "task_id": "20270102_v120_wave0_pre_slimming_gate",
+  "rev": 5,
+  "title": "v120_wave0_pre_slimming_gate",
+  "goal": "v1.2.0 Wave 0 pre-slimming gate: move safe untested static Chinese strings to world_copy.x[138..], keep code_gzip9 <= 180800 (target <= 180600), pass all WSL gates with readable Chinese fallbacks",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-02T18:06:20+08:00",
+  "updated_at": "2027-01-02T18:54:16+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "content/packs/anping_town/patches.yaml",
+    "packages/content-schema/src/schemas.ts",
+    "packages/engine/src",
+    "apps/mobile-web/src"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270102_v120_wave0_pre_slimming_gate",
+  "progress": {
+    "step": "",
+    "next_action": "Independent CR-1 review by v120-cr-eng and req-align-auditor to issue WAVE0-SIGN-OFF: PASS (P0=0, P1=0)",
+    "evidence": [
+      "code_gzip9=180588 B (< 180600 target, < 180800 hard gate); world_gzip9=128124 B; sw_sri=6/6; zod_leaks=0; CAP=5/0",
+      "tests=63/63 files 393/393 passed (0 test edits); balance=786/0/0 + Gate-M5F 92/0/0; viewport=VIEWPORT_SMOKE_OK; anping-demo SHA256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6",
+      "Table G.2 regex idx>=138: 305 call sites, 0 violations; world_copy.x[138..443] 306/306 referenced; cli-runner --bundle demo verified readable Chinese with 0 bare '!' or unresolved placeholders",
+      "wave0-cr-eng.md PASS",
+      "wave0-cr-pm.md PASS"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v120-wave0-slim",
+    "to": "v120-cr-eng",
+    "handed_off_at": "2027-01-02T18:45:59+08:00",
+    "summary": "v1.2.0 Wave 0 pre-slimming complete: externalized 306 safe strings to world_copy.x[138..443] (x[0..137] untouched), code_gzip9=180588 B (<=180600 target, +3732 B headroom), world_gzip9=128124 B, sw_sri=6/6, zod_leaks=0, CAP=5/0, all 63/63 test files (393/393 tests) green with 0 test changes, balance 786/0/0 + Gate-M5F 92/0/0, cleanroom/zero-graphics 0, viewport VIEWPORT_SMOKE_OK, anping-demo SHA-256 unchanged, Table G.2 idx>=138 regex 0 violations (305 call sites / 306 entries), cli-runner --bundle demo verified.",
+    "next_action": "Independent CR-1 review by v120-cr-eng and req-align-auditor to issue WAVE0-SIGN-OFF: PASS (P0=0, P1=0)",
+    "evidence": [],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "304b56884cfc5d4ec5e25cb2f08e083009b7969d",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-02T18:54:16+08:00",
+    "sealed_by": "youhu",
+    "resolution": "done",
+    "outcome": "CR-1 dual PASS (req-align-auditor #1303 + v120-cr-eng #1304, P0=0, P1=0); code_gzip9=180588 B, world_gzip9=128124 B, sw_sri=6/6, zod_leaks=0, CAP=5/0, 63/63 test files 393/393 passed, balance 786/0/0 + M5F 92/0/0, anping-demo SHA256 unchanged",
+    "evidence": [
+      "code_gzip9=180588 B (< 180600 target, < 180800 hard gate); world_gzip9=128124 B; sw_sri=6/6; zod_leaks=0; CAP=5/0",
+      "tests=63/63 files 393/393 passed (0 test edits); balance=786/0/0 + Gate-M5F 92/0/0; viewport=VIEWPORT_SMOKE_OK; anping-demo SHA256=BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6",
+      "Table G.2 regex idx>=138: 305 call sites, 0 violations; world_copy.x[138..443] 306/306 referenced; cli-runner --bundle demo verified readable Chinese with 0 bare '!' or unresolved placeholders",
+      "wave0-cr-eng.md PASS",
+      "wave0-cr-pm.md PASS"
+    ],
+    "artifacts": [],
+    "git_head": "304b56884cfc5d4ec5e25cb2f08e083009b7969d",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-02T18:06:20+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v120-wave0-slim",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-02T18:45:46+08:00",
+      "rev": 2,
+      "op": "handoff",
+      "actor": "v120-wave0-slim",
+      "note": "handoff -> v120-cr-eng (open): v1.2.0 Wave 0 pre-slimming complete: externalized 306 safe strings to world_copy.x[138..443] (x[0..137] untouched), code_gzip9=180588 B (<=180600 target, +3732 B headroom), world_gzip9=128124 B, sw_sri=6/6, zod_leaks=0, CAP=5/0, all 63/63 test files (393/393 tests) green with 0 test changes, balance 786/0/0 + Gate-M5F 92/0/0, cleanroom/zero-graphics 0, viewport VIEWPORT_SMOKE_OK, anping-demo SHA-256 unchanged, Table G.2 idx>=138 regex 0 violations (305 call sites / 306 entries), cli-runner --bundle demo verified."
+    },
+    {
+      "ts": "2027-01-02T18:45:58+08:00",
+      "rev": 3,
+      "op": "claim",
+      "actor": "v120-wave0-slim",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-02T18:45:59+08:00",
+      "rev": 4,
+      "op": "handoff",
+      "actor": "v120-wave0-slim",
+      "note": "handoff -> v120-cr-eng (pending_review): v1.2.0 Wave 0 pre-slimming complete: externalized 306 safe strings to world_copy.x[138..443] (x[0..137] untouched), code_gzip9=180588 B (<=180600 target, +3732 B headroom), world_gzip9=128124 B, sw_sri=6/6, zod_leaks=0, CAP=5/0, all 63/63 test files (393/393 tests) green with 0 test changes, balance 786/0/0 + Gate-M5F 92/0/0, cleanroom/zero-graphics 0, viewport VIEWPORT_SMOKE_OK, anping-demo SHA-256 unchanged, Table G.2 idx>=138 regex 0 violations (305 call sites / 306 entries), cli-runner --bundle demo verified."
+    },
+    {
+      "ts": "2027-01-02T18:54:16+08:00",
+      "rev": 5,
+      "op": "seal",
+      "actor": "youhu",
+      "note": "done: CR-1 dual PASS (req-align-auditor #1303 + v120-cr-eng #1304, P0=0, P1=0); code_gzip9=180588 B, world_gzip9=128124 B, sw_sri=6/6, zod_leaks=0, CAP=5/0, 63/63 test files 393/393 passed, balance 786/0/0 + M5F 92/0/0, anping-demo SHA256 unchanged"
+    }
+  ],
+  "extensions": {}
+}

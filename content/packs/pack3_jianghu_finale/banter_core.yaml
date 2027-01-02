@@ -1,0 +1,933 @@
+combat_banter:
+  meta:
+    # --- 63 Static NPCs (Table A) ---
+    npc_anping_wang_apo: { voice: v_scholar_gentle, seniority: S3, tp: civilian, tone: formal, self: 老婆子 }
+    npc_anping_mingxin: { voice: v_zen_monk, seniority: S3, tp: cautious, self: 老衲 }
+    npc_wu_instructor: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 周某 }
+    npc_anping_tie_laohan: { voice: v_artisan_steady, seniority: S3, tp: civilian, tone: formal, self: 老汉 }
+    npc_anping_bai_yaoshi: { voice: v_scholar_gentle, seniority: S3, tp: civilian, tone: formal, self: 老朽 }
+    npc_anping_zhang_tailor: { voice: v_scholar_gentle, seniority: S3, tp: civilian, tone: formal, self: 老汉 }
+    npc_anping_sun_butcher: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 咱 }
+    npc_anping_pawn_boss: { voice: v_scholar_gentle, seniority: S3, tp: civilian, tone: formal, self: 小的 }
+    npc_anping_liu_sanniang: { voice: v_scholar_gentle, seniority: S2, tp: civilian, tone: formal, self: 奴家 }
+    npc_anping_mysterious_guest: { voice: v_frost_blade, seniority: S2, tp: cautious, self: 我 }
+    npc_anping_gu_xiansheng: { voice: v_scholar_gentle, seniority: S3, tp: civilian, tone: formal, self: 老夫 }
+    npc_anping_chen_butou: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 本捕头 }
+    npc_anping_old_angler: { voice: v_jianghu_ranger, seniority: S3, tp: cautious, self: 老朽 }
+    npc_evil_ruffian: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 爷爷 }
+    npc_anping_heifeng_bandit: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 老子 }
+    npc_p2_lone_hero_chu: { voice: v_grandmaster, seniority: S4, tp: cautious, self: 老夫 }
+    npc_p2_shen_shaoyou: { voice: v_jianghu_ranger, seniority: S2, tp: cautious, self: 沈某 }
+    npc_p2_yan_jiuzhen: { voice: v_venom_sinister, seniority: S3, tp: cautious, self: 阎某 }
+    npc_p2_yuntai_daotong: { voice: v_scholar_gentle, seniority: S1, tp: proud_polite, tone: taoist, self: 小道 }
+    npc_p2_yuntai_traitor: { voice: v_venom_sinister, seniority: S2, tp: arrogant, self: 某 }
+    npc_p2_yuntai_songfeng: { voice: v_grandmaster, seniority: S2, tp: cautious, tone: taoist, self: 贫道 }
+    npc_p2_yuntai_heting: { voice: v_grandmaster, seniority: S3, tp: cautious, tone: taoist, self: 贫道 }
+    npc_p2_yuntai_xuanwei: { voice: v_grandmaster, seniority: S4, tp: cautious, tone: taoist, self: 贫道 }
+    npc_p2_bagua_chenbo: { voice: v_scholar_gentle, seniority: S3, tp: civilian, tone: formal, self: 老奴 }
+    npc_p2_bagua_traitor: { voice: v_venom_sinister, seniority: S2, tp: arrogant, self: 某 }
+    npc_p2_bagua_tie_zhenyue: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 某家 }
+    npc_p2_bagua_han_qianren: { voice: v_bold_hero, seniority: S3, tp: cautious, self: 韩某 }
+    npc_p2_bagua_yan_zidian: { voice: v_bold_hero, seniority: S4, tp: proud_polite, self: 严某 }
+    npc_p2_lingxue_guard: { voice: v_jianghu_ranger, seniority: S1, tp: proud_polite, self: 在下 }
+    npc_p2_lingxue_bandit: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 老子 }
+    npc_p2_lingxue_lingshuang: { voice: v_frost_blade, seniority: S2, tp: proud_polite, self: 我 }
+    npc_p2_lingxue_qin_fengjian: { voice: v_frost_blade, seniority: S2, tp: cautious, self: 秦某 }
+    npc_p2_lingxue_bai_chenshuang: { voice: v_frost_blade, seniority: S4, tp: cautious, self: 我 }
+    npc_p2_lingxue_leopard: { voice: v_beast, seniority: S0, tp: civilian, tone: none, narration: true }
+    npc_p3_huajian_meipopo: { voice: v_grandmaster, seniority: S3, tp: cautious, self: 老婆子 }
+    npc_p3_huajian_qingmo: { voice: v_scholar_gentle, seniority: S1, tp: proud_polite, self: 清墨 }
+    npc_p3_huajian_su_wanci: { voice: v_heroine_swift, seniority: S2, tp: cautious, self: 晚词 }
+    npc_p3_huajian_sang_feihong: { voice: v_heroine_swift, seniority: S2, tp: proud_polite, self: 我 }
+    npc_p3_huajian_li_qingyi: { voice: v_grandmaster, seniority: S4, tp: cautious, self: 本阁 }
+    npc_p3_chilian_yishi: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 某家 }
+    npc_p3_chilian_bully: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 老子 }
+    npc_p3_chilian_fang_zhishi: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 方某 }
+    npc_p3_chilian_tangzhu: { voice: v_bold_hero, seniority: S3, tp: cautious, self: 本座 }
+    npc_p3_chilian_yu_canglan: { voice: v_bold_hero, seniority: S4, tp: proud_polite, self: 余某 }
+    npc_p3_xuanying_lu_xiaopang: { voice: v_jianghu_ranger, seniority: S1, tp: cautious, tone: peer, self: 我 }
+    npc_p3_xuanying_pirate: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 爷爷 }
+    npc_p3_xuanying_chenyuan: { voice: v_shadow_assassin, seniority: S2, tp: cautious, self: 某 }
+    npc_p3_xuanying_shen_moyi: { voice: v_shadow_assassin, seniority: S2, tp: cautious, self: 我 }
+    npc_p3_xuanying_xie_wuying: { voice: v_shadow_assassin, seniority: S4, tp: cautious, self: 本座 }
+    npc_p3_jianlu_shen_qingshuang: { voice: v_frost_blade, seniority: S2, tp: cautious, self: 我 }
+    npc_p3_jianlu_feng_bailian: { voice: v_artisan_steady, seniority: S4, tp: cautious, self: 老夫 }
+    npc_p3_liuling_hanya_chief: { voice: v_shadow_assassin, seniority: S2, tp: cautious, self: 本寨主 }
+    npc_p3_liuling_chiyan_chief: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 本寨主 }
+    npc_p3_liuling_duanhun_chief: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 某 }
+    npc_p3_liuling_tieji_chief: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 老子 }
+    npc_p3_liuling_shuanglang_chief: { voice: v_venom_sinister, seniority: S2, tp: cautious, self: 本寨主 }
+    npc_p3_liuling_heifeng_chief: { voice: v_fierce_bandit, seniority: S4, tp: arrogant, self: 本舵主 }
+    npc_p3_guixu_shadow: { voice: v_frost_blade, seniority: S4, tp: cautious, self: 我 }
+    npc_p3_guixu_mingxin: { voice: v_zen_monk, seniority: S4, tp: cautious, self: 老衲 }
+    npc_p3_escort_bandit_1: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 爷爷 }
+    npc_p3_escort_bandit_2: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 老子 }
+    npc_p3_escort_bandit_3: { voice: v_venom_sinister, seniority: S2, tp: arrogant, self: 某 }
+    npc_p3_escort_bandit_4: { voice: v_fierce_bandit, seniority: S3, tp: cautious, self: 本魁 }
+    # --- 24 Dynamic Bounty Archetypes + 2 Fallbacks (Table B, zero-colon IDs) ---
+    bty_r_changquan: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 爷爷, gossip_ties: [group_liuling, bounty_r] }
+    bty_r_qingshuang: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 老子, gossip_ties: [group_liuling, bounty_r] }
+    bty_r_chuxue: { voice: v_frost_blade, seniority: S2, tp: arrogant, self: 某, gossip_ties: [sect_lingxue, bounty_r] }
+    bty_r_wuding: { voice: v_market_shrewd, seniority: S2, tp: cautious, self: 咱, gossip_ties: [sect_xuanying, bounty_r] }
+    bty_r_pozhen: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 洒家, gossip_ties: [sect_chilian, bounty_r] }
+    bty_r_zhemei: { voice: v_market_shrewd, seniority: S2, tp: arrogant, self: 本公子, gossip_ties: [sect_huajian, bounty_r] }
+    bty_r_chisha: { voice: v_venom_sinister, seniority: S3, tp: arrogant, self: 老夫, gossip_ties: [group_liuling, bounty_r] }
+    bty_r_duanchao: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 老子, gossip_ties: [sect_xuanying, bounty_r] }
+    bty_r_pojun: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 本护法, gossip_ties: [group_liuling, bounty_r] }
+    bty_r_liuxia: { voice: v_venom_sinister, seniority: S2, tp: arrogant, self: 本姑娘, gossip_ties: [sect_huajian, bounty_r] }
+    bty_r_liangyi: { voice: v_shadow_assassin, seniority: S3, tp: cautious, self: 贫道, gossip_ties: [sect_xuanzhen, bounty_r] }
+    bty_r_jinglan: { voice: v_shadow_assassin, seniority: S2, tp: cautious, self: 某, gossip_ties: [group_liuling, bounty_r] }
+    bty_e_changquan: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 本官, gossip_ties: [yamen, bounty_e] }
+    bty_e_qingshuang: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 某家, gossip_ties: [sect_xuanzhen, bounty_e] }
+    bty_e_chuxue: { voice: v_jianghu_ranger, seniority: S2, tp: arrogant, self: 在下, gossip_ties: [sect_lingxue, bounty_e] }
+    bty_e_wuding: { voice: v_jianghu_ranger, seniority: S2, tp: cautious, self: 在下, gossip_ties: [yamen, bounty_e] }
+    bty_e_pozhen: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 本官, gossip_ties: [yamen, bounty_e] }
+    bty_e_shuofeng: { voice: v_frost_blade, seniority: S2, tp: proud_polite, self: 我, gossip_ties: [sect_lingxue, bounty_e] }
+    bty_e_liangyi: { voice: v_jianghu_ranger, seniority: S2, tp: proud_polite, self: 在下, gossip_ties: [sect_xuanzhen, bounty_e] }
+    bty_e_kaishan: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 某家, gossip_ties: [sect_bagua, bounty_e] }
+    bty_e_jifeng: { voice: v_bold_hero, seniority: S2, tp: proud_polite, self: 某家, gossip_ties: [sect_chilian, bounty_e] }
+    bty_e_liuxia: { voice: v_heroine_swift, seniority: S2, tp: proud_polite, self: 我, gossip_ties: [sect_huajian, bounty_e] }
+    bty_e_liangyi_f: { voice: v_grandmaster, seniority: S3, tp: cautious, self: 老夫, gossip_ties: [sect_xuanzhen, bounty_e] }
+    bty_e_dingyue: { voice: v_grandmaster, seniority: S3, tp: cautious, self: 老夫, gossip_ties: [sect_bagua, bounty_e] }
+    bty_default_r: { voice: v_fierce_bandit, seniority: S2, tp: arrogant, self: 老子, gossip_ties: [bounty_r] }
+    bty_default_e: { voice: v_jianghu_ranger, seniority: S2, tp: proud_polite, self: 在下, gossip_ties: [bounty_e] }
+
+  addr_table:
+    formal:
+      m: { youth: 少侠, adult: 阁下, elder: 老前辈, ageless: 高人 }
+      f: { youth: 姑娘, adult: 女侠, elder: 老夫人, ageless: 高人 }
+      u: { youth: 小友, adult: 阁下, elder: 前辈, ageless: 高人 }
+    senior:
+      m: { youth: 少侠, adult: 阁下, elder: 老兄, ageless: 阁下 }
+      f: { youth: 姑娘, adult: 女侠, elder: 阁下, ageless: 阁下 }
+      u: { youth: 小友, adult: 阁下, elder: 阁下, ageless: 阁下 }
+    taoist:
+      m: { youth: 小友, adult: 居士, elder: 老居士, ageless: 道友 }
+      f: { youth: 姑娘, adult: 女居士, elder: 居士, ageless: 道友 }
+      u: { youth: 居士, adult: 居士, elder: 道友, ageless: 道友 }
+    monk:
+      m: { youth: 小施主, adult: 施主, elder: 老施主, ageless: 施主 }
+      f: { youth: 女施主, adult: 女施主, elder: 老施主, ageless: 施主 }
+      u: { youth: 施主, adult: 施主, elder: 老施主, ageless: 施主 }
+    peer:
+      m: { youth: 少侠, adult: 兄台, elder: 老前辈, ageless: 高手 }
+      f: { youth: 姑娘, adult: 女侠, elder: 前辈, ageless: 高手 }
+      u: { youth: 朋友, adult: 阁下, elder: 前辈, ageless: 高人 }
+    rough:
+      m: { youth: 小崽子, adult: 汉子, elder: 老匹夫, ageless: 怪胎 }
+      f: { youth: 小丫头, adult: 婆娘, elder: 老太婆, ageless: 妖女 }
+      u: { youth: 愣头青, adult: 蠢货, elder: 老东西, ageless: 狂徒 }
+    sinister:
+      m: { youth: 小辈, adult: 来客, elder: 老匹夫, ageless: 阁下 }
+      f: { youth: 小丫头, adult: 阁下, elder: 老妪, ageless: 阁下 }
+      u: { youth: 小辈, adult: 来客, elder: 老东西, ageless: 阁下 }
+    mentor:
+      m: { youth: 徒儿, adult: 徒儿, elder: 徒儿, ageless: 徒儿 }
+      f: { youth: 徒儿, adult: 徒儿, elder: 徒儿, ageless: 徒儿 }
+      u: { youth: 徒儿, adult: 徒儿, elder: 徒儿, ageless: 徒儿 }
+    awe:
+      m: { youth: 大侠, adult: 大侠, elder: 老前辈, ageless: 前辈 }
+      f: { youth: 女侠, adult: 女侠, elder: 老夫人, ageless: 前辈 }
+      u: { youth: 高人, adult: 前辈, elder: 老前辈, ageless: 前辈 }
+
+  settlements:
+    init_sp:
+      - "你与【{enemy}】拱手展开切磋较技！你抢得先机，率先出招。"
+      - "你与【{enemy}】对立起势切磋较技，你占得先机当先递招。"
+      - "抱拳礼毕，你与【{enemy}】展开切磋较技，你足尖一点抢先发招。"
+      - "清风微动，你与【{enemy}】摆开架势切磋较技，你先一步递出起手式。"
+      - "彼此颔首示意，你与【{enemy}】展开切磋较技，你借势抢占先手。"
+      - "步法错落间，你与【{enemy}】展开切磋较技，你趁隙先发一招。"
+    init_se:
+      - "你与【{enemy}】展开切磋较技！对方先发制人！"
+      - "你与【{enemy}】刚一照面便起切磋较技，对方抢先攻来！"
+      - "话音未落，你与【{enemy}】已入切磋较技，对方身形一晃抢先递招！"
+      - "拱手方罢，你与【{enemy}】展开切磋较技，对方竟先一步欺身压进！"
+      - "衣袂翻飞，你与【{enemy}】摆势切磋较技，对方抢得先机迎面攻至！"
+      - "凝神对峙之际，你与【{enemy}】展开切磋较技，对方率先发难！"
+    init_dp:
+      - "你与【{enemy}】展开生死相搏！你抢得先机，率先出招。"
+      - "杀气骤起，你与【{enemy}】生死相搏，你抢先发动攻势！"
+      - "寒意逼人，你与【{enemy}】立分高下生死相搏，你先声夺人当头压去！"
+      - "尘土飞扬间，你与【{enemy}】展开生死相搏，你纵步抢得先手！"
+      - "目光如电，你与【{enemy}】一言不合生死相搏，你抢先出手制敌！"
+      - "风声骤紧，你与【{enemy}】展开生死相搏，你借先机疾攻而上！"
+    init_de:
+      - "你与【{enemy}】展开生死相搏！对方先发制人！"
+      - "寒芒乍现，你与【{enemy}】生死相搏，对方抢先袭来！"
+      - "劲风扑面，你与【{enemy}】展开生死相搏，对方已抢先攻到近前！"
+      - "杀机顿生，你与【{enemy}】立起生死相搏，对方骤然发难！"
+      - "尚未站稳，你与【{enemy}】已入生死相搏，对方抢占先机疾袭而来！"
+      - "一声冷喝，你与【{enemy}】展开生死相搏，对方迎面抢先出手！"
+    sw:
+      - "切磋点到为止，双方收招抱拳，你略胜【{enemy}】一筹，气血内息如常复原。"
+      - "你与【{enemy}】切磋点到为止，收势占得上风，气血内息如常复原。"
+      - "招来式往间你力压【{enemy}】，切磋点到为止，气血内息如常复原。"
+      - "切磋点到为止，你以一招巧劲压过【{enemy}】，双双收势后气血内息如常复原。"
+      - "数合拆解后你迫退【{enemy}】，切磋点到为止，彼此调匀真气如常复原。"
+      - "你顺势锁住【{enemy}】空门随即敛劲，切磋点到为止，气血内息皆如常复原。"
+    sl:
+      - "你在切磋中不敌【{enemy}】，对方及时收势，双方点到为止，气血内力已如常复原。"
+      - "【{enemy}】招法更胜一筹，切磋点到为止，你的气血内力已如常复原。"
+      - "你被【{enemy}】逼出破绽，对方顺势敛劲，切磋点到为止，气血内息如常复原。"
+      - "几番拆招后你终究略逊【{enemy}】半筹，彼此点到为止，气血内力皆如常复原。"
+      - "【{enemy}】一招制住你的去势却未伤分毫，切磋点到为止，气血内息已如常复原。"
+      - "交手未占上风，【{enemy}】微笑收招，切磋点到为止，你的气血内力如常复原。"
+    sf:
+      - "你收势抱拳，向【{enemy}】拱手止招，气血内力已如常复原。"
+      - "你主动撤步收招，向【{enemy}】致意作罢，气血内力已如常复原。"
+      - "你轻吐浊气敛去劲力，向【{enemy}】抱拳告罢，气血内息如常复原。"
+      - "你顺势滑步脱开招路，与【{enemy}】拱手歇战，气血内力已如常复原。"
+      - "意尽招收，你向【{enemy}】微微颔首止步，彼此气血内息如常复原。"
+      - "你翻腕撤势不再相搏，向【{enemy}】道声承让，气血内力已如常复原。"
+    dr:
+      - "你击溃了【{enemy}】，对方气尽溃逃。"
+      - "劲风骤敛，你击溃了【{enemy}】，对方气尽溃逃，狼狈没入尘烟。"
+      - "数招破势，你击溃了【{enemy}】，对方气尽溃逃，转眼遁去无踪。"
+      - "攻势如潮，你击溃了【{enemy}】，对方气尽溃逃，再不敢回首半步。"
+      - "一击定局，你击溃了【{enemy}】，对方气尽溃逃，踉跄奔命而去。"
+      - "招落势沉，你击溃了【{enemy}】，对方气尽溃逃，只留满地尘灰。"
+    dw:
+      - "你击败了【{enemy}】，对方抱拳退走。"
+      - "尘埃渐定，你击败了【{enemy}】，对方抱拳退走，神色颇见敬意。"
+      - "数合见分晓，你击败了【{enemy}】，对方抱拳退走，身影没入长街。"
+      - "收势立定，你击败了【{enemy}】，对方抱拳退走，不再相纠。"
+      - "风定尘息，你击败了【{enemy}】，对方抱拳退走，黯然离场。"
+      - "高下既判，你击败了【{enemy}】，对方抱拳退走，临去犹自回望。"
+    ds:
+      - "你收势饶过【{enemy}】一命，对方狼狈退走。"
+      - "你手下留情放过【{enemy}】，对方仓皇遁去。"
+      - "你敛住杀机撤回兵刃，饶过【{enemy}】性命，对方连滚带爬而去。"
+      - "你挥手示意不取性命，【{enemy}】如蒙大赦，跌撞逃离。"
+      - "念及上天好生之德，你放过【{enemy}】一条生路，对方慌忙远遁。"
+      - "你收劲立定不再相逼，【{enemy}】捡回一命，头也不回地逃去。"
+    dm:
+      - "【{enemy}】见你重义守礼，手下留情未取性命，你勉力撑身喘息。"
+      - "【{enemy}】念你品行端正，收势留你一命。"
+      - "危急关头【{enemy}】硬生生收住三分劲力，留你一息尚存。"
+      - "【{enemy}】见你侠骨犹在，不忍痛下杀手，撤招放你生路。"
+      - "胜负已分，【{enemy}】感念你素日清名，手下留情未再追击。"
+      - "【{enemy}】叹息一声收住杀招，终究念你正气未泯，留你性命。"
+    df:
+      - "你虚晃一招借势抽身，脱离了与【{enemy}】的缠斗！"
+      - "你借势疾撤数步，甩开了【{enemy}】的追击！"
+      - "你脚下连踏轻功步法，趁隙掠出【{enemy}】的合围！"
+      - "你佯攻一步随即拧身急退，顺利摆脱了【{enemy}】的纠缠！"
+      - "你借着风尘掩护纵身抽离，将【{enemy}】远远甩在身后！"
+      - "你卖个破绽引偏来势，借机疾退脱出了战圈！"
+    drw:
+      - "双方缠斗久战仍难分高下，各自收招作罢。"
+      - "你与【{enemy}】棋逢对手、难分轩轾，终究同时敛势收招。"
+      - "你与【{enemy}】攻守往复难解难分，彼此相视颔首，各自撤步暂歇。"
+      - "招意耗尽仍平分秋色，你与【{enemy}】默契收手，暂作和局。"
+      - "久战之下真气俱疲，你与【{enemy}】各自退开数步，罢战休兵。"
+      - "双方拆招绵密始终难破空门，终究各自收势还礼，权作平手。"
+
+  rules:
+    # =========================================================================
+    # Squad A pri: -1 Universal Fallback Rules
+    # Strictly yields to Squad B/C/D pri: 0 voice rules, L2 overrides,
+    # R9_CIVILIAN_DUEL (pri: 5), and R0_BEAST (pri: 10).
+    # =========================================================================
+
+    # --- Act 1: Three Blind-Spot Underestimations (os / od) ---
+    - id: fb_under_youth_spar
+      stages: [os]
+      when: { percept: underestimate_youth, mode: spar }
+      pri: -1
+      lines:
+        - "{addr}年纪轻轻，便敢来寻{self}讨教？"
+        - "{addr}看着面生得很，先接{self}两招试试底子。"
+        - "看{addr}步履尚轻，{self}便替你松松筋骨。"
+        - "{addr}这般年少便想闯荡，先过{self}这一关。"
+    - id: fb_under_youth_duel
+      stages: [od]
+      when: { percept: underestimate_youth, mode: duel }
+      pri: -1
+      lines:
+        - "{addr}年少轻狂，竟敢挡{self}去路？"
+        - "看{addr}这般年少，今日便教你知道江湖险恶。"
+        - "初出茅庐便敢生事，{addr}怕是不知深浅！"
+        - "{addr}才长了几根筋骨，也敢与{self}争锋？"
+    - id: fb_under_elder_spar
+      stages: [os]
+      when: { percept: underestimate_elder, mode: spar }
+      pri: -1
+      lines:
+        - "{addr}年事已高，动起手来可别闪了腰。"
+        - "{addr}须发斑白还来较技，{self}可要收着些劲。"
+        - "一把年纪还上场拆招，{addr}且护好气血。"
+        - "{addr}步子都慢了半拍，也想与{self}过招？"
+    - id: fb_under_elder_duel
+      stages: [od]
+      when: { percept: underestimate_elder, mode: duel }
+      pri: -1
+      lines:
+        - "{addr}白发苍苍还来趟浑水，莫怪{self}不客气。"
+        - "{addr}年岁已高还不早歇，偏要来触{self}霉头！"
+        - "暮年之人也敢逞强，今日叫{addr}吃些苦头！"
+        - "{addr}气血衰微之象尽显，竟敢拦在{self}身前？"
+    - id: fb_under_plain_spar
+      stages: [os]
+      when: { percept: underestimate_plain, mode: spar }
+      pri: -1
+      lines:
+        - "{addr}气息平平，就让{self}掂量掂量你的斤两。"
+        - "看{addr}平平无奇，先接{self}寻常两招再说。"
+        - "{addr}周身不见半点锋芒，怕是练得还不够火候。"
+        - "瞧{addr}这般寻常架势，倒让{self}提不起劲。"
+    - id: fb_under_plain_duel
+      stages: [od]
+      when: { percept: underestimate_plain, mode: duel }
+      pri: -1
+      lines:
+        - "{addr}名不见经传，也敢拦住{self}？"
+        - "{addr}平庸至此还敢强出头，今日休想善了！"
+        - "看{addr}气息庸常，也配与{self}以命相搏？"
+        - "江湖上没听过你这号人物，{addr}还是速速退开！"
+
+    # --- Act 2: Shock Reversal (ms_shock — fame_epiphany, unarmed, S1..S4) ---
+    - id: fb_ms_shock_fame
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying, d_bounty_righteous, d_bounty_evil, d_escort_master, d_six_steles, d_oneshot_elite, d_unarmed_vs_armed, d_morals_hero, d_morals_evil]
+      pri: -1
+      tone: awe
+      lines:
+        - "这等手段……莫非你是传闻中的{fameName}？！"
+        - "竟是{fameName}当面！{self}有眼不识泰山！"
+        - "好骇人的气势！你莫非便是{fameName}？！"
+        - "早闻{fameName}名动江湖，竟当面撞见！"
+        - "此等绝技传遍四方，原来正是{fameName}！"
+        - "想不到名动天下的{fameName}，竟藏锋至此！"
+    - id: fb_ms_shock_unarmed
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], unarmed: true }
+      pri: -1
+      tone: awe
+      lines:
+        - "竟以血肉之躯震退利刃，{addr}功力何等骇人！"
+        - "空手接招便震得虎口发麻，{self}真是看走了眼！"
+        - "寸铁未携竟有如此威势，{addr}深不可测！"
+        - "徒手便破了兵刃锋芒，{self}方才实在托大！"
+    - id: fb_ms_shock_spar
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], mode: spar }
+      pri: -1
+      tone: awe
+      lines:
+        - "好浑厚的内劲！方才竟彻底看走了眼！"
+        - "收发间竟如行云流水，{addr}深藏绝顶修为！"
+        - "一招试出惊涛骇浪，{self}先前真是坐井观天！"
+        - "这般凝练真气绝非寻常，{addr}藏得太深了！"
+    - id: fb_ms_shock_duel
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "不好，踢到铁板了！{addr}竟藏着惊世修为！"
+        - "方才那一瞬竟教人遍体生寒……你究竟是什么人？！"
+        - "好霸道的内力震荡！{self}这次险些丧命！"
+        - "怎会如此骇人！{addr}分明是隐世绝顶人物！"
+    - id: fb_ms_shock_generic
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain] }
+      pri: -1
+      tone: awe
+      lines:
+        - "好浑厚的内劲！{self}竟彻底看走了眼！"
+        - "怎么可能！{addr}分明深藏绝世修为！"
+        - "举手投足皆带雷霆之势，{self}先前实在眼拙！"
+        - "这一击震得五脏欲裂，{addr}当真深不可测！"
+
+    # --- Five Legitimate Leap Amazements (LEAP_*) ---
+    - id: fb_leap_top_spar
+      stages: [os, ms_shock]
+      when: { leap: LEAP_REALM_TOP, mode: spar }
+      pri: -1
+      lines:
+        - "这股返璞归真的气度……{addr}竟已臻绝顶之境！"
+        - "气息圆融毫无破绽，{addr}如今已成一代宗师！"
+        - "昔日犹见锋芒外露，今朝{addr}已归返璞之境！"
+        - "浑身气机浑然天成，{addr}的造诣令{self}仰望！"
+    - id: fb_leap_top_duel
+      stages: [od, ms_shock]
+      when: { leap: LEAP_REALM_TOP, mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "竟连杀气都敛于无形……{addr}已入绝顶化境！"
+        - "这股返璞归真的威压，竟比从前骇人十倍！"
+        - "举重若轻竟至于斯，{addr}早已超脱凡俗！"
+        - "不过数别，{addr}竟已踏足武林绝巅！"
+    - id: fb_leap_role_flip_spar
+      stages: [os]
+      when: { leap: LEAP_ROLE_FLIP, mode: spar }
+      pri: -1
+      lines:
+        - "昔日手下败将，今日气势竟已不在{self}之下！"
+        - "才隔多少时日，{addr}竟已脱胎换骨再来讨教！"
+        - "当年尚能压你一头，如今却觉锋芒迫人！"
+    - id: fb_leap_role_flip_duel
+      stages: [od]
+      when: { leap: LEAP_ROLE_FLIP, mode: duel }
+      pri: -1
+      lines:
+        - "昔日曾败于{self}之手，今日竟敢携这般气势雪耻！"
+        - "真乃士别三日当刮目，今日攻守已然易势！"
+        - "当年尚能制住你，如今竟叫人寒意顿生！"
+    - id: fb_leap_band_spar
+      stages: [os, ms_shock]
+      when: { leap: LEAP_REALM_BAND, mode: spar }
+      pri: -1
+      lines:
+        - "短短时日不见，{addr}修为竟突飞猛进至此！"
+        - "再会{addr}，这身内息已远胜从前数筹！"
+        - "这才过了多久，{addr}竟已连破数重关隘！"
+    - id: fb_leap_band_duel
+      stages: [od, ms_shock]
+      when: { leap: LEAP_REALM_BAND, mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "短短时日不见，{addr}功力竟暴涨至此！"
+        - "这等进境简直匪夷所思，{addr}得了何等奇遇？！"
+        - "前番尚能周旋，今日气势竟已压得人喘不过气！"
+    - id: fb_leap_weapon_spar
+      stages: [os]
+      when: { leap: LEAP_CUSTOM_WEAPON, mode: spar }
+      pri: -1
+      lines:
+        - "此兵刃锋芒惊人，莫非出自剑炉地火？！"
+        - "好一件百炼神兵！今日正好领教其威势！"
+        - "{addr}手中这件神兵绝非凡铁，竟隐隐生威！"
+    - id: fb_leap_weapon_duel
+      stages: [od]
+      when: { leap: LEAP_CUSTOM_WEAPON, mode: duel }
+      pri: -1
+      lines:
+        - "地火淬就的奇兵在手，{addr}杀气更胜往昔！"
+        - "好一件百炼神兵！寒气未出已觉眉心微刺！"
+        - "竟携剑炉神兵来战，今日这一仗凶险非常！"
+    - id: fb_leap_cross_sect
+      stages: [ms_shock]
+      when: { leap: LEAP_CROSS_SECT }
+      pri: -1
+      tone: awe
+      lines:
+        - "你竟连他派上乘绝学也练到这般火候？！"
+        - "这不是你昔日路数……竟融会了他派镇山绝技！"
+        - "兼修诸派绝学犹能收发自如，{addr}真乃奇才！"
+        - "陡施他派秘传绝艺，令{self}措手不及！"
+
+    # --- Mid-Combat Fallback Coverage (ma / mh / mc / mp / mr / ms) ---
+    - id: fb_ma_shocked
+      stages: [ma]
+      when: { shocked: 1 }
+      pri: -1
+      tone: awe
+      lines:
+        - "不敢留手，接{self}『{skill}』！"
+        - "倾力一搏，看招『{skill}』！"
+        - "再不敢藏私，请接『{skill}』！"
+        - "唯有竭力迎战，『{skill}』！"
+    - id: fb_ma_victor
+      stages: [ma]
+      when: { percept: recognize_victor }
+      pri: -1
+      lines:
+        - "面对强敌不敢怠慢，接『{skill}』！"
+        - "倾尽所学，接这式『{skill}』！"
+        - "凝神一击，看{self}『{skill}』！"
+    - id: fb_mh_shocked
+      stages: [mh]
+      when: { shocked: 1 }
+      pri: -1
+      tone: awe
+      lines:
+        - "好沉的劲道，震得胸口一阵气闷！"
+        - "竟连卸力都来不及，当真厉害！"
+        - "这一击力透筋骨，果非寻常人物！"
+        - "仅凭余劲便如此凌厉，着实可畏！"
+    - id: fb_mh_unarmed
+      stages: [mh]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], unarmed: true }
+      pri: -1
+      tone: awe
+      lines:
+        - "空手掌风竟重逾千钧，实在骇人！"
+        - "利刃在手反被徒手震伤，{self}服了！"
+        - "好霸道的徒手劲力，竟震得兵刃发颤！"
+    - id: fb_mc_shocked_spar
+      stages: [mc]
+      when: { shocked: 1, mode: spar }
+      pri: -1
+      tone: awe
+      lines:
+        - "气血翻涌难继……实在招架不住了！"
+        - "真气几近涣散，{addr}功力远胜于{self}！"
+        - "防线已破，怕是再撑不过两合！"
+    - id: fb_mc_shocked_duel
+      stages: [mc]
+      when: { shocked: 1, mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "伤重难支……今日竟要栽在此处！"
+        - "内息已乱，实在挡不住{addr}的雷霆攻势！"
+        - "经脉剧震，竟被逼入绝境！"
+    - id: fb_mp_shocked
+      stages: [mp]
+      when: { shocked: 1 }
+      pri: -1
+      tone: awe
+      lines:
+        - "{addr}气息已见紊乱，莫再强撑！"
+        - "胜负将分，{addr}已显露颓势！"
+        - "好险……总算逼出了一丝破绽！"
+    - id: fb_mp_victor
+      stages: [mp]
+      when: { percept: recognize_victor }
+      pri: -1
+      lines:
+        - "{addr}今日气机有损，{self}总算占得一筹！"
+        - "难得见{addr}露怯，这一合定要把握！"
+        - "机会难得，{addr}小心应付！"
+    - id: fb_mr_shocked
+      stages: [mr]
+      when: { shocked: 1 }
+      pri: -1
+      tone: awe
+      lines:
+        - "退无可退，便拼上最后一口真气！"
+        - "纵然不敌，也要递出这倾力一招！"
+        - "身陷绝境更无顾忌，看这舍命反击！"
+    - id: fb_mr_victor
+      stages: [mr]
+      when: { percept: recognize_victor }
+      pri: -1
+      lines:
+        - "明知难胜，{self}也要拼出几分血性！"
+        - "岂能束手待毙，再接这背水一击！"
+        - "纵是败局已定，也容{self}反扑一招！"
+    - id: fb_ms_shocked
+      stages: [ms]
+      when: { shocked: 1 }
+      pri: -1
+      tone: awe
+      lines:
+        - "交锋多合仍不见{addr}气促，底蕴太深了！"
+        - "久战之下反被你步步压迫，实在难缠！"
+        - "原以为能耗垮你，反倒是{self}先力竭了！"
+    - id: fb_ms_victor
+      stages: [ms]
+      when: { percept: recognize_victor }
+      pri: -1
+      lines:
+        - "与{addr}缠斗多合，越打越觉深不可测！"
+        - "旧敌再会竟难分轩轾，端的是场恶战！"
+        - "往复数合仍破不开你的架势，好生稳健！"
+
+    # --- Act 3: Stunned Disbelief (incl. One-Shot KO) & All 10 Endings ---
+    - id: fb_esw_underestimate
+      stages: [esw]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], mode: spar }
+      pri: -1
+      tone: awe
+      lines:
+        - "竟连招路都未看清便败了……{addr}深不可测！"
+        - "方才还敢轻慢{addr}，{self}实在汗颜！"
+        - "一交手便高下立判，{addr}真乃隐世奇才！"
+        - "今日才知山外有山，{self}输得心服口服！"
+    - id: fb_esw_shocked
+      stages: [esw]
+      when: { shocked: 1, mode: spar }
+      pri: -1
+      tone: awe
+      lines:
+        - "这一战令{self}大开眼界，甘拜下风！"
+        - "功力悬殊至此，{self}输得毫无怨言！"
+        - "领教了{addr}绝技，今日方知人外有人！"
+    - id: fb_esw_victor
+      stages: [esw]
+      when: { percept: recognize_victor, mode: spar }
+      pri: -1
+      lines:
+        - "再次败于{addr}手下，更觉你的武艺精进！"
+        - "果然还是敌不过{addr}，{self}心服口服。"
+        - "每一回交手都觉{addr}愈发难测，佩服！"
+    - id: fb_esl_underestimate
+      stages: [esl]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], mode: spar }
+      pri: -1
+      lines:
+        - "侥幸占得一筹，{addr}日后勤修必能成器。"
+        - "这回算{self}略胜半招，还须好生打磨根基。"
+        - "胜负乃兵家常事，{addr}切莫气馁。"
+    - id: fb_esl_victor
+      stages: [esl]
+      when: { percept: recognize_victor, mode: spar }
+      pri: -1
+      lines:
+        - "总算勉强扳回一局，赢得着实侥幸！"
+        - "能从{addr}手下占得上风，{self}已倾尽全力。"
+        - "这一局险之又险，日后还请{addr}多加指教。"
+    - id: fb_esf_shocked
+      stages: [esf]
+      when: { shocked: 1, mode: spar }
+      pri: -1
+      tone: awe
+      lines:
+        - "多谢{addr}及时收势，方才当真惊险！"
+        - "{addr}肯就此罢手，{self}感激不尽！"
+        - "幸得{addr}留情止招，否则{self}早已支撑不住。"
+    - id: fb_esf_victor
+      stages: [esf]
+      when: { percept: recognize_victor, mode: spar }
+      pri: -1
+      lines:
+        - "承蒙{addr}收手，他日再寻机会讨教。"
+        - "既已止招，今日便暂且歇息吧。"
+        - "多谢{addr}相让，改日再续未尽之战。"
+    - id: fb_edp_underestimate
+      stages: [edp]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "转瞬之间便已落败……{addr}饶命，{self}有眼无珠！"
+        - "万万想不到{addr}有此绝艺，还请高抬贵手！"
+        - "有眼不识泰山撞上铁板，求{addr}放一条生路！"
+        - "这般雷霆手段，{self}竟毫无还手之力！"
+    - id: fb_edp_shocked
+      stages: [edp]
+      when: { shocked: 1, mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "见识过如此修为，败者无言，悉听{addr}发落。"
+        - "技不如人惨败当场，还望{addr}网开一面。"
+        - "实非{addr}敌手，要杀要留便请决断吧。"
+    - id: fb_edw_underestimate
+      stages: [edw]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "竟一瞬之间便已溃败……{addr}实在可怖！"
+        - "踢到这等绝世硬茬，{self}这就退避三舍！"
+        - "方才竟还敢小觑{addr}，今日算长了大教训！"
+        - "远非{addr}敌手，留得青山在，告辞！"
+    - id: fb_edw_shocked
+      stages: [edw]
+      when: { shocked: 1, mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "实力相差太远，今日认栽退去！"
+        - "这一战输得毫无悬念，他日不敢再犯！"
+        - "{addr}手段惊世骇俗，{self}自愧不如！"
+    - id: fb_eds_underestimate
+      stages: [eds]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "多谢{addr}不杀之恩！日后再不敢轻视天下人！"
+        - "捡回一条性命，多谢{addr}宽宏大量！"
+        - "今日蒙{addr}放过，从此铭记这份大恩！"
+    - id: fb_eds_shocked
+      stages: [eds]
+      when: { shocked: 1, mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "多谢{addr}网开一面，这份情义记下了！"
+        - "承蒙{addr}留{self}一命，自此远避不再相犯！"
+        - "{addr}既有绝艺又具仁心，令人拜服！"
+    - id: fb_edk_underestimate
+      stages: [edk]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "早知你深藏绝技……悔不该有眼无珠……"
+        - "竟连瞬息都撑不住……当真看走了眼……"
+        - "江湖险恶，终究栽在轻敌二字上……"
+    - id: fb_edk_shocked
+      stages: [edk]
+      when: { shocked: 1, mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "竟死于这等绝世修为之下……罢了……"
+        - "棋差数筹，终究逃不过这一劫……"
+        - "好骇人的最后一击……一切皆休……"
+    - id: fb_edm_victor
+      stages: [edm]
+      when: { percept: recognize_victor, mode: duel }
+      pri: -1
+      lines:
+        - "念你侠义犹存，今日留你一命，速速退去。"
+        - "能胜{addr}一回实属不易，不忍取你性命。"
+        - "既是正道之人，今日便放你一条生路。"
+    - id: fb_edf_shocked
+      stages: [edf]
+      when: { shocked: 1, mode: duel }
+      pri: -1
+      tone: awe
+      lines:
+        - "呼……幸亏你先退走了，实在不敢深追！"
+        - "这等人物既肯抽身，莫要再去招惹！"
+        - "退得如此从容，显然还留着余力！"
+    - id: fb_edf_victor
+      stages: [edf]
+      when: { percept: recognize_victor, mode: duel }
+      pri: -1
+      lines:
+        - "{addr}身法依旧高明，{self}追之不及。"
+        - "见好就收，不愧是身经百战的强手。"
+        - "既然抽身远去，今日便算两清吧。"
+    - id: fb_edrw_victor
+      stages: [edrw]
+      when: { percept: recognize_victor }
+      pri: -1
+      lines:
+        - "与{addr}大战竟能打成平手，足慰平生！"
+        - "棋逢故敌难分胜负，今日便战至此处！"
+        - "久战未决高下，你我各自歇息再论！"
+    - id: fb_edrw_shocked
+      stages: [edrw]
+      when: { shocked: 1 }
+      pri: -1
+      tone: awe
+      lines:
+        - "竭尽全力也只堪堪战平，{addr}功力惊人！"
+        - "没想到竟耗至平局，着实令人钦佩！"
+        - "这一战打得精疲力尽，终究难分伯仲！"
+
+    # --- Act 4: Rematch Respect & Awe (zero amnesia) ---
+    - id: fb_recognize_victor_spar
+      stages: [os]
+      when: { percept: recognize_victor, mode: spar }
+      pri: -1
+      lines:
+        - "领教过{addr}高招，今日再请赐教一二。"
+        - "前番甘拜下风，此次{self}定当全力以赴。"
+        - "犹记上次败于你手，今日再讨几招印证！"
+        - "既知{addr}功力深厚，{self}可不敢再藏私。"
+    - id: fb_recognize_victor_duel
+      stages: [od]
+      when: { percept: recognize_victor, mode: duel }
+      pri: -1
+      lines:
+        - "{addr}手段惊人，这一战{self}绝不敢大意！"
+        - "明知{addr}极难对付，{self}也唯有死战到底！"
+        - "前番交手已识你威势，今日定当殊死一搏！"
+        - "再度对上{addr}，{self}唯有全力周旋！"
+    - id: fb_recognize_victor_rematch2_spar
+      stages: [os]
+      when: { percept: recognize_victor, rematch: 2 }
+      pri: -1
+      lines:
+        - "屡番与{addr}过招，越发觉出你根基深厚！"
+        - "你我已是老对手了，今日便不必多礼！"
+        - "数度交锋皆识你路数，此番再来印证！"
+        - "又是{addr}当面，正好再拆上几招！"
+    - id: fb_recognize_victor_rematch2_duel
+      stages: [od]
+      when: { percept: recognize_victor, rematch: 2 }
+      pri: -1
+      lines:
+        - "数度交锋深知你厉害，这一场唯有拼命！"
+        - "你我已是老对手了，今日生死各凭本事！"
+        - "又是{addr}当面！前番吃过的亏绝不敢忘！"
+        - "屡战之下知你极难对付，唯有全力死战！"
+
+    # --- 1-Hop Relationship Events ({refNpc} honorifics, strictly separated os / od) ---
+    - id: fb_rel_event_master_spar
+      stages: [os]
+      when: { relEvent: master_beaten }
+      pri: -1
+      lines:
+        - "连{refNpc}都赞你武艺超群，{self}今日定要领教！"
+        - "听闻{refNpc}也曾折服于你，今日敢请赐招！"
+        - "能胜过{refNpc}的人物，{self}自当倾力以对！"
+        - "既有胜过{refNpc}之能，还请{addr}不吝施为！"
+    - id: fb_rel_event_master_duel
+      stages: [od]
+      when: { relEvent: master_beaten }
+      pri: -1
+      lines:
+        - "连{refNpc}都曾败于你手，此战绝不容闪失！"
+        - "能胜过{refNpc}的强敌当前，{self}唯有死战！"
+        - "既连{refNpc}都折于{addr}手下，今日便见真章！"
+        - "{refNpc}尚且敌不过你，{self}拼死也要接下！"
+    - id: fb_rel_event_rival_spar
+      stages: [os]
+      when: { relEvent: rival_beaten }
+      pri: -1
+      lines:
+        - "听闻{refNpc}已在{addr}手下吃亏，今日正欲一会。"
+        - "连{refNpc}都奈何不得你，倒要看看你的成色！"
+        - "{refNpc}败于你手的消息传开后，正想会会{addr}。"
+        - "能让{refNpc}失手之人，果然气度不凡！"
+    - id: fb_rel_event_rival_duel
+      stages: [od]
+      when: { relEvent: rival_beaten }
+      pri: -1
+      lines:
+        - "连{refNpc}都奈何不得你，这一战唯有全力以赴！"
+        - "{refNpc}既已在{addr}手下吃亏，此番定要严阵以待！"
+        - "能让{refNpc}失手的强敌，绝不可掉以轻心！"
+    - id: fb_rel_event_ally_spar
+      stages: [os]
+      when: { relEvent: ally_defeated }
+      pri: -1
+      lines:
+        - "{addr}既胜过{refNpc}，{self}自当慎重以待。"
+        - "闻听{refNpc}与你交手落了下风，今日特来一会！"
+        - "连{refNpc}都称赞你的身手，{self}不敢轻视。"
+        - "{refNpc}曾提及{addr}招意凌厉，今日正要见识！"
+    - id: fb_rel_event_ally_duel
+      stages: [od]
+      when: { relEvent: ally_defeated }
+      pri: -1
+      lines:
+        - "{addr}既胜过{refNpc}，今日动真格绝不敢大意！"
+        - "{refNpc}都曾在你手下吃亏，此战须得步步为营！"
+        - "连{refNpc}都挡不住你的锋芒，今日唯有殊死周旋！"
+    - id: fb_rel_event_killed
+      stages: [od]
+      when: { relEvent: ally_killed, mode: duel }
+      pri: -1
+      lines:
+        - "{refNpc}性命丧于你手，今日定要讨个公道！"
+        - "血债须得血偿，你害死{refNpc}的账今日清算！"
+        - "想起{refNpc}惨遭毒手，今日拼死也要替其报仇！"
+        - "{refNpc}泉下有知，今日定叫你伏法偿命！"
+    - id: fb_rel_event_killed_spar
+      stages: [os]
+      when: { relEvent: ally_killed, mode: spar }
+      pri: -1
+      lines:
+        - "{refNpc}之死犹在眼前，这几招你且接稳了！"
+        - "既与{refNpc}有旧怨，便借这一场较技论个是非。"
+
+    # --- Teachers, Former Masters, Same-Sect, Town Mentors & High-Insight ---
+    - id: fb_teacher_active_spar
+      stages: [os]
+      when: { rel: R4_ACTIVE_TEACHER }
+      pri: -1
+      tone: mentor
+      lines:
+        - "{addr}凝神出招，让为师看看你近日根基如何。"
+        - "气沉丹田，莫慌莫乱，放手向为师递招便是。"
+        - "今日考校你的收发火候，{addr}切莫藏拙。"
+        - "来吧{addr}，把近日所悟招意使给为师瞧瞧。"
+    - id: fb_teacher_grad_spar
+      stages: [os]
+      when: { rel: R4_ACTIVE_TEACHER_GRAD }
+      pri: -1
+      tone: mentor
+      lines:
+        - "你既已出师，今日便放开手脚与为师印证一番。"
+        - "{addr}如今羽翼已丰，且让为师见识你的新悟。"
+        - "出师之后更须精进，来与为师拆上几招！"
+        - "难得{addr}归来省视，今日便以武叙旧吧。"
+    - id: fb_teacher_grad_esw
+      stages: [esw]
+      when: { rel: R4_ACTIVE_TEACHER_GRAD }
+      pri: -1
+      tone: mentor
+      lines:
+        - "青出于蓝而胜于蓝，为师心中甚慰！"
+        - "好功夫！{addr}如今已足可独当一面了。"
+        - "招意圆融已胜昔日，不枉为师一番栽培。"
+    - id: fb_former_master_spar
+      stages: [os]
+      when: { rel: R5_FORMER_MASTER }
+      pri: -1
+      lines:
+        - "既已自立门户，今日重逢正好看看你新悟的招意。"
+        - "江湖海阔凭鱼跃，且让{self}瞧瞧你近来的长进。"
+        - "昔日旧缘犹在，今日以武会友，{addr}请吧。"
+        - "别后数载再聚，正好印证一下你如今的造诣。"
+    - id: fb_same_sect_senior_spar
+      stages: [os]
+      when: { rel: R6_SAME_SECT_SENIOR }
+      pri: -1
+      lines:
+        - "既入同门便须勤勉，来让{self}瞧瞧你的功底。"
+        - "同门切磋贵在互鉴，{addr}只管放手施为。"
+        - "本门招意重在根基，今日且拆几招印证一番。"
+    - id: fb_same_sect_peer_spar
+      stages: [os]
+      when: { rel: R6_SAME_SECT_PEER }
+      pri: -1
+      lines:
+        - "同门相聚正好搭手，看看你我谁进境更快！"
+        - "难得闲暇，来与{self}切磋几招本门功夫！"
+        - "咱们同门之间不必客套，请先起势吧！"
+    - id: fb_town_mentor_spar
+      stages: [os]
+      when: { rel: R7_TOWN_MENTOR }
+      pri: -1
+      lines:
+        - "当年在安平起步，如今再让{self}试试你的身手！"
+        - "难得归来，且与{self}拆上两招印证近功。"
+        - "瞧你如今气象大变，且出招让{self}眼界大开！"
+    - id: fb_ageless_sight_spar
+      stages: [os]
+      when: { percept: see_through_ageless }
+      pri: -1
+      lines:
+        - "{addr}容颜如玉而神光内敛，必是驻颜有术之人。"
+        - "鹤发未生而目藏沧桑，{addr}修为定然非凡。"
+        - "内息养颜竟至于斯，{self}今日算开眼了。"
+        - "观{addr}容色长驻、气机沉凝，绝非寻常过客。"
+    - id: fb_ageless_sight_duel
+      stages: [od]
+      when: { percept: see_through_ageless }
+      pri: -1
+      lines:
+        - "容颜如玉而目藏沧桑，{addr}驻颜有术，此战凶险！"
+        - "鹤发未生却气机如山，竟撞上驻颜人物，不得不防！"
+        - "内息养颜至此境地，{self}绝不敢有丝毫大意！"
+        - "观{addr}容色长驻、神光内敛，今日怕是场恶战！"
+    - id: fb_unfathomable_sight_spar
+      stages: [os]
+      when: { percept: sense_unfathomable }
+      pri: -1
+      lines:
+        - "{addr}气机如渊，深不可测，请先赐招。"
+        - "{addr}立于此处如岳峙渊停，今日能切磋实属幸事。"
+        - "神完气足而不露半分棱角，还请{addr}指点几招。"
+        - "竟探不出{addr}半点深浅，请放手递招便是。"
+    - id: fb_unfathomable_sight_duel
+      stages: [od]
+      when: { percept: sense_unfathomable }
+      pri: -1
+      lines:
+        - "竟探不出{addr}半点深浅，此战须得万分慎重！"
+        - "{addr}气机如渊、深不可测，今日怕是一场恶战！"
+        - "神完气足而威压暗涌，{self}唯恐稍有疏忽！"
+        - "如岳峙渊停般无懈可击，此番拼死也得全力相抗！"
+    - id: fb_sense_unease_spar
+      stages: [os]
+      when: { percept: sense_unease }
+      pri: -1
+      lines:
+        - "{addr}步履沉稳暗藏锋芒，{self}可得打起精神！"
+        - "莫名觉出几分压迫感，这一场切磋绝不敢大意！"
+        - "气息沉凝隐有锐意，{addr}定非寻常人物。"
+    - id: fb_sense_unease_duel
+      stages: [od]
+      when: { percept: sense_unease }
+      pri: -1
+      lines:
+        - "{addr}步履沉稳暗藏锋芒，{self}不得不防！"
+        - "不知为何总觉胸口微紧，{addr}怕是来者不善。"
+        - "此人气息隐隐压人，这一战绝不能掉以轻心！"

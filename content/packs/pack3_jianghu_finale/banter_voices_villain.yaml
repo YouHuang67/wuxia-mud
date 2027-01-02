@@ -1,0 +1,1855 @@
+combat_banter:
+  voices:
+    v_fierce_bandit:
+      tone: rough
+      self: 老子
+      poses:
+        cocky: [横眉斜睨, 抱臂俯视, 仰天狂笑, 咧嘴狞笑]
+        fierce: [暴喝一声, 凶相毕露, 杀气腾腾, 怒目圆睁]
+        aghast: [面色剧变, 踉跄后退, 失声惊骇, 倒吸凉气]
+        dread: [抖若筛糠, 冷汗淋漓, 骇然失色, 双腿发软]
+      slots:
+        os:
+          m: cocky
+          l:
+            - "想找{self}过招？看你经不经得住打！"
+            - "既然手痒，便陪你活动活动筋骨！"
+            - "敢向{self}讨教，倒有几分胆气！"
+            - "亮招吧，且让{self}掂量你的斤两！"
+        od:
+          m: fierce
+          l:
+            - "敢挡{self}去路，今儿叫你横着出去！"
+            - "废话少说，乖乖留下买路银！"
+            - "撞进{self}手里，别指望全身而退！"
+            - "天堂有路你不走，拿命来吧！"
+        ma:
+          - "尝尝这记『{skill}』！"
+          - "看招——『{skill}』！"
+          - "吃{self}一记『{skill}』，看你扛不扛得住！"
+          - "接得住这式『{skill}』再逞能！"
+        ms_shock:
+          m: aghast
+          l:
+            - "这股骇人内劲……{addr}竟是绝世人物！"
+            - "虎口震得发麻……{self}竟踢到铁板！"
+            - "好深的内功！{addr}绝非寻常过客！"
+        mh:
+          - "唔，好硬的拳脚！"
+          - "嘶，这下手劲够沉！"
+          - "倒有两把刷子，震得胸口发闷！"
+        mc:
+          m: dread
+          l:
+            - "撑不住了……怎么撞上这块铁板！"
+            - "气血翻涌……再打下去要丢性命！"
+            - "不好，筋骨快散架了！"
+        mp:
+          - "哈哈，这就喘不上气了？"
+          - "脚步虚浮，看你还能硬撑几招！"
+          - "破绽百出，这就收拾你！"
+        mr:
+          - "拼了命也要拖你一块垫背！"
+          - "逼急了谁也别想好过，再来！"
+          - "休想轻易拿下，接招！"
+        ms:
+          - "够硬的骨头，竟能缠斗这么久！"
+          - "打了这许多回合还不露怯，难缠！"
+        esw:
+          m: aghast
+          l:
+            - "服了，{addr}手段太狠，{self}认栽！"
+            - "{addr}功力惊人，这一局输得没话说！"
+            - "甘拜下风，{addr}果然深不可测！"
+        esl:
+          m: cocky
+          l:
+            - "就这点本事，也敢来寻{self}晦气？"
+            - "还差得远呢，回去多练几年吧！"
+            - "不过如此，白白替{self}松了筋骨！"
+        esf:
+          m: cocky
+          l:
+            - "算你识相，赶紧退开！"
+            - "趁早收手也好，省得自讨苦吃！"
+        edp:
+          m: dread
+          l:
+            - "{addr}饶命！{self}有眼不识泰山！"
+            - "{addr}高抬贵手，饶过{self}这条贱命！"
+            - "切莫动手！{self}再不敢胡作非为了！"
+        edw:
+          m: dread
+          l:
+            - "惹不起！今日算{self}栽了！"
+            - "风紧扯呼，留得青山在！"
+            - "{addr}太狠，{self}这便滚蛋！"
+        eds:
+          m: dread
+          l:
+            - "多谢{addr}留命，{self}这就滚远些！"
+            - "谢{addr}不杀之恩，往后定当避道！"
+            - "{addr}大仁大义，{self}再不敢造次！"
+        edk:
+          - "早知是这等煞星……悔不该出手……"
+          - "横行半生……竟折在此处……"
+          - "好狠的手段……不甘心啊……"
+        edm:
+          m: cocky
+          l:
+            - "滚吧，别再让{self}瞧见你！"
+            - "今日饶你不死，记好这顿教训！"
+        edf:
+          m: fierce
+          l:
+            - "跑得倒快，下次可没这好运！"
+            - "溜得比兔子还快，算你命大！"
+        edrw:
+          m: fierce
+          l:
+            - "算你难缠，今日暂且罢手！"
+            - "棋逢硬茬，改日再分高下！"
+
+    v_venom_sinister:
+      tone: sinister
+      self: 某
+      poses:
+        cocky: [目光阴冷, 嘴角微勾, 掩袖冷哂, 眯眼打量]
+        fierce: [眸露寒芒, 声如夜枭, 阴风骤起, 冷嗤一声]
+        aghast: [面色铁青, 瞳孔骤缩, 惊呼失声, 骇步后撤]
+        dread: [神色慌乱, 声音发颤, 步步后退, 满额冷汗]
+      slots:
+        os:
+          m: cocky
+          l:
+            - "嘿嘿，{addr}既想试招，{self}乐意奉陪。"
+            - "送上门来讨教，便容{self}验验成色。"
+            - "难得有人敢来过招，且出招吧。"
+        od:
+          m: fierce
+          l:
+            - "既已撞破行藏，今日便留你在此。"
+            - "招惹了{self}，休想活着走出此地。"
+            - "嘿嘿，正好拿你试试手底功夫。"
+            - "既然撕破脸皮，便别怪{self}心狠。"
+        ma:
+          - "尝尝{self}这式『{skill}』的滋味！"
+          - "且看你如何破解『{skill}』！"
+          - "阴风入骨，接招——『{skill}』！"
+        ms_shock:
+          m: aghast
+          l:
+            - "好诡异的深厚内力！{self}竟看走了眼！"
+            - "真气竟如铜墙铁壁……{addr}藏得太深！"
+            - "一触便觉寒意刺骨，{self}大意了！"
+        mh:
+          - "好毒辣的劲道……"
+          - "嘶，竟被你钻了空子！"
+          - "内息一震……好生阴沉的力道。"
+        mc:
+          m: dread
+          l:
+            - "经脉剧痛……竟被逼入绝境！"
+            - "气息已乱……此人不可力敌！"
+            - "不好，五脏如焚，快撑不住了！"
+        mp:
+          - "气息已散，看你还能撑几合！"
+          - "脉象乱了，下一招便叫你倒下！"
+        mr:
+          - "鱼死网破，谁也别想好过！"
+          - "逼到绝路，便同你拼个玉石俱焚！"
+        ms:
+          - "好个难缠对手，竟耗了这许多回合！"
+          - "滴水不漏……倒真小觑了你的定力。"
+        esw:
+          m: aghast
+          l:
+            - "{addr}手段高绝，{self}甘拜下风。"
+            - "技不如人，这一局{self}心服。"
+            - "好精妙的拆招，{self}受教了。"
+        esl:
+          m: cocky
+          l:
+            - "嘿嘿，这点修为还不够看呢。"
+            - "火候未足，回去再苦修几年吧。"
+        esf:
+          m: cocky
+          l:
+            - "识时务者为俊杰，请便。"
+            - "既已收手，{self}也不多作纠缠。"
+        edp:
+          m: dread
+          l:
+            - "{addr}手下留情，{self}愿交出一切！"
+            - "{addr}饶命！{self}知错，再不敢犯！"
+            - "刀下留人！{self}愿奉上秘藏赔罪！"
+        edw:
+          m: dread
+          l:
+            - "此番算计落空，先撤为妙！"
+            - "青山不改，今日{self}先退一步！"
+            - "{addr}太难缠，暂避锋芒再图后计！"
+        eds:
+          m: dread
+          l:
+            - "多谢{addr}放过一马，告辞！"
+            - "承蒙{addr}留情，{self}立刻远遁！"
+        edk:
+          - "棋差一着……恨啊……"
+          - "机关算尽……终究栽在此处……"
+          - "这股暗劲……竟解不开……"
+        edm:
+          m: cocky
+          l:
+            - "饶你一命，别再多管闲事。"
+            - "今日网开一面，速速滚出视线。"
+        edf:
+          m: fierce
+          l:
+            - "溜得倒是滑溜，算你机灵。"
+            - "跑得倒快，下次可没这般轻松。"
+        edrw:
+          m: cocky
+          l:
+            - "暂且平手，来日再较长短。"
+            - "彼此试出底细，就此作罢吧。"
+
+    v_shadow_assassin:
+      tone: sinister
+      self: 某
+      poses:
+        wary: [隐身微伏, 眸光如墨, 气息全敛, 侧影静立]
+        fierce: [身形骤闪, 声冷如冰, 杀意凛然, 寒影一晃]
+        shock: [瞳孔微缩, 脚步一顿, 眉峰骤沉, 暗凛收身]
+      slots:
+        os:
+          m: wary
+          l:
+            - "出招吧，不必试探。"
+            - "虚招无益，亮出你的快慢。"
+            - "出手吧，让{self}见识你的身法。"
+        od:
+          m: fierce
+          l:
+            - "暗影之中，只决生死。"
+            - "踏入此境，生死各安天命。"
+            - "多言无益，手底见真章。"
+        ma:
+          - "接此一式『{skill}』。"
+          - "影随声至——『{skill}』！"
+          - "避得开『{skill}』再言胜负。"
+        ms_shock:
+          m: shock
+          l:
+            - "看走眼了……你的火候远超预料。"
+            - "好快的变化……竟能锁住我的步影。"
+            - "气机沉厚如渊，不可轻进。"
+        mh:
+          - "好快的反击。"
+          - "劲力穿透护体……够利落。"
+        mc:
+          - "伤重难支，必须抽身。"
+          - "真气散了……难再缠斗。"
+        mp:
+          - "你的空门已露。"
+          - "步法迟滞了，胜负已定。"
+        mr:
+          - "绝境反扑，方见真章。"
+          - "生死一线，正合我意！"
+        ms:
+          - "纠缠太久，该分高下了。"
+          - "身法竟跟得上，倒是不易。"
+        esw:
+          m: shock
+          l:
+            - "你赢了，好凌厉的身手。"
+            - "快我半拍，这一局{self}服了。"
+            - "招意精准，我不如你。"
+        esl:
+          m: wary
+          l:
+            - "破绽太明显了。"
+            - "慢了半寸，回去再磨身法。"
+        esf:
+          m: wary
+          l:
+            - "既已止招，就此别过。"
+            - "收势吧，不必再耗气力。"
+        edp:
+          - "败者无言，动手吧。"
+          - "技不如人，要杀便杀。"
+        edw:
+          m: shock
+          l:
+            - "局势已变，就此退走。"
+            - "此战我输了，后会有期。"
+        eds:
+          m: wary
+          l:
+            - "今日留我一命，日后不再相犯。"
+            - "承情不杀，就此两清。"
+        edk:
+          - "暗影终归寂灭……"
+          - "影断潮平……罢了……"
+        edm:
+          m: wary
+          l:
+            - "退去吧，今日不取你命。"
+            - "尚非必杀之人，速离此地。"
+        edf:
+          m: wary
+          l:
+            - "身法倒快，竟让你脱身了。"
+            - "抽身果断，算你机敏。"
+        edrw:
+          m: wary
+          l:
+            - "僵持无益，就此退开。"
+            - "快慢难分，改日再会。"
+
+    v_beast:
+      tone: none
+      narration: true
+      slots:
+        os:
+          - "守碑雪豹压低前肩，喉底发出一声威慑低鸣。"
+        od:
+          - "守碑雪豹蹬碎浮雪，携寒风疾掠扑上！"
+        ma:
+          - "守碑雪豹借崖势腾跃，利爪带风猛扑而来！"
+        ms_shock:
+          - "守碑雪豹被劲风所慑，连退数步低声呜咽。"
+        mh:
+          - "守碑雪豹负痛扭身，抖落一身飞散雪屑。"
+        mc:
+          - "守碑雪豹气喘愈急，步履蹒跚仍护碑前。"
+        mp:
+          - "守碑雪豹压低脊背，缓缓逼近渗血之迹。"
+        mr:
+          - "守碑雪豹眼底泛赤，拼死纵跃扑击！"
+        ms:
+          - "守碑雪豹无声踏雪游走，伺机再寻空隙。"
+        esw:
+          - "守碑雪豹收爪低首，静静退回剑碑阴影中。"
+        esl:
+          - "守碑雪豹昂首轻啸，踱步盘回寒崖碑下。"
+        esf:
+          - "守碑雪豹收回凶势，安静蹲坐古碑一旁。"
+        edp:
+          - "守碑雪豹趴伏霜雪之上，粗喘不止难起。"
+        edw:
+          - "守碑雪豹低鸣撤步，负伤隐入浓重雪雾。"
+        eds:
+          - "守碑雪豹拖伤回望，一跛一拐没入林雾。"
+        edk:
+          - "守碑雪豹侧身倒落寒雪，从此再不动弹。"
+        edm:
+          - "守碑雪豹咆哮驱离来客，转身守回碑畔。"
+        edf:
+          - "守碑雪豹略追数步即停，折返护守剑碑。"
+        edrw:
+          - "守碑雪豹甩尾退开两丈，警觉伏守雪堆。"
+
+  overrides:
+    npc_evil_ruffian:
+      os:
+        m: cocky
+        l:
+          - "敢在安平北郊找{self}过招？看拳！"
+          - "这片松林归{self}管，先接两拳再说！"
+      od:
+        m: fierce
+        l:
+          - "松林路口归{self}管，留下买路银！"
+          - "想过黑风口？识相的掏空盘缠！"
+          - "敢在{self}地盘撒野，叫你躺着回镇！"
+      ma:
+        - "看{self}这记狠招『{skill}』！"
+      ms_shock:
+        m: aghast
+        l:
+          - "哎哟妈呀！{addr}手劲如铁，小的瞎了眼！"
+          - "踢到铁板了！{addr}竟是深藏不露的狠人！"
+      mh:
+        - "哎哟！打得脸颊生疼！"
+      mc:
+        m: dread
+        l:
+          - "别打了别打了，小的骨头快散了！"
+      mp:
+        - "嘿嘿，这就扛不住了？早掏银子多好！"
+      esw:
+        m: dread
+        l:
+          - "服了服了！{addr}好俊的拳脚，小的认栽！"
+      esl:
+        m: cocky
+        l:
+          - "哈哈，这点力气也敢跟{self}叫板！"
+      edp:
+        m: dread
+        l:
+          - "{addr}饶命！小的再也不敢拦路了！"
+          - "{addr}高抬贵手，小的这就把银子全吐出来！"
+      edw:
+        m: dread
+        l:
+          - "小的有眼无珠，这就连滚带爬滚蛋！"
+      eds:
+        m: dread
+        l:
+          - "多谢{addr}放一条生路，小的再不敢作恶！"
+      edk:
+        - "早知这么狠……就不该拦这条路……"
+
+    npc_p2_yan_jiuzhen:
+      os:
+        m: cocky
+        l:
+          - "药亭之外只论深浅，容{self}试你脉象。"
+          - "既来寻{self}过招，便瞧瞧你的筋骨成色。"
+      od:
+        m: fierce
+        l:
+          - "敢在暗亭撒野，{self}正好缺味活药引。"
+          - "银针已出袖，且看你护不护得住命门！"
+          - "来得正好，{self}亲自替你诊诊死脉！"
+      ma:
+        - "银针点穴——接{self}这式『{skill}』！"
+        - "且尝尝{self}以针入脉的『{skill}』！"
+      ms_shock:
+        m: aghast
+        l:
+          - "好浑厚的经脉气机，{self}险些诊错了脉！"
+          - "寒气反冲指尖……{addr}内功竟臻此境！"
+      mh:
+        - "好重的暗劲，险些震伤脉络！"
+      mc:
+        m: dread
+        l:
+          - "真气逆行……{self}竟遭了反噬！"
+      mp:
+        - "脉象紊乱，再挨两下便无药可救了。"
+      mr:
+        - "既是毒医，岂无搏命的压箱底！"
+      esw:
+        m: aghast
+        l:
+          - "好深厚的经脉气机，{self}真是看走眼了。"
+      esl:
+        m: cocky
+        l:
+          - "筋骨虚浮，先在药亭买副补药再说吧。"
+      edp:
+        m: dread
+        l:
+          - "{addr}手下留情，亭中秘药尽数奉上！"
+      edw:
+        m: dread
+        l:
+          - "此局{self}算漏一着，今日暂且认栽。"
+      eds:
+        m: dread
+        l:
+          - "多谢{addr}留命，暗亭往后必敬你三分。"
+      edk:
+        - "行医半生……终究医不得自己……"
+
+    npc_p3_xuanying_xie_wuying:
+      os:
+        m: wary
+        l:
+          - "孤岛暗潮不养庸才，出招吧。"
+          - "玄影密殿唯论快慢，亮出你的锋芒。"
+          - "海风已起，让{self}看看你的造诣。"
+      od:
+        m: fierce
+        l:
+          - "既登玄影密殿，便以刀影决生死。"
+          - "孤岛潮声之下，唯强者可留。"
+          - "暗潮翻涌，今日不留余地！"
+      ma:
+        - "断潮一闪——接『{skill}』！"
+        - "暗潮瞬至，接{self}这式『{skill}』！"
+      ms_shock:
+        m: shock
+        l:
+          - "好快的收发……竟逼得{self}错步三分。"
+          - "暗潮难锁此身，{addr}确有宗师气象。"
+      mh:
+        - "够快，也够狠。"
+      mc:
+        - "真气逆涌……东海多年未逢此敌。"
+      mp:
+        - "慢了半拍，破绽尽露。"
+      mr:
+        - "潮退浪再起，接招！"
+      ms:
+        - "久战不下，确有几分韧性。"
+      esw:
+        m: shock
+        l:
+          - "好快的破招，你已足以纵横东海。"
+          - "这一局你快过暗潮，{self}认输。"
+      esl:
+        m: wary
+        l:
+          - "身法尚慢半寸，还撑不起孤岛风浪。"
+      esf:
+        m: wary
+        l:
+          - "既已收招，便此作罢。"
+      edp:
+        - "败便败了，{self}从不讨饶，动手吧。"
+        - "成败由技，{self}岂会摇尾乞怜！"
+      edw:
+        m: shock
+        l:
+          - "这一战你胜了，{self}退回密殿便是。"
+      eds:
+        m: wary
+        l:
+          - "既不取命，东海之上你我他日再论高下。"
+      edk:
+        - "孤岛暗潮终有平息之日……"
+      edrw:
+        m: wary
+        l:
+          - "势均力敌，改日再分快慢。"
+
+    npc_p3_liuling_shuanglang_chief:
+      os:
+        m: cocky
+        l:
+          - "敢上霜狼坞切磋？小心沾上一身毒雾！"
+          - "既然找上门，便让{self}试试你的筋骨。"
+      od:
+        m: fierce
+        l:
+          - "敢闯霜狼坞，正好拿你试毒！"
+          - "总舵在前，先过了{self}这关血爪毒雾！"
+          - "狼烟起处无活口，留步受死吧！"
+      ma:
+        - "血爪封喉，尝尝这式『{skill}』！"
+        - "毒雾随身——接{self}一记『{skill}』！"
+      ms_shock:
+        m: aghast
+        l:
+          - "毒雾竟近不得身！{addr}内力好生骇人！"
+          - "血劲反震回来……{self}竟踢到铁板！"
+      mh:
+        - "好刚猛的劲道，竟破了护体毒气！"
+      mc:
+        m: dread
+        l:
+          - "毒气溃散……这下真要栽在山坞了！"
+      mp:
+        - "气息发滞了吧，毒雾正合你心意！"
+      mr:
+        - "霜狼临死也要咬下一块肉来！"
+      esw:
+        m: aghast
+        l:
+          - "{addr}内力纯厚，毒雾难伤分毫，{self}服了。"
+      edp:
+        m: dread
+        l:
+          - "{addr}饶命！霜狼坞财货愿尽数奉上！"
+          - "{addr}高抬贵手，{self}愿弃寨投诚！"
+      edw:
+        m: dread
+        l:
+          - "毒雾已散，{self}今日彻底栽了，撤！"
+      eds:
+        m: dread
+        l:
+          - "谢{addr}留命，霜狼坞再不敢截杀过客！"
+      edk:
+        - "霜狼坞竟毁于此……不甘心啊……"
+
+    npc_p3_liuling_heifeng_chief:
+      os:
+        m: fierce
+        l:
+          - "敢登黑风总舵过招，倒有几分豪胆，来！"
+          - "北境群豪共尊{self}，且接我几招看看！"
+      od:
+        m: fierce
+        l:
+          - "踏进黑风总舵还想全身出去？来战！"
+          - "连闯五寨来此，正合{self}一战之兴！"
+          - "聚义厅前无懦夫，亮出兵刃分生死！"
+      ma:
+        - "黑风压顶，接{self}这记『{skill}』！"
+        - "好生扛住这式『{skill}』！"
+      ms_shock:
+        m: aghast
+        l:
+          - "好霸道的劲道！北境多年未见此等强敌！"
+          - "真气浑厚至此，确配做{self}对手！"
+      mh:
+        - "够劲！这才配闯我黑风总舵！"
+      mc:
+        - "血染黑甲又何妨，{self}绝不退半步！"
+      mp:
+        - "气力已竭，还不乖乖束手！"
+      mr:
+        - "只要还有一口气，便与你死战到底！"
+      ms:
+        - "百招不倒，真乃生平劲敌！"
+      esw:
+        m: aghast
+        l:
+          - "痛快！这一局{self}输得心服口服！"
+          - "{addr}确有镇压北境之威，{self}佩服！"
+      esl:
+        m: cocky
+        l:
+          - "还差几分火候，回去练够了再来总舵！"
+      esf:
+        m: cocky
+        l:
+          - "收手也好，改日再战个痛快！"
+      edp:
+        - "成王败寇，{self}今日认栽，要杀便杀！"
+        - "宁折不弯，{self}岂会学小贼磕头讨饶！"
+        - "黑风总舵折在你手里，{self}无话可说！"
+      edw:
+        - "今日技不如人，黑风旗就此低头！"
+      eds:
+        - "留我一命，六岭群匪自此收敛锋芒！"
+      edk:
+        - "横行北境半生，死在强敌手下也值了……"
+        - "黑风不散……来世再战……"
+      edrw:
+        m: fierce
+        l:
+          - "旗鼓相当，北境竟出了你这等人物！"
+
+    npc_p2_lingxue_leopard:
+      os:
+        - "守碑雪豹横伏剑碑之前，琥珀双瞳静锁来客。"
+      od:
+        - "守碑雪豹瞳仁骤缩，四爪猛蹬冰岩扑杀而来！"
+      ma:
+        - "守碑雪豹仰首长啸，挟寒崖飞雪凌空挥爪！"
+      ms_shock:
+        - "守碑雪豹惊退半丈，喉底滚出警戒呜咽。"
+      esw:
+        - "守碑雪豹垂首轻呜，缓缓让开古碑前路。"
+      edw:
+        - "守碑雪豹呜咽一声，拖伤窜入寒梅深林。"
+      eds:
+        - "守碑雪豹低呜转身，缓步隐没于风雪深处。"
+      edk:
+        - "守碑雪豹轰然倒卧雪崖，寒风卷雪覆身。"
+
+  rules:
+    # =========================================================================
+    # Group A: 守碑雪豹 R0_BEAST 全 19 阶段无言白描硬锁 (Red-01, pri: 10)
+    # =========================================================================
+    - id: d_beast_os
+      stages: [os]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹低伏躯体，琥珀兽瞳紧锁碑前雪地。"
+        - "守碑雪豹喉间滚出低沉闷吼，四爪微曲蓄势。"
+    - id: d_beast_od
+      stages: [od]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹银毛骤然炸起，四爪刨雪凌空扑出！"
+        - "守碑雪豹瞳仁紧缩，发出一声震崖低啸猛扑而来！"
+        - "守碑雪豹踏裂冰岩，化作一道雪白寒影疾扑而至！"
+    - id: d_beast_ma
+      stages: [ma]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹嘶啸震崖，凌空展爪挟漫天碎雪扑杀！"
+        - "守碑雪豹借崖风腾跃而起，凶猛扑向碑前！"
+    - id: d_beast_shock
+      stages: [ms_shock]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹受此威压猛退两步，喉中发出不安低呜。"
+        - "守碑雪豹骤然止步，双耳后贴，眼底凶光微敛。"
+    - id: d_beast_mh
+      stages: [mh]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹吃痛嘶吼，甩头震落满身碎雪。"
+        - "守碑雪豹翻滚退开半丈，伏地呲牙发出低哮。"
+    - id: d_beast_mc
+      stages: [mc]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹喘息粗重，眼底凶光渐显惶然。"
+        - "守碑雪豹皮毛凌乱微颤，却仍死守古碑寸步不让。"
+    - id: d_beast_mp
+      stages: [mp]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹嗅到血气，低伏身形步步紧逼。"
+        - "守碑雪豹长尾扫起碎雪，兽瞳凶芒愈盛。"
+    - id: d_beast_mr
+      stages: [mr]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹双目赤红，发出凄厉咆哮奋力反扑！"
+        - "守碑雪豹负伤怒啸，不顾险阻纵身猛扑！"
+    - id: d_beast_ms
+      stages: [ms]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹踏雪无声，绕碑缓步踱行紧盯空门。"
+        - "守碑雪豹压低肩背来回游走，伺机再扑。"
+    - id: d_beast_esw
+      stages: [esw]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹垂首呜咽一声，缓缓退回古碑阴影之中。"
+        - "守碑雪豹收起凶态，伏低前肢让开碑前雪路。"
+    - id: d_beast_esl_edm
+      stages: [esl, edm]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹昂首低吼，傲然踏回古碑之侧。"
+        - "守碑雪豹甩尾抖落残雪，威严蹲守雪崖石碑旁。"
+    - id: d_beast_esf_edf_edrw
+      stages: [esf, edf, edrw]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹冷冷目送片刻，终究退回石碑旁蹲守。"
+        - "守碑雪豹低哮两声，未离古碑太远便止步回望。"
+    - id: d_beast_edp
+      stages: [edp]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹伏地喘息，四肢无力再起。"
+        - "守碑雪豹蜷伏雪地低声哀鸣，已无力再战。"
+    - id: d_beast_edw_eds
+      stages: [edw, eds]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹哀鸣一声，负伤窜入深林雪雾之中。"
+        - "守碑雪豹回望剑碑一眼，拖伤遁入漫天雪雾。"
+    - id: d_beast_edk
+      stages: [edk]
+      when: { rel: R0_BEAST }
+      pri: 10
+      tone: none
+      narration: true
+      lines:
+        - "守碑雪豹轰然倒卧雪地，再无声息。"
+        - "守碑雪豹发出一声悠长悲鸣，缓缓闭目卧于雪崖。"
+
+    # =========================================================================
+    # Group B: Act 1 盲区三态误判 (Red-02A / Red-03 / Red-04, pri: 0)
+    # 严禁 怪胎/妖女/高人/高手/前辈；严守外貌年龄与切磋/决斗语域隔离
+    # =========================================================================
+    - id: d_under_youth_bandit_duel
+      stages: [od]
+      when: { percept: underestimate_youth, voice: v_fierce_bandit, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}乳臭未干，也敢往{self}刀口上撞！"
+        - "毛都没长齐的嫩雏儿，今儿叫你长长记性！"
+        - "{addr}这副嫩模样，怕是连血都没见过吧！"
+        - "{addr}年纪轻轻就敢拦路，拿买路银来！"
+    - id: d_under_youth_bandit_spar
+      stages: [os]
+      when: { percept: underestimate_youth, voice: v_fierce_bandit, mode: spar }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}年纪轻轻，也敢找{self}比划拳脚？"
+        - "毛头嫩雏儿手痒了？先接{self}两招试试！"
+        - "{addr}乳臭未干，可别一招就趴下！"
+    - id: d_under_elder_bandit_duel
+      stages: [od]
+      when: { percept: underestimate_elder, voice: v_fierce_bandit, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}一把年纪不享清福，偏来送死！"
+        - "白发苍苍还来趟浑水，莫怪{self}下狠手！"
+        - "{addr}老骨头经得起几拳？速速留下盘缠！"
+    - id: d_under_elder_bandit_spar
+      stages: [os]
+      when: { percept: underestimate_elder, voice: v_fierce_bandit, mode: spar }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}年岁不小了，动起手来可别闪了腰！"
+        - "一把年纪还来过招，{self}可不会手软！"
+    - id: d_under_plain_bandit_duel
+      stages: [od]
+      when: { percept: underestimate_plain, voice: v_fierce_bandit, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}平平无奇，也敢在{self}面前逞强？"
+        - "瞧你这副寒酸样，还不够{self}塞牙缝！"
+        - "哪来的无名之辈，识相的快交买路银！"
+    - id: d_under_plain_bandit_spar
+      stages: [os]
+      when: { percept: underestimate_plain, voice: v_fierce_bandit, mode: spar }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}气息平平，就让{self}掂量你的斤两！"
+        - "平淡无奇的架势，也配向{self}讨教？"
+    - id: d_under_youth_venom_duel
+      stages: [od]
+      when: { percept: underestimate_youth, voice: v_venom_sinister, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "嘿嘿，{addr}乳臭未干，竟敢挡{self}去路？"
+        - "好嫩的筋骨，今日便叫你尝尝江湖险恶！"
+        - "{addr}年少轻狂，正好拿来给{self}试招。"
+    - id: d_under_youth_venom_spar
+      stages: [os]
+      when: { percept: underestimate_youth, voice: v_venom_sinister, mode: spar }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}年少气盛，便由{self}指教一二吧。"
+        - "刚入江湖的雏儿，且看接不接得住三招。"
+    - id: d_under_elder_venom_duel
+      stages: [od]
+      when: { percept: underestimate_elder, voice: v_venom_sinister, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}风烛残年还来插手，莫怪{self}无情。"
+        - "一把老骨头偏要寻死，{self}便成全你。"
+    - id: d_under_plain_venom_duel
+      stages: [od]
+      when: { percept: underestimate_plain, voice: v_venom_sinister, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}名不见经传，也敢窥探{self}行踪？"
+        - "瞧你气息平庸，今日留你性命不得。"
+    - id: d_under_other_venom_spar
+      stages: [os]
+      when: { percept: [underestimate_elder, underestimate_plain], voice: v_venom_sinister, mode: spar }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}气息平常，既然要试招便请吧。"
+        - "倒要看看{addr}有几分真材实料。"
+
+    # =========================================================================
+    # Group C: Act 2 战中惊变破防 (ms_shock: Fame / Unarmed / S1 / S2)
+    # 严守 Red-02B (tone: awe, 零嘴硬词) 与 Red-14 ({fameName} 禁前接 那位/这位)
+    # =========================================================================
+    - id: d_ms_shock_fame_bandit
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        voice: v_fierce_bandit
+        deed: [d_guixu_clear, d_liuling_cleared, d_liuling_progress, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying, d_bounty_righteous, d_bounty_evil, d_escort_master, d_oneshot_elite, d_unarmed_vs_armed, d_morals_hero, d_morals_evil]
+      pri: 1
+      tone: awe
+      m: aghast
+      lines:
+        - "这等骇人手段……莫非你是{fameName}？！"
+        - "竟是{fameName}当面！{self}真是瞎了眼！"
+        - "原来你便是传闻中的{fameName}！失敬失敬！"
+        - "天爷！竟撞上了{fameName}亲临！"
+    - id: d_ms_shock_fame_venom
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        voice: v_venom_sinister
+        deed: [d_guixu_clear, d_liuling_cleared, d_liuling_progress, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying, d_bounty_righteous, d_bounty_evil, d_escort_master, d_oneshot_elite, d_unarmed_vs_armed, d_morals_hero, d_morals_evil]
+      pri: 1
+      tone: awe
+      m: aghast
+      lines:
+        - "好诡异的锋芒……竟是{fameName}亲临！"
+        - "这一手功夫……莫非你是传闻中的{fameName}？！"
+        - "原来你便是{fameName}！{self}失算了！"
+        - "竟招惹了{fameName}，今日大祸临头！"
+    - id: d_ms_shock_unarmed_villain
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        voice: [v_fierce_bandit, v_venom_sinister]
+        unarmed: true
+      pri: 0
+      tone: awe
+      m: aghast
+      lines:
+        - "空手竟震得兵刃发颤！{addr}是绝世宗师！"
+        - "赤手空拳破我杀招……{addr}太骇人了！"
+        - "兵刃竟近不得身！{self}彻底看走了眼！"
+    - id: d_ms_shock_bandit
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        voice: v_fierce_bandit
+      pri: 0
+      tone: awe
+      m: aghast
+      lines:
+        - "怎么可能！{addr}竟轻描淡写避开杀招！"
+        - "这一击震得虎口发麻……{addr}深不可测！"
+        - "踢到铁板了！{addr}分明藏着绝世修为！"
+        - "好恐怖的内劲！{self}先前真是瞎了眼！"
+    - id: d_ms_shock_venom
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        voice: v_venom_sinister
+      pri: 0
+      tone: awe
+      m: aghast
+      lines:
+        - "好阴沉的内劲！竟一举震散我的招势！"
+        - "随手便化解杀招……{addr}藏得太深了！"
+        - "大事不妙！{self}竟看走了眼！"
+    - id: d_ms_shock_shadow
+      stages: [ms_shock]
+      when: { voice: v_shadow_assassin }
+      pri: 0
+      m: shock
+      lines:
+        - "气机骤变……你的底细远超预料。"
+        - "好快的破势！竟能看穿暗影身法。"
+        - "深不可测……这一战极度凶险。"
+
+    # =========================================================================
+    # Group D: Act 3 惊变后崩溃抉择 (edp/edw/eds/edk/esw) & 1-Hop 同伙复仇
+    # =========================================================================
+    - id: d_act3_shock_edp_bandit
+      stages: [edp]
+      when: { voice: v_fierce_bandit, shocked: 1, mode: duel }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "{addr}饶命！{self}瞎了狗眼，再不敢犯！"
+        - "磕头求饶！{addr}大人大量饶过{self}吧！"
+        - "{self}有眼无珠撞了神仙，求{addr}开恩！"
+        - "千万别杀！{self}这就金盆洗手滚蛋！"
+    - id: d_act3_crush_edp_bandit
+      stages: [edp]
+      when: { voice: v_fierce_bandit, gap: crush, mode: duel }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "一招就废了浑身力气……{addr}饶命啊！"
+        - "根本看不清出招……{addr}手下留情！"
+        - "差距竟如云泥……求{addr}饶条生路！"
+    - id: d_act3_shock_edw_bandit
+      stages: [edw]
+      when: { voice: v_fierce_bandit, shocked: 1, mode: duel }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "惹到真煞星了！风紧扯呼，快逃！"
+        - "{addr}饶不得人，{self}这就夹尾逃命！"
+        - "打不过打不过，今日彻底栽了！"
+    - id: d_act3_shock_eds_bandit
+      stages: [eds]
+      when: { voice: v_fierce_bandit, shocked: 1, mode: duel }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "谢{addr}不杀之恩！{self}这就滚出十里！"
+        - "{addr}菩萨心肠，{self}往后见你便绕道！"
+        - "捡回一条命！多谢{addr}高抬贵手！"
+    - id: d_act3_shock_edk_bandit
+      stages: [edk]
+      when: { voice: v_fierce_bandit, shocked: 1, mode: duel }
+      pri: 0
+      tone: awe
+      lines:
+        - "早知你藏着绝世武功……悔之晚矣……"
+        - "一招都接不住……竟死得如此糊涂……"
+        - "不该有眼无珠……招惹这等煞星……"
+    - id: d_act3_shock_esw_bandit
+      stages: [esw]
+      when: { voice: v_fierce_bandit, shocked: 1, mode: spar }
+      pri: 0
+      tone: awe
+      m: aghast
+      lines:
+        - "彻底服了！{addr}深藏不露，{self}佩服！"
+        - "连一招都架不住……{addr}真是绝世奇才！"
+        - "先前嘴硬失敬，{self}甘拜下风！"
+    - id: d_act3_shock_edp_venom
+      stages: [edp]
+      when: { voice: v_venom_sinister, shocked: 1, mode: duel }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "{addr}饶命！{self}愿交出全部解药秘宝！"
+        - "真气尽散……求{addr}手下留情！"
+        - "{self}看走了眼，只求{addr}放一条生路！"
+    - id: d_act3_shock_eds_venom
+      stages: [eds]
+      when: { voice: v_venom_sinister, shocked: 1, mode: duel }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "多谢{addr}宽宏大量，{self}立刻远遁！"
+        - "今日不杀之恩，{self}铭记于心！"
+    - id: d_act3_shock_edk_venom
+      stages: [edk]
+      when: { voice: v_venom_sinister, shocked: 1, mode: duel }
+      pri: 0
+      lines:
+        - "算尽人心……偏算漏了你这尊大佛……"
+        - "好毒辣的一击……终究走不出此地……"
+    # --- 1-Hop 同伙被杀/被击败复仇 (relEvent + {refNpc}) ---
+    - id: d_rel_killed_villain_duel
+      stages: [od]
+      when: { voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin], relEvent: ally_killed, mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "{refNpc}死于你手，今日定要血债血偿！"
+        - "连{refNpc}都被你害了，拿命来偿！"
+        - "敢杀{refNpc}，今儿叫你陪葬！"
+        - "{refNpc}尸骨未寒，正要寻你算账！"
+    - id: d_rel_killed_villain_spar
+      stages: [os]
+      when: { voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin], relEvent: ally_killed, mode: spar }
+      pri: 0
+      m: fierce
+      lines:
+        - "{refNpc}折在你手里，今日便讨个说法！"
+        - "念及{refNpc}旧怨，今日绝不留手！"
+    - id: d_rel_defeated_villain_duel
+      stages: [od]
+      when: { voice: [v_fierce_bandit, v_venom_sinister], relEvent: ally_defeated, mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "听闻{refNpc}在你手里吃了亏，休想过关！"
+        - "{refNpc}折了面子，今日由{self}找回来！"
+        - "敢动{refNpc}，先问过{self}答不答应！"
+    - id: d_rel_master_beaten_villain
+      stages: [os, od]
+      when: { voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin], relEvent: master_beaten }
+      pri: 0
+      lines:
+        - "连{refNpc}都压你不住……今日唯有死战！"
+        - "听说{refNpc}已在你手下吃亏，绝不敢轻敌！"
+        - "既能胜过{refNpc}，{self}自当全力以赴！"
+
+    # =========================================================================
+    # Group E: Act 4 复战胆寒 (Red-02C 绝不失忆) & 5 类跃迁再惊
+    # =========================================================================
+    - id: d_rematch_bandit_duel
+      stages: [od]
+      when: { percept: recognize_victor, voice: v_fierce_bandit, mode: duel }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "又是{addr}！上次那顿苦头{self}至今胆寒！"
+        - "怎么又撞上{addr}！腿肚子都发软了！"
+        - "领教过{addr}手段，今日怕是要拼命了！"
+        - "{addr}饶过一回，怎的冤家又聚头了！"
+    - id: d_rematch_bandit_spar
+      stages: [os]
+      when: { percept: recognize_victor, voice: v_fierce_bandit, mode: spar }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "又是{addr}！上次输得太惨，今日可要当心！"
+        - "见着{addr}就腿软，只能硬着头皮接招了！"
+        - "领教过{addr}威风，这次{self}绝不敢大意！"
+    - id: d_rematch_venom
+      stages: [os, od]
+      when: { percept: recognize_victor, voice: v_venom_sinister }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "又是{addr}……上次吃过的亏绝不会忘！"
+        - "冤家路窄！既见过{addr}手段，唯有慎战！"
+        - "领教过{addr}深浅，今日定不敢再轻进！"
+    - id: d_rematch_shadow
+      stages: [os, od]
+      when: { percept: recognize_victor, voice: v_shadow_assassin }
+      pri: 0
+      m: wary
+      lines:
+        - "又是你……上次的招路我已记在心里。"
+        - "前番败于你手，今日再分快慢。"
+        - "既已交过手，便不必再虚言试探。"
+    - id: d_leap_top_villain
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_TOP, voice: [v_fierce_bandit, v_venom_sinister] }
+      pri: 2
+      tone: awe
+      m: aghast
+      lines:
+        - "这股返璞归真的威压……比上次可怕十倍！"
+        - "短短时日不见，{addr}竟已臻绝顶之境！"
+    - id: d_leap_band_villain
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_BAND, voice: [v_fierce_bandit, v_venom_sinister] }
+      pri: 2
+      tone: awe
+      m: aghast
+      lines:
+        - "{addr}修为竟突飞猛进至此，真叫人胆寒！"
+        - "这才几日不见，你的内劲怎的涨了这么多！"
+    - id: d_leap_role_flip_villain
+      stages: [os, od]
+      when: { leap: LEAP_ROLE_FLIP, voice: [v_fierce_bandit, v_venom_sinister] }
+      pri: 2
+      tone: awe
+      m: aghast
+      lines:
+        - "昔日手下败将，如今气势竟压得人发颤！"
+        - "怎么回事！当年赢过你，如今怎的如此骇人！"
+    - id: d_leap_weapon_villain
+      stages: [os, od]
+      when: { leap: LEAP_CUSTOM_WEAPON, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 2
+      lines:
+        - "手中兵刃锋芒惊人，莫非出自剑炉地火？！"
+        - "上回还未见这口绝世神兵，当真寒气逼人！"
+    - id: d_leap_cross_sect_villain
+      stages: [ms_shock]
+      when: { leap: LEAP_CROSS_SECT, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 5
+      lines:
+        - "你竟连他派上乘绝学也练到这般火候！"
+        - "好诡异的异派绝招，上回怎从未见你使过！"
+    - id: d_leap_top_shadow
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_TOP, voice: v_shadow_assassin }
+      pri: 2
+      m: shock
+      lines:
+        - "返璞归真，你的气机已入另一重天地。"
+        - "气息彻底内敛如渊，竟已臻至绝顶。"
+    - id: d_leap_band_shadow
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_BAND, voice: v_shadow_assassin }
+      pri: 2
+      m: shock
+      lines:
+        - "不过数日不见，你的招意竟精进至此。"
+        - "好惊人的进境，与上回已是判若两人。"
+    - id: d_leap_role_flip_shadow
+      stages: [os, od]
+      when: { leap: LEAP_ROLE_FLIP, voice: v_shadow_assassin }
+      pri: 2
+      m: shock
+      lines:
+        - "昔日尚输我半筹，如今气机已不在我下。"
+        - "当年败于我手，今日却已成劲敌。"
+
+    # =========================================================================
+    # Group F: 5 枭雄名宿专属高权重情境规则 & 玄影门师徒规则
+    # =========================================================================
+    # --- #06 疤面恶徒 (虚张声势 -> 破胆秒怂 -> 再遇赔笑腿软) ---
+    - id: d_ruffian_under_youth
+      stages: [od]
+      when: { npc: npc_evil_ruffian, percept: underestimate_youth, mode: duel }
+      pri: 1
+      m: cocky
+      lines:
+        - "{addr}毛都没长齐，敢闯{self}黑风口？"
+        - "乳臭未干的嫩雏儿，速速留下买路银！"
+    - id: d_ruffian_shock
+      stages: [ms_shock]
+      when: { npc: npc_evil_ruffian }
+      pri: 1
+      tone: awe
+      self: 小的
+      m: aghast
+      lines:
+        - "哎哟妈呀！{addr}竟是绝顶高人，{self}瞎了眼！"
+        - "一巴掌差点拍散魂儿……{self}彻底服软了！"
+    - id: d_ruffian_edp
+      stages: [edp]
+      when: { npc: npc_evil_ruffian, mode: duel }
+      pri: 1
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "{addr}饶命！{self}再也不敢在林道口撒野了！"
+        - "{addr}脚下留情！{self}给您磕三个响头！"
+    - id: d_ruffian_rematch
+      stages: [os, od]
+      when: { npc: npc_evil_ruffian, percept: recognize_victor }
+      pri: 1
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "哎哟又撞见{addr}！上次那顿打{self}可没忘！"
+        - "{addr}别动手！{self}见着您这腿就发软！"
+        - "怎么又是{addr}！{self}这就让道还不行吗！"
+    - id: d_ruffian_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_evil_ruffian, leap: LEAP_REALM_TOP }
+      pri: 3
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "天爷！{addr}竟成了返璞高人，{self}腿软了！"
+    - id: d_ruffian_leap_band
+      stages: [os, od, ms_shock]
+      when: { npc: npc_evil_ruffian, leap: LEAP_REALM_BAND }
+      pri: 3
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "才几日不见，{addr}气势怎的吓人了十倍！"
+    - id: d_ruffian_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_evil_ruffian, leap: LEAP_CUSTOM_WEAPON }
+      pri: 3
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "哎哟！{addr}这口神兵寒气逼人，吓死{self}了！"
+
+    # --- #09 阎九针 (阴冷药理、银针试脉、笑里藏刀、对暗榜十赏高徒另眼相看) ---
+    - id: d_yan_evil_bounty_ace
+      stages: [os, od]
+      when: { npc: npc_p2_yan_jiuzhen, deed: d_bounty_evil }
+      pri: 2
+      m: cocky
+      lines:
+        - "暗榜连斩的狠角色，倒让{self}见猎心喜。"
+        - "能在暗榜杀出威名，容{self}亲手试你脉象。"
+        - "嘿嘿，暗榜头名来找{self}过招，真是有趣。"
+    - id: d_yan_morals_evil
+      stages: [os, od]
+      when: { npc: npc_p2_yan_jiuzhen, morals: evil }
+      pri: 1
+      m: cocky
+      lines:
+        - "一身煞气极合暗榜胃口，容{self}以银针试脉。"
+        - "嘿嘿，既是同道狠人，便让{self}验验筋骨。"
+    - id: d_yan_morals_clash
+      stages: [od]
+      when: { npc: npc_p2_yan_jiuzhen, morals: hero, mode: duel }
+      pri: 1
+      m: fierce
+      lines:
+        - "满身正道味儿，偏来招惹{self}这鬼手郎中。"
+        - "自诩侠客？正好拿银针放放你的热心血！"
+    - id: d_yan_rematch
+      stages: [os, od]
+      when: { npc: npc_p2_yan_jiuzhen, percept: recognize_victor }
+      pri: 1
+      tone: formal
+      m: cocky
+      lines:
+        - "上次领教过{addr}脉象，今日{self}备了厚礼。"
+        - "前番诊漏了几分火候，此番再试高下。"
+    - id: d_yan_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p2_yan_jiuzhen, leap: LEAP_REALM_TOP }
+      pri: 3
+      tone: formal
+      m: aghast
+      lines:
+        - "脉息沉如古井……{addr}竟已返璞归真！"
+    - id: d_yan_leap_band
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p2_yan_jiuzhen, leap: LEAP_REALM_BAND }
+      pri: 3
+      tone: formal
+      m: aghast
+      lines:
+        - "短短时日气机大涨，{self}真是看低你了。"
+    - id: d_yan_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_p2_yan_jiuzhen, leap: LEAP_CUSTOM_WEAPON }
+      pri: 3
+      tone: formal
+      m: aghast
+      lines:
+        - "剑炉神兵寒光慑脉，今日可不好对付。"
+
+    # --- #16 谢无影 (S4 孤岛暗潮宗师，冷峻唯强，绝不降智轻敌或求饶) ---
+    - id: d_xie_teacher_os
+      stages: [os]
+      when: { npc: npc_p3_xuanying_xie_wuying, rel: R4_ACTIVE_TEACHER, mode: spar }
+      pri: 2
+      tone: mentor
+      m: wary
+      lines:
+        - "{addr}凝神出招，让{self}验验你的快慢。"
+        - "玄影门只认刀影生死，{addr}莫留余力。"
+    - id: d_xie_teacher_esw
+      stages: [esw]
+      when: { npc: npc_p3_xuanying_xie_wuying, rel: R4_ACTIVE_TEACHER, mode: spar }
+      pri: 2
+      tone: mentor
+      m: shock
+      lines:
+        - "进境尚可，{addr}切莫懈怠了身法根基。"
+        - "出刀够快，{addr}已有几分孤岛风骨。"
+    - id: d_xie_grad_os
+      stages: [os]
+      when: { npc: npc_p3_xuanying_xie_wuying, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER], mode: spar }
+      pri: 2
+      m: wary
+      lines:
+        - "既已出师自立，今日便以同道之礼分快慢。"
+        - "重回孤岛，且让{self}看看你出师后的锋芒。"
+    - id: d_xie_grad_esw
+      stages: [esw]
+      when: { npc: npc_p3_xuanying_xie_wuying, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER], mode: spar }
+      pri: 2
+      m: shock
+      lines:
+        - "离岛之后招意更冷，正合{self}心意。"
+        - "羽翼已丰，无愧出自东海孤岛一脉。"
+    - id: d_xie_rematch
+      stages: [os, od]
+      when: { npc: npc_p3_xuanying_xie_wuying, percept: recognize_victor }
+      pri: 2
+      m: wary
+      lines:
+        - "前番败于你手，今日再试快慢。"
+        - "既曾胜过{self}，便不必再作试探。"
+        - "暗潮未平，这一战你我倾力而为。"
+    - id: d_xie_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p3_xuanying_xie_wuying, leap: LEAP_REALM_TOP }
+      pri: 3
+      m: shock
+      lines:
+        - "返璞归真……东海孤岛竟迎来如此绝顶人物。"
+        - "气机尽敛如深海暗潮，你已臻至绝顶之境。"
+    - id: d_xie_leap_band
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p3_xuanying_xie_wuying, leap: LEAP_REALM_BAND }
+      pri: 3
+      m: shock
+      lines:
+        - "数日不见，你的锋芒竟精进如斯。"
+    - id: d_xie_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_p3_xuanying_xie_wuying, leap: LEAP_CUSTOM_WEAPON }
+      pri: 3
+      m: shock
+      lines:
+        - "剑炉百炼神兵在手，出刀定然更快三分。"
+    - id: d_xie_leap_cross
+      stages: [ms_shock]
+      when: { npc: npc_p3_xuanying_xie_wuying, leap: LEAP_CROSS_SECT }
+      pri: 3
+      m: shock
+      lines:
+        - "他派绝学融进身法……好快的变招。"
+    - id: d_xie_shock
+      stages: [ms_shock]
+      when: { npc: npc_p3_xuanying_xie_wuying }
+      pri: 2
+      m: shock
+      lines:
+        - "好快的破势……竟逼得{self}退步三分。"
+        - "气机如潮难锁，确是可敬之敌。"
+    - id: d_xie_edp
+      stages: [edp]
+      when: { npc: npc_p3_xuanying_xie_wuying, mode: duel }
+      pri: 2
+      lines:
+        - "败便败了，{self}绝不讨饶，动手吧。"
+        - "成败由技，{self}岂会低声求活！"
+    - id: d_xie_rel_event
+      stages: [os, od]
+      when: { npc: npc_p3_xuanying_xie_wuying, relEvent: [rival_beaten, ally_defeated] }
+      pri: 2
+      m: wary
+      lines:
+        - "既胜过{refNpc}，确有资格与{self}一战。"
+        - "听闻{refNpc}折于你手，正欲亲自领教。"
+
+    # --- 玄影门其余师长师徒规则 (沉渊 / 沈墨衣, Red-07 / Red-08) ---
+    - id: d_xuanying_teacher_os
+      stages: [os]
+      when: { voice: v_shadow_assassin, rel: R4_ACTIVE_TEACHER, mode: spar }
+      pri: 0
+      tone: mentor
+      m: wary
+      lines:
+        - "{addr}收神提气，让我看看近日身法进境。"
+        - "出手切忌迟疑，{addr}放手攻过来。"
+    - id: d_xuanying_teacher_esw
+      stages: [esw]
+      when: { voice: v_shadow_assassin, rel: R4_ACTIVE_TEACHER, mode: spar }
+      pri: 0
+      tone: mentor
+      m: shock
+      lines:
+        - "身法够快，{addr}近来确下过苦功。"
+        - "破招利落，{addr}可去请教岛主了。"
+    - id: d_xuanying_grad_os
+      stages: [os]
+      when: { voice: v_shadow_assassin, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER], mode: spar }
+      pri: 0
+      m: wary
+      lines:
+        - "既已出师独行，今日便以江湖同道论招。"
+        - "别来无恙，且让我验验你如今的身法。"
+    - id: d_xuanying_grad_esw
+      stages: [esw]
+      when: { voice: v_shadow_assassin, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER], mode: spar }
+      pri: 0
+      m: shock
+      lines:
+        - "你如今的身法越发凌厉，胜我一筹。"
+        - "青出于蓝，无愧玄影门历练。"
+
+    # --- #19 霜狼毒手 (幽冷毒辣、血爪毒雾、惊变后禁嘴硬) ---
+    - id: d_shuanglang_rel_ally
+      stages: [od]
+      when: { npc: npc_p3_liuling_shuanglang_chief, relEvent: [ally_defeated, ally_killed], mode: duel }
+      pri: 2
+      m: fierce
+      lines:
+        - "连{refNpc}都栽在你手，难怪敢闯霜狼坞！"
+        - "{refNpc}旧账未清，今日拿你祭我狼旗！"
+    - id: d_shuanglang_rematch
+      stages: [os, od]
+      when: { npc: npc_p3_liuling_shuanglang_chief, percept: recognize_victor }
+      pri: 2
+      tone: awe
+      m: dread
+      lines:
+        - "上次栽在{addr}手里，今日绝不敢轻进！"
+        - "又见{addr}登坞……这回须得拼死一搏！"
+    - id: d_shuanglang_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p3_liuling_shuanglang_chief, leap: LEAP_REALM_TOP }
+      pri: 3
+      tone: awe
+      m: aghast
+      lines:
+        - "返璞归真之威压得毒雾溃散，实在骇人！"
+    - id: d_shuanglang_leap_band
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p3_liuling_shuanglang_chief, leap: LEAP_REALM_BAND }
+      pri: 3
+      tone: awe
+      m: aghast
+      lines:
+        - "这才几日不见，{addr}功力怎的骇人至此！"
+    - id: d_shuanglang_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_p3_liuling_shuanglang_chief, leap: LEAP_CUSTOM_WEAPON }
+      pri: 3
+      tone: awe
+      m: aghast
+      lines:
+        - "剑炉神兵锋芒逼人，毒雾竟难近其身！"
+    - id: d_shuanglang_shock
+      stages: [ms_shock]
+      when: { npc: npc_p3_liuling_shuanglang_chief }
+      pri: 2
+      tone: awe
+      m: aghast
+      lines:
+        - "毒雾竟伤你不得！{addr}内力实在恐怖！"
+        - "血爪反遭震伤……{self}今日大难临头！"
+    - id: d_shuanglang_edp
+      stages: [edp]
+      when: { npc: npc_p3_liuling_shuanglang_chief, mode: duel }
+      pri: 2
+      tone: awe
+      m: dread
+      lines:
+        - "{addr}手下留情！霜狼坞秘宝愿尽数奉上！"
+        - "{self}认输求饶，只求{addr}留条活路！"
+
+    # --- #20 黑风总舵主 (S4 绿林枭雄霸气，认强敌死战不屈，禁街头混混秒跪求饶) ---
+    - id: d_heifeng_boss_rel
+      stages: [od]
+      when: { npc: npc_p3_liuling_heifeng_chief, relEvent: [ally_defeated, ally_killed], mode: duel }
+      pri: 2
+      m: fierce
+      lines:
+        - "连{refNpc}都折于你手，{self}亲自会你！"
+        - "破我山寨伤{refNpc}，今日聚义厅见生死！"
+        - "{refNpc}的账，由{self}一并讨还！"
+    - id: d_heifeng_boss_rematch
+      stages: [os, od]
+      when: { npc: npc_p3_liuling_heifeng_chief, percept: recognize_victor }
+      pri: 2
+      tone: peer
+      m: fierce
+      lines:
+        - "昔日输给{addr}一筹，今日总舵再分高下！"
+        - "又是{addr}！好，正好一雪前耻！"
+        - "能再与{addr}交锋，正是绿林快事！"
+    - id: d_heifeng_boss_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p3_liuling_heifeng_chief, leap: LEAP_REALM_TOP }
+      pri: 3
+      tone: peer
+      m: aghast
+      lines:
+        - "返璞归真的绝顶气象！北境竟出这等人物！"
+        - "这等绝顶气度，{self}今日定要倾力一战！"
+    - id: d_heifeng_boss_leap_band
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p3_liuling_heifeng_chief, leap: LEAP_REALM_BAND }
+      pri: 3
+      tone: peer
+      m: aghast
+      lines:
+        - "不过数日不见，{addr}修为竟暴涨至此！"
+    - id: d_heifeng_boss_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_p3_liuling_heifeng_chief, leap: LEAP_CUSTOM_WEAPON }
+      pri: 3
+      tone: peer
+      m: aghast
+      lines:
+        - "好一口剑炉神兵！今日正要以刀会锋！"
+    - id: d_heifeng_boss_leap_cross
+      stages: [ms_shock]
+      when: { npc: npc_p3_liuling_heifeng_chief, leap: LEAP_CROSS_SECT }
+      pri: 3
+      tone: peer
+      m: aghast
+      lines:
+        - "连他派绝学也如此纯熟，真是好敌手！"
+    - id: d_heifeng_boss_shock
+      stages: [ms_shock]
+      when: { npc: npc_p3_liuling_heifeng_chief }
+      pri: 2
+      m: aghast
+      lines:
+        - "好霸道的劲道！北境多年未逢这等强敌！"
+        - "真气雄浑至此，确配做{self}对手！"
+    - id: d_heifeng_boss_edp
+      stages: [edp]
+      when: { npc: npc_p3_liuling_heifeng_chief, mode: duel }
+      pri: 2
+      lines:
+        - "成王败寇，{self}今日认栽，要杀便杀！"
+        - "绿林枭雄宁折不弯，岂会摇尾乞怜！"
+        - "黑风总舵折于你手，{self}绝不皱眉！"
+    - id: d_heifeng_boss_edw
+      stages: [edw]
+      when: { npc: npc_p3_liuling_heifeng_chief, mode: duel }
+      pri: 2
+      lines:
+        - "今日技不如人，黑风旗就此退让！"
+        - "好身手，这一仗{self}输得服气！"
+    - id: d_heifeng_boss_eds
+      stages: [eds]
+      when: { npc: npc_p3_liuling_heifeng_chief, mode: duel }
+      pri: 2
+      lines:
+        - "既承不杀之情，六岭自此收敛锋芒！"
+        - "好胸襟，这份情{self}记在心里！"
+    - id: d_heifeng_boss_edk
+      stages: [edk]
+      when: { npc: npc_p3_liuling_heifeng_chief, mode: duel }
+      pri: 2
+      lines:
+        - "纵横北境半生，死在强敌手下也值了……"
+        - "黑风总舵不坠威名……痛快……"
+
+    # =========================================================================
+    # Group G: 24 动态悬赏 (含采花贼严格性别+年龄守卫) & 4 档护镖活水池
+    # =========================================================================
+    # --- 采花贼 (bty_r_zhemei) 严格守卫: 仅 gender='f' && age='youth' 露轻佻口吻 ---
+    - id: d_zhemei_youth_f
+      stages: [od]
+      when: { npc: bty_r_zhemei, gender: f, age: youth, mode: duel }
+      pri: 3
+      m: cocky
+      lines:
+        - "哟，哪家俊俏姑娘敢来拿{self}？"
+        - "花容月貌动武多煞风景，陪{self}聊聊！"
+        - "妙人儿亲自追来，{self}正求之不得呢！"
+    - id: d_zhemei_other_f
+      stages: [od]
+      when: { npc: bty_r_zhemei, gender: f, age: [adult, elder, ageless], mode: duel }
+      pri: 3
+      m: cocky
+      lines:
+        - "少来挡{self}的路，坏了雅兴莫怪翻脸！"
+        - "多管闲事之辈，快给{self}滚开！"
+        - "官府没旁人了？竟叫你搅{self}清兴！"
+    - id: d_zhemei_male_u
+      stages: [od]
+      when: { npc: bty_r_zhemei, gender: [m, u], mode: duel }
+      pri: 3
+      m: cocky
+      lines:
+        - "哼，多管闲事之辈，坏了{self}兴致！"
+        - "敢坏{self}好事，今儿叫你吃不了兜着走！"
+        - "滚远些！{self}可没空与你纠缠！"
+    - id: d_zhemei_shock
+      stages: [ms_shock]
+      when: { npc: bty_r_zhemei }
+      pri: 2
+      tone: awe
+      self: 小的
+      m: aghast
+      lines:
+        - "哎哟！{addr}竟藏着这等惊人功力！"
+        - "惹到真煞星了！{self}真是色迷心窍！"
+    - id: d_zhemei_edp
+      stages: [edp]
+      when: { npc: bty_r_zhemei, mode: duel }
+      pri: 2
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "{addr}饶命！{self}从此洗心革面！"
+        - "高抬贵手！{self}再不敢胡作非为了！"
+
+    # --- 正道 12 悬赏 (R1_BOUNTY_RIGHTEOUS) 活水四幕 ---
+    - id: d_bounty_r_under_youth
+      stages: [od]
+      when: { rel: R1_BOUNTY_RIGHTEOUS, percept: underestimate_youth, mode: duel }
+      pri: 0
+      lines:
+        - "官府没人了？竟派{addr}来缉凶！"
+        - "乳臭未干也敢揭榜缉凶，拿命来换赏银！"
+        - "区区嫩雏儿也敢揭榜追凶？找死！"
+    - id: d_bounty_r_under_elder
+      stages: [od]
+      when: { rel: R1_BOUNTY_RIGHTEOUS, percept: underestimate_elder, mode: duel }
+      pri: 0
+      lines:
+        - "{addr}一把年纪还来揭榜赚赏？自寻死路！"
+        - "白发苍苍也敢来领赏，真是不知死活！"
+    - id: d_bounty_r_under_plain
+      stages: [od]
+      when: { rel: R1_BOUNTY_RIGHTEOUS, percept: underestimate_plain, mode: duel }
+      pri: 0
+      lines:
+        - "就凭{addr}这副寻常模样，也配揭榜？"
+        - "名不见经传还敢接悬赏，今儿留你性命！"
+        - "官府赏银烫手，{addr}怕是有命拿没命花！"
+    - id: d_bounty_r_fame
+      stages: [od]
+      when: { rel: R1_BOUNTY_RIGHTEOUS, deed: d_bounty_righteous, mode: duel }
+      pri: 0
+      lines:
+        - "连拿十赏的煞星找上门了……拼死一战！"
+        - "官府头号捕手追来，今日唯有一搏！"
+    - id: d_bounty_r_od
+      stages: [od]
+      when: { rel: R1_BOUNTY_RIGHTEOUS, mode: duel }
+      pri: 0
+      lines:
+        - "官府鹰犬也敢追到此地？受死吧！"
+        - "想提{self}项上人头领赏？先过这关！"
+        - "既然被你撞破行踪，便留你在此封口！"
+        - "江湖通缉又如何，照样叫你躺下！"
+    - id: d_bounty_r_ms_shock_fame
+      stages: [ms_shock]
+      when:
+        rel: R1_BOUNTY_RIGHTEOUS
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_bounty_righteous, d_escort_master]
+      pri: 1
+      tone: awe
+      lines:
+        - "竟是{fameName}亲自揭榜！这下死定了！"
+        - "难怪一招破势……你竟是{fameName}！"
+        - "早知是{fameName}追缉，逃到天涯也得躲！"
+    - id: d_bounty_r_edw
+      stages: [edw]
+      when: { rel: R1_BOUNTY_RIGHTEOUS, mode: duel }
+      pri: 0
+      tone: awe
+      lines:
+        - "点子扎手！赏金不要也罢，先溜！"
+        - "栽在{addr}手里，今日算{self}倒霉！"
+        - "风紧扯呼，留得性命日后再说！"
+
+    # --- 邪道暗榜 12 悬赏 (R1_BOUNTY_EVIL) 活水对决 ---
+    - id: d_bounty_e_under_youth
+      stages: [od]
+      when: { rel: R1_BOUNTY_EVIL, percept: underestimate_youth, mode: duel }
+      pri: 0
+      lines:
+        - "年纪轻轻便入暗榜行凶，今日定斩不饶！"
+        - "暗榜竟派年少之辈来送死，束手就擒吧！"
+        - "{addr}年纪尚轻便坠入邪道，莫怪无情！"
+    - id: d_bounty_e_under_other
+      stages: [od]
+      when: { rel: R1_BOUNTY_EVIL, percept: [underestimate_elder, underestimate_plain], mode: duel }
+      pri: 0
+      lines:
+        - "区区暗榜刺客，也敢挡在正道面前！"
+        - "瞧你气息平平，竟敢接下暗榜追杀令！"
+    - id: d_bounty_e_fame
+      stages: [od]
+      when: { rel: R1_BOUNTY_EVIL, deed: d_bounty_evil, mode: duel }
+      pri: 0
+      lines:
+        - "暗榜连杀十人的凶徒！今日必除尔害！"
+        - "血债累累的暗榜煞星，休想再逞凶！"
+    - id: d_bounty_e_od
+      stages: [od]
+      when: { rel: R1_BOUNTY_EVIL, mode: duel }
+      pri: 0
+      lines:
+        - "暗榜刺客竟敢现身，今日定将你绳之以法！"
+        - "邪道走狗休得猖狂，接{self}正道一击！"
+        - "既敢接暗榜血单，便留命在此吧！"
+        - "朗朗乾坤，岂容暗榜宵小肆虐！"
+    - id: d_bounty_e_ms_shock
+      stages: [ms_shock]
+      when: { rel: R1_BOUNTY_EVIL, percept: [underestimate_youth, underestimate_elder, underestimate_plain] }
+      pri: 0
+      lines:
+        - "暗榜何时出了这等深藏不露的魔头！"
+        - "好骇人的内劲！暗榜风声竟全错了！"
+        - "这等修为竟甘为暗榜效力……大意了！"
+
+    # --- 4 档护镖劫匪 (R2_ESCORT_BANDIT) 新鲜陌生人活水池 ---
+    - id: d_escort_under_youth
+      stages: [od]
+      when: { rel: R2_ESCORT_BANDIT, percept: underestimate_youth, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "沈少游没人了？竟雇{addr}押这趟镖！"
+        - "乳臭未干也敢护镖？乖乖放下银箱！"
+        - "{addr}年纪轻轻别送命，丢下镖车滚蛋！"
+    - id: d_escort_under_elder
+      stages: [od]
+      when: { rel: R2_ESCORT_BANDIT, percept: underestimate_elder, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "{addr}一把年纪还跑镖道？留下货银！"
+        - "老骨头扛不住重刀，快交出镖车！"
+    - id: d_escort_under_plain
+      stages: [od]
+      when: { rel: R2_ESCORT_BANDIT, percept: underestimate_plain, mode: duel }
+      pri: 0
+      m: cocky
+      lines:
+        - "瞧你平平无奇也敢押镖？留下买路财！"
+        - "寻常镖师挡不住山贼，识相的弃车吧！"
+        - "{addr}这点身板，也想保住整车货银？"
+    - id: d_escort_od
+      stages: [od]
+      when: { rel: R2_ESCORT_BANDIT, mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "此路是我开，留下镖车饶你不死！"
+        - "官道买路银拿来，镖车留下吧！"
+        - "敢护商队闯过官道，先问过手中兵刃！"
+        - "见镖就劫，今儿这批货银归山寨了！"
+    - id: d_escort_ms_shock
+      stages: [ms_shock]
+      when: { rel: R2_ESCORT_BANDIT, percept: [underestimate_youth, underestimate_elder, underestimate_plain] }
+      pri: 0
+      tone: awe
+      m: aghast
+      lines:
+        - "竟请来绝世高人护镖！劫错车了！"
+        - "好恐怖的内劲！这趟镖根本惹不起！"
+        - "踢到铁板了！沈少游竟请来这尊大佛！"
+    - id: d_escort_edw
+      stages: [edw]
+      when: { rel: R2_ESCORT_BANDIT, mode: duel }
+      pri: 0
+      tone: awe
+      m: dread
+      lines:
+        - "镖车不要了！风紧扯呼，快撤！"
+        - "惹到真煞星了，这趟买卖彻底砸了！"
+        - "{addr}好狠手段，往后再不敢劫这路镖！"
+
+    # --- 4 档大镖终极枭雄: 沧溟总魁 (npc_p3_escort_bandit_4, S3 cautious) ---
+    - id: d_escort4_od
+      stages: [od]
+      when: { npc: npc_p3_escort_bandit_4, mode: duel }
+      pri: 2
+      m: fierce
+      lines:
+        - "六派贡镖归{self}了，护镖人亮出真本事！"
+        - "敢接沧溟大镖，确是高手，来战一场！"
+        - "九州官道唯尊强者，保得住玉匣再说！"
+    - id: d_escort4_shock
+      stages: [ms_shock]
+      when: { npc: npc_p3_escort_bandit_4 }
+      pri: 2
+      m: aghast
+      lines:
+        - "好凌厉的破势！这趟贡镖果然藏龙卧虎！"
+        - "竟能压制{self}刀潮，护镖人非同凡响！"
+    - id: d_escort4_edw
+      stages: [edw]
+      when: { npc: npc_p3_escort_bandit_4, mode: duel }
+      pri: 2
+      lines:
+        - "贡镖留给你！九州能胜{self}者屈指可数！"
+        - "好功夫，这趟大镖{self}认输放行！"

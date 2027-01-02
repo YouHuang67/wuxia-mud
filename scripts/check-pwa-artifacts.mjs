@@ -11,7 +11,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_PWA_DIR = path.join(ROOT_DIR, 'apps', 'mobile-web', 'dist-pwa');
 const DIST_CAP_DIR = path.join(ROOT_DIR, 'apps', 'mobile-web', 'dist-cap');
 
-const MAX_CODE_GZIP_BYTES = 184_320; // 180 KiB hard ceiling for JS+CSS code bundle (v1.0.0)
+const MAX_CODE_GZIP_BYTES = 192_512; // 188 KiB hard ceiling for JS+CSS code bundle (v1.2.0 living-jianghu social & banter engine)
 const MAX_WORLD_GZIP_BYTES = 262_144; // 256 KiB hard ceiling for externalized 44-node world JSON
 const MIN_WORLD_NODES = 44;
 const EXPECTED_PRECACHE_COUNT = 6;
@@ -209,7 +209,7 @@ function checkPwaArtifacts() {
 
   if (codeGzipSum >= MAX_CODE_GZIP_BYTES) {
     errors.push(
-      `[pwa] Code bundle gzip-9 sum=${codeGzipSum} B must be < ${MAX_CODE_GZIP_BYTES} B (180 KiB) [${assetDetails.join(', ')}]`,
+      `[pwa] Code bundle gzip-9 sum=${codeGzipSum} B must be < ${MAX_CODE_GZIP_BYTES} B (188 KiB) [${assetDetails.join(', ')}]`,
     );
   }
 

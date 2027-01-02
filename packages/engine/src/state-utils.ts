@@ -3,6 +3,7 @@ import { nextFloat, nextInt, pickOne, type RngState } from './prng.js';
 import type {
   CombatBeat,
   CombatFrameSnapshot,
+  CombatQuoteMeta,
   GameEvent,
   TextBlock,
   TextBlockKind,
@@ -113,6 +114,7 @@ export function createTextBlock(
     replaceKey?: string;
     beats?: CombatBeat[];
     frameSnapshot?: CombatFrameSnapshot;
+    quote?: CombatQuoteMeta;
     gridRows?: string[][];
     asciiHeader?: string;
     asciiLegend?: string;

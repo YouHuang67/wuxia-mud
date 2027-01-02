@@ -77,6 +77,15 @@ export interface TextSpan {
   };
 }
 
+export interface CombatQuoteMeta {
+  sp?: string;
+  pose?: string;
+  text: string;
+  at?: 0 | 1;
+  narration?: boolean;
+  replaceOpeningLine?: 'first' | 'mysterious_stale';
+}
+
 export interface TextBlock {
   id: string;
   seq: number;
@@ -86,6 +95,7 @@ export interface TextBlock {
   spans: TextSpan[];
   beats?: CombatBeat[];
   frameSnapshot?: CombatFrameSnapshot;
+  quote?: CombatQuoteMeta;
   gridRows?: string[][];
   asciiHeader?: string;
   asciiLegend?: string;
@@ -503,6 +513,7 @@ export interface NpcTextVM {
   realmHint?: string;
   threatLevel?: NpcThreatLevel;
   lookDesc: string;
+  lookAttitude?: string;
   killed: boolean;
   actions: Array<{
     label: string;

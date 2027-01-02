@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "task_id": "20270103_v120_wave2_five_squad_corpus_authoring",
+  "rev": 8,
+  "title": "v120_wave2_five_squad_corpus_authoring",
+  "goal": "v1.2.0 Wave 2: five-squad parallel corpus authoring across 6 isolated pack3_jianghu_finale YAML shards (social_graph, social_out_of_combat, banter_core, banter_voices_orthodox, banter_voices_jianghu, banter_voices_villain)",
+  "status": "sealed",
+  "priority": "p0",
+  "tags": [],
+  "created_at": "2027-01-03T01:06:23+08:00",
+  "updated_at": "2027-01-03T02:33:49+08:00",
+  "lease": null,
+  "paused": null,
+  "scope": [
+    "content/packs/pack3_jianghu_finale/social_graph.yaml",
+    "content/packs/pack3_jianghu_finale/social_out_of_combat.yaml",
+    "content/packs/pack3_jianghu_finale/banter_core.yaml",
+    "content/packs/pack3_jianghu_finale/banter_voices_orthodox.yaml",
+    "content/packs/pack3_jianghu_finale/banter_voices_jianghu.yaml",
+    "content/packs/pack3_jianghu_finale/banter_voices_villain.yaml"
+  ],
+  "run_dir": "workspace/runs/2027-01/20270103_v120_wave2_five_squad_corpus_authoring",
+  "progress": {
+    "step": "Squad S completed social_graph.yaml verification (63/12/20/10 intact) and social_out_of_combat.yaml authoring (617 lines: room_ambient=150, talk_open=344, look_suffix=99, minor_echoes=24); read-only tsx Zod+Red01..15+2475 live checks PASS (0 errors)",
+    "next_action": "Fast CR-2 R2 tripartite sign-off by v120-cr-ux, req-align-auditor, and v120-cr-eng directly to coordinator to seal Wave 2 and launch Wave 3.",
+    "evidence": [
+      "Squad S read-only tsx audit PASS: 617 lines, 0 Zod/Hygiene/Red01..15/RoughLeak errors, 2475 live checks PASS, 4/4 replaceOpeningLine & 1-hop refNpc & 6/6 minor_echoes & silence>=80% verified",
+      "check:social-banter full non-seed PASS: L3B=2752, L4=407, 0 violations",
+      "66/66 test files 406/406 PASS, balance-check inhales=79 786/0/0 + M5F 92/0/0",
+      "code_gzip9=189611B, world_gzip9=208453B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK",
+      "anping-demo SHA256 bbe50409ecedd22a8b3374c32732b2bcd81912ed871b691e52cb15b646038cb6 (0 diff)",
+      "check:social-banter full non-seed R2 PASS: L3B=2856, L4=407, 0 violations",
+      "code_gzip9=189611B, world_gzip9=211651B (206.69KiB <=220KiB), sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK",
+      "CR-2 R2 #1364/#1365/#1366 unanimous PASS (P0=0, P1=0); 2,856 templates; world_gzip9=211,651 B; code_gzip9=189,611 B"
+    ],
+    "artifacts": [
+      "content/packs/pack3_jianghu_finale/social_graph.yaml",
+      "content/packs/pack3_jianghu_finale/social_out_of_combat.yaml",
+      "content/packs/pack3_jianghu_finale/banter_core.yaml",
+      "content/packs/pack3_jianghu_finale/banter_voices_orthodox.yaml",
+      "content/packs/pack3_jianghu_finale/banter_voices_jianghu.yaml",
+      "content/packs/pack3_jianghu_finale/banter_voices_villain.yaml",
+      ".github/workflows/deploy.yml"
+    ],
+    "open_questions": [],
+    "metrics": {}
+  },
+  "handoff": {
+    "from_owner": "v120-w2-squad-s",
+    "to": "v120-cr-ux",
+    "handed_off_at": "2027-01-03T02:28:12+08:00",
+    "summary": "Wave 2 R2 complete across all 5 squads (Squad S/A/B/C/D, 6 shards, L3B=2856 templates): closed all CR-2 R1 findings (W2-PM-P1-01 Shot 5 look_rel_master_beaten/ally_killed, W2-PM-P2-01, P0-1..P0-5, P1-1..P1-4, P2-1..P2-5). Unified content:build/lint OK (hash f77f5e3afd74...), anping-demo SHA256 bbe50409... 0 diff, full non-seed check:social-banter --sample 60 PASS (L1=63+24+2/12/20/10, L2=1460, L3A=9945, L3B=2856, L4=407, 0 PRNG drift) + refreshed wave2-blind-sample-60.txt, typecheck 4/4, lint 0/0, 66/66 test files 406/406 tests PASS, balance-check inhales=79 + 786/0/0 + M5F 92/0/0, cleanroom 185/0, zero-graphics 5/105/0, code_gzip9=189611B (<=190000B <192512B), world_gzip9=211651B (206.69KiB <=220KiB <256KiB), sw_sri=6/6, zod_leaks=0, CAP=5/0, VIEWPORT_SMOKE_OK, 8-file hygiene 0 BOM/0 CR/0 Emoji.",
+    "next_action": "Fast CR-2 R2 tripartite sign-off by v120-cr-ux, req-align-auditor, and v120-cr-eng directly to coordinator to seal Wave 2 and launch Wave 3.",
+    "evidence": [
+      "check:social-banter full non-seed R2 PASS: L3B=2856, L4=407, 0 violations",
+      "66/66 test files 406/406 PASS, balance-check inhales=79 786/0/0 + M5F 92/0/0",
+      "code_gzip9=189611B, world_gzip9=211651B (206.69KiB <=220KiB), sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK",
+      "anping-demo SHA256 bbe50409ecedd22a8b3374c32732b2bcd81912ed871b691e52cb15b646038cb6 (0 diff)"
+    ],
+    "artifacts": [],
+    "open_questions": [],
+    "git_head": "304b56884cfc5d4ec5e25cb2f08e083009b7969d",
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "sealed": {
+    "sealed_at": "2027-01-03T02:33:49+08:00",
+    "sealed_by": "v120-release-mgr",
+    "resolution": "done",
+    "outcome": "CR-2 R2 tripartite unanimous PASS (#1364 v120-cr-ux, #1365 req-align-auditor, #1366 v120-cr-eng): P0=0, P1=0, 2,856 templates across 6 isolated pack3_jianghu_finale YAML shards, world_gzip9=211,651 B (206.69 KiB <= 220 KiB < 256 KiB), code_gzip9=189,611 B (<= 190,000 B < 192,512 B), L4=407 (0 PRNG drift), inhales=79, anping-demo 0 diff",
+    "evidence": [
+      "Squad S read-only tsx audit PASS: 617 lines, 0 Zod/Hygiene/Red01..15/RoughLeak errors, 2475 live checks PASS, 4/4 replaceOpeningLine & 1-hop refNpc & 6/6 minor_echoes & silence>=80% verified",
+      "check:social-banter full non-seed PASS: L3B=2752, L4=407, 0 violations",
+      "66/66 test files 406/406 PASS, balance-check inhales=79 786/0/0 + M5F 92/0/0",
+      "code_gzip9=189611B, world_gzip9=208453B, sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK",
+      "anping-demo SHA256 bbe50409ecedd22a8b3374c32732b2bcd81912ed871b691e52cb15b646038cb6 (0 diff)",
+      "check:social-banter full non-seed R2 PASS: L3B=2856, L4=407, 0 violations",
+      "code_gzip9=189611B, world_gzip9=211651B (206.69KiB <=220KiB), sw_sri=6/6, zod_leaks=0, VIEWPORT_SMOKE_OK",
+      "CR-2 R2 #1364/#1365/#1366 unanimous PASS (P0=0, P1=0); 2,856 templates; world_gzip9=211,651 B; code_gzip9=189,611 B"
+    ],
+    "artifacts": [
+      "content/packs/pack3_jianghu_finale/social_graph.yaml",
+      "content/packs/pack3_jianghu_finale/social_out_of_combat.yaml",
+      "content/packs/pack3_jianghu_finale/banter_core.yaml",
+      "content/packs/pack3_jianghu_finale/banter_voices_orthodox.yaml",
+      "content/packs/pack3_jianghu_finale/banter_voices_jianghu.yaml",
+      "content/packs/pack3_jianghu_finale/banter_voices_villain.yaml",
+      ".github/workflows/deploy.yml"
+    ],
+    "git_head": "304b56884cfc5d4ec5e25cb2f08e083009b7969d",
+    "git_dirty": true,
+    "code_patch": null,
+    "code_patch_sha256": null
+  },
+  "history": [
+    {
+      "ts": "2027-01-03T01:06:23+08:00",
+      "rev": 1,
+      "op": "new",
+      "actor": "v120-w2-squad-s",
+      "note": "created and claimed"
+    },
+    {
+      "ts": "2027-01-03T01:20:48+08:00",
+      "rev": 2,
+      "op": "update",
+      "actor": "v120-w2-squad-s",
+      "note": "updated"
+    },
+    {
+      "ts": "2027-01-03T02:00:32+08:00",
+      "rev": 3,
+      "op": "handoff",
+      "actor": "v120-w2-squad-s",
+      "note": "handoff -> v120-cr-ux (open): Wave 2 five-squad corpus authoring (Squad S/A/B/C/D, 6 shards, L3B=2752 templates across 19 combat stages + 3 out-of-combat channels + 6 minor echoes) integrated & verified: content:build/lint OK, anping-demo SHA256 0 diff, full non-seed check:social-banter --sample 60 PASS (L1=63+24+2/12ties/20deeds/10hubs, L2=1460, L3A=9945, L3B=2752, L4=407, 0 PRNG drift) + sample saved to wave2-blind-sample-60.txt, deploy.yml hooked with pnpm check:social-banter, typecheck 4/4, lint 0/0, 66/66 test files 406/406 tests PASS, balance-check inhales=79 + 786/0/0 + M5F 92/0/0, cleanroom 185/0, zero-graphics 5/105/0, code_gzip9=189611B (<=190000B <192512B), world_gzip9=208453B (203.57KiB <=220KiB <256KiB, coordinator-approved), sw_sri=6/6, zod_leaks=0, CAP=5/0, VIEWPORT_SMOKE_OK, 8-file hygiene 0 BOM/0 CR/0 Emoji."
+    },
+    {
+      "ts": "2027-01-03T02:00:48+08:00",
+      "rev": 4,
+      "op": "update",
+      "actor": "v120-w2-squad-s",
+      "note": "updated"
+    },
+    {
+      "ts": "2027-01-03T02:28:12+08:00",
+      "rev": 5,
+      "op": "claim",
+      "actor": "v120-w2-squad-s",
+      "note": "claimed"
+    },
+    {
+      "ts": "2027-01-03T02:28:12+08:00",
+      "rev": 6,
+      "op": "handoff",
+      "actor": "v120-w2-squad-s",
+      "note": "handoff -> v120-cr-ux (open): Wave 2 R2 complete across all 5 squads (Squad S/A/B/C/D, 6 shards, L3B=2856 templates): closed all CR-2 R1 findings (W2-PM-P1-01 Shot 5 look_rel_master_beaten/ally_killed, W2-PM-P2-01, P0-1..P0-5, P1-1..P1-4, P2-1..P2-5). Unified content:build/lint OK (hash f77f5e3afd74...), anping-demo SHA256 bbe50409... 0 diff, full non-seed check:social-banter --sample 60 PASS (L1=63+24+2/12/20/10, L2=1460, L3A=9945, L3B=2856, L4=407, 0 PRNG drift) + refreshed wave2-blind-sample-60.txt, typecheck 4/4, lint 0/0, 66/66 test files 406/406 tests PASS, balance-check inhales=79 + 786/0/0 + M5F 92/0/0, cleanroom 185/0, zero-graphics 5/105/0, code_gzip9=189611B (<=190000B <192512B), world_gzip9=211651B (206.69KiB <=220KiB <256KiB), sw_sri=6/6, zod_leaks=0, CAP=5/0, VIEWPORT_SMOKE_OK, 8-file hygiene 0 BOM/0 CR/0 Emoji."
+    },
+    {
+      "ts": "2027-01-03T02:28:12+08:00",
+      "rev": 7,
+      "op": "update",
+      "actor": "v120-w2-squad-s",
+      "note": "updated"
+    },
+    {
+      "ts": "2027-01-03T02:33:49+08:00",
+      "rev": 8,
+      "op": "seal",
+      "actor": "v120-release-mgr",
+      "note": "done: CR-2 R2 tripartite unanimous PASS (#1364 v120-cr-ux, #1365 req-align-auditor, #1366 v120-cr-eng): P0=0, P1=0, 2,856 templates across 6 isolated pack3_jianghu_finale YAML shards, world_gzip9=211,651 B (206.69 KiB <= 220 KiB < 256 KiB), code_gzip9=189,611 B (<= 190,000 B < 192,512 B), L4=407 (0 PRNG drift), inhales=79, anping-demo 0 diff"
+    }
+  ],
+  "extensions": {}
+}

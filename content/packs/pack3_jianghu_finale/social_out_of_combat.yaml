@@ -1,0 +1,1892 @@
+jianghu_social:
+  social_lines:
+    # ==========================================================================
+    # 1. room_ambient (进房闲言: 严格 4..22 汉字，覆盖全部 20 事迹 + 10 枢纽风物)
+    # ==========================================================================
+
+    # --- Deed 0: d_guixu_clear (归墟平定，按结局与核心地点分流) ---
+    - id: amb_guixu_evil
+      channel: room_ambient
+      when: { deed: d_guixu_clear, ending: ending_evil }
+      pri: 6
+      lines:
+        - "归墟古坛魔威震世，九州群豪闻风色变。"
+        - "听闻{fameName}破坛独步，茶肆无人敢高声。"
+        - "古坛一役魔锋无匹，近来道上风声紧得很。"
+    - id: amb_guixu_inn
+      channel: room_ambient
+      when: { deed: d_guixu_clear, node: anping_inn }
+      pri: 5
+      lines:
+        - "满堂茶客都在传颂{fameName}平定归墟的奇功。"
+        - "谁能想到，平息归墟风波的人物原自安平起程。"
+        - "茶碗一落，大堂里尽是{fameName}破坛的佳话。"
+    - id: amb_guixu_yamen
+      channel: room_ambient
+      when: { deed: d_guixu_clear, node: anping_yamen }
+      pri: 5
+      lines:
+        - "归墟风波既平，安平县衙也跟着与有荣焉。"
+        - "听闻{fameName}定鼎归墟，镇上百姓交口称赞。"
+    - id: amb_guixu_wuguan
+      channel: room_ambient
+      when: { deed: d_guixu_clear, node: anping_wuguan }
+      pri: 5
+      lines:
+        - "武馆众徒听闻归墟奇功，练起桩来格外起劲。"
+        - "昔日自武馆出门学艺，如今竟成平定归墟之人。"
+    - id: amb_guixu_clear
+      channel: room_ambient
+      when: { deed: d_guixu_clear }
+      pri: 4
+      lines:
+        - "归墟古坛风波竟已平息，江湖尽传{fameName}威名。"
+        - "听闻归墟石坛已破局，四邻皆在议论{fameName}。"
+        - "十年古碑旧劫终了，武林处处传诵归墟奇功。"
+        - "沧桑一剑定归墟，如今谁人不识{fameName}大名。"
+
+    # --- Deed 1: d_beat_xuanwei (胜玄微真人) ---
+    - id: amb_beat_xuanwei_sect
+      channel: room_ambient
+      when: { deed: d_beat_xuanwei, node: [yuntai_courtyard, yuntai_foot] }
+      pri: 4
+      lines:
+        - "连玄微真人都在正殿赞许，此客两仪造诣惊人。"
+        - "正殿论剑传遍山门，门人无不暗自惊叹。"
+        - "云台清磬声中，众弟子皆在议论那场正殿印证。"
+    - id: amb_beat_xuanwei
+      channel: room_ambient
+      when: { deed: d_beat_xuanwei }
+      pri: 3
+      lines:
+        - "听闻有人在云台正殿力克玄微真人，实在骇人。"
+        - "两仪玄剑竟被外客拆破，江湖当真卧虎藏龙。"
+        - "云台一战名动中原，过客无不惊叹剑道绝伦。"
+
+    # --- Deed 2: d_beat_yanzidian (胜严紫电) ---
+    - id: amb_beat_yanzidian_sect
+      channel: room_ambient
+      when: { deed: d_beat_yanzidian, node: [zhenyuan_yard, zhenyuan_gate] }
+      pri: 4
+      lines:
+        - "演武场议论纷纷，严堡主竟在正堂棋逢劲敌。"
+        - "连开山重刀都压不住的豪客，堡中上下无不钦服。"
+        - "镇远堡门前皆在传扬，正堂一战何等痛快淋漓。"
+    - id: amb_beat_yanzidian
+      channel: room_ambient
+      when: { deed: d_beat_yanzidian }
+      pri: 3
+      lines:
+        - "北境风传严堡主正堂折招，来客掌刀皆臻化境。"
+        - "镇远堡重刀名震塞北，竟有人当堂力压严紫电。"
+        - "茶客拍案称奇，世间竟有能硬撼八方重掌的高手。"
+
+    # --- Deed 3: d_beat_baichenshuang (胜白沉霜) ---
+    - id: amb_beat_bai_sect
+      channel: room_ambient
+      when: { deed: d_beat_baichenshuang, node: [hanmei_pass, hanmei_garden] }
+      pri: 4
+      lines:
+        - "寒玉山门暗传，凌雪剑殿白掌门竟略逊半筹。"
+        - "雪庭剑徒议论不休，惊叹有人快过寒梅点星。"
+        - "风雪未歇，山门上下早已传开剑殿胜出之局。"
+    - id: amb_beat_bai
+      channel: room_ambient
+      when: { deed: d_beat_baichenshuang }
+      pri: 3
+      lines:
+        - "塞外盛传有人于凌雪剑殿破尽寒梅快剑。"
+        - "连白掌门的冰霜剑意都遭压制，实乃绝顶剑客。"
+        - "寒玉峰顶传出奇闻，江湖又添一位用剑宗师。"
+
+    # --- Deed 4: d_beat_liqingyi (胜李清漪) ---
+    - id: amb_beat_li_sect
+      channel: room_ambient
+      when: { deed: d_beat_liqingyi, node: [huajian_path, huajian_pavilion] }
+      pri: 4
+      lines:
+        - "栖霞山径悄声传开，雅阁一战李阁主惜败半招。"
+        - "花亭茶语间，众人皆赞破开流霞鞭影的绝世风姿。"
+        - "落梅风里，阁中弟子都在钦佩雅阁那场切磋。"
+    - id: amb_beat_li
+      channel: room_ambient
+      when: { deed: d_beat_liqingyi }
+      pri: 3
+      lines:
+        - "听闻芳华雅阁有人以巧破柔，胜过李清漪阁主。"
+        - "流霞长鞭向来难缠，竟在栖霞峰上遇着克星。"
+        - "栖霞花间传出佳话，高人雅阁论武举重若轻。"
+
+    # --- Deed 5: d_beat_yucanglan (胜余沧澜) ---
+    - id: amb_beat_yu_sect
+      channel: room_ambient
+      when: { deed: d_beat_yucanglan, node: [chilian_square, chilian_post] }
+      pri: 4
+      lines:
+        - "赤莲广场震动不已，余教主大殿重杖竟遇强手。"
+        - "教众交口称服，能接下降魔重杖者堪称真豪杰。"
+        - "五指山风传遍，大殿一战打得山石震响、痛快绝伦。"
+    - id: amb_beat_yu
+      channel: room_ambient
+      when: { deed: d_beat_yucanglan }
+      pri: 3
+      lines:
+        - "南疆传闻有人硬撼五指山重杖，力压余沧澜。"
+        - "赤莲教主气血如炉，竟也在大殿较技中甘拜下风。"
+        - "茶肆皆赞那场重杖对决，气势足以震动南疆。"
+
+    # --- Deed 6: d_beat_xiewuying (胜谢无影) ---
+    - id: amb_beat_xie_sect
+      channel: room_ambient
+      when: { deed: d_beat_xiewuying, node: [xuanying_ferry, xuanying_cliff] }
+      pri: 4
+      lines:
+        - "渡口水手压低嗓门，密殿里谢岛主竟折了快刀。"
+        - "听潮崖上众人神色凝重，暗惊来客身法快过幻影。"
+        - "东海孤岛暗流涌动，谢岛主失利的消息早已传开。"
+    - id: amb_beat_xie
+      channel: room_ambient
+      when: { deed: d_beat_xiewuying }
+      pri: 3
+      lines:
+        - "东海潮声带出奇闻，玄影断潮快刀竟遭人破局。"
+        - "连孤岛谢无影都难敌其速，武林实在深不可测。"
+        - "听闻密殿一战刀影如电，胜出者深藏不露。"
+
+    # --- Deed 7: d_six_steles (集齐六块玄岳古碑) ---
+    - id: amb_six_steles_inn
+      channel: room_ambient
+      when: { deed: d_six_steles, node: anping_inn }
+      pri: 4
+      lines:
+        - "客栈角上茶客低语，六块玄岳古碑竟齐聚一身。"
+        - "十年前六派秘约重提，满堂皆言归墟将起风云。"
+    - id: amb_six_steles
+      channel: room_ambient
+      when: { deed: d_six_steles }
+      pri: 3
+      lines:
+        - "六块玄岳古碑齐聚现世，江湖只怕要起大风浪。"
+        - "听闻有人集齐六派古碑，归墟旧约眼看将启。"
+        - "六碑合一乃十年未见之变，各派掌门皆已闻风。"
+
+    # --- Deed 8: d_liuling_cleared (踏平六岭黑风总舵) ---
+    - id: amb_liuling_town
+      channel: room_ambient
+      when: { deed: d_liuling_cleared, node: [anping_inn, anping_market, anping_yamen] }
+      pri: 4
+      lines:
+        - "黑风总舵既破，安平街市人人拍手称快。"
+        - "六岭贼患一朝肃清，北上商旅再不用提心吊胆。"
+        - "听说连黑风总舵主都伏诛落败，真是大快人心。"
+    - id: amb_liuling_roads
+      channel: room_ambient
+      when: { deed: d_liuling_cleared, node: central_crossroads }
+      pri: 4
+      lines:
+        - "驿道镖师举碗相庆，六岭悍匪终于被连根拔起。"
+        - "黑风总舵覆灭的消息传到驿站，行商个个展眉。"
+    - id: amb_liuling_cleared
+      channel: room_ambient
+      when: { deed: d_liuling_cleared }
+      pri: 3
+      lines:
+        - "黑风总舵竟被一举踏平，商道从此安稳了。"
+        - "六岭贼巢一朝覆灭，过往镖客无不称快。"
+        - "听闻孤身杀穿六岭匪寨，绿林道上无不胆寒。"
+
+    # --- Deed 9: d_liuling_progress (连破六岭分寨) ---
+    - id: amb_liuling_progress_ridges
+      channel: room_ambient
+      when: { deed: d_liuling_progress, node: [hanya_ridge, chiyan_fort, duanhun_ravine, tieji_slope, shuanglang_cove, heifeng_stronghold] }
+      pri: 4
+      lines:
+        - "山寨喽啰人心惶惶，听说前头几座分寨接连折旗。"
+        - "岗哨里风声鹤唳，都说来了个煞星一路杀上六岭。"
+        - "各寨火把通明，贼众纷纷议论前岭寨主败北之事。"
+    - id: amb_liuling_progress
+      channel: room_ambient
+      when: { deed: d_liuling_progress }
+      pri: 2
+      lines:
+        - "听说六岭已有分寨遭人攻破，贼寇不敢轻易下山。"
+        - "县衙传来捷报，六岭匪巢防线已被撕开缺口。"
+        - "近来六岭匪焰大减，想是被哪路好汉杀怕了。"
+
+    # --- Deed 10: d_forged_weapon (百炼剑炉自铸本命神兵) ---
+    - id: amb_forged_jianlu
+      channel: room_ambient
+      when: { deed: d_forged_weapon, node: [jianlu_gate, jianlu_furnace] }
+      pri: 4
+      lines:
+        - "谷口犹带地火余温，刚出炉的本命神兵寒光慑人。"
+        - "试剑过客纷纷赞叹，风大匠此番开炉又添佳作。"
+        - "地火炉声渐息，山谷间尽是新铸神兵的清鸣。"
+    - id: amb_forged_smithy
+      channel: room_ambient
+      when: { deed: d_forged_weapon, node: anping_smithy }
+      pri: 4
+      lines:
+        - "听闻百炼剑炉又出神兵，铁铺炉火似乎烧得更旺。"
+        - "打铁声停了片刻，镇上都在议论剑炉新成宝刃。"
+    - id: amb_forged_weapon
+      channel: room_ambient
+      when: { deed: d_forged_weapon }
+      pri: 2
+      lines:
+        - "剑炉近来地火冲霄，听说又有本命神兵出世。"
+        - "听闻风大匠亲开地火，为高人淬就一柄神兵。"
+        - "市井行客津津乐道，称有人携百炼神锋游历九州。"
+
+    # --- Deed 11: d_sect_grad (胜师出师) ---
+    - id: amb_sect_grad_wuguan
+      channel: room_ambient
+      when: { deed: d_sect_grad, node: anping_wuguan }
+      pri: 3
+      lines:
+        - "听闻安平出去的学徒已胜师出师，武馆颇为欣慰。"
+        - "武馆众弟子听说有人学成出师，个个心生向往。"
+    - id: amb_sect_grad
+      channel: room_ambient
+      when: { deed: d_sect_grad }
+      pri: 2
+      lines:
+        - "听闻门中有俊彦胜师出师，当真是青出于蓝。"
+        - "既已胜过授业恩师，放眼江湖自可独当一面。"
+        - "堂前低语连连，都在赞叹新晋出师的英才。"
+
+    # --- Deed 12: d_bounty_righteous (正道悬赏连破) ---
+    - id: amb_bounty_r_yamen
+      channel: room_ambient
+      when: { deed: d_bounty_righteous, node: [anping_yamen, anping_market] }
+      pri: 3
+      lines:
+        - "县衙通缉榜接连销案，安平街坊个个拍手称赞。"
+        - "多亏官府悬赏连破，集市近来连扒手都少见了。"
+        - "街口闲谈皆赞名捕神速，悍匪闻风不敢近镇。"
+    - id: amb_bounty_righteous
+      channel: room_ambient
+      when: { deed: d_bounty_righteous }
+      pri: 2
+      lines:
+        - "官府悬赏连连告破，宵小近来都不敢露头了。"
+        - "正道通缉屡建奇功，绿林恶徒无不闻声丧胆。"
+        - "驿站茶肆都在夸，这般除暴安良的身手实属罕见。"
+
+    # --- Deed 13: d_bounty_evil (邪道暗榜连杀) ---
+    - id: amb_bounty_e_roads
+      channel: room_ambient
+      when: { deed: d_bounty_evil, node: central_crossroads }
+      pri: 3
+      lines:
+        - "驿道过客压低嗓音，暗榜连连得手令正道不安。"
+        - "茶棚里人人噤声，听闻阎九针那头暗榜杀机频起。"
+        - "驿马疾驰而过，传的尽是暗榜追杀令屡屡成事。"
+    - id: amb_bounty_evil
+      channel: room_ambient
+      when: { deed: d_bounty_evil }
+      pri: 2
+      lines:
+        - "暗榜悬红接连得手，道上人人提心吊胆。"
+        - "正道巡使频频折损，暗榜煞星之名不胫而走。"
+        - "茶客不敢多嘴，只暗自庆幸未曾登上暗榜名册。"
+
+    # --- Deed 14: d_morals_hero (侠义威名) ---
+    - id: amb_morals_hero
+      channel: room_ambient
+      when: { deed: d_morals_hero }
+      pri: 2
+      lines:
+        - "仁侠盛名传遍四方，所过之处百姓无不感念。"
+        - "茶桌间尽是称颂之声，赞江湖尚存古道热肠。"
+        - "听闻行侠仗义不图虚名，这般气度令人心折。"
+        - "街头巷尾都在传，世间多此大义之人实乃幸事。"
+
+    # --- Deed 15: d_morals_evil (魔威震慑) ---
+    - id: amb_morals_evil
+      channel: room_ambient
+      when: { deed: d_morals_evil }
+      pri: 2
+      lines:
+        - "煞名远播令人胆寒，路人见影便匆匆避让。"
+        - "堂中谈笑戛然而止，众人只敢低头默默饮茶。"
+        - "听闻行事全凭喜怒、杀伐无忌，道上无不忌惮。"
+        - "风声里隐带寒意，过客暗自庆幸未曾招惹凶星。"
+
+    # --- Deed 16: d_oneshot_elite (一合制伏强敌) ---
+    - id: amb_oneshot_elite
+      channel: room_ambient
+      when: { deed: d_oneshot_elite }
+      pri: 2
+      lines:
+        - "茶肆疯传有人一合便制伏成名好手，令人咋舌。"
+        - "交手不过一合即定胜负，这等火候实在深不可测。"
+        - "过客啧啧称奇，一招败强敌的传闻早已传遍驿道。"
+
+    # --- Deed 17: d_unarmed_vs_armed (空手破利刃) ---
+    - id: amb_unarmed_vs_armed
+      channel: room_ambient
+      when: { deed: d_unarmed_vs_armed }
+      pri: 2
+      lines:
+        - "武林盛传空手入白刃的奇技，令刀剑客无不心惊。"
+        - "赤手空拳竟能破开利刃强敌，拳脚功夫已臻化境。"
+        - "听闻有人徒手拆尽兵锋，过往武人皆叹弗如。"
+
+    # --- Deed 18: d_spared_boss (决斗留生仁侠气度) ---
+    - id: amb_spared_boss
+      channel: room_ambient
+      when: { deed: d_spared_boss }
+      pri: 2
+      lines:
+        - "听说生死相搏后仍愿放人一条生路，气度非凡。"
+        - "绿林道上颇有感触，皆言得胜留生乃真豪杰风骨。"
+        - "能杀而不杀，这份仁侠心胸让不少恶徒暗自折服。"
+
+    # --- Deed 19: d_escort_master (击败沧溟总魁) ---
+    - id: amb_escort_roads
+      channel: room_ambient
+      when: { deed: d_escort_master, node: [central_crossroads, anping_inn] }
+      pri: 3
+      lines:
+        - "驿道镖师都在传，沧溟总魁竟在重镖前折戟沉沙。"
+        - "客栈茶客齐声喝彩，击溃沧溟总魁保住了万里商道。"
+        - "自沧溟总魁败退后，押镖走驿道可痛快多啦。"
+    - id: amb_escort_master
+      channel: room_ambient
+      when: { deed: d_escort_master }
+      pri: 2
+      lines:
+        - "沧溟总魁竟在驿道折戟，过往商队皆赞奇功。"
+        - "听闻重镖遇劫反挫总魁，商旅江湖传为美谈。"
+        - "能正面压服沧溟总魁，此番镖路威名足以震慑群盗。"
+
+    # --- 10 大枢纽日常风物闲言 (pri: -3，仅无未报事迹且通过静默门控时轻出) ---
+    - id: amb_daily_inn
+      channel: room_ambient
+      when: { node: anping_inn }
+      pri: -3
+      lines:
+        - "茶香绕梁，几桌过客正低声闲谈镇外风声。"
+        - "窗外晚风轻拂，大堂里酒碗相碰声不绝。"
+        - "灶间刚出笼的桂花米糕香气飘散，满堂暖意融融。"
+        - "堂角有人轻敲折扇，慢悠悠议论着各派近况。"
+    - id: amb_daily_market
+      channel: room_ambient
+      when: { node: anping_market }
+      pri: -3
+      lines:
+        - "青石街上吆喝声起落，市集一派安稳气象。"
+        - "肉铺案板剁声脆响，绸布摊前人来人往颇热闹。"
+        - "当铺里算盘珠声清脆，夹着街坊笑语飘过长街。"
+    - id: amb_daily_crossroads
+      channel: room_ambient
+      when: { node: central_crossroads }
+      pri: -3
+      lines:
+        - "官道尘烟起落，南来北往的镖车络绎不绝。"
+        - "茶棚里马蹄声渐远，几名行商正歇脚话家常。"
+        - "驿风猎猎拂过旗幡，四方消息尽在此处交汇。"
+    - id: amb_daily_yuntai
+      channel: room_ambient
+      when: { node: yuntai_courtyard }
+      pri: -3
+      lines:
+        - "云台松涛阵阵，清磬声随山雾散入道庭。"
+        - "青砖庭院里几名道童演练柔拳，行云流水不疾不徐。"
+        - "香炉青烟袅袅升空，山风带来淡淡松脂清香。"
+    - id: amb_daily_zhenyuan
+      channel: room_ambient
+      when: { node: zhenyuan_yard }
+      pri: -3
+      lines:
+        - "演武场上呼喝震天，刀风掌影带起阵阵沙尘。"
+        - "北境寒风卷过石垛，堡中众徒正赤膊苦练桩功。"
+        - "石锁落地闷响连连，整座堡寨透着铁血豪气。"
+    - id: amb_daily_hanmei
+      channel: room_ambient
+      when: { node: hanmei_pass }
+      pri: -3
+      lines:
+        - "寒玉山门霜雪未消，松枝间隐约有剑鸣清越。"
+        - "朔风掠过青石山道，几缕冷梅暗香沁人心脾。"
+        - "远崖积雪映日生辉，守山弟子衣袂猎猎作响。"
+    - id: amb_daily_huajian
+      channel: room_ambient
+      when: { node: huajian_path }
+      pri: -3
+      lines:
+        - "栖霞山径落英缤纷，林间偶闻数声清雅琴音。"
+        - "薄雾缠绕花枝，石阶旁墨香与梅韵悄然相融。"
+        - "微风拂过竹廊，花瓣轻旋落在青苔石径之上。"
+    - id: amb_daily_chilian
+      channel: room_ambient
+      when: { node: chilian_square }
+      pri: -3
+      lines:
+        - "五指山风挟着松烟，广场上练杖破空声嗡嗡作响。"
+        - "赤红旗幡迎风猎猎，教众拳脚起落虎虎生风。"
+        - "烈日照在青石广场，满场皆是滚烫练武豪情。"
+    - id: amb_daily_xuanying
+      channel: room_ambient
+      when: { node: xuanying_ferry }
+      pri: -3
+      lines:
+        - "海雾漫过木栈，潮声拍打礁石低沉回荡。"
+        - "咸湿海风吹散渔火，渡口舟楫随波轻轻摇晃。"
+        - "暗礁之外雾锁沧溟，孤岛深处悄然无声。"
+    - id: amb_daily_jianlu
+      channel: room_ambient
+      when: { node: jianlu_gate }
+      pri: -3
+      lines:
+        - "谷中隐约传来沉重打铁声，热浪混着山风扑面。"
+        - "百兵试剑碑前人影驻足，个个凝望碑上纵横剑痕。"
+        - "炉烟直上云天，谷口空气里漫着炽热铁火气。"
+    - id: amb_daily_generic
+      channel: room_ambient
+      pri: -5
+      lines:
+        - "风声掠过檐角，往来行客各自低语。"
+        - "山风清冽，远处隐约传来几声练功喝声。"
+
+    # ==========================================================================
+    # 2. talk_open (交谈动态首句: 严格 <= 24 汉字，分 4 层优先级且零跨事迹剧透)
+    # ==========================================================================
+
+    # --- Tier 1 (Score 45..68): 4 处安平 replace_opening 防人格分裂 ---
+    - id: talk_alias_mingxin_evil
+      channel: talk_open
+      when: { npc: npc_anping_mingxin, alias: true, ending: ending_evil }
+      pri: 25
+      replace_opening: first
+      lines:
+        - "阿弥陀佛，古坛渡劫未成，{addr}还愿回安平看{self}。"
+        - "魔劫虽盛，{addr}归返故里，心头尚存一缕清明。"
+        - "阿弥陀佛，归墟一别，{self}仍在西街候{addr}回心。"
+    - id: talk_alias_mingxin
+      channel: talk_open
+      when: { npc: npc_anping_mingxin, alias: true }
+      pri: 22
+      replace_opening: first
+      lines:
+        - "阿弥陀佛，归墟一别，{self}早知{addr}终会回返安平。"
+        - "因果既了，{addr}归来安平小住，{self}心甚慰。"
+        - "阿弥陀佛，历经古坛风波，{addr}眉宇愈见澄明。"
+        - "禅理因果皆有定数，西街重逢，{self}甚喜。"
+    - id: talk_alias_mysterious_neutral
+      channel: talk_open
+      when: { npc: npc_anping_mysterious_guest, alias: true, ending: ending_neutral }
+      pri: 25
+      replace_opening: mysterious_stale
+      lines:
+        - "心影既破，斗笠底下已无需再藏半分锋芒。"
+        - "不为正邪所缚，归墟之后，你我可痛饮一碗。"
+        - "心剑自在，昔年古坛孤影总算等来了知音。"
+    - id: talk_alias_mysterious
+      channel: talk_open
+      when: { npc: npc_anping_mysterious_guest, alias: true }
+      pri: 22
+      replace_opening: mysterious_stale
+      lines:
+        - "归墟古坛一剑破执，如今你我已无需再藏锋。"
+        - "你既走过归墟，这顶斗笠底下已无须隐瞒。"
+        - "十年旧约既了，客栈再会，倒添几分轻松。"
+        - "当初安平一瞥，我便知你会走到古坛尽头。"
+    - id: talk_wang_apo_evil
+      channel: talk_open
+      when:
+        npc: npc_anping_wang_apo
+        morals: evil
+        deed: [d_guixu_clear, d_liuling_cleared, d_six_steles, d_forged_weapon, d_morals_evil, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying]
+      pri: 20
+      replace_opening: first
+      lines:
+        - "外头风声叫人心慌，可回小院来，{self}照样备热茶。"
+        - "{addr}闯荡得再凶险，也别忘了给自己留条暖路。"
+        - "安平小院永远清净，{addr}累了便进来歇歇脚。"
+    - id: talk_wang_apo_grand
+      channel: talk_open
+      when:
+        npc: npc_anping_wang_apo
+        deed: [d_guixu_clear, d_liuling_cleared, d_six_steles, d_forged_weapon, d_morals_hero, d_sect_grad, d_bounty_righteous, d_escort_master, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying]
+      pri: 19
+      replace_opening: first
+      lines:
+        - "外头都传{addr}立了大功，回乡来可得多歇两日。"
+        - "{self}虽不懂武功，也晓得{addr}如今是了不得的人物。"
+        - "这小院走出去的大英雄，回来看看{self}真好。"
+        - "外头风浪大，{addr}名动江湖也莫忘按时吃饭。"
+    - id: talk_angler_grand
+      channel: talk_open
+      when:
+        npc: npc_anping_old_angler
+        deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_six_steles, d_morals_hero, d_morals_evil, d_sect_grad, d_escort_master, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying]
+      pri: 19
+      replace_opening: first
+      lines:
+        - "浮漂不动心自静，{addr}功成名就还记着这塘青鲤。"
+        - "塘边芦花又白，{self}早料到{addr}非池中之物。"
+        - "江湖浪高，{addr}回南郊听听水声倒也清闲。"
+        - "{addr}如今威名远扬，可还有闲心坐看浮漂沉浮？"
+
+    # --- Tier 2 (Score 30..43): 1-Hop relEvent (必含 {refNpc} 敬称，防 rough 词渗漏) ---
+    - id: talk_rel_ally_killed_civilian
+      channel: talk_open
+      when: { relEvent: ally_killed, rel: R9_CIVILIAN_DUEL }
+      pri: 22
+      lines:
+        - "{refNpc}竟遭横祸，{self}实在不敢多言，请自便。"
+        - "闻听{refNpc}遇害，{self}心惊肉跳，望{addr}莫怪。"
+        - "安平素来太平，{refNpc}既已不在，{self}唯求安生。"
+    - id: talk_rel_ally_killed_villain
+      channel: talk_open
+      when: { relEvent: ally_killed, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 22
+      tone: peer
+      lines:
+        - "{refNpc}折在你手，莫非今日也想来寻{self}晦气？"
+        - "连{refNpc}都毙命于此，{addr}好狠辣的手段！"
+        - "既有{refNpc}前车之鉴，{self}倒要掂量几分。"
+    - id: talk_rel_ally_killed
+      channel: talk_open
+      when: { relEvent: ally_killed }
+      pri: 21
+      lines:
+        - "{refNpc}遭此劫数，{addr}今日前来所为何事？"
+        - "{refNpc}竟丧于你手，{self}岂能当作无事发生！"
+        - "闻听{refNpc}噩耗，{self}心中悲愤难平。"
+        - "手刃{refNpc}之后还敢登门，{addr}好生胆大。"
+    - id: talk_rel_master_beaten_xuanzhen
+      channel: talk_open
+      when: { relEvent: master_beaten, npc: [npc_p2_yuntai_daotong, npc_p2_yuntai_songfeng, npc_p2_yuntai_heting] }
+      pri: 15
+      lines:
+        - "连{refNpc}都在正殿赞誉{addr}，云台上下无不钦佩。"
+        - "能与{refNpc}论剑胜出，{addr}对两仪之理领悟极深。"
+        - "听闻{refNpc}切磋略逊半招，{self}甘拜下风。"
+    - id: talk_rel_master_beaten_frost
+      channel: talk_open
+      when: { relEvent: master_beaten, voice: v_frost_blade }
+      pri: 22
+      lines:
+        - "连{refNpc}都在剑殿略逊半招，{addr}剑道令人心折。"
+        - "能破{refNpc}寒梅快剑，{addr}此来雪庭失敬了。"
+        - "既已胜过{refNpc}，寒玉山上无人敢轻视{addr}。"
+    - id: talk_rel_master_beaten_bold
+      channel: talk_open
+      when: { relEvent: master_beaten, voice: v_bold_hero }
+      pri: 22
+      lines:
+        - "连{refNpc}都称赞{addr}劲道过人，{self}佩服得紧！"
+        - "能堂堂正正胜过{refNpc}，{addr}真乃当世豪杰！"
+        - "听闻{refNpc}较技惜败，{self}今日见{addr}格外敬重。"
+    - id: talk_rel_master_beaten_swift
+      channel: talk_open
+      when: { relEvent: master_beaten, voice: v_heroine_swift }
+      pri: 22
+      lines:
+        - "雅阁一战连{refNpc}都赞不绝口，{addr}风采绝伦。"
+        - "能胜过{refNpc}手中长鞭，{addr}招法着实精妙。"
+        - "听闻{refNpc}略逊一筹，栖霞上下皆称{addr}高明。"
+    - id: talk_rel_master_beaten_shadow
+      channel: talk_open
+      when: { relEvent: master_beaten, npc: [npc_p3_xuanying_chenyuan, npc_p3_xuanying_shen_moyi, npc_p3_xuanying_lu_xiaopang] }
+      pri: 15
+      tone: peer
+      lines:
+        - "连{refNpc}都在密殿折了快刀，{addr}深不可测。"
+        - "胜过{refNpc}者，孤岛之上再无一人敢轻慢。"
+        - "既破{refNpc}断潮刀势，{self}自当以礼相待。"
+    - id: talk_rel_master_beaten_bandit
+      channel: talk_open
+      when: { relEvent: master_beaten, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 22
+      tone: awe
+      lines:
+        - "连{refNpc}都栽在{addr}手里，谁还敢放肆！"
+        - "听说{refNpc}已败于{addr}，六岭上下早闻风胆寒。"
+        - "{refNpc}尚且不敌，望{addr}高抬贵手留条活路。"
+    - id: talk_rel_master_beaten
+      channel: talk_open
+      when: { relEvent: master_beaten }
+      pri: 20
+      lines:
+        - "闻听连{refNpc}皆逊{addr}半招，实令{self}佩服。"
+        - "既能胜过{refNpc}，{addr}今日莅临实令此处生辉。"
+        - "连{refNpc}都对{addr}赞叹有加，{self}岂敢怠慢。"
+        - "传闻{refNpc}较技惜败于{addr}，今日得见三生有幸。"
+    - id: talk_rel_rival_beaten_boss
+      channel: talk_open
+      when: { relEvent: rival_beaten }
+      pri: 19
+      lines:
+        - "听闻{refNpc}前日败于{addr}手下，此番倒教人拭目。"
+        - "连{refNpc}都未曾占得上风，{addr}果然好本事。"
+        - "{refNpc}武艺不弱，既折于{addr}，可见火候非同小可。"
+        - "刚接飞鸽传书知{refNpc}惜败，不料{addr}已登门来访。"
+        - "{refNpc}那般傲气竟也服了{addr}，今日正好一观气度。"
+    - id: talk_rel_ally_defeated_villain
+      channel: talk_open
+      when: { relEvent: ally_defeated, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 17
+      tone: peer
+      lines:
+        - "听闻{refNpc}竟在{addr}手下吃了暗亏，着实不凡。"
+        - "连{refNpc}都拿你没辙，{self}自会掂量分寸。"
+        - "既有{refNpc}败绩在前，{addr}可不是寻常角色。"
+    - id: talk_rel_ally_defeated_gentle
+      channel: talk_open
+      when: { relEvent: ally_defeated, voice: v_scholar_gentle }
+      pri: 17
+      lines:
+        - "前日听{refNpc}提起切磋落败，对{addr}赞不绝口。"
+        - "连{refNpc}都甘拜下风，{addr}武艺精进实在惊人。"
+        - "{refNpc}说{addr}手下留情，真有几分君子风度。"
+    - id: talk_rel_ally_defeated
+      channel: talk_open
+      when: { relEvent: ally_defeated }
+      pri: 16
+      lines:
+        - "听闻{refNpc}前番在{addr}手下讨不得便宜，好身手。"
+        - "{refNpc}说起与{addr}交手一役，至今仍叹服不已。"
+        - "既连{refNpc}都败于{addr}，今日相见自当敬重三分。"
+        - "早闻{refNpc}折服于{addr}招下，今日一见果不虚传。"
+
+    # --- Tier 3A (Score 24..29): 21 位开口名宿专属声线锚卡 (严守 Table E.4，零跨事迹剧透) ---
+
+    # #01 明心禅师·安平 (非归墟态)
+    - id: talk_mingxin_steles
+      channel: talk_open
+      when: { npc: npc_anping_mingxin, deed: d_six_steles }
+      pri: 3
+      lines:
+        - "阿弥陀佛，六碑风云渐起，{addr}此去须守本心。"
+        - "六块玄岳古碑齐聚非同小可，{self}祝{addr}顺遂。"
+    - id: talk_mingxin_deed
+      channel: talk_open
+      when: { npc: npc_anping_mingxin, deed: [d_liuling_cleared, d_morals_hero, d_morals_evil, d_spared_boss] }
+      pri: 3
+      lines:
+        - "阿弥陀佛，{addr}近来名动江湖，莫忘心中慈悲定念。"
+        - "善恶因果纤毫必报，{self}在西街静观{addr}前路。"
+        - "阿弥陀佛，世间浮沉皆在心念，望{addr}慎独前行。"
+    - id: talk_mingxin_victor
+      channel: talk_open
+      when: { npc: npc_anping_mingxin, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "阿弥陀佛，前番切磋{addr}招式清正，{self}甚感欣慰。"
+        - "能胜{self}一筹，{addr}武道修为已非昔日可比。"
+
+    # #02 周教头 (务实宽厚，自称 周某)
+    - id: talk_zhou_grand
+      channel: talk_open
+      when: { npc: npc_wu_instructor, deed: [d_guixu_clear, d_liuling_cleared, d_sect_grad, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying] }
+      pri: 3
+      lines:
+        - "看着你自武馆扎桩起家至今扬名，{self}打心底欢喜！"
+        - "武艺越深越须沉稳根基，{addr}今日气度真叫人欣慰。"
+        - "外头传遍{addr}威名，这安平武馆也跟着沾光呐！"
+        - "{addr}闯荡得再远，回武馆练几趟基本功总没错。"
+    - id: talk_zhou_victor
+      channel: talk_open
+      when: { npc: npc_wu_instructor, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "哈哈，青出于蓝！{self}这点看家拳剑早教不住你了。"
+        - "前番喂招反被{addr}压制，这桩功根基打得实在扎实。"
+        - "能胜过{self}，放眼镇外六派你也有了立身底气。"
+
+    # #03 孙二屠夫 (直爽洪亮，自称 咱)
+    - id: talk_sun_butcher_deed
+      channel: talk_open
+      when: { npc: npc_anping_sun_butcher, deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_bounty_righteous, d_escort_master, d_morals_hero] }
+      pri: 3
+      lines:
+        - "哈哈！{self}安平真出了大英雄，今儿酱牛肉挑最香的！"
+        - "外头都在夸{addr}痛快！{self}听着比卖肉还舒坦！"
+        - "{addr}这番大手笔，{self}光听茶客讲就热血沸腾！"
+    - id: talk_sun_butcher_victor
+      channel: talk_open
+      when: { npc: npc_anping_sun_butcher, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "好家伙！上回那几拳打得{self}胳膊酸了半宿，服气！"
+        - "哈哈，{addr}手劲真硬实，{self}可再不敢托大啦！"
+        - "跟{addr}过招就是痛快，下回练足力气再讨教！"
+
+    # #04 黑衣神秘客 (未破归墟态，绝不提前揭穿真身)
+    - id: talk_mysterious_steles
+      channel: talk_open
+      when: { npc: npc_anping_mysterious_guest, deed: d_six_steles }
+      pri: 3
+      lines:
+        - "六块古碑既已齐聚，南疆尽头自有答案等你。"
+        - "碑影重现，你比我预料中更快走到这一步。"
+        - "莫在客栈耽搁，带着六碑去验一验十年旧约吧。"
+    - id: talk_mysterious_victor
+      channel: talk_open
+      when: { npc: npc_anping_mysterious_guest, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "上回试剑锋芒已露，这江湖你已能平视群雄。"
+        - "斗笠之下，我很久未见过这般凌厉的剑意。"
+        - "不错，你已不止停留在安平镇的井底之见。"
+
+    # #05 陈捕头 (刚直铁面，自称 本捕头)
+    - id: talk_chen_liuling
+      channel: talk_open
+      when: { npc: npc_anping_chen_butou, deed: d_liuling_cleared }
+      pri: 3
+      lines:
+        - "六岭贼患竟由{addr}一举肃清，{self}代全镇致谢！"
+        - "黑风总舵既破，安平北郊商旅总算彻底安生了。"
+    - id: talk_chen_righteous
+      channel: talk_open
+      when: { npc: npc_anping_chen_butou, deed: [d_guixu_clear, d_bounty_righteous, d_escort_master, d_morals_hero] }
+      pri: 3
+      lines:
+        - "{addr}除暴安良扬威四方，{self}代安平百姓致谢！"
+        - "有{addr}这等侠义人物坐镇，宵小哪敢轻犯安平！"
+        - "{self}办案多年，最敬重{addr}这般嫉恶如仇的豪杰。"
+    - id: talk_chen_evil
+      channel: talk_open
+      when: { npc: npc_anping_chen_butou, deed: [d_morals_evil, d_bounty_evil] }
+      pri: 3
+      lines:
+        - "{addr}近来恶名渐盛，{self}奉劝一句莫在安平生事。"
+        - "暗处风声县衙并非不知，{self}守着镇中法度绝不退让。"
+        - "纵使{addr}武功盖世，安平良民亦容不得肆意欺凌。"
+    - id: talk_chen_victor
+      channel: talk_open
+      when: { npc: npc_anping_chen_butou, percept: recognize_victor }
+      pri: 2
+      lines:
+        - "前番切磋{self}甘拜下风，{addr}身手确胜官差数筹。"
+        - "领教过{addr}绝艺，只盼此身本事多护一方平安。"
+
+    # #06 疤面恶徒 (惊变/落败后必怂，绝不嘴硬，tone: awe, self: 小的)
+    - id: talk_ruffian_victor
+      channel: talk_open
+      when: { npc: npc_evil_ruffian, percept: recognize_victor }
+      pri: 3
+      tone: awe
+      self: 小的
+      lines:
+        - "{addr}饶命！上回被您打怕了，{self}今儿老实得很！"
+        - "哎哟是{addr}驾到，{self}哪还敢在这林道上撒野！"
+        - "{self}有眼不识泰山，求{addr}高抬贵手饶过这回。"
+    - id: talk_ruffian_liuling
+      channel: talk_open
+      when: { npc: npc_evil_ruffian, deed: d_liuling_cleared }
+      pri: 3
+      tone: awe
+      self: 小的
+      lines:
+        - "连六岭总舵都给平了，{self}见了{addr}腿肚子直打颤！"
+        - "黑风总舵主都栽了，{self}哪敢在{addr}跟前喘大气！"
+    - id: talk_ruffian_fame
+      channel: talk_open
+      when: { npc: npc_evil_ruffian, deed: [d_guixu_clear, d_bounty_righteous, d_morals_evil] }
+      pri: 3
+      tone: awe
+      self: 小的
+      lines:
+        - "听闻{addr}大名如雷贯耳，{self}这就给您让出林道！"
+        - "{addr}威名吓破绿林胆，{self}借十个胆也不敢拦路！"
+
+    # #07 楚寒江 (沧海沉雄、重八门基本功，自称 老夫)
+    - id: talk_chu_guixu
+      channel: talk_open
+      when: { npc: npc_p2_lone_hero_chu, deed: d_guixu_clear }
+      pri: 3
+      lines:
+        - "八门根基既固，归墟风云亦不过囊中之物，善哉。"
+        - "定鼎归墟而不失沉静，{addr}气度令{self}欣慰。"
+    - id: talk_chu_deed
+      channel: talk_open
+      when: { npc: npc_p2_lone_hero_chu, deed: [d_six_steles, d_forged_weapon, d_liuling_cleared] }
+      pri: 3
+      lines:
+        - "沧海横流方显本色，{addr}如今气象真令{self}欣慰。"
+        - "外物盛名终归虚浮，难得{addr}一身根骨愈见浑厚。"
+    - id: talk_chu_victor
+      channel: talk_open
+      when: { npc: npc_p2_lone_hero_chu, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "一招一式皆合大道，{self}已许久未见这般浑厚根基。"
+        - "前番印证痛快淋漓，{addr}已真正步入返璞之境。"
+        - "不拘门派而融会贯通，{addr}胜过{self}半筹实至名归。"
+
+    # #08 沈少游 (摇扇精明行商，自称 沈某)
+    - id: talk_shen_escort
+      channel: talk_open
+      when: { npc: npc_p2_shen_shaoyou, deed: d_escort_master }
+      pri: 3
+      lines:
+        - "沧溟总魁一败，商队人人都在传颂{addr}的爽利身手。"
+        - "哈哈，驿道大镖全赖{addr}压阵，{self}行商舒心多了！"
+    - id: talk_shen_forged
+      channel: talk_open
+      when: { npc: npc_p2_shen_shaoyou, deed: d_forged_weapon }
+      pri: 3
+      lines:
+        - "听说风大匠亲为{addr}开炉锻兵，风声早传遍驿道啦！"
+        - "剑炉新锋配名客，{addr}腰间神兵叫{self}大开眼界！"
+    - id: talk_shen_deed
+      channel: talk_open
+      when: { npc: npc_p2_shen_shaoyou, deed: [d_liuling_cleared, d_guixu_clear] }
+      pri: 3
+      lines:
+        - "哈哈，商路太平全赖{addr}大显神威，{self}感激不尽！"
+        - "{addr}如今名震九州，改日回安平别忘捎份桂花米糕！"
+    - id: talk_shen_victor
+      channel: talk_open
+      when: { npc: npc_p2_shen_shaoyou, percept: recognize_victor }
+      pri: 2
+      lines:
+        - "{addr}身法奇快，上回切磋{self}连衣角都沾不着！"
+        - "经商讲究识人，领教过{addr}手段，{self}服得五体投地。"
+
+    # #09 阎九针 (阴冷药理银针试脉，自称 阎某，tone: formal 避免 rough 词)
+    - id: talk_yan_jiuzhen_liuling
+      channel: talk_open
+      when: { npc: npc_p2_yan_jiuzhen, deed: d_liuling_cleared }
+      pri: 3
+      tone: formal
+      lines:
+        - "黑风总舵覆灭于{addr}之手，{self}倒真刮目相看。"
+        - "六岭那帮糙汉全栽了，{addr}果然手段不凡。"
+    - id: talk_yan_jiuzhen_evil
+      channel: talk_open
+      when: { npc: npc_p2_yan_jiuzhen, deed: [d_bounty_evil, d_morals_evil, d_guixu_clear] }
+      pri: 3
+      tone: formal
+      lines:
+        - "嘿嘿，道上风声紧得很，{addr}出手比银针还冷。"
+        - "{addr}气脉隐透森寒，倒颇合{self}这暗榜的脾胃。"
+        - "正道那帮人近来坐立难安，少不了{addr}的手段啊。"
+    - id: talk_yan_jiuzhen_hero
+      channel: talk_open
+      when: { npc: npc_p2_yan_jiuzhen, deed: [d_bounty_righteous, d_morals_hero] }
+      pri: 3
+      tone: formal
+      lines:
+        - "正道威名响彻驿道，只是{self}的银针从不问善恶。"
+        - "{addr}一身浩然气太刺眼，买完丹药便请自便吧。"
+        - "官府那头夸得震天响，可江湖暗处从不止一条路。"
+    - id: talk_yan_jiuzhen_victor
+      channel: talk_open
+      when: { npc: npc_p2_yan_jiuzhen, percept: recognize_victor }
+      pri: 2
+      tone: formal
+      lines:
+        - "{addr}脉象深沉难测，{self}手中银针竟寻不到破绽。"
+        - "上回试脉已见深浅，{self}可不会再轻估{addr}。"
+
+    # #10 玄微真人 (tone: taoist, self: 贫道)
+    - id: talk_xuanwei_grad
+      channel: talk_open
+      when: { npc: npc_p2_yuntai_xuanwei, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER] }
+      pri: 3
+      lines:
+        - "两仪相生，{addr}出师游历九州，切记守静笃、护本心。"
+        - "既已胜过{self}自立门户，云台清风始终为{addr}而留。"
+        - "见{addr}归殿气度愈见圆融，{self}甚感宽慰。"
+    - id: talk_xuanwei_victor
+      channel: talk_open
+      when: { npc: npc_p2_yuntai_xuanwei, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "前番论剑以柔化刚，{addr}悟性已胜{self}半筹。"
+        - "道法自然，云台正殿能逢{addr}这等对手实属幸事。"
+        - "{addr}剑意清澈无滞，{self}受教良多。"
+    - id: talk_xuanwei_guixu
+      channel: talk_open
+      when: { npc: npc_p2_yuntai_xuanwei, deed: d_guixu_clear }
+      pri: 3
+      lines:
+        - "归墟风云既定，{addr}此来云台，可愿同品清茶论道？"
+        - "十年古碑旧劫已平，{addr}道心澄明令人感佩。"
+    - id: talk_xuanwei_steles
+      channel: talk_open
+      when: { npc: npc_p2_yuntai_xuanwei, deed: d_six_steles }
+      pri: 3
+      lines:
+        - "六碑气象渐合，{self}早觉{addr}身负大机缘。"
+        - "六块古碑齐聚一身，云台静候归墟尘埃落定。"
+    - id: talk_xuanwei_forged
+      channel: talk_open
+      when: { npc: npc_p2_yuntai_xuanwei, deed: d_forged_weapon }
+      pri: 3
+      lines:
+        - "剑炉神锋映照道心，{addr}修为已至清净圆融。"
+        - "利刃藏锋不露戾气，可见{addr}心境颇为通透。"
+
+    # #11 严紫电 (self: 严某，豪迈痛快)
+    - id: talk_yan_zidian_grad
+      channel: talk_open
+      when: { npc: npc_p2_bagua_yan_zidian, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER] }
+      pri: 3
+      lines:
+        - "哈哈！胜过{self}出师闯九州，可别堕了镇远威风！"
+        - "既已出师自立，改投他派学艺亦无妨，镇远永远认你！"
+        - "好胆魄！回正堂看{self}，可得再喝两碗烈酒痛快聊聊！"
+    - id: talk_yan_zidian_victor
+      channel: talk_open
+      when: { npc: npc_p2_bagua_yan_zidian, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "好！正堂一战败在{addr}手里，{self}输得心服口服！"
+        - "能硬接我开山重刀反压一头，{addr}真乃当世豪杰！"
+        - "哈哈，棋逢对手最是痛快，{addr}今日可愿再过几招？"
+    - id: talk_yan_zidian_guixu
+      channel: talk_open
+      when: { npc: npc_p2_bagua_yan_zidian, deed: d_guixu_clear }
+      pri: 3
+      lines:
+        - "定鼎归墟、扬威九州！{addr}这手笔叫{self}大开眼界！"
+        - "哈哈，归墟一战痛快绝伦，镇远堡上下无不喝彩！"
+    - id: talk_yan_zidian_liuling
+      channel: talk_open
+      when: { npc: npc_p2_bagua_yan_zidian, deed: d_liuling_cleared }
+      pri: 3
+      lines:
+        - "踏平六岭贼巢！{addr}替北境除了一大祸患，痛快！"
+        - "连黑风总舵都端了，镇远堡敬重{addr}这份豪气！"
+    - id: talk_yan_zidian_steles
+      channel: talk_open
+      when: { npc: npc_p2_bagua_yan_zidian, deed: d_six_steles }
+      pri: 3
+      lines:
+        - "六块古碑齐聚一身，{self}在正堂候{addr}多时了！"
+        - "十年古碑旧约将启，{addr}这份担当配得上豪杰二字！"
+
+    # #12 白沉霜 (self: 我，冰霜清冷惜字，绝不喊道友)
+    - id: talk_bai_grad
+      channel: talk_open
+      when: { npc: npc_p2_lingxue_bai_chenshuang, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER] }
+      pri: 3
+      lines:
+        - "剑心既明，出师行天下便是，雪殿常留试锋之地。"
+        - "寒梅历雪方绽，你自立游历后剑意更净了几分。"
+        - "纵另修他派绝学，莫忘快剑贵在心无旁骛。"
+    - id: talk_bai_victor
+      channel: talk_open
+      when: { npc: npc_p2_lingxue_bai_chenshuang, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "前番雪殿论剑，你出招比寒梅点星更快半分。"
+        - "胜过我的人不多，{addr}剑理确有过人之处。"
+        - "不必客套，你已够格与我平论剑道。"
+    - id: talk_bai_guixu
+      channel: talk_open
+      when: { npc: npc_p2_lingxue_bai_chenshuang, deed: d_guixu_clear }
+      pri: 3
+      lines:
+        - "归墟风雪既止，你身上剑气却愈发澄澈。"
+        - "古坛既定，世间能接你三剑之人已寥寥无几。"
+    - id: talk_bai_steles
+      channel: talk_open
+      when: { npc: npc_p2_lingxue_bai_chenshuang, deed: d_six_steles }
+      pri: 3
+      lines:
+        - "六碑既齐，十年前寒玉山下的旧约终见分晓。"
+        - "执六碑赴归墟，莫令雪殿之剑蒙尘。"
+    - id: talk_bai_liuling
+      channel: talk_open
+      when: { npc: npc_p2_lingxue_bai_chenshuang, deed: d_liuling_cleared }
+      pri: 3
+      lines:
+        - "六岭已平，塞外山道总算清静了。"
+        - "清剿黑风匪患利落干脆，好手段。"
+
+    # #14 李清漪 (self: 本阁，栖霞清雅，绝不喊道友)
+    - id: talk_li_grad
+      channel: talk_open
+      when: { npc: npc_p3_huajian_li_qingyi, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER] }
+      pri: 3
+      lines:
+        - "既已出师自立，芳华犹在，栖霞雅阁随时候你品茗。"
+        - "看你游历归来眉目从容，{self}深感欣慰。"
+        - "外柔内刚方为花间真意，愿你此去山河自在。"
+    - id: talk_li_victor
+      channel: talk_open
+      when: { npc: npc_p3_huajian_li_qingyi, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "雅阁一战举重若轻，{addr}武道风姿实令{self}倾佩。"
+        - "能从容拆解流霞鞭影，{addr}造诣确胜{self}一筹。"
+        - "前番赐教余韵犹存，{addr}今日莅临雅阁生辉。"
+    - id: talk_li_guixu
+      channel: talk_open
+      when: { npc: npc_p3_huajian_li_qingyi, deed: d_guixu_clear }
+      pri: 3
+      lines:
+        - "听闻归墟尘埃落定，雅阁备好新茶静候{addr}。"
+        - "十年波澜既平，{addr}此来栖霞恰逢花信。"
+    - id: talk_li_steles
+      channel: talk_open
+      when: { npc: npc_p3_huajian_li_qingyi, deed: d_six_steles }
+      pri: 3
+      lines:
+        - "六碑重聚云海，{addr}身上气象早已超然俗尘。"
+        - "六块古碑既在身畔，归墟旧事终须了结。"
+    - id: talk_li_forged
+      channel: talk_open
+      when: { npc: npc_p3_huajian_li_qingyi, deed: d_forged_weapon }
+      pri: 3
+      lines:
+        - "百炼神锋不掩雅意，{addr}此来栖霞恰逢花信。"
+        - "剑炉神兵锋韵清越，与{addr}风骨相得益彰。"
+
+    # #15 余沧澜 (self: 余某，气血如炉慷慨豪烈)
+    - id: talk_yu_grad
+      channel: talk_open
+      when: { npc: npc_p3_chilian_yu_canglan, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER] }
+      pri: 3
+      lines:
+        - "哈哈！胜我出师气血如炉，放胆去九州闯一番天地！"
+        - "出师另习百家之长乃大胸怀，五指山随时迎你回殿！"
+        - "好筋骨！观你归来愈发雄浑，{self}大慰平生！"
+    - id: talk_yu_victor
+      channel: talk_open
+      when: { npc: npc_p3_chilian_yu_canglan, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "大殿一战酣畅淋漓！能压过{self}重杖，实乃真豪杰！"
+        - "五指山敬重强者，{addr}这一胜叫{self}心悦诚服！"
+        - "哈哈，拳杖相交方知英雄，{addr}今日气势更盛！"
+    - id: talk_yu_guixu
+      channel: talk_open
+      when: { npc: npc_p3_chilian_yu_canglan, deed: d_guixu_clear }
+      pri: 3
+      lines:
+        - "归墟大劫竟由{addr}平定，慷慨豪情震动南疆！"
+        - "哈哈，破局归墟扬威天下，{self}愿敬{addr}三碗烈酒！"
+    - id: talk_yu_deed
+      channel: talk_open
+      when: { npc: npc_p3_chilian_yu_canglan, deed: [d_six_steles, d_morals_hero] }
+      pri: 3
+      lines:
+        - "豪气干云顶天立地，{self}愿敬{addr}三大碗烈酒！"
+        - "{addr}盛名震动五指山，今日登殿实乃赤莲荣幸！"
+
+    # #16 谢无影 (self: 本座，孤岛暗潮冷峻唯强，tone: peer 杜绝 sinister/rough 违和)
+    - id: talk_xie_grad
+      channel: talk_open
+      when: { npc: npc_p3_xuanying_xie_wuying, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER] }
+      pri: 3
+      tone: peer
+      lines:
+        - "胜过{self}即算脱笼，沧溟之外唯强者立身。"
+        - "另习他法无妨，快刀莫钝便不负玄影门风。"
+        - "回岛看{self}？你脚步比出师那日更轻了。"
+    - id: talk_xie_victor
+      channel: talk_open
+      when: { npc: npc_p3_xuanying_xie_wuying, percept: recognize_victor }
+      pri: 3
+      tone: peer
+      lines:
+        - "能破断潮快刀，你配直步密殿。"
+        - "孤岛不讲虚礼，败给你那招{self}记着。"
+        - "身法快过暗潮，{addr}确是罕见强敌。"
+    - id: talk_xie_guixu
+      channel: talk_open
+      when: { npc: npc_p3_xuanying_xie_wuying, deed: d_guixu_clear }
+      pri: 3
+      tone: peer
+      lines:
+        - "归墟既破，沧溟潮声也安静了些。"
+        - "能活着走出归墟古坛，你不负强者之名。"
+    - id: talk_xie_liuling
+      channel: talk_open
+      when: { npc: npc_p3_xuanying_xie_wuying, deed: d_liuling_cleared }
+      pri: 3
+      tone: peer
+      lines:
+        - "黑风总舵折于你手，东海暗潮亦有所闻。"
+        - "连踏六岭匪巢，{addr}手脚够利落。"
+    - id: talk_xie_steles
+      channel: talk_open
+      when: { npc: npc_p3_xuanying_xie_wuying, deed: d_six_steles }
+      pri: 3
+      tone: peer
+      lines:
+        - "六碑齐聚，你比{self}所料走得更远。"
+        - "带着六碑去归墟吧，别死在半路。"
+    - id: talk_xie_forged
+      channel: talk_open
+      when: { npc: npc_p3_xuanying_xie_wuying, deed: d_forged_weapon }
+      pri: 3
+      tone: peer
+      lines:
+        - "剑炉新锋？倒配得上你现在的火候。"
+        - "好快的兵锋，出鞘时莫要手软。"
+
+    # #17 沈青霜 (self: 我，试剑清朗、重四兵理路)
+    - id: talk_shen_qingshuang_forged
+      channel: talk_open
+      when: { npc: npc_p3_jianlu_shen_qingshuang, deed: d_forged_weapon }
+      pri: 3
+      lines:
+        - "神兵入鞘仍见清光，可见兵锋与你剑心浑然相合。"
+        - "通晓四兵理路又得地火淬刃，{addr}锋芒已成大器。"
+    - id: talk_shen_qingshuang_guixu
+      channel: talk_open
+      when: { npc: npc_p3_jianlu_shen_qingshuang, deed: d_guixu_clear }
+      pri: 3
+      lines:
+        - "归墟一役后锋意更敛，方见试剑真境。"
+        - "古坛风云落幕，你手中兵刃愈发澄澈通明。"
+    - id: talk_shen_qingshuang_victor
+      channel: talk_open
+      when: { npc: npc_p3_jianlu_shen_qingshuang, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "试剑碑前胜我一筹，四兵收放之理你已尽在胸中。"
+        - "前番切磋剑意清朗，{addr}兵刃造诣令人赞叹。"
+        - "能过我四兵试炼者不少，像{addr}这般从容的却罕见。"
+
+    # #18 风百炼 (self: 老夫，地火淬坯匠师浑厚、以铸兵喻武道)
+    - id: talk_feng_forged
+      channel: talk_open
+      when: { npc: npc_p3_jianlu_feng_bailian, deed: d_forged_weapon }
+      pri: 3
+      lines:
+        - "哈哈！{self}亲手淬的这口神兵，跟着{addr}果真大放异彩！"
+        - "好刃配好主！{addr}若想再淬锋芒，炉火随时为你留着。"
+        - "武道如铸铁，经地火百炼方成绝锋，{addr}已火候大成！"
+    - id: talk_feng_guixu
+      channel: talk_open
+      when: { npc: npc_p3_jianlu_feng_bailian, deed: d_guixu_clear }
+      pri: 3
+      lines:
+        - "听闻归墟一战锋芒未卷半毫，真叫{self}畅怀大笑！"
+        - "百炼炉火锻利器，归墟风雨淬高人，{addr}好样的！"
+    - id: talk_feng_victor
+      channel: talk_open
+      when: { npc: npc_p3_jianlu_feng_bailian, percept: recognize_victor }
+      pri: 3
+      lines:
+        - "好劲道！像百炼熟铁般刚柔并济，{self}输得痛快！"
+        - "能接下{self}抡锤之势反占上风，筋骨打熬得极好！"
+        - "武艺与打铁一般理路，{addr}已锤炼出真章。"
+
+    # #19 霜狼毒手 (self: 本寨主，幽冷忌惮，败后禁嘴硬，tone: awe)
+    - id: talk_shuanglang_victor
+      channel: talk_open
+      when: { npc: npc_p3_liuling_shuanglang_chief, percept: recognize_victor }
+      pri: 3
+      tone: awe
+      lines:
+        - "血爪毒雾皆奈何不得{addr}，{self}如今实在不敢妄动。"
+        - "{addr}内息深不可测，霜狼坞领教过一回便够了。"
+        - "前番一败犹觉骨寒，{addr}此来不知有何吩咐？"
+    - id: talk_shuanglang_guixu
+      channel: talk_open
+      when: { npc: npc_p3_liuling_shuanglang_chief, deed: d_guixu_clear }
+      pri: 3
+      tone: awe
+      lines:
+        - "归墟那等人物怎会屈尊来这荒坞，{self}暗自心惊。"
+        - "定鼎归墟的煞星驾临，霜狼坞毒雾怕也难挡锋芒。"
+    - id: talk_shuanglang_liuling
+      channel: talk_open
+      when: { npc: npc_p3_liuling_shuanglang_chief, deed: [d_liuling_cleared, d_liuling_progress] }
+      pri: 3
+      tone: awe
+      lines:
+        - "六岭风声紧得瘆人，没想到{addr}竟真寻到了霜狼坞。"
+        - "听闻各寨接连折损，{self}这毒雾怕是也难保周全。"
+
+    # #20 黑风总舵主 (self: 本舵主，绿林枭雄认强敌不秒跪，tone: peer 杜绝 怪胎/小崽子!)
+    - id: talk_heifeng_chief_victor
+      channel: talk_open
+      when: { npc: npc_p3_liuling_heifeng_chief, percept: recognize_victor }
+      pri: 4
+      tone: peer
+      lines:
+        - "绿林道上败了便是败了，{self}认{addr}是个真强敌！"
+        - "聚义厅前输你一筹，{self}纵断钢刀亦折服于你本事。"
+        - "{addr}敢再入黑风总舵，这份胆魄{self}佩服！"
+    - id: talk_heifeng_chief_progress
+      channel: talk_open
+      when: { npc: npc_p3_liuling_heifeng_chief, deed: d_liuling_progress }
+      pri: 3
+      tone: peer
+      lines:
+        - "连破我数座分寨直抵聚义厅，{addr}确有几分枭雄胆识！"
+        - "前寨折旗之仇犹在，{self}正要领教{addr}真功夫！"
+    - id: talk_heifeng_chief_spared
+      channel: talk_open
+      when: { npc: npc_p3_liuling_heifeng_chief, deed: d_spared_boss }
+      pri: 3
+      tone: peer
+      lines:
+        - "听闻{addr}得胜尚肯留人一条生路，绿林道上倒罕见！"
+        - "手下留情非怯懦，{self}倒敬重{addr}这份豪杰气度。"
+    - id: talk_heifeng_chief_guixu
+      channel: talk_open
+      when: { npc: npc_p3_liuling_heifeng_chief, deed: d_guixu_clear }
+      pri: 3
+      tone: peer
+      lines:
+        - "归墟扬名的高手驾临六岭，{self}岂会退缩半步！"
+        - "纵使你名震归墟，到了黑风聚义厅也得凭钢刀说话！"
+
+    # #21 黑衣剑尊 (self: 我，归墟剑意凛冽孤绝)
+    - id: talk_guixu_shadow_victor
+      channel: talk_open
+      when: { npc: npc_p3_guixu_shadow, percept: recognize_victor }
+      pri: 4
+      lines:
+        - "十年孤执既由你一剑斩断，古坛风雪也该止息了。"
+        - "剑道尽头能逢你这等对手，我此生无憾。"
+        - "胜负已分，归墟之外仍有万里山河待你行剑。"
+    - id: talk_guixu_shadow_deed
+      channel: talk_open
+      when: { npc: npc_p3_guixu_shadow, deed: [d_six_steles, d_guixu_clear] }
+      pri: 3
+      lines:
+        - "六碑共振、古坛重开，亮出你的剑意与本心吧。"
+        - "侠道也好、自在也罢，且以手中锋芒印证真章。"
+        - "历尽六派试炼至此，你确有资格站在石坛之前。"
+
+    # #22 明心禅师·归墟 (self: 老衲，金刚渡劫悲悯威严)
+    - id: talk_guixu_mingxin_victor
+      channel: talk_open
+      when: { npc: npc_p3_guixu_mingxin, percept: recognize_victor }
+      pri: 4
+      lines:
+        - "阿弥陀佛，{self}金刚全力亦难止此魔劫，善哉善哉。"
+        - "劫数既成，愿{addr}纵横九州之余，尚存一念仁心。"
+        - "阿弥陀佛，胜负如梦幻泡影，因果终须自受。"
+    - id: talk_guixu_mingxin_evil
+      channel: talk_open
+      when: { npc: npc_p3_guixu_mingxin, morals: evil, deed: [d_six_steles, d_morals_evil, d_guixu_clear] }
+      pri: 4
+      lines:
+        - "阿弥陀佛，魔雾既起，{self}当以禅杖渡此执念。"
+        - "{addr}杀念缠身仍登古坛，且先过{self}金刚一关。"
+        - "悲悯非纵容，今日石坛之前，{self}必全力拦劫。"
+    - id: talk_guixu_mingxin_deed
+      channel: talk_open
+      when: { npc: npc_p3_guixu_mingxin, deed: [d_six_steles, d_guixu_clear] }
+      pri: 3
+      lines:
+        - "阿弥陀佛，六碑既现石坛，愿{addr}守住心中清明。"
+        - "古坛劫数莫测，{self}在此静候有缘人印证禅心。"
+
+    # --- Tier 3B (Score 24..29): 镇上熟人专属 (柳三娘 / 钱掌柜 / 铁老汉 / 顾先生 / 白药师) ---
+    - id: talk_liu_sanniang_grand
+      channel: talk_open
+      when: { npc: npc_anping_liu_sanniang, deed: [d_guixu_clear, d_liuling_cleared, d_escort_master, d_morals_hero, d_bounty_righteous] }
+      pri: 3
+      lines:
+        - "满堂茶客都在夸{addr}呢，快坐下喝盏热茶歇歇脚。"
+        - "{addr}如今名满天下，还肯常来悦来客栈，{self}真欢喜。"
+        - "听闻外头捷报频传，{self}特备了刚蒸好的桂花米糕。"
+        - "安平镇出了{addr}这般大人物，客栈生意都红火几分。"
+    - id: talk_liu_sanniang_evil
+      channel: talk_open
+      when: { npc: npc_anping_liu_sanniang, deed: [d_morals_evil, d_bounty_evil] }
+      pri: 3
+      lines:
+        - "外头风声紧，{addr}进门喝茶歇脚便好，{self}照旧招呼。"
+        - "客栈迎来送往不论过往，{addr}请慢用清茶点心。"
+        - "听闻道上皆畏{addr}声名，回安平倒可图个安稳。"
+    - id: talk_pawn_boss_grand
+      channel: talk_open
+      when: { npc: npc_anping_pawn_boss, deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_morals_hero] }
+      pri: 3
+      lines:
+        - "哎哟贵客登门！{addr}如今威名赫赫，{self}连忙起身相迎。"
+        - "瞧{addr}这气度与行头，定是行遍九州的名门雅客！"
+        - "{self}拨了半辈子算盘，头回见镇上走出这般大人物。"
+        - "{addr}但有所需尽管开口，聚宝当铺绝不敢怠慢分毫。"
+    - id: talk_pawn_boss_evil
+      channel: talk_open
+      when: { npc: npc_anping_pawn_boss, deed: d_morals_evil }
+      pri: 3
+      lines:
+        - "哎哟{addr}大驾光临，{self}战战兢兢恭候吩咐。"
+        - "外头都传{addr}威名骇人，聚宝当铺绝不敢怠慢。"
+        - "{addr}但有所需尽管开口，{self}定当小心伺候。"
+    - id: talk_tie_forged
+      channel: talk_open
+      when: { npc: npc_anping_tie_laohan, deed: d_forged_weapon }
+      pri: 3
+      lines:
+        - "好家伙！这柄神兵火候十足，定是风大匠开炉所铸！"
+        - "瞧这寒光与铭纹，{self}打了一辈子铁也算开眼界了！"
+        - "当年引路剑炉没白说，{addr}果然带回了绝世神锋！"
+        - "地火淬出的百炼神兵，握在{addr}手里才算不负炉火！"
+    - id: talk_tie_liuling
+      channel: talk_open
+      when: { npc: npc_anping_tie_laohan, deed: d_liuling_cleared }
+      pri: 3
+      lines:
+        - "六岭贼巢既平，{self}打起铁来都觉得浑身痛快！"
+        - "北郊山道再无黑风匪患，{addr}可替乡亲们立了大功！"
+    - id: talk_tie_grand
+      channel: talk_open
+      when: { npc: npc_anping_tie_laohan, deed: [d_guixu_clear, d_escort_master, d_morals_hero] }
+      pri: 2
+      lines:
+        - "哈哈！咱铁铺门前走出去的豪客，如今名震九州啦！"
+        - "听闻{addr}立下赫赫功名，{self}打心眼里替你高兴。"
+    - id: talk_gu_grand
+      channel: talk_open
+      when: { npc: npc_anping_gu_xiansheng, deed: [d_guixu_clear, d_six_steles, d_morals_hero, d_sect_grad] }
+      pri: 3
+      lines:
+        - "文武兼修、德行兼备，{addr}真乃安平书院之光！"
+        - "听闻{addr}名扬武林仍不忘礼数，{self}深感欣慰。"
+        - "昔日案前问学之人，如今竟成九州柱石，善哉！"
+    - id: talk_bai_yaoshi_grand
+      channel: talk_open
+      when: { npc: npc_anping_bai_yaoshi, deed: [d_guixu_clear, d_liuling_cleared, d_morals_hero, d_forged_weapon] }
+      pri: 3
+      lines:
+        - "外头都在传颂{addr}大名，回镇来也莫忘调养气血。"
+        - "武功再高亦须防暗伤，{self}这药铺随时备着良药。"
+        - "见{addr}脉息沉静浑厚，可知近来修为已臻化境。"
+
+    # --- Tier 4 (Score 10..23): 六派师门链 & 全图通用兜底 (按阵营防 rough 渗漏) ---
+    - id: talk_active_teacher_grad
+      channel: talk_open
+      when: { rel: R4_ACTIVE_TEACHER_GRAD }
+      pri: 8
+      lines:
+        - "既已胜过授业之考出师，{addr}放胆闯荡江湖便是。"
+        - "青出于蓝胜于蓝，见{addr}羽翼渐丰，{self}甚觉欣慰。"
+        - "出师之后海阔天空，无论留派或另学他艺皆由你心。"
+        - "{addr}近来进境神速，莫忘常回门中与同门切磋印证。"
+    - id: talk_former_master
+      channel: talk_open
+      when: { rel: R5_FORMER_MASTER }
+      pri: 7
+      lines:
+        - "既已出师自立，{addr}近来武艺可又有新悟？"
+        - "跨派历练最拓眼界，见{addr}归来探望，{self}甚慰。"
+        - "昔日门墙之缘犹在，{addr}融汇百家方成大器。"
+        - "走遍江湖仍记故师，{addr}这份心意着实难得。"
+        - "观{addr}今日气机比出师时更胜数筹，真叫人赞叹。"
+    - id: talk_same_sect_senior
+      channel: talk_open
+      when: { rel: R6_SAME_SECT_SENIOR, deed: [d_sect_grad, d_guixu_clear, d_forged_weapon, d_liuling_cleared] }
+      pri: 5
+      lines:
+        - "本门出了{addr}这等英才，实令满派上下与有荣焉。"
+        - "听闻{addr}在外扬我门风，今日归山着实可喜。"
+        - "看{addr}周身气度沉凝，门中绝学已得真传精髓。"
+        - "能见同门俊杰名动江湖，山门清风都添几分神采。"
+    - id: talk_same_sect_peer
+      channel: talk_open
+      when: { rel: R6_SAME_SECT_PEER, deed: [d_sect_grad, d_guixu_clear, d_liuling_cleared, d_forged_weapon] }
+      pri: 5
+      lines:
+        - "门中都在传颂{addr}事迹，真教人好生钦羡！"
+        - "{addr}如今名震江湖，有空可得指点同门几招。"
+        - "同出师门，{addr}却已走得这般高远，实在佩服。"
+    - id: talk_deed_guixu_villain
+      channel: talk_open
+      when: { deed: d_guixu_clear, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 4
+      tone: awe
+      lines:
+        - "归墟古坛风波竟由{addr}定局，莫非专程来寻晦气？"
+        - "久闻{addr}踏平归墟之威，今日狭路相逢不敢轻动。"
+        - "能从归墟走出来的高人，{addr}此来还望亮明来意。"
+    - id: talk_deed_guixu
+      channel: talk_open
+      when: { deed: d_guixu_clear }
+      pri: 4
+      lines:
+        - "归墟古坛之事已传遍武林，{addr}今日驾临，失敬。"
+        - "久仰平定归墟的高人风采，今日得见三生有幸。"
+        - "十年归墟旧劫一朝化解，{addr}之名已载江湖史册。"
+        - "听闻归墟石坛已定，{self}今日见{addr}格外敬重。"
+    - id: talk_deed_six_steles
+      channel: talk_open
+      when: { deed: d_six_steles }
+      pri: 4
+      lines:
+        - "听说六块玄岳古碑已齐聚{addr}之手，风云将起。"
+        - "集齐六派古碑乃十年盛事，{addr}此行定非寻常。"
+        - "六碑现世震动武林，{self}观{addr}气度确非凡人。"
+    - id: talk_deed_liuling_shadow
+      channel: talk_open
+      when: { deed: d_liuling_cleared, voice: v_shadow_assassin }
+      pri: 3
+      tone: peer
+      lines:
+        - "黑风总舵折于{addr}之手，消息早传到孤岛了。"
+        - "独平六岭匪寨，{addr}实力令{self}暗自忌惮。"
+    - id: talk_deed_liuling_villain
+      channel: talk_open
+      when: { deed: d_liuling_cleared, voice: [v_fierce_bandit, v_venom_sinister] }
+      pri: 3
+      tone: awe
+      lines:
+        - "连六岭黑风总舵都被踏平了，谁还敢冲撞{addr}！"
+        - "听闻{addr}一路杀穿六岭匪寨，绿林上下无不胆寒！"
+    - id: talk_deed_liuling
+      channel: talk_open
+      when: { deed: d_liuling_cleared }
+      pri: 3
+      lines:
+        - "六岭贼巢竟被{addr}踏平，商道百姓无不感念大恩。"
+        - "听闻黑风总舵覆灭于{addr}之手，真是大快人心！"
+        - "敢孤身清剿六岭匪首，{addr}武功胆识皆属上乘。"
+        - "六岭平定之功传遍四方，{self}由衷钦佩{addr}。"
+    - id: talk_deed_forged_villain
+      channel: talk_open
+      when: { deed: d_forged_weapon, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 3
+      tone: peer
+      lines:
+        - "好刺眼的寒光，{addr}腰间莫非是百炼剑炉的神兵？"
+        - "剑炉地火淬出的利刃，难怪{addr}气势这般慑人。"
+    - id: talk_deed_forged
+      channel: talk_open
+      when: { deed: d_forged_weapon }
+      pri: 3
+      lines:
+        - "这柄神兵隐有地火灵韵，莫非出自百炼剑炉？"
+        - "听说风大匠极少开炉，{addr}竟得亲铸本命神兵。"
+        - "兵锋敛而不露，{addr}腰间宝刃一看便知非凡品。"
+    - id: talk_deed_morals_hero_villain
+      channel: talk_open
+      when: { deed: d_morals_hero, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 2
+      tone: peer
+      lines:
+        - "正道都在捧{addr}的仁侠盛名，今日倒要看几分成色。"
+        - "素闻{addr}侠名远播，莫非专程来坏道上规矩？"
+    - id: talk_deed_morals_hero
+      channel: talk_open
+      when: { deed: d_morals_hero }
+      pri: 2
+      lines:
+        - "{addr}侠义之名传遍江湖，今日一见果然风采不凡。"
+        - "久闻{addr}古道热肠、扶危济困，{self}深表敬意。"
+        - "世风浮躁，得见{addr}这般仁侠实令江湖生色。"
+    - id: talk_deed_morals_evil_villain
+      channel: talk_open
+      when: { deed: d_morals_evil, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 2
+      tone: peer
+      lines:
+        - "{addr}煞名比绿林悍匪还响，今日到此有何贵干？"
+        - "听闻{addr}手段狠辣无忌，道上人人退避三舍。"
+    - id: talk_deed_morals_evil
+      channel: talk_open
+      when: { deed: d_morals_evil }
+      pri: 2
+      lines:
+        - "{addr}煞名远播，今日到此不知意欲何为？"
+        - "听闻{addr}行事雷厉无忌，{self}不敢轻举妄动。"
+        - "风声传得满城风雨，{addr}此来还望手下留情。"
+    - id: talk_deed_oneshot
+      channel: talk_open
+      when: { deed: d_oneshot_elite }
+      pri: 2
+      lines:
+        - "听闻{addr}一合便制伏成名好手，着实骇人听闻。"
+        - "道上皆传{addr}武艺高绝，交手瞬间便能分出高下。"
+    - id: talk_deed_unarmed
+      channel: talk_open
+      when: { deed: d_unarmed_vs_armed }
+      pri: 2
+      lines:
+        - "听闻{addr}赤手空拳便破利刃强敌，实在惊人。"
+        - "久闻{addr}空手卸锋的绝技，今日得见名不虚传。"
+    - id: talk_deed_other_villain
+      channel: talk_open
+      when:
+        deed: [d_spared_boss, d_escort_master, d_bounty_righteous, d_bounty_evil, d_sect_grad, d_liuling_progress, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying]
+        voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin]
+      pri: 1
+      tone: peer
+      lines:
+        - "道上近来常听见{addr}名号，倒教人不敢小觑。"
+        - "{addr}近来风头正劲，今日偏巧在此碰上了。"
+    - id: talk_deed_other_generic
+      channel: talk_open
+      when: { deed: [d_spared_boss, d_escort_master, d_bounty_righteous, d_bounty_evil, d_sect_grad, d_liuling_progress, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying] }
+      pri: 1
+      lines:
+        - "近来江湖处处传扬{addr}事迹，今日相见失敬了。"
+        - "早闻{addr}近日声名鹊起，今日一观气度果然不俗。"
+        - "听闻{addr}近来屡建奇功，{self}心中暗自佩服。"
+        - "{addr}之名已传至此处，不知今日光临有何指教？"
+    - id: talk_victor_fear_civilian
+      channel: talk_open
+      when: { percept: recognize_victor, stance: fearful, rel: R9_CIVILIAN_DUEL }
+      pri: 5
+      lines:
+        - "哎哟，{addr}请消消气，{self}只是寻常百姓啊。"
+        - "上回吓得{self}魂都没了，{addr}今日千万莫动怒。"
+        - "{addr}有话尽管吩咐，{self}再不敢招惹分毫。"
+    - id: talk_victor_fear
+      channel: talk_open
+      when: { percept: recognize_victor, stance: fearful, voice: [v_fierce_bandit, v_venom_sinister, v_market_shrewd] }
+      pri: 4
+      tone: awe
+      lines:
+        - "前番惨败犹历历在目，见了{addr}实在胆寒。"
+        - "{addr}手段惊人，早服了，万望高抬贵手。"
+        - "领教过{addr}神威之后，再不敢有半分造次。"
+        - "{addr}今日驾到，屏息恭候，绝不敢多嘴。"
+    - id: talk_victor_respect_villain
+      channel: talk_open
+      when: { percept: recognize_victor, voice: [v_fierce_bandit, v_venom_sinister, v_shadow_assassin] }
+      pri: 2
+      tone: peer
+      lines:
+        - "前番输给{addr}我认栽，今日再见自会守些分寸。"
+        - "领教过{addr}厉害，可不会再傻到自讨苦吃。"
+    - id: talk_victor_respect
+      channel: talk_open
+      when: { percept: recognize_victor }
+      pri: 2
+      lines:
+        - "前番交手犹在眼前，{addr}今日气度更胜往昔。"
+        - "领教过{addr}手段之后，{self}方知人外有人。"
+        - "昔日一战输得心服，如今观{addr}修为愈见精纯。"
+        - "既已败于{addr}招下，今日相逢自当以高礼相待。"
+        - "与{addr}切磋一役受益良多，不知近来可又有新境？"
+
+    # ==========================================================================
+    # 3. look_suffix (人物抽屉神态速写: 严格 8..14 汉字，0 槽位，覆盖 63 NPC + 24 悬赏)
+    # ==========================================================================
+
+    # --- 1-Hop 关联事件神态 (优先于初见轻敌，覆盖 Shot 5 寒玉山门胜掌门与同门遭害) ---
+    - id: look_rel_ally_killed_civilian
+      channel: look_suffix
+      when: { relEvent: ally_killed, rel: R9_CIVILIAN_DUEL }
+      pri: 10
+      lines:
+        - "闻知乡邻遭害，面色发白不敢直视。"
+        - "眼底满是惊惧哀痛，缩肩退开两步。"
+        - "想起遇害故人，神色惨淡微微发颤。"
+    - id: look_rel_ally_killed
+      channel: look_suffix
+      when: { relEvent: ally_killed }
+      pri: 10
+      lines:
+        - "目露沉痛敌意，周身紧绷暗自提防。"
+        - "闻知故交遭害，眼神森寒充满戒意。"
+        - "神色悲愤凝重，紧盯你一举一动。"
+    - id: look_rel_master_beaten_bandit
+      channel: look_suffix
+      when: { relEvent: master_beaten, voice: [v_fierce_bandit, v_venom_sinister] }
+      pri: 8
+      lines:
+        - "闻知总舵主落败，眼底顿现惊惶。"
+        - "听闻头领折戟你手，神色骇然退步。"
+        - "暗惊连寨首都不敌，眼神闪烁戒惧。"
+    - id: look_rel_master_beaten
+      channel: look_suffix
+      when: { relEvent: master_beaten }
+      pri: 9
+      lines:
+        - "听闻尊长惜败你手，连忙敛容欠身。"
+        - "闻知你胜过门中尊长，满眼敬服。"
+        - "望见折服门主之人，神色肃然起敬。"
+        - "已知你名震山门，目光满是敬意。"
+
+    # --- 态一：初见轻敌 (年少 / 年迈 / 平平，区分狂徒反派与守礼武人) ---
+    - id: look_underestimate_youth_rough
+      channel: look_suffix
+      when: { percept: underestimate_youth, voice: [v_fierce_bandit, v_venom_sinister, v_market_shrewd, v_shadow_assassin] }
+      pri: 6
+      lines:
+        - "斜睨你几眼，嘴角浮起轻慢笑意。"
+        - "见你面嫩，目中毫不掩饰轻蔑。"
+        - "扫过你青涩面容，哼了一声扭过头。"
+        - "打量你年轻身形，神色狂妄不屑。"
+        - "冷笑斜瞟你一眼，全未放在心上。"
+    - id: look_underestimate_youth
+      channel: look_suffix
+      when: { percept: underestimate_youth }
+      pri: 5
+      lines:
+        - "斜睨你年轻面孔，眼底满是轻慢。"
+        - "见你年纪尚轻，神色间颇带托大。"
+        - "略扫你青涩眉宇，未觉有何奇处。"
+        - "见你面生年浅，态度显得颇为随意。"
+    - id: look_underestimate_elder_rough
+      channel: look_suffix
+      when: { percept: underestimate_elder, voice: [v_fierce_bandit, v_venom_sinister, v_market_shrewd, v_shadow_assassin] }
+      pri: 6
+      lines:
+        - "见你鬓染霜雪，眼底露出轻慢之色。"
+        - "瞄了瞄你白发苍颜，嘴角哂然一撇。"
+        - "打量你年迈身姿，浑然未觉忌惮。"
+        - "见你步履平缓，神色狂傲不以为意。"
+    - id: look_underestimate_elder
+      channel: look_suffix
+      when: { percept: underestimate_elder }
+      pri: 5
+      lines:
+        - "见你鬓染霜雪，神色显得颇为托大。"
+        - "打量你苍颜鹤发，暗自不以为意。"
+        - "见你年岁已高，目光掠过未作深察。"
+        - "扫过你沧桑面容，神态略带怠慢。"
+    - id: look_underestimate_plain_rough
+      channel: look_suffix
+      when: { percept: underestimate_plain, voice: [v_fierce_bandit, v_venom_sinister, v_market_shrewd, v_shadow_assassin] }
+      pri: 6
+      lines:
+        - "上下扫你一眼，满脸流露不以为意。"
+        - "见你气息平平，神情傲慢懒得正视。"
+        - "斜眼觑你半晌，嘴角浮起几分嗤笑。"
+        - "打量你寻常装束，丝毫未生警觉。"
+    - id: look_underestimate_plain
+      channel: look_suffix
+      when: { percept: underestimate_plain }
+      pri: 5
+      lines:
+        - "上下扫你一眼，神情略显怠慢。"
+        - "见你气息平平，眉梢隐露轻视。"
+        - "目光随意掠过，似未觉你身怀绝艺。"
+        - "打量你寻常气度，显得漫不经心。"
+
+    # --- 态二：暗觉寒意 / 莫名戒备 (sense_unease，全无兵器词防 12 无兵 NPC 穿帮) ---
+    - id: look_sense_unease_armed
+      channel: look_suffix
+      when: { percept: sense_unease, voice: [v_fierce_bandit, v_frost_blade, v_bold_hero, v_shadow_assassin, v_venom_sinister, v_jianghu_ranger, v_heroine_swift] }
+      pri: 5
+      lines:
+        - "见你驻步，指节暗自扣紧成势。"
+        - "觉你气机沉凝，脚下悄然错半步。"
+        - "眼神忽地收紧，隐约觉出几分寒意。"
+        - "紧盯你举止，周身暗自提气戒备。"
+        - "眉头微皱，暗暗沉腰提气戒备。"
+    - id: look_sense_unease
+      channel: look_suffix
+      when: { percept: sense_unease }
+      pri: 4
+      lines:
+        - "觉你气机沉稳，暗自生出几分戒备。"
+        - "目光微凝片刻，隐隐觉察些许寒意。"
+        - "神色稍稍收紧，不敢对你掉以轻心。"
+        - "觉你步履沉静，暗提了几分防备。"
+
+    # --- 态三：识破驻颜 / 识破返璞归真 (see_through_ageless / sense_unfathomable) ---
+    - id: look_see_through_ageless
+      channel: look_suffix
+      when: { percept: see_through_ageless }
+      pri: 6
+      lines:
+        - "凝视你驻颜风姿，眼中骤起敬意。"
+        - "目光一凝，识出你深厚驻颜之象。"
+        - "细察你容颜气韵，立时肃然起敬。"
+        - "看透你岁月无痕之态，微躬身示礼。"
+        - "眼中精光微闪，惊叹你驻颜功力。"
+    - id: look_sense_unfathomable
+      channel: look_suffix
+      when: { percept: sense_unfathomable }
+      pri: 6
+      lines:
+        - "略一打量，忽觉你气息深不可测。"
+        - "神色微肃，暗惊你内息敛而不露。"
+        - "望你返璞归真之态，眸中满是凝重。"
+        - "细察你沉静气机，竟窥不见深浅。"
+        - "神情倏然端正，知你修为已臻化境。"
+
+    # --- 态四 & 态五：旧败胆寒 vs 旧败敬畏 (recognize_victor，黑风总舵主留枭雄傲骨) ---
+    - id: look_heifeng_chief_victor
+      channel: look_suffix
+      when: { npc: npc_p3_liuling_heifeng_chief, percept: recognize_victor }
+      pri: 9
+      lines:
+        - "见你再临总舵，按刀沉眉暗生敬畏。"
+        - "记起前番硬仗，眼底既忌惮又钦服。"
+        - "虎目紧盯你，虽忌惮犹带几分霸气。"
+    - id: look_recognize_victor_fear
+      channel: look_suffix
+      when: { percept: recognize_victor, stance: fearful }
+      pri: 7
+      lines:
+        - "记起前番惨败，眼神闪烁不敢直视。"
+        - "一见你走近，下意识微退了半步。"
+        - "目光触及你身影，肩头不自觉一僵。"
+        - "暗忆当日败绩，喉头微动神色发紧。"
+        - "敛起往日嚣张，低眉垂眼不敢动。"
+    - id: look_recognize_victor_reverent
+      channel: look_suffix
+      when: { percept: recognize_victor, stance: reverent }
+      pri: 6
+      lines:
+        - "见你步至近前，满眼难掩钦佩尊崇。"
+        - "遥见你身影，连忙整衣肃容致意。"
+        - "目光相接间，神态尽显折服之意。"
+        - "想起昔日指教，对你露出由衷敬色。"
+    - id: look_recognize_victor
+      channel: look_suffix
+      when: { percept: recognize_victor }
+      pri: 5
+      lines:
+        - "见你步至近前，神色隐含敬服之意。"
+        - "目光相接，对你多了几分郑重之色。"
+        - "记起前番交手，拱手神态颇诚恳。"
+        - "望你从容身姿，眼底犹带佩服。"
+        - "神色坦然凝重，早已把你视作劲敌。"
+
+    # --- 态六：师门欣慰 (know_disciple) ---
+    - id: look_know_disciple_grad
+      channel: look_suffix
+      when: { percept: know_disciple, rel: [R4_ACTIVE_TEACHER_GRAD, R5_FORMER_MASTER] }
+      pri: 7
+      lines:
+        - "望你气度大成，眉宇满是欣慰。"
+        - "见你归来探望，眼中满是赞许。"
+        - "打量你沉凝修为，满意地轻轻颔首。"
+        - "目光温厚，似为你的成就而欢喜。"
+    - id: look_know_disciple
+      channel: look_suffix
+      when: { percept: know_disciple }
+      pri: 5
+      lines:
+        - "目光温和，似在细察你武功进境。"
+        - "含笑望向你，神色带着几分期许。"
+        - "微微颔首打量，眼神宽厚慈和。"
+        - "见你前来问候，眉梢泛起一抹暖意。"
+
+    # --- 城镇良民态 (civilian_alarm，严守 0 杀气) ---
+    - id: look_civilian_fearful
+      channel: look_suffix
+      when: { percept: civilian_alarm, morals: evil }
+      pri: 6
+      lines:
+        - "觉你煞气隐现，连忙垂首侧身让路。"
+        - "神色微微发慌，紧拢衣袖退至一旁。"
+        - "低头不敢多看，言语举止格外小心。"
+        - "见你目光扫来，赶忙陪着小心欠身。"
+    - id: look_civilian_warm
+      channel: look_suffix
+      when: { percept: civilian_alarm, stance: [reverent, respectful] }
+      pri: 5
+      lines:
+        - "抬头认出是你，眉眼顿时生出喜色。"
+        - "满面欢喜欠身相迎，神情格外热络。"
+        - "笑着点头致意，满是街坊熟络。"
+        - "见你归来安平，脸上泛起由衷笑纹。"
+    - id: look_civilian_alarm
+      channel: look_suffix
+      when: { percept: civilian_alarm }
+      pri: 4
+      lines:
+        - "见你行色匆匆，连忙敛容欠身相迎。"
+        - "抬头见是你，面上露出几分熟络。"
+        - "神情朴实温和，停下活计望向你。"
+        - "见你驻足相看，和气地微一颔首。"
+
+    # --- 寻常平视 / 冷峻 / 敌意 / 温和 / 通用兜底 ---
+    - id: look_mysterious_guest_cool
+      channel: look_suffix
+      when: { npc: npc_anping_mysterious_guest, percept: [accurate_gauge, sense_unfathomable, see_through_ageless] }
+      pri: 7
+      lines:
+        - "斗笠微压，冷眸悄然审视你气机。"
+        - "指节轻叩碗沿，淡淡打量你步法。"
+        - "隐于斗笠阴影下，目光沉静深邃。"
+    - id: look_frost_shadow_calm
+      channel: look_suffix
+      when: { percept: accurate_gauge, voice: [v_frost_blade, v_shadow_assassin] }
+      pri: 5
+      lines:
+        - "冷眸淡淡一扫，神色清峻不言。"
+        - "静立不动，目光如霜掠过你肩头。"
+        - "负手默立原地，神情冷峻而克制。"
+    - id: look_accurate_hostile
+      channel: look_suffix
+      when: { percept: accurate_gauge, stance: hostile }
+      pri: 4
+      lines:
+        - "目光如刃扫来，隐隐透出几分敌意。"
+        - "眉峰骤然微锁，周身暗蓄几分防备。"
+        - "冷眼审视你的来意，神色颇不友善。"
+        - "冷眼紧锁你步法，似随时欲动手。"
+    - id: look_accurate_warm
+      channel: look_suffix
+      when: { percept: accurate_gauge, stance: warm }
+      pri: 4
+      lines:
+        - "目光清和相迎，神态显得亲近从容。"
+        - "含笑望向你走近，举止间颇为热忱。"
+        - "眉眼舒展微点头，待你颇为亲厚。"
+        - "见你步入近前，和颜悦色拱手致意。"
+    - id: look_default_stance
+      channel: look_suffix
+      pri: -2
+      lines:
+        - "目光淡淡掠过，神态沉稳不露声色。"
+        - "静立原地打量来客，神情不卑不亢。"
+        - "微一抬眼望向你，眉目从容而克制。"
+        - "气息平稳驻立在侧，从容自若。"
+
+  # ============================================================================
+  # 4. minor_echoes (全部 6 项小事迹一跳回响，每项 4 条不重样，严格 <= 24 汉字)
+  # ============================================================================
+  minor_echoes:
+    - id: echo_anping_bandits
+      flags: [flag_anping_bounty_ruffian_done, flag_anping_bounty_heifeng_done]
+      npcs: [npc_anping_liu_sanniang, npc_anping_wang_apo, npc_wu_instructor]
+      channel: talk_open
+      lines:
+        - "镇外恶匪一除，安平乡亲夜里都能睡安稳了。"
+        - "北郊清静了不少，街坊们都在念叨{addr}的好呢。"
+        - "亏得{addr}出手惩治北郊悍匪，过往挑夫安心多了。"
+        - "提起北郊林道那伙匪徒被压服，安平人人交口称赞。"
+    - id: echo_anping_q1_q2
+      flags: [flag_anping_q1_robe, flag_anping_q2_blade]
+      npcs: [npc_anping_gu_xiansheng, npc_anping_sun_butcher, npc_anping_liu_sanniang]
+      channel: talk_open
+      lines:
+        - "听闻{addr}热心相助乡邻，镇上都在夸你好义气。"
+        - "帮衬乡邻虽是小事，{addr}这份古道热肠最难得。"
+        - "街坊们逢人便赞{addr}爽快热心，真叫人暖心。"
+        - "安平巴掌大的地方，{addr}帮衬乡邻的美名早传开了。"
+    - id: echo_chenbo_done
+      flags: [flag_p2_q4_chenbo_done]
+      npcs: [npc_p2_bagua_tie_zhenyue, npc_p2_bagua_han_qianren, npc_p2_bagua_yan_zidian]
+      channel: talk_open
+      lines:
+        - "陈伯屡次提起{addr}恩情，镇远堡上下铭记于心。"
+        - "多谢{addr}替陈伯夺回残卷，镇远堡认你这个朋友！"
+        - "老仆陈伯念叨了多少回，说{addr}乃真重情义之士。"
+        - "护佑堡中旧仆免受叛徒欺辱，这份情义八卦门记下了。"
+    - id: echo_lingxue_verified
+      flags: [flag_p2_q6_verified]
+      npcs: [npc_p2_lingxue_guard, npc_p2_lingxue_lingshuang, npc_p2_lingxue_bai_chenshuang]
+      channel: talk_open
+      lines:
+        - "寒梅玉简既有印证，{addr}便是寒玉山寨贵客。"
+        - "失传第六剑诀重见天日，凌雪上下皆佩服{addr}悟性。"
+        - "能过雪崖剑碑参透玉简，{addr}与寒梅剑道缘分不浅。"
+        - "寒梅点星终成六剑奇观，山门弟子无不感叹称奇。"
+    - id: echo_q8_q10
+      flags: [flag_p3_q8_done, flag_p3_q10_whip_done]
+      npcs: [npc_anping_gu_xiansheng, npc_p3_chilian_yishi, npc_p3_huajian_meipopo]
+      channel: talk_open
+      lines:
+        - "远方故友托付之事已有回音，多谢{addr}千里奔波。"
+        - "一纸信物牵起千里旧情，{addr}替故人了却一桩心愿。"
+        - "听闻所托信物安然送达，这份信义实令江湖敬重。"
+        - "千里捎物不负重托，故友托付总算有了圆满着落。"
+    - id: echo_xiaopang_baozi
+      flags: [flag_p3_q9_done]
+      npcs: [npc_anping_liu_sanniang, npc_p3_xuanying_chenyuan]
+      channel: talk_open
+      lines:
+        - "陆小胖惦记的热肉包既已送到，小胖定乐坏了。"
+        - "十只白面热肉包渡海送到孤岛，陆小胖怕是香得直拍肚皮。"
+        - "听闻陆小胖终于解了安平肉包之馋，倒多谢{addr}费心。"
+        - "陆小胖念叨了好些日子的热肉包，竟真劳烦{addr}捎去了。"

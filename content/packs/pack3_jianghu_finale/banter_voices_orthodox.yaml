@@ -1,0 +1,1645 @@
+combat_banter:
+  voices:
+    v_grandmaster:
+      tone: formal
+      self: 老夫
+      poses:
+        calm: [负手而立, 拂袖凝神, 淡然一笑, 气定神闲]
+        fierce: [双目如电, 气势骤凝, 沉喝一声, 威压骤起]
+        respect: [微微颔首, 目露嘉许, 肃然起敬, 凝目称善]
+        bow: [含笑拱手, 收势抱拳, 微微一礼, 拂袖还礼]
+      slots:
+        os:
+          m: calm
+          l:
+            - "{addr}请先出手，{self}接招便是。"
+            - "以武会友，{addr}但请放手施为。"
+            - "难得清兴，请{addr}不吝赐教几招。"
+            - "气定神闲方见真章，{addr}请起手。"
+            - "武道切磋贵在印证，{addr}不必拘礼。"
+            - "清风正好，且让{self}领教{addr}高招。"
+        od:
+          m: fierce
+          l:
+            - "既决生死，{addr}便亮出真本事吧。"
+            - "{addr}执意相逼，莫怪{self}不容情。"
+            - "既已动了真火，今日便分个高低！"
+            - "武道交锋无须多言，且接{self}一招！"
+        ma:
+          - "接{self}这招『{skill}』！"
+          - "看{self}一式『{skill}』！"
+          - "且试{self}这路『{skill}』的火候！"
+          - "留神了，接招——『{skill}』！"
+          - "收放由心，请接这式『{skill}』！"
+          - "气贯招意，且破{self}『{skill}』！"
+        ms_shock:
+          m: respect
+          l:
+            - "好深厚的根基，{self}险些错估！"
+            - "内息渊沉如海，{addr}藏得极深！"
+            - "竟有这等收发火候，实在令{self}意外！"
+        mh:
+          - "好凌厉的劲道！"
+          - "这一击火候十足，沉稳有力！"
+          - "好俊的变招，竟逼开了{self}门户！"
+          - "劲透三分而不散，果然好身手！"
+        mc:
+          - "真气已散……竟被逼至如此境地。"
+          - "好手段，{self}险些支撑不住。"
+          - "气血翻腾，久未逢此劲敌了。"
+        mp:
+          - "{addr}气息已乱，何必苦撑。"
+          - "胜负将分，收手尚可。"
+          - "招路见散，再斗下去恐伤根基。"
+        mr:
+          - "岂可轻言落败，再接{self}一招！"
+          - "真气尚存，且看{self}提气反击！"
+          - "武道未至终局，岂能轻言退步！"
+        ms:
+          - "好个僵持之局，你我再拆数招！"
+          - "往复多合难分轩轾，真乃平生快事。"
+          - "你进我退互不相让，果然旗鼓相当。"
+        esw:
+          m: bow
+          l:
+            - "{addr}招意精妙，{self}甘拜下风。"
+            - "一山更比一山高，好功夫！"
+            - "收放圆融，{addr}今日赢得堂堂正正。"
+            - "胜负已明，{self}输得心服口服。"
+            - "艺海无涯，{addr}今日令{self}大开眼界。"
+            - "沉稳中藏锋芒，{addr}果然技艺超群。"
+        esl:
+          m: calm
+          l:
+            - "{addr}尚差几分火候，勤加打磨便是。"
+            - "底子不错，只是收放还欠圆融。"
+            - "招式虽劲，气脉衔接还需再沉一沉。"
+            - "承让了，破绽多在变招转折之间。"
+            - "劲道已成，只欠几分举重若轻的从容。"
+            - "胜败乃常事，细悟今日数合必有大进。"
+        esf:
+          m: bow
+          l:
+            - "承让了，他日再与{addr}切磋。"
+            - "收势得宜，来日有缘再论武道。"
+            - "点到即止，清风相送。"
+        edp:
+          - "技不如人，生死由天，动手便是。"
+          - "既败于{addr}手下，{self}并无怨言。"
+        edw:
+          m: bow
+          l:
+            - "{self}技不如人，今日便此退去。"
+            - "天外有天，这一战{self}认了。"
+            - "败局已定，{self}就此告退。"
+        eds:
+          m: bow
+          l:
+            - "多谢{addr}手下留情，青山不改。"
+            - "{addr}留此一线，这份气度{self}铭记。"
+        edk:
+          - "此生武道无憾……"
+          - "得见绝艺而终，亦不虚此生……"
+        edm:
+          m: calm
+          l:
+            - "{addr}尚有侠气，今日留你一命。"
+            - "念你并非大奸大恶，速速退去吧。"
+        edf:
+          m: calm
+          l:
+            - "身法倒快，且让你退去。"
+            - "知难而退，倒也明智。"
+        edrw:
+          m: bow
+          l:
+            - "棋逢对手，今日便战至此处吧。"
+            - "势均力敌，改日再续此局。"
+
+    v_frost_blade:
+      tone: formal
+      self: 我
+      poses:
+        calm: [眉目如霜, 寒眸微抬, 静立无声, 霜容淡漠]
+        fierce: [眸光一凛, 寒意骤生, 声音转冷, 眉梢凝霜]
+        shock: [寒眸微凝, 眉尖一蹙, 神色微变, 目光骤沉]
+        respect: [微微颔首, 目光略暖, 轻声赞许, 敛容致意]
+      slots:
+        os:
+          m: calm
+          l:
+            - "出招吧，不必留手。"
+            - "让我看看你的成色。"
+            - "寒风正烈，{addr}请先递招。"
+            - "既来试锋，便拿出真本事。"
+            - "少说客套，三招之内便见分晓。"
+            - "气凝于锋，{addr}只管攻来便是。"
+        od:
+          m: fierce
+          l:
+            - "既分生死，便无须多言。"
+            - "踏前一步，生死自负。"
+            - "寒锋出鞘不空回，来吧。"
+            - "废话省去，手底下见真章。"
+        ma:
+          - "接住这式『{skill}』。"
+          - "看招——『{skill}』！"
+          - "破得了这招『{skill}』再说话。"
+          - "凝神接下『{skill}』！"
+          - "霜寒贯势，接我『{skill}』。"
+          - "莫眨眼，这一式『{skill}』！"
+        ms_shock:
+          m: shock
+          l:
+            - "好快的收发……{self}低估你了。"
+            - "这股内息……寒意竟近不了你身。"
+            - "锋芒藏得这般深，着实难测。"
+        mh:
+          - "劲道够狠。"
+          - "有点意思，破招极准。"
+          - "好利落的穿隙一击。"
+          - "竟能逼退寒意，身手不凡。"
+        mc:
+          - "寒气散了……伤得不轻。"
+          - "经脉见寒，竟被逼至绝境。"
+          - "真气难继……好凌厉的压迫。"
+        mp:
+          - "你的破绽已露。"
+          - "撑不住便退。"
+          - "招路慢了半拍，守不住了。"
+        mr:
+          - "尚未分出胜负，再来！"
+          - "寒锋未折，岂容退却！"
+          - "这一招，还没到头！"
+        ms:
+          - "招式绵密，倒能撑这么久。"
+          - "滴水不漏，难得的对手。"
+          - "多合之下不见丝毫凌乱，极佳。"
+        esw:
+          m: respect
+          l:
+            - "你赢了，好身手。"
+            - "招意凝练，{self}不如你。"
+            - "破绽极少，你的修为很扎实。"
+            - "这一局干净利落，{self}服了。"
+            - "锋芒胜霜，你的武道已成气候。"
+            - "收发由心，今日领教了。"
+        esl:
+          m: calm
+          l:
+            - "破绽太多，回去再练。"
+            - "火候尚浅，难破寒锋。"
+            - "出招太迟疑，须再磨砺。"
+            - "门户大开，这般招路难敌强手。"
+            - "步法稍乱，气机便跟着散了。"
+            - "再沉下心磨几年，或许能接住下一招。"
+        esf:
+          m: calm
+          l:
+            - "就此作罢吧。"
+            - "收势倒干脆，改日再试。"
+            - "罢手也好，各归清净。"
+        edp:
+          - "败了便是败了，动手吧。"
+          - "生死由你，{self}不求半分苟全。"
+        edw:
+          m: calm
+          l:
+            - "这一战{self}输了，告辞。"
+            - "技不如人，就此退去。"
+            - "你的锋芒更胜一筹，后会有期。"
+        eds:
+          m: calm
+          l:
+            - "不杀之恩，{self}记下了。"
+            - "既留一线生机，来日必有相报。"
+        edk:
+          - "寒意终归散去……"
+          - "终究没能看清那一招……"
+        edm:
+          m: calm
+          l:
+            - "念你尚存义气，饶你不死。"
+            - "走吧，今日不取你性命。"
+        edf:
+          m: calm
+          l:
+            - "退得倒果断。"
+            - "身法不错，不追了。"
+        edrw:
+          m: respect
+          l:
+            - "难分伯仲，他日再会。"
+            - "势均力敌，今日暂且收锋。"
+
+    v_zen_monk:
+      tone: monk
+      self: 老衲
+      poses:
+        calm: [合十微揖, 垂目低眉, 步履安详, 宝相庄严]
+        respect: [合十赞叹, 眉目舒展, 颔首致意, 慈目嘉许]
+        bow: [合十行礼, 收掌归元, 慈目相送, 垂首一礼]
+      slots:
+        os:
+          m: calm
+          l:
+            - "阿弥陀佛，{addr}请赐教。"
+            - "以武印禅，{addr}请先递招。"
+            - "善哉，且借三五招印证禅心。"
+            - "心定则招正，{addr}请放手施为。"
+            - "有缘相逢，{self}愿陪{addr}拆解几合。"
+            - "禅武本一味，请{addr}不吝指点。"
+        od:
+          m: calm
+          l:
+            - "善哉，{addr}既执迷不悟，{self}只好相阻。"
+            - "阿弥陀佛，今日便以武止戈。"
+            - "苦海无边，{self}以金刚手段醒你执念。"
+            - "既动杀心，{self}岂能坐视不理。"
+        ma:
+          - "阿弥陀佛，接{self}一式『{skill}』！"
+          - "善哉，且看{self}这招『{skill}』！"
+          - "以禅入武，请接『{skill}』！"
+          - "定念凝神，接这记『{skill}』！"
+          - "金刚不坏，请试『{skill}』！"
+          - "尘心归静，接{self}一招『{skill}』！"
+        ms_shock:
+          m: respect
+          l:
+            - "善哉！{addr}竟怀如此深厚修为！"
+            - "阿弥陀佛，好渊深澄明的内力！"
+            - "此等定力与功候，{self}赞叹不已！"
+        mh:
+          - "好雄浑的劲风，善哉善哉。"
+          - "阿弥陀佛，{addr}这一击刚柔并济。"
+          - "好深厚的内息，险些破了{self}定势。"
+          - "劲力收放自如，果然禅心沉静。"
+        mc:
+          - "阿弥陀佛，{self}气血已衰。"
+          - "善哉，经脉震荡，实难久持。"
+          - "真气渐空，此局实乃苦修之境。"
+        mp:
+          - "{addr}真气将竭，早些收手吧。"
+          - "息浮气躁，再斗徒增损伤。"
+          - "念乱则势散，不妨暂歇片刻。"
+        mr:
+          - "佛门金刚岂容退缩！"
+          - "阿弥陀佛，再接{self}一记降魔势！"
+          - "心灯不灭，定力犹在！"
+        ms:
+          - "往复多合，{addr}定力不凡。"
+          - "数合相持而心不乱，善哉善哉。"
+          - "招来势往皆如镜花，真乃高明对局。"
+        esw:
+          m: bow
+          l:
+            - "善哉，{addr}武道精深，{self}佩服。"
+            - "阿弥陀佛，{addr}已胜{self}一筹。"
+            - "禅武相通，{addr}今日修为令{self}欢喜。"
+            - "胜而不骄，{addr}好深厚的定力。"
+            - "招意澄明无碍，{self}甘拜下风。"
+            - "阿弥陀佛，得见{addr}真功夫，大善。"
+        esl:
+          m: bow
+          l:
+            - "阿弥陀佛，{addr}心气略浮，还须静修。"
+            - "善哉，招意虽勇，还欠三分沉静。"
+            - "火候未足，勤修静气必有所成。"
+            - "心急易露破绽，望{addr}日后徐图之。"
+            - "善哉，收势若再稳二分，便大不相同。"
+            - "胜负皆幻影，静心打磨根基方为正途。"
+        esf:
+          m: bow
+          l:
+            - "点到即止，善哉善哉。"
+            - "知止能定，阿弥陀佛。"
+            - "收势归元，愿{addr}一路平安。"
+        edp:
+          - "阿弥陀佛，生死由命，{self}无怨。"
+          - "四大皆空，{addr}自便便是。"
+        edw:
+          m: bow
+          l:
+            - "{addr}武艺高绝，{self}退去便是。"
+            - "阿弥陀佛，既已分明，{self}就此别过。"
+            - "善哉，此劫已了，{self}自当退让。"
+        eds:
+          m: bow
+          l:
+            - "{addr}心存慈悲，功德无量。"
+            - "善哉，一念慈悲胜过千般苦修。"
+        edk:
+          - "阿弥陀佛……万缘皆空……"
+          - "因果已了，尘归尘土归土……"
+        edm:
+          m: calm
+          l:
+            - "上天有好生之德，{addr}速去吧。"
+            - "放下屠念，尚有回头之路。"
+        edf:
+          m: calm
+          l:
+            - "知进退亦是善缘。"
+            - "阿弥陀佛，去吧，莫再造孽。"
+        edrw:
+          m: bow
+          l:
+            - "阿弥陀佛，你我功力相当，就此收势。"
+            - "善哉，相持不下，且各归清净。"
+
+    v_scholar_gentle:
+      tone: formal
+      self: 在下
+      poses:
+        calm: [温言拱手, 拂袖而立, 从容含笑, 轻揖致意]
+        respect: [拱手称赞, 目露敬色, 颔首致敬, 肃然称善]
+        wary: [神色微敛, 退步凝望, 轻声相询, 敛容戒备]
+        shock: [神色一震, 失声赞叹, 眉梢骤挑, 惊容微现]
+        bow: [敛袖作揖, 拱手还礼, 含笑致意, 退步一揖]
+      slots:
+        os:
+          m: calm
+          l:
+            - "{addr}请赐教，{self}献丑了。"
+            - "难得雅兴，便请{addr}指点一二。"
+            - "君子以武会友，请{addr}先递招。"
+            - "还望{addr}不吝赐招，{self}洗耳恭听。"
+            - "清风雅集，不如借几招印证所学。"
+            - "{addr}风仪不凡，请先起手赐教。"
+        od:
+          m: wary
+          l:
+            - "{addr}何必动怒，既如此{self}只好奉陪。"
+            - "有话本可商量，偏要动武实非所愿。"
+            - "既难善罢，{self}唯有勉力相抗。"
+            - "事已至此，{self}虽不善争斗亦不退缩。"
+        ma:
+          - "请{addr}品评这式『{skill}』！"
+          - "献丑了，接{self}一招『{skill}』！"
+          - "且看{self}这路『{skill}』可还入眼！"
+          - "书卷之中亦有锋芒，请接『{skill}』！"
+          - "承蒙指教，试接这记『{skill}』！"
+          - "起承转合，请赏『{skill}』！"
+        ms_shock:
+          m: shock
+          l:
+            - "{addr}好深湛的功力，{self}失敬了！"
+            - "竟有如此深厚的底蕴，实令{self}汗颜！"
+            - "气度渊雅而内劲惊人，真是失敬！"
+        mh:
+          - "好精妙的劲道！"
+          - "招路清奇，{self}险些招架不住。"
+          - "好快的变化，实在令人防不胜防！"
+          - "看似轻描淡写，内劲竟如此沉实！"
+        mc:
+          - "真气涣散，实在难以招架。"
+          - "气力难继，怕是撑不了几合了。"
+          - "步履维艰，今日怕是难以周全。"
+        mp:
+          - "{addr}气息微促，不妨暂歇。"
+          - "招意渐紧，{addr}还请留神气脉。"
+          - "势头略乱，切莫勉强硬撑。"
+        mr:
+          - "岂可坐以待毙，看招！"
+          - "既在局中，{self}亦当竭尽全力！"
+          - "文人亦有风骨，再接{self}一式！"
+        ms:
+          - "数合交锋，{addr}果然沉稳。"
+          - "来往如行云，真是难得的佳局。"
+          - "拆招如弈棋，步步皆有章法。"
+        esw:
+          m: bow
+          l:
+            - "{addr}技艺高明，{self}心服口服。"
+            - "承蒙赐教，{addr}这手功夫令人钦佩。"
+            - "甘拜下风，今日实在获益良多。"
+            - "招意温厚而暗藏锋芒，{self}服了。"
+            - "行云流水无懈可击，{self}自愧弗如。"
+            - "今日一战如读奇文，令{self}茅塞顿开。"
+        esl:
+          m: bow
+          l:
+            - "承让了，{addr}日后必成大器。"
+            - "侥幸占得半分先机，{addr}勿怪。"
+            - "收放间再多几分从容，必能更进一步。"
+            - "多谢相让，{addr}底子实在不俗。"
+            - "招意已有章法，再加沉淀定可登峰。"
+            - "今日侥幸略胜半筹，改日定再请益。"
+        esf:
+          m: bow
+          l:
+            - "多谢手下留情，改日再叙。"
+            - "就此收势，清茶一盏待他日再聚。"
+            - "适可而止，不伤和气最好。"
+        edp:
+          - "胜负已分，任凭{addr}发落。"
+          - "技不如人，只望{addr}手下留情。"
+        edw:
+          m: bow
+          l:
+            - "{self}自愧不如，这便告退。"
+            - "既已落败，{self}不敢再多纠缠。"
+            - "甘拜下风，就此揖别。"
+        eds:
+          m: bow
+          l:
+            - "多谢{addr}高抬贵手。"
+            - "{addr}仁厚宽容，{self}感激不尽。"
+        edk:
+          - "世事如烟，罢了……"
+          - "平生志未竟，徒留长叹……"
+        edm:
+          m: calm
+          l:
+            - "既非穷凶极恶，且饶你一回。"
+            - "冤家宜解不宜结，就此退去吧。"
+        edf:
+          m: calm
+          l:
+            - "既已抽身，便不再相追。"
+            - "退一步海阔天空，请便。"
+        edrw:
+          m: bow
+          l:
+            - "势均力敌，何不就此罢手。"
+            - "各展所长难分高下，就此作罢吧。"
+
+    v_artisan_steady:
+      tone: peer
+      self: 老夫
+      poses:
+        calm: [沉稳站定, 捋袖蓄势, 声如洪钟, 气沉丹田]
+        respect: [抚掌称妙, 眼神发亮, 朗声赞叹, 颔首击节]
+        bow: [抱拳收势, 沉声致意, 颔首微笑, 拱手称善]
+      slots:
+        os:
+          m: calm
+          l:
+            - "铸兵要看火候，练武亦然，{addr}请吧。"
+            - "来，让{self}掂掂你的力道！"
+            - "好铁要经千般锻打，{addr}只管攻来！"
+            - "莫玩虚招，实打实拆几合痛快！"
+            - "铁砧之上见真章，{addr}请先递招！"
+            - "筋骨要靠硬碰硬磨出来，放手来吧！"
+        od:
+          m: calm
+          l:
+            - "既要动真格，{self}这一身筋骨也不惧！"
+            - "真金不怕烈火炼，今日便分个实底！"
+            - "打铁讲究落点准狠，搏命亦是如此！"
+            - "炉火正旺，今日便跟你分个生死高低！"
+        ma:
+          - "尝尝{self}这招『{skill}』！"
+          - "接好了，看{self}一式『{skill}』！"
+          - "这招『{skill}』如地火淬坯，当心！"
+          - "力贯千钧，接这记『{skill}』！"
+          - "百炼成势，看你扛不扛得住『{skill}』！"
+          - "实打实一式『{skill}』，接稳了！"
+        ms_shock:
+          m: respect
+          l:
+            - "好沉的劲道，简直如百炼精钢！"
+            - "这股浑厚内劲，比地火炉还烫手！"
+            - "好家伙！{addr}这一身火候实在惊人！"
+        mh:
+          - "好力道，打得痛快！"
+          - "震得虎口发麻，真结实的功夫！"
+          - "这一击沉猛无虚，好本事！"
+          - "好硬的劲路，真像重锤砸在铁砧上！"
+        mc:
+          - "筋骨快撑不住了……真硬的茬子！"
+          - "内息快耗干了，真是一块硬钢！"
+          - "气血震荡，这回碰上真铁板了！"
+        mp:
+          - "{addr}底气见薄了，稳住架势！"
+          - "火候散了，再顶下去可要吃亏！"
+          - "下盘微晃，沉住气才扛得住！"
+        mr:
+          - "火候正旺，再来！"
+          - "炉火未凉，岂能先倒！"
+          - "好铁越烧越亮，再接{self}一记！"
+        ms:
+          - "越打越顺手，就像敲打生铁一般！"
+          - "你来我往叮当作响，打得真过瘾！"
+          - "缠斗这么久还不松劲，真结实！"
+        esw:
+          m: bow
+          l:
+            - "痛快！{addr}这手功夫火候十足！"
+            - "好本事！筋骨内息皆如百炼成钢！"
+            - "{self}输得舒坦，这才是真功夫！"
+            - "如利刃出炉，{addr}赢得漂亮！"
+            - "真金经得住烈火，{self}心服口服！"
+            - "沉稳厚重又藏锋锐，难得的好苗子！"
+        esl:
+          m: calm
+          l:
+            - "还欠几分锻打，回去好好磨一磨。"
+            - "坯子不错，火候再淬一淬便成气候。"
+            - "力道有了，只是收势还不够稳实。"
+            - "差了一口气劲，再去铁砧旁多练练下盘。"
+            - "招路挺正，再多熬些火候便能成器。"
+            - "好铁不怕回炉，打磨几日再来找{self}！"
+        esf:
+          m: bow
+          l:
+            - "收招歇口气，改日再试。"
+            - "打得畅快，喝口茶再聊。"
+            - "适可而止，保住筋骨要紧。"
+        edp:
+          - "打输了没二话，要命拿去便是。"
+          - "匠人最重实诚，败了绝不讨饶。"
+        edw:
+          m: bow
+          l:
+            - "好功夫，{self}服气了，告辞！"
+            - "这身硬底子{self}认了，后会有期！"
+            - "输给真高手不丢人，{self}就此退走！"
+        eds:
+          m: bow
+          l:
+            - "多谢{addr}留手，这份情{self}记着。"
+            - "讲究人！{addr}这份宽厚{self}铭记于心。"
+        edk:
+          - "炉火未熄，倒是{self}先歇了……"
+          - "这一生淬过千兵，也算值了……"
+        edm:
+          m: calm
+          l:
+            - "看你本性不坏，今日饶你一命。"
+            - "走吧，好好磨炼武道莫走歪路。"
+        edf:
+          m: calm
+          l:
+            - "溜得挺利索，不追了。"
+            - "脚底生风，算你会审时度势。"
+        edrw:
+          m: bow
+          l:
+            - "旗鼓相当，好一场痛快架！"
+            - "针尖对麦芒，改日再接着打！"
+
+  overrides:
+    npc_anping_mingxin:
+      os:
+        m: calm
+        l:
+          - "阿弥陀佛，{addr}根基日渐沉厚，请出招吧。"
+          - "老井清风正宜印禅，请{addr}先递一招。"
+          - "善哉，念珠收袖，{self}陪{addr}拆解几合。"
+      od:
+        m: calm
+        l:
+          - "善哉，安平镇清静之地，莫要徒生杀伐。"
+          - "阿弥陀佛，{addr}心火太盛，{self}且助你平息。"
+      ma:
+        - "阿弥陀佛，请{addr}接这式『{skill}』！"
+        - "心定招平，看{self}一记『{skill}』。"
+        - "清风佛影，且试『{skill}』！"
+      mh: ["善哉，这一击沉静有力，颇有进益。"]
+      mc: ["阿弥陀佛，{addr}内劲雄浑，{self}难再久撑。"]
+      mr: ["禅心不动，且再接{self}一掌！"]
+      esw:
+        m: bow
+        l:
+          - "善哉，{addr}这一身修为已非安平旧日可比。"
+          - "阿弥陀佛，前途不可限量，望{addr}守住本心。"
+          - "心澄招正，{addr}将来定有一番大造化。"
+      esl:
+        m: bow
+        l:
+          - "阿弥陀佛，招急则心浮，回去静坐调息吧。"
+          - "善哉，根基尚待沉淀，切忌操之过急。"
+      edw:
+        m: bow
+        l:
+          - "阿弥陀佛，尘缘未尽，{self}就此退开一步。"
+
+    npc_anping_mysterious_guest:
+      os:
+        m: calm
+        l:
+          - "斗笠之下只论高下，出招吧。"
+          - "客栈狭小，三五招内让我看看你的潜质。"
+          - "黑布裹锋，先接下我几分真意再说。"
+      od:
+        m: fierce
+        l:
+          - "既敢揭我斗笠锋芒，便做好觉悟。"
+          - "别问来历，出招便知深浅。"
+      ma:
+        - "接下这式『{skill}』，莫眨眼。"
+        - "试试你能否避开『{skill}』。"
+        - "锋藏暗处，接招——『{skill}』！"
+      mh: ["身手倒快，没白来客栈走这一遭。"]
+      mc: ["藏锋太久，竟险些被你逼出全力。"]
+      mr: ["还不算完，接我下一记！"]
+      esw:
+        m: respect
+        l:
+          - "有点意思，看来你确实藏了真本事。"
+          - "好底子，将来的路你走得够远。"
+          - "锋芒初露却不浮躁，我记住你了。"
+      esl:
+        m: calm
+        l:
+          - "潜质尚可，火候还远未到家。"
+          - "招路太嫩，多去江湖历练再来。"
+      edw:
+        m: calm
+        l:
+          - "这一局算你赢，茶凉了，我先走一步。"
+
+    npc_p2_lone_hero_chu:
+      os:
+        m: calm
+        l:
+          - "八门基本功才是根基，{addr}且出招让我验验。"
+          - "不问出身门派，只看桩功与招意，{addr}请吧。"
+          - "清茶尚温，且与{self}拆几合见见实底。"
+      od:
+        m: fierce
+        l:
+          - "江湖沉浮数十载，{self}倒要领教你的绝艺！"
+          - "既要见真章，便看是你奇招快，还是根基稳！"
+      ma:
+        - "万法归源，接{self}这式『{skill}』！"
+        - "看好了，朴实无华一招『{skill}』！"
+        - "八门根基尽在此式——『{skill}』！"
+      mh: ["好沉稳的发力，桩功底子极厚！"]
+      mc: ["沧海横流方显本色，好一场酣战！"]
+      mr: ["基本功练到极处，同样能反客为主！"]
+      esw:
+        m: bow
+        l:
+          - "好沉雄的底子，{self}多年未见这等奇才。"
+          - "招不花哨而步步扎实，{addr}已得武道真味。"
+          - "返璞归真不拘门户，{addr}果然好修为。"
+      esl:
+        m: calm
+        l:
+          - "奇招虽亮，基本功还须再熬几年。"
+          - "根基未牢而求快，切记夯实八门底子。"
+      edw:
+        m: bow
+        l:
+          - "沧海横流方见真豪杰，{self}心悦诚服。"
+
+    npc_p2_yuntai_xuanwei:
+      os:
+        m: calm
+        l:
+          - "云台两仪贵在以柔克刚，{addr}请先起手。"
+          - "清风入殿，{self}愿与{addr}印证阴阳之理。"
+          - "松声满院，请{addr}放手演来，{self}从容相接。"
+      od:
+        m: fierce
+        l:
+          - "两仪既分动静，{addr}执意相搏，请进招。"
+          - "云台正殿岂容轻慢，且试{self}玄真剑意！"
+      ma:
+        - "阴阳相生，请接{self}一式『{skill}』！"
+        - "动静合度，且看云台『{skill}』！"
+        - "化刚为柔，接这路『{skill}』！"
+      mh: ["好精纯的劲力，竟透过了{self}柔劲化力！"]
+      mc: ["内息翻涌，实乃数十年罕见之对手。"]
+      mr: ["柔极生刚，再接{self}回转一势！"]
+      esw:
+        m: bow
+        l:
+          - "好个圆融无碍的招意，{self}受教了。"
+          - "刚柔相济不落俗套，{addr}武道已臻化境。"
+          - "云台清风难留明月，{addr}果然超凡。"
+      esl:
+        m: calm
+        l:
+          - "气刚易折，还须多悟以静制动之理。"
+          - "招路虽猛，收势略急，宜再养三分清静。"
+      edw:
+        m: bow
+        l:
+          - "道法自然，胜负本无常，{self}甘拜下风。"
+
+    npc_p2_lingxue_bai_chenshuang:
+      os:
+        m: calm
+        l:
+          - "雪岭寒梅不染尘，亮出你的招式吧。"
+          - "寒玉殿前只看剑理，{addr}请先出手。"
+          - "雪风渐紧，且让我看看你的破绽何在。"
+      od:
+        m: fierce
+        l:
+          - "既踏上雪峰决战，便别指望寒锋留情。"
+          - "霜雪无言，胜败只在三尺锋芒间。"
+      ma:
+        - "霜意贯锋，接这式『{skill}』。"
+        - "寒梅落雪，看招——『{skill}』！"
+        - "凛冽绝尘，破得了『{skill}』么？"
+      mh: ["破招极准，竟找着了霜势间隙。"]
+      mc: ["寒意渐溃……你的锋芒比雪峰更利。"]
+      mr: ["寒梅傲霜，岂会轻易折断！"]
+      esw:
+        m: respect
+        l:
+          - "破绽极少，你的修为已足以立足雪岭。"
+          - "清冷凌厉，这一局我输得心服。"
+          - "寒梅未及你锋锐，今日领教了。"
+      esl:
+        m: calm
+        l:
+          - "破绽在收势那一瞬，回去仔细琢磨。"
+          - "气散锋迟，尚不足以破我寒梅剑意。"
+      edw:
+        m: calm
+        l:
+          - "剑理更胜一筹，这一战我认输。"
+
+    npc_p3_huajian_li_qingyi:
+      os:
+        m: calm
+        l:
+          - "栖霞风骨不在花哨，{addr}请递招。"
+          - "芳华雅阁难得逢君，且以武道论风骨。"
+          - "流霞微动，便请{addr}先展平生所学。"
+      od:
+        m: fierce
+        l:
+          - "花间外柔内刚，{addr}莫轻视栖霞锋芒。"
+          - "既敢惊扰栖霞清幽，{self}定不相让！"
+      ma:
+        - "落霞流韵，请赏{self}这式『{skill}』！"
+        - "风骨藏于轻灵，接招——『{skill}』！"
+        - "诗意化劲，且接{self}『{skill}』！"
+      mh: ["好清奇的劲路，竟破开了流霞缠势！"]
+      mc: ["真气微乱，好一场惊心动魄的较量。"]
+      mr: ["栖霞风骨岂肯低眉，再接{self}一招！"]
+      esw:
+        m: bow
+        l:
+          - "招意如诗，{self}今日见识了。"
+          - "清逸绝尘而暗含沉力，{addr}风华难挡。"
+          - "栖霞流风难及君势，{self}输得雅致。"
+      esl:
+        m: calm
+        l:
+          - "身法尚可，只是招意还欠几分清雅连绵。"
+          - "承让了，刚猛有余而灵韵尚浅。"
+      edw:
+        m: bow
+        l:
+          - "阁外山高水长，{addr}今日赢得潇洒。"
+
+    npc_p3_jianlu_shen_qingshuang:
+      os:
+        m: calm
+        l:
+          - "四兵理路各有千秋，让我看看你的火候。"
+          - "剑炉开炉先验武心，{addr}请放手施展。"
+          - "刀剑杖鞭皆归一心，且亮招让我一观。"
+      od:
+        m: fierce
+        l:
+          - "剑炉谷口动真格，亮出你最利的一招！"
+          - "兵刃无眼，心不稳者难过我这一关。"
+      ma:
+        - "四兵通理，接住这式『{skill}』！"
+        - "看清步法与兵势——『{skill}』！"
+        - "心随刃走，接我『{skill}』！"
+      mh: ["好准的发力点，对兵势拿捏极稳！"]
+      mc: ["剑心微颤，你这一手火候已足称绝顶。"]
+      mr: ["试剑未终，再接我下一变招！"]
+      esw:
+        m: respect
+        l:
+          - "兵意合一，不愧是能进剑炉之人。"
+          - "招随心转，炉中神兵定不会蒙尘。"
+          - "四兵之道皆以心为本，你已悟透了。"
+      esl:
+        m: calm
+        l:
+          - "兵与气尚有隔阂，回去多磨人兵合一。"
+          - "力道足了，理路还差最后一层窗户纸。"
+      edw:
+        m: calm
+        l:
+          - "你的兵意已成，我输得毫无悬念。"
+
+    npc_p3_jianlu_feng_bailian:
+      os:
+        m: calm
+        l:
+          - "地火淬坯靠真功夫，{addr}放手打过来！"
+          - "莫当{self}只会抡锤，接招试试炉边硬功！"
+          - "炉火烧得正旺，来跟{self}痛快拆几合！"
+      od:
+        m: calm
+        l:
+          - "想试{self}斤两，先扛住这股炉火气劲！"
+          - "剑炉重地容不得虚浮，亮出压箱本事！"
+      ma:
+        - "千锤百炼，接{self}这记『{skill}』！"
+        - "地火猛劲，尝尝『{skill}』！"
+        - "看{self}这招开山淬火——『{skill}』！"
+      mh: ["哈哈，好沉实的劲头，跟敲在精钢上似的！"]
+      mc: ["好烫手的内劲，差点把{self}震退三步！"]
+      mr: ["炉火正红，再吃{self}一记重招！"]
+      esw:
+        m: bow
+        l:
+          - "好功夫！{self}这辈子没白守这座剑炉！"
+          - "痛快！你这一身筋骨，比百炼玄铁还硬实！"
+          - "哈哈，如神兵出淬，{self}输得舒心！"
+      esl:
+        m: calm
+        l:
+          - "火候还欠两分，回去多加锤炼再进炉。"
+          - "坯料扎实，只差最后一轮大火淬炼。"
+      edw:
+        m: bow
+        l:
+          - "哈哈，果然人外有人，{self}心服口服！"
+
+    npc_p3_guixu_shadow:
+      os:
+        m: calm
+        l:
+          - "归墟古坛只以剑道问心，来吧。"
+          - "斗笠既褪，今日以平生绝艺印证高下。"
+          - "六碑见证，亮出你最澄明的一招。"
+      od:
+        m: fierce
+        l:
+          - "既踏入归墟，今日唯有胜者可留。"
+          - "六碑汇聚于此，拿出你毕生最绝的一招！"
+      ma:
+        - "星海孤锋，接我这式『{skill}』！"
+        - "归墟绝响，且破『{skill}』！"
+        - "孤剑问天，接下『{skill}』！"
+      mh: ["好凌厉的破势，不枉我在此久候。"]
+      mc: ["剑气渐散……你竟已走到这一步。"]
+      mr: ["古坛绝境，方见真正的剑意！"]
+      esw:
+        m: respect
+        l:
+          - "你的剑心已破执念，我无话可说。"
+          - "九州风云终归你手，好一场绝顶对决。"
+          - "孤锋得遇知音，这一战不负归墟之名。"
+      esl:
+        m: calm
+        l:
+          - "归墟之门尚未为你敞开，回去再磨剑心。"
+          - "心影尚有破绽，还不足以问鼎此坛。"
+      edw:
+        m: respect
+        l:
+          - "这一剑，终究是你赢了。"
+          - "青出于蓝，归墟古坛自此归于沉寂。"
+
+    npc_p3_guixu_mingxin:
+      os:
+        m: calm
+        l:
+          - "归墟渡劫，{self}且以禅武印证道心。"
+          - "阿弥陀佛，古坛终局，请{addr}倾力出招。"
+      od:
+        m: calm
+        l:
+          - "阿弥陀佛，若执念不散，{self}亲手渡你。"
+          - "魔念既炽，{self}以金刚禅武镇此古坛！"
+      ma:
+        - "金刚伏魔，接{self}这式『{skill}』！"
+        - "以武止劫，且接『{skill}』！"
+        - "佛光镇煞，请接{self}『{skill}』！"
+      mh: ["阿弥陀佛，好狂猛的劲道，果然已成气候！"]
+      mc: ["真气将尽……此劫之深，超乎{self}所料。"]
+      mr: ["纵然气血衰微，护持九州之心绝不退转！"]
+      esw:
+        m: bow
+        l:
+          - "善哉善哉，执念既破，归墟无忧矣。"
+          - "阿弥陀佛，望{addr}铭记禅武相印之理。"
+          - "善哉，放下偏执，天地自宽。"
+      esl:
+        m: bow
+        l:
+          - "魔障未除，{addr}请在此静思己过。"
+          - "阿弥陀佛，妄念太重终难胜金刚定力。"
+      edw:
+        m: bow
+        l:
+          - "阿弥陀佛，{addr}已过此劫。"
+          - "善哉……愿九州苍生免遭兵戈之苦。"
+
+  rules:
+    # --- 1. Act 1: 冰霜/儒雅门人雅致托大让招（切磋/决斗严隔离，绝不降智 S4） ---
+    - id: b_under_youth_frost_spar
+      stages: [os]
+      when: { percept: underestimate_youth, voice: v_frost_blade, mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "{addr}年岁尚浅，{self}且让你三招。"
+        - "看你年纪轻轻，先递三招来试锋吧。"
+        - "雪岭风寒，{addr}先出招免得失手太快。"
+    - id: b_under_youth_frost_duel
+      stages: [od]
+      when: { percept: underestimate_youth, voice: v_frost_blade, mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "年岁尚浅便敢拔刃相向，太不自量。"
+        - "霜锋无眼，{addr}年纪轻轻何必涉险。"
+    - id: b_under_elder_frost_spar
+      stages: [os]
+      when: { percept: underestimate_elder, voice: v_frost_blade, mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "{addr}白发霜鬓，{self}便让三招相敬。"
+        - "顾念{addr}年高，且请先起手便是。"
+    - id: b_under_elder_frost_duel
+      stages: [od]
+      when: { percept: underestimate_elder, voice: v_frost_blade, mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "暮年尚来赴此凶险，寒锋可不留情。"
+        - "既执意搏命，莫怪{self}不顾念年高。"
+    - id: b_under_plain_frost_spar
+      stages: [os]
+      when: { percept: underestimate_plain, voice: v_frost_blade, mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "气息平平，{self}先让你三招掂量深浅。"
+        - "招意未显，且出招让{self}看看成色。"
+    - id: b_under_plain_frost_duel
+      stages: [od]
+      when: { percept: underestimate_plain, voice: v_frost_blade, mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "寻常路数也敢来此，莫怪寒锋无情。"
+        - "无甚锋芒，竟也敢拦{self}去路。"
+    - id: b_under_youth_scholar_spar
+      stages: [os]
+      when: { percept: underestimate_youth, voice: v_scholar_gentle, mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "{addr}年纪尚轻，{self}自会留力相陪。"
+        - "初习武道莫急，{addr}先请递招。"
+    - id: b_under_elder_scholar_spar
+      stages: [os]
+      when: { percept: underestimate_elder, voice: v_scholar_gentle, mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "{addr}年事已高，还请轻手过招免伤筋骨。"
+        - "不敢造次，{self}且从容接{addr}几招。"
+    - id: b_under_plain_scholar_spar
+      stages: [os]
+      when: { percept: underestimate_plain, voice: v_scholar_gentle, mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "{addr}气度平和，便请先亮几式架势。"
+        - "观{addr}根基尚浅，{self}定不欺人太甚。"
+    - id: b_under_scholar_duel
+      stages: [od]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], voice: v_scholar_gentle, mode: duel }
+      pri: 0
+      m: wary
+      lines:
+        - "{addr}何必以卵击石，趁早退去尚可。"
+        - "既执意相搏，{self}虽不愿亦须自保。"
+
+    # --- 2. Act 2: 战中骤惊与 fame_epiphany 顿悟大名 ---
+    - id: b_ms_shock_fame_frost
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], voice: v_frost_blade, deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying, d_bounty_righteous, d_bounty_evil, d_escort_master] }
+      pri: 1
+      tone: awe
+      m: shock
+      lines:
+        - "寒芒难近……莫非你是{fameName}？！"
+        - "竟是{fameName}亲临！{self}实在眼拙！"
+    - id: b_ms_shock_fame_scholar
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], voice: v_scholar_gentle, deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying, d_bounty_righteous, d_bounty_evil, d_escort_master] }
+      pri: 1
+      tone: awe
+      m: shock
+      lines:
+        - "这等气象……莫非正是{fameName}？！"
+        - "竟是{fameName}当面！{self}失敬万分！"
+    - id: b_ms_shock_frost
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], voice: v_frost_blade }
+      pri: 0
+      tone: awe
+      m: shock
+      lines:
+        - "好深厚的内息……{self}竟彻底看走了眼！"
+        - "寒气一触即溃，{addr}深不可测！"
+    - id: b_ms_shock_scholar
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], voice: v_scholar_gentle }
+      pri: 0
+      tone: awe
+      m: shock
+      lines:
+        - "好渊深的内力！{self}方才实在托大了！"
+        - "竟藏着绝世火候，还望{addr}恕罪！"
+
+    # --- 3. Act 3 & Act 4: 骤惊落败躬身拜服 + 复战敬服（6 变体防连战撞句，绝不失忆） ---
+    - id: b_shocked_defeat_frost
+      stages: [esw, edw]
+      when: { shocked: 1, voice: v_frost_blade }
+      pri: 0
+      tone: awe
+      m: respect
+      lines:
+        - "先前托大实在可笑，{self}躬身拜服！"
+        - "一招见高下，{addr}修为令{self}折服。"
+        - "有眼不识泰山，今日{self}心服口服。"
+    - id: b_shocked_defeat_scholar
+      stages: [esw, edw]
+      when: { shocked: 1, voice: v_scholar_gentle }
+      pri: 0
+      tone: awe
+      m: bow
+      lines:
+        - "先前眼拙失礼，{self}躬身拜服！"
+        - "{addr}深藏不露，{self}心悦诚服！"
+        - "方才失言惭愧万分，今日拜服！"
+    - id: b_recog_victor_orthodox_spar
+      stages: [os]
+      when: { percept: recognize_victor, voice: [v_grandmaster, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "前番已见识{addr}火候，今日再请赐招！"
+        - "旧局犹记在心，此次{self}定当倾力相陪。"
+        - "再与{addr}拆招，{self}正好印证新悟。"
+        - "领教过{addr}真功夫，今日更不敢懈怠。"
+        - "故人重演武道，请{addr}先递高招！"
+        - "前番获益良多，今日再请{addr}指点！"
+    - id: b_recog_victor_frost_spar
+      stages: [os]
+      when: { percept: recognize_victor, voice: v_frost_blade, mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "前番既败于你手，今日再来印证破绽。"
+        - "你的招路我已记下，请再出招。"
+        - "难得再逢强手，这一局我不留余力。"
+        - "前番一战历历在目，请再赐教。"
+        - "既知你深浅，今日便直奔真章。"
+        - "寒锋已重磨，请{addr}再试锋芒。"
+    - id: b_recog_victor_fierce_duel
+      stages: [od]
+      when: { percept: recognize_victor, voice: [v_grandmaster, v_frost_blade], mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "深知{addr}武艺高绝，这一战{self}绝无保留。"
+        - "明知你是劲敌，今日唯有倾尽全力一搏！"
+        - "前番教训铭记于心，且再决高下！"
+    - id: b_recog_victor_wary_duel
+      stages: [od]
+      when: { percept: recognize_victor, voice: v_scholar_gentle, mode: duel }
+      pri: 0
+      m: wary
+      lines:
+        - "深知{addr}武艺高绝，此战{self}绝不敢大意。"
+        - "明知你是劲敌，今日唯有全力周旋！"
+    - id: b_recog_victor_solemn_duel
+      stages: [od]
+      when: { percept: recognize_victor, voice: [v_zen_monk, v_artisan_steady], mode: duel }
+      pri: 0
+      lines:
+        - "深知{addr}武艺高绝，这一战{self}绝无保留。"
+        - "既知你是劲敌，今日唯有全力相抗！"
+
+    # --- 4. 高眼界识破驻颜返璞（see_through_ageless）与赞叹深不可测（sense_unfathomable） ---
+    - id: b_ageless_grandmaster
+      stages: [os, od]
+      when: { percept: see_through_ageless, voice: v_grandmaster }
+      pri: 0
+      m: respect
+      lines:
+        - "{addr}容颜如玉而神意浑厚，真乃返璞归真！"
+        - "驻颜不老却气韵如渊，{self}深感钦佩。"
+        - "岁月不侵其容而功候如海，失敬了！"
+    - id: b_ageless_frost
+      stages: [os, od]
+      when: { percept: see_through_ageless, voice: v_frost_blade }
+      pri: 0
+      m: respect
+      lines:
+        - "容貌如春而目含沧桑，{addr}驻颜有术。"
+        - "返璞归真之境，难怪霜华不染容颜。"
+    - id: b_ageless_zen
+      stages: [os, od]
+      when: { percept: see_through_ageless, voice: v_zen_monk }
+      pri: 0
+      m: respect
+      lines:
+        - "阿弥陀佛，{addr}驻颜返璞，定力已出尘俗。"
+        - "岁月不染其颜，{addr}实乃得道高明。"
+    - id: b_ageless_artisan
+      stages: [os, od]
+      when: { percept: see_through_ageless, voice: v_artisan_steady }
+      pri: 0
+      m: respect
+      lines:
+        - "面嫩气沉如百炼精钢，{addr}必是驻颜大宗师！"
+        - "好一副返璞归真的根骨，{self}大开眼界！"
+    - id: b_unfat_youth_orthodox
+      stages: [os, od]
+      when: { percept: sense_unfathomable, age: youth, voice: [v_grandmaster, v_scholar_gentle, v_artisan_steady] }
+      pri: 0
+      m: respect
+      lines:
+        - "年岁尚轻便气机如渊，当真是绝世奇才！"
+        - "年纪轻轻竟有宗师气象，实在难得！"
+        - "如此年纪便臻渊深之境，江湖罕见！"
+    - id: b_unfat_youth_frost
+      stages: [os, od]
+      when: { percept: sense_unfathomable, age: youth, voice: v_frost_blade }
+      pri: 0
+      m: respect
+      lines:
+        - "年岁尚轻而锋芒尽敛，极难得的奇才。"
+        - "如此年纪便臻渊深之境，我愿全力一战。"
+    - id: b_unfat_youth_zen
+      stages: [os, od]
+      when: { percept: sense_unfathomable, age: youth, voice: v_zen_monk }
+      pri: 0
+      m: respect
+      lines:
+        - "阿弥陀佛，{addr}英年悟道，气韵深如沧海。"
+        - "善哉，如此年岁便定力如山，实乃奇才。"
+    - id: b_unfat_mature_orthodox_os
+      stages: [os]
+      when: { percept: sense_unfathomable, age: [adult, elder], voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "{addr}气机浑厚如渊，{self}不敢有丝毫轻慢。"
+        - "深不可测的气度，今日且请{addr}赐招。"
+        - "内息沉凝如山海，请{addr}先起手一会。"
+        - "举手投足皆藏风云，{self}愿领教高招。"
+    - id: b_unfat_mature_orthodox_od
+      stages: [od]
+      when: { percept: sense_unfathomable, age: [adult, elder], voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: duel }
+      pri: 0
+      lines:
+        - "{addr}气机浑厚如渊，此战{self}绝不敢大意！"
+        - "好沉重的威压！既决生死，唯有全力以赴！"
+        - "深不可测的劲敌当面，今日便拼尽平生所学！"
+        - "内息如海不可轻测，接{self}全力一击！"
+
+    # --- 5. 玄真/凌雪/花间现役师徒（R4）与礼貌出师旧师（R4_GRAD / R5，os/esw 分离，绝禁骂叛徒） ---
+    - id: b_teacher_xuanwei_os
+      stages: [os]
+      when: { npc: npc_p2_yuntai_xuanwei, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], mode: spar }
+      pri: 1
+      tone: mentor
+      m: respect
+      lines:
+        - "{addr}且演两仪动静，为师与你印证圆融。"
+        - "云台内功贵在守静，{addr}放手施为便是。"
+        - "心定而后动，让为师看看你近日两仪火候。"
+    - id: b_teacher_xuanwei_esw
+      stages: [esw]
+      when: { npc: npc_p2_yuntai_xuanwei, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], mode: spar }
+      pri: 1
+      tone: mentor
+      m: bow
+      lines:
+        - "阴阳圆融已胜为师当年，{addr}好悟性！"
+        - "云台道统得{addr}承继，为师倍感欣慰。"
+    - id: b_teacher_baichenshuang_os
+      stages: [os]
+      when: { npc: npc_p2_lingxue_bai_chenshuang, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], mode: spar }
+      pri: 1
+      tone: mentor
+      m: respect
+      lines:
+        - "{addr}寒梅剑意渐成，不必留手，攻来吧。"
+        - "雪岭剑路容不得虚浮，让我验你锋芒。"
+        - "寒玉殿前只看招理，{addr}出招。"
+    - id: b_teacher_baichenshuang_esw
+      stages: [esw]
+      when: { npc: npc_p2_lingxue_bai_chenshuang, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], mode: spar }
+      pri: 1
+      tone: mentor
+      m: respect
+      lines:
+        - "寒锋凝练无瑕，{addr}已堪独当一面。"
+        - "招意胜霜，我没有看错你。"
+    - id: b_teacher_liqingyi_os
+      stages: [os]
+      when: { npc: npc_p3_huajian_li_qingyi, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], gender: f, mode: spar }
+      pri: 1
+      tone: mentor
+      m: respect
+      lines:
+        - "{addr}且展栖霞清韵，让为师看看芳华火候。"
+        - "流霞风骨在于外柔内刚，{addr}请起手。"
+        - "芳华雅阁清风相伴，{addr}放手演招吧。"
+    - id: b_teacher_liqingyi_esw
+      stages: [esw]
+      when: { npc: npc_p3_huajian_li_qingyi, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], gender: f, mode: spar }
+      pri: 1
+      tone: mentor
+      m: bow
+      lines:
+        - "招意如诗风骨卓然，{addr}已得花间真传。"
+        - "青出于蓝，栖霞一脉因{addr}而增色。"
+    - id: b_teacher_active_grandmaster
+      stages: [os]
+      when: { rel: R4_ACTIVE_TEACHER, voice: v_grandmaster, mode: spar }
+      pri: 0
+      tone: mentor
+      m: calm
+      lines:
+        - "{addr}沉心静气，让为师考校你近日功课。"
+        - "莫忘本门内功要诀，{addr}且递招来。"
+        - "气沉丹田，把近日领悟尽数施展出来。"
+        - "师徒印证无须拘束，{addr}先起手吧。"
+    - id: b_teacher_active_grandmaster_esw
+      stages: [esw]
+      when: { rel: R4_ACTIVE_TEACHER, voice: v_grandmaster, mode: spar }
+      pri: 0
+      tone: mentor
+      m: respect
+      lines:
+        - "招意愈见圆融，{addr}近日苦功没白费。"
+        - "收放得体，{addr}已有几分大家气象。"
+        - "进境喜人，望{addr}切莫骄躁。"
+    - id: b_teacher_active_grandmaster_esl
+      stages: [esl]
+      when: { rel: R4_ACTIVE_TEACHER, voice: v_grandmaster, mode: spar }
+      pri: 0
+      tone: mentor
+      m: calm
+      lines:
+        - "尚差些火候，{addr}细细体悟方才破绽。"
+        - "下盘微浮，回去再把基本功温习一遍。"
+        - "急于求成反失章法，{addr}还须沉心。"
+    - id: b_teacher_active_frost
+      stages: [os]
+      when: { rel: R4_ACTIVE_TEACHER, voice: v_frost_blade, mode: spar }
+      pri: 0
+      tone: mentor
+      m: calm
+      lines:
+        - "{addr}凝神出招，雪岭剑意容不得涣散。"
+        - "让我看看你近日磨出了几分寒锋。"
+        - "收起杂念，{addr}把最利的一招递出来。"
+        - "寒风砺锋，今日便考校你的身法与招路。"
+    - id: b_teacher_active_frost_esw
+      stages: [esw]
+      when: { rel: R4_ACTIVE_TEACHER, voice: v_frost_blade, mode: spar }
+      pri: 0
+      tone: mentor
+      m: respect
+      lines:
+        - "锋芒凝练了不少，{addr}已有几分气候。"
+        - "破绽少了一半，这几日没偷懒。"
+        - "收招干脆，确实进益匪浅。"
+    - id: b_teacher_active_frost_esl
+      stages: [esl]
+      when: { rel: R4_ACTIVE_TEACHER, voice: v_frost_blade, mode: spar }
+      pri: 0
+      tone: mentor
+      m: calm
+      lines:
+        - "出招太迟疑，{addr}回去再练百遍。"
+        - "气脉未合，再多磨几日基本功。"
+        - "寒锋贵在决断，切忌犹豫。"
+    - id: b_teacher_grad_orthodox_os
+      stages: [os]
+      when: { rel: R4_ACTIVE_TEACHER_GRAD, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: spar }
+      pri: 0
+      tone: mentor
+      m: respect
+      lines:
+        - "{addr}既已出师，今日便放手与为师印证吧。"
+        - "出师之后气象更阔，让为师看看你的长进。"
+        - "难得{addr}回山拆招，不必再留手了。"
+    - id: b_teacher_grad_orthodox_esw
+      stages: [esw]
+      when: { rel: R4_ACTIVE_TEACHER_GRAD, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: spar }
+      pri: 0
+      tone: mentor
+      m: respect
+      lines:
+        - "{addr}既已青出于蓝，为师深感欣慰。"
+        - "一代新人胜旧人，为师以{addr}为荣。"
+        - "收放自如，你如今早已独步江湖了。"
+    - id: b_former_master_orthodox_os
+      stages: [os]
+      when: { rel: R5_FORMER_MASTER, voice: [v_grandmaster, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "别来无恙，今日重逢正好印证你新悟的招意。"
+        - "既已博采众长，且放手让{self}开开眼界。"
+        - "昔日同门情谊犹在，请先递招让{self}一观。"
+    - id: b_former_master_orthodox_esw
+      stages: [esw]
+      when: { rel: R5_FORMER_MASTER, voice: [v_grandmaster, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "你如今武道气象已自成一家，{self}甚是欣慰。"
+        - "江湖路阔，见你愈发沉稳，{self}由衷欢喜。"
+        - "百家所长融于一身，昔日一别果然值得。"
+    - id: b_former_master_frost_os
+      stages: [os]
+      when: { rel: R5_FORMER_MASTER, voice: v_frost_blade, mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "离山后招意更见辽阔，出招吧。"
+        - "既已另辟蹊径，让我看看你的新锋芒。"
+    - id: b_former_master_frost_esw
+      stages: [esw]
+      when: { rel: R5_FORMER_MASTER, voice: v_frost_blade, mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "自成一家而不失凌厉，你走出了自己的路。"
+        - "别后大进，这一局输得心悦诚服。"
+    - id: b_former_master_duel
+      stages: [od]
+      when: { rel: R5_FORMER_MASTER, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: duel }
+      pri: 0
+      lines:
+        - "昔日情分仍在，何苦动真格相搏。"
+
+    # --- 6. 全 5 类 LEAP_* 合法跃迁再震惊（统一 pri: 2 压过 recognize_victor 15 分） + 风百炼自铸神兵专属惊叹 ---
+    - id: b_leap_weapon_feng
+      stages: [os, od]
+      when: { npc: npc_p3_jianlu_feng_bailian, leap: LEAP_CUSTOM_WEAPON }
+      pri: 2
+      m: respect
+      lines:
+        - "好家伙！地火神兵在你手里竟养出神韵了！"
+        - "哈哈！{self}淬出的兵刃，总算见着真威风！"
+    - id: b_feng_forged_weapon_os
+      stages: [os, od]
+      when: { npc: npc_p3_jianlu_feng_bailian, deed: d_forged_weapon, rematch: 0 }
+      pri: 0
+      m: respect
+      lines:
+        - "哈哈！携{self}亲淬的神兵来试锋，放手攻来！"
+        - "好锋芒！拿自铸神兵跟{self}拆招，够痛快！"
+    - id: b_feng_forged_weapon_esw
+      stages: [esw]
+      when: { npc: npc_p3_jianlu_feng_bailian, deed: d_forged_weapon }
+      pri: 0
+      m: bow
+      lines:
+        - "神兵配猛招，{self}这辈子没白守这座剑炉！"
+        - "哈哈！好兵遇明主，这一仗打得真过瘾！"
+    - id: b_leap_weapon_shen
+      stages: [os, od]
+      when: { npc: npc_p3_jianlu_shen_qingshuang, leap: LEAP_CUSTOM_WEAPON }
+      pri: 2
+      m: respect
+      lines:
+        - "剑炉地火所铸之兵，与你气机如此契合！"
+        - "得此神兵相助，你的兵意又上了一层楼。"
+    - id: b_leap_weapon_orthodox
+      stages: [os, od]
+      when: { leap: LEAP_CUSTOM_WEAPON, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady] }
+      pri: 2
+      m: respect
+      lines:
+        - "好锋锐的百炼神兵，气机竟与你融为一体！"
+        - "此兵必出剑炉地火，难怪寒芒逼人！"
+    - id: b_leap_cross_bai
+      stages: [ms_shock]
+      when: { npc: npc_p2_lingxue_bai_chenshuang, leap: LEAP_CROSS_SECT }
+      pri: 2
+      m: shock
+      lines:
+        - "你竟将他派绝学融进招路，破绽全无！"
+        - "跨派兼修而寒意不散，这般悟性实属罕见。"
+    - id: b_leap_cross_xuanwei
+      stages: [ms_shock]
+      when: { npc: npc_p2_yuntai_xuanwei, leap: LEAP_CROSS_SECT }
+      pri: 2
+      m: respect
+      lines:
+        - "竟连他派上乘绝学亦能圆融贯通，奇哉！"
+        - "博采百家而归于一统，{addr}好深厚的悟性！"
+    - id: b_leap_cross_orthodox
+      stages: [ms_shock]
+      when: { leap: LEAP_CROSS_SECT, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady] }
+      pri: 2
+      m: respect
+      lines:
+        - "竟连他派压箱绝学也练到如此纯熟！"
+        - "跨派融会贯通，{addr}武道造诣令人叹服！"
+    - id: b_leap_top_orthodox
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_TOP, voice: [v_grandmaster, v_zen_monk, v_scholar_gentle, v_artisan_steady] }
+      pri: 2
+      m: respect
+      lines:
+        - "竟已踏入返璞归真之境，{self}由衷赞叹！"
+        - "华光尽敛而神意通天，{addr}已成绝顶！"
+    - id: b_leap_top_frost
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_TOP, voice: v_frost_blade }
+      pri: 2
+      m: respect
+      lines:
+        - "锋芒尽敛归于无形……你已踏上武道极境。"
+        - "这般沉静的气机，竟已臻返璞归真。"
+    - id: b_leap_flip_orthodox
+      stages: [os, od]
+      when: { leap: LEAP_ROLE_FLIP, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady] }
+      pri: 2
+      m: respect
+      lines:
+        - "昔日曾胜{addr}半招，如今早已今非昔比！"
+        - "当年尚显青涩，今日竟足与{self}并肩！"
+    - id: b_leap_band_orthodox
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_BAND, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady] }
+      pri: 2
+      m: respect
+      lines:
+        - "短短时日不见，{addr}根基竟精进如斯！"
+        - "再见之时气韵陡增数筹，实在令人刮目！"
+
+    # --- 7. 正邪道德碰撞（R8_MORALS_CLASH）与归墟终局双线（R3_GUIXU_FINALE） ---
+    - id: b_morals_clash_grandmaster_spar
+      stages: [os]
+      when: { rel: R8_MORALS_CLASH, voice: v_grandmaster, mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "{addr}近日杀气过重，且以武会友平平心火。"
+        - "武道贵在养正，{self}且借此局试你本心。"
+    - id: b_morals_clash_grandmaster_duel
+      stages: [od]
+      when: { rel: R8_MORALS_CLASH, voice: v_grandmaster, mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "既入魔道作乱江湖，{self}自当以正道相阻！"
+        - "戾气缠身还敢上门，今日便以武正纲常！"
+    - id: b_morals_clash_frost_spar
+      stages: [os]
+      when: { rel: R8_MORALS_CLASH, voice: v_frost_blade, mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "你身上戾气太重，但既为切磋，我仍守礼。"
+        - "霜雪最厌浊气，出招看看你的武心。"
+    - id: b_morals_clash_frost_duel
+      stages: [od]
+      when: { rel: R8_MORALS_CLASH, voice: v_frost_blade, mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "既行魔道，今日寒锋便替江湖除害。"
+        - "戾气熏天，留你不得。"
+    - id: b_morals_clash_scholar
+      stages: [os, od]
+      when: { rel: R8_MORALS_CLASH, voice: v_scholar_gentle }
+      pri: 0
+      m: wary
+      lines:
+        - "闻{addr}近来行事狠厉，{self}不得不严阵以待。"
+    - id: b_guixu_shadow_hero_od
+      stages: [od]
+      when: { npc: npc_p3_guixu_shadow, rel: R3_GUIXU_FINALE, morals: [hero, good], mode: duel }
+      pri: 1
+      m: fierce
+      lines:
+        - "归墟古坛终局在此，亮剑让我验你侠道！"
+        - "既怀济世之心登坛，便接我孤绝剑意！"
+    - id: b_guixu_shadow_grey_od
+      stages: [od]
+      when: { npc: npc_p3_guixu_shadow, rel: R3_GUIXU_FINALE, morals: grey, mode: duel }
+      pri: 1
+      m: calm
+      lines:
+        - "不拘正邪，我便化作心影与你论剑。"
+        - "自在行者登临古坛，且以剑问本心。"
+    - id: b_guixu_shadow_hero_os
+      stages: [os]
+      when: { npc: npc_p3_guixu_shadow, rel: R3_GUIXU_FINALE, morals: [hero, good], mode: spar }
+      pri: 1
+      m: calm
+      lines:
+        - "侠骨清风既至古坛，出招印证平生剑道吧。"
+        - "以侠心对孤锋，今日且拆个痛快。"
+    - id: b_guixu_shadow_grey_os
+      stages: [os]
+      when: { npc: npc_p3_guixu_shadow, rel: R3_GUIXU_FINALE, morals: grey, mode: spar }
+      pri: 1
+      m: calm
+      lines:
+        - "既不入正邪樊笼，且向心影递出最强一招。"
+        - "自在行者剑意如何，今日便由心影一验。"
+    - id: b_guixu_mingxin_od
+      stages: [od]
+      when: { npc: npc_p3_guixu_mingxin, rel: R3_GUIXU_FINALE, mode: duel }
+      pri: 1
+      m: calm
+      lines:
+        - "阿弥陀佛，魔劫既起，{self}亲镇归墟止戈！"
+        - "执念成魔祸及九州，今日便以金刚渡你！"
+        - "放下杀伐执念吧，否则{self}唯有亲手相阻。"
+    - id: b_guixu_mingxin_os
+      stages: [os]
+      when: { npc: npc_p3_guixu_mingxin, rel: R3_GUIXU_FINALE, mode: spar }
+      pri: 1
+      m: calm
+      lines:
+        - "归墟古坛万缘归寂，{self}以禅武印证本心。"
+        - "阿弥陀佛，古坛试禅，请{addr}倾力递招。"
+
+    # --- 8. 1-Hop 同门/盟友关联反应（relEvent，用 {refNpc} 敬称，os/od 语域与姿态严分）与空手惊叹 ---
+    - id: b_rel_master_beaten_orthodox_os
+      stages: [os]
+      when: { relEvent: master_beaten, voice: [v_grandmaster, v_frost_blade, v_scholar_gentle], mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "连{refNpc}都赞你招意超群，{self}定当领教！"
+        - "既胜过{refNpc}，今日{self}不敢有半分懈怠。"
+    - id: b_rel_master_beaten_orthodox_od
+      stages: [od]
+      when: { relEvent: master_beaten, voice: [v_grandmaster, v_frost_blade, v_scholar_gentle], mode: duel }
+      pri: 0
+      lines:
+        - "连{refNpc}亦曾折于你手，此战{self}定当全力！"
+        - "既敢与{refNpc}争锋，今日且分个生死高下！"
+    - id: b_rel_rival_beaten_orthodox_os
+      stages: [os]
+      when: { relEvent: rival_beaten, voice: [v_grandmaster, v_frost_blade], mode: spar }
+      pri: 0
+      m: respect
+      lines:
+        - "闻{refNpc}亦赞{addr}高明，今日正欲一会！"
+        - "既过{refNpc}一关，且再领教{self}几招。"
+    - id: b_rel_rival_beaten_orthodox_od
+      stages: [od]
+      when: { relEvent: rival_beaten, voice: [v_grandmaster, v_frost_blade], mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "闻{refNpc}曾吃过你的亏，今日便决个高下！"
+        - "既过{refNpc}一关，且看你挡不挡得住{self}！"
+    - id: b_rel_ally_defeated_orthodox_os
+      stages: [os]
+      when: { relEvent: ally_defeated, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "闻{refNpc}已领教高招，{self}自当慎重以待。"
+    - id: b_rel_ally_defeated_orthodox_od
+      stages: [od]
+      when: { relEvent: ally_defeated, voice: [v_grandmaster, v_frost_blade, v_zen_monk, v_scholar_gentle, v_artisan_steady], mode: duel }
+      pri: 0
+      lines:
+        - "闻{refNpc}曾败于你手，此战{self}绝不轻敌！"
+    - id: b_rel_ally_killed_fierce
+      stages: [od]
+      when: { relEvent: ally_killed, voice: [v_grandmaster, v_frost_blade], mode: duel }
+      pri: 0
+      m: fierce
+      lines:
+        - "{refNpc}命丧你手，今日定要讨个说法！"
+        - "血债岂可轻饶，今日必为{refNpc}讨回公道！"
+    - id: b_rel_ally_killed_wary
+      stages: [od]
+      when: { relEvent: ally_killed, voice: v_scholar_gentle, mode: duel }
+      pri: 0
+      m: wary
+      lines:
+        - "{refNpc}命丧你手，{self}纵力薄亦要讨个说法！"
+    - id: b_rel_ally_killed_solemn
+      stages: [od]
+      when: { relEvent: ally_killed, voice: [v_zen_monk, v_artisan_steady], mode: duel }
+      pri: 0
+      lines:
+        - "{refNpc}竟遭你毒手，今日断不能轻饶！"
+    - id: b_unarmed_orthodox_mh
+      stages: [mh]
+      when: { unarmed: true, deed: d_unarmed_vs_armed, voice: [v_grandmaster, v_frost_blade, v_artisan_steady] }
+      pri: 0
+      lines:
+        - "空手破兵势，难怪江湖盛传你的掌拳之威！"

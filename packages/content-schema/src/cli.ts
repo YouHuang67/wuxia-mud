@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   PackManifestDefSchema,
   PackPatchesDefSchema,
+  SocialBanterShardFileSchema,
   scanForbiddenGraphicFields,
   validateContentBundle,
 } from './schemas.js';
@@ -14,12 +15,16 @@ import {
   CONTENT_SCHEMA_VERSION,
   type BalanceOverridesDef,
   type BountyPoolDef,
+  type CombatBanterBankDef,
+  type CombatBanterShardDef,
   type CombatProseBankDef,
   type ContentBundle,
   type ContentValidationIssue,
   type ContentValidationResult,
   type DialogueDef,
   type ItemDef,
+  type JianghuSocialBankDef,
+  type JianghuSocialShardDef,
   type NodeDef,
   type NpcDef,
   type PackPatchesDef,
@@ -395,6 +400,8 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
   const items: unknown[] = [...((commonItemsRaw?.items as unknown[] | undefined) ?? [])];
   const dialogues: unknown[] = [];
   const pendingPatches: Array<{ packId: string; relPath: string; patches: PackPatchesDef }> = [];
+  const pendingSocialShards: Array<{ relPath: string; shard: JianghuSocialShardDef }> = [];
+  const pendingBanterShards: Array<{ relPath: string; shard: CombatBanterShardDef }> = [];
   const loadedPackSet = new Set<string>();
 
   for (const packId of packIds) {
@@ -502,6 +509,29 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
         continue;
       }
 
+      // Pack-generic social graph / combat banter shard routing (zero hardcoded pack path)
+      if ('jianghu_social' in record || 'combat_banter' in record) {
+        const parsedShard = SocialBanterShardFileSchema.safeParse(record);
+        if (!parsedShard.success) {
+          for (const zIssue of parsedShard.error.issues) {
+            preIssues.push({
+              level: 'error',
+              code: 'L1_SCHEMA_INVALID',
+              path: `${relYamlPath}.${zIssue.path.join('.')}`,
+              message: zIssue.message,
+            });
+          }
+          continue;
+        }
+        if (parsedShard.data.jianghu_social) {
+          pendingSocialShards.push({ relPath: relYamlPath, shard: parsedShard.data.jianghu_social });
+        }
+        if (parsedShard.data.combat_banter) {
+          pendingBanterShards.push({ relPath: relYamlPath, shard: parsedShard.data.combat_banter });
+        }
+        continue;
+      }
+
       // Region + map nodes file (contains region_id + nodes)
       if ('region_id' in record) {
         const regionId = typeof record.region_id === 'string' ? record.region_id : undefined;
@@ -578,6 +608,15 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
     rumorGuides = patchMeta.rumorGuides;
   }
 
+  let jianghuSocial: JianghuSocialBankDef | undefined;
+  if (preIssues.length === 0 && pendingSocialShards.length > 0) {
+    jianghuSocial = mergeSocialShards(pendingSocialShards, preIssues);
+  }
+  let combatBanter: CombatBanterBankDef | undefined;
+  if (preIssues.length === 0 && pendingBanterShards.length > 0) {
+    combatBanter = mergeBanterShards(pendingBanterShards, preIssues);
+  }
+
   if (preIssues.length > 0) {
     return { ok: false, issues: preIssues };
   }
@@ -600,6 +639,8 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
     ...(worldCopy !== undefined ? { world_copy: worldCopy } : {}),
     ...(bountyPool !== undefined ? { bounty_pool: bountyPool } : {}),
     ...(rumorGuides !== undefined ? { rumor_guides: rumorGuides } : {}),
+    ...(jianghuSocial !== undefined ? { jianghu_social: jianghuSocial } : {}),
+    ...(combatBanter !== undefined ? { combat_banter: combatBanter } : {}),
   };
 
   const initialHash = computeContentBundleHash(draftWithoutHash);
@@ -625,6 +666,117 @@ export function compileContentFromDir(options: CompileContentOptions = {}): Cont
       ...normalizedWithoutHash,
       content_hash: finalHash,
     },
+  };
+}
+
+function mergeUniqueRecord<V>(
+  target: Record<string, V>,
+  source: Record<string, V> | undefined,
+  relPath: string,
+  section: string,
+  issues: ContentValidationIssue[],
+): void {
+  if (!source) return;
+  for (const [k, v] of Object.entries(source)) {
+    if (Object.prototype.hasOwnProperty.call(target, k)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_DUPLICATE_ID',
+        path: `${relPath}.${section}.${k}`,
+        message: `Duplicate key "${k}" across shards in ${section}`,
+      });
+      continue;
+    }
+    target[k] = structuredClone(v);
+  }
+}
+
+function mergeUniqueArray<T extends { id: string }>(
+  target: T[],
+  seenIds: Set<string>,
+  source: readonly T[] | undefined,
+  relPath: string,
+  section: string,
+  issues: ContentValidationIssue[],
+): void {
+  if (!source) return;
+  source.forEach((item, idx) => {
+    if (seenIds.has(item.id)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_DUPLICATE_ID',
+        path: `${relPath}.${section}[${idx}].id`,
+        message: `Duplicate id "${item.id}" across shards in ${section}`,
+      });
+      return;
+    }
+    seenIds.add(item.id);
+    target.push(structuredClone(item));
+  });
+}
+
+function mergeSocialShards(
+  shards: ReadonlyArray<{ relPath: string; shard: JianghuSocialShardDef }>,
+  issues: ContentValidationIssue[],
+): JianghuSocialBankDef {
+  const nodes: JianghuSocialBankDef['nodes'] = {};
+  const hubs: JianghuSocialBankDef['hubs'] = {};
+  const ties: JianghuSocialBankDef['ties'] = [];
+  const deeds: JianghuSocialBankDef['deeds'] = [];
+  const social_lines: JianghuSocialBankDef['social_lines'] = [];
+  const minor_echoes: NonNullable<JianghuSocialBankDef['minor_echoes']> = [];
+  const seenTieIds = new Set<string>();
+  const seenDeedIds = new Set<string>();
+  const seenLineIds = new Set<string>();
+  const seenEchoIds = new Set<string>();
+
+  for (const { relPath, shard } of shards) {
+    mergeUniqueRecord(nodes, shard.nodes, relPath, 'jianghu_social.nodes', issues);
+    mergeUniqueRecord(hubs, shard.hubs, relPath, 'jianghu_social.hubs', issues);
+    mergeUniqueArray(ties, seenTieIds, shard.ties, relPath, 'jianghu_social.ties', issues);
+    mergeUniqueArray(deeds, seenDeedIds, shard.deeds, relPath, 'jianghu_social.deeds', issues);
+    mergeUniqueArray(social_lines, seenLineIds, shard.social_lines, relPath, 'jianghu_social.social_lines', issues);
+    mergeUniqueArray(minor_echoes, seenEchoIds, shard.minor_echoes, relPath, 'jianghu_social.minor_echoes', issues);
+  }
+
+  return {
+    nodes,
+    ties,
+    deeds,
+    hubs,
+    social_lines,
+    ...(minor_echoes.length > 0 ? { minor_echoes } : {}),
+  };
+}
+
+function mergeBanterShards(
+  shards: ReadonlyArray<{ relPath: string; shard: CombatBanterShardDef }>,
+  issues: ContentValidationIssue[],
+): CombatBanterBankDef {
+  const meta: CombatBanterBankDef['meta'] = {};
+  const addr_table: Record<string, unknown> = {};
+  const settlements: Record<string, unknown> = {};
+  const voices: Record<string, unknown> = {};
+  const overrides: CombatBanterBankDef['overrides'] = {};
+  const rules: CombatBanterBankDef['rules'] = [];
+  const seenRuleIds = new Set<string>();
+
+  for (const { relPath, shard } of shards) {
+    mergeUniqueRecord(meta, shard.meta, relPath, 'combat_banter.meta', issues);
+    mergeUniqueRecord(addr_table, shard.addr_table as Record<string, unknown> | undefined, relPath, 'combat_banter.addr_table', issues);
+    mergeUniqueRecord(settlements, shard.settlements as Record<string, unknown> | undefined, relPath, 'combat_banter.settlements', issues);
+    mergeUniqueRecord(voices, shard.voices as Record<string, unknown> | undefined, relPath, 'combat_banter.voices', issues);
+    mergeUniqueRecord(overrides, shard.overrides, relPath, 'combat_banter.overrides', issues);
+    mergeUniqueArray(rules, seenRuleIds, shard.rules, relPath, 'combat_banter.rules', issues);
+  }
+
+  return {
+    meta,
+    addr_table: addr_table as CombatBanterBankDef['addr_table'],
+    settlements: settlements as CombatBanterBankDef['settlements'],
+    voices: voices as CombatBanterBankDef['voices'],
+    overrides,
+    rules,
   };
 }
 

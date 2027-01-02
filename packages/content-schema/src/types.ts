@@ -844,6 +844,286 @@ export interface RumorGuideDef {
   steps: RumorGuideStepDef[];
 }
 
+// ============================================================================
+// v1.2.0 Jianghu Social Graph & Combat Banter Banks (Zero-Colon IDs, Optional)
+// ============================================================================
+
+export type SocialCircle = 'A' | 'B' | 'C' | 'D';
+export type NpcSeniority = 'S0' | 'S1' | 'S2' | 'S3' | 'S4';
+export type NpcTemperament = 'arrogant' | 'proud_polite' | 'cautious' | 'civilian';
+export type BanterVoiceId =
+  | 'v_grandmaster'
+  | 'v_frost_blade'
+  | 'v_bold_hero'
+  | 'v_zen_monk'
+  | 'v_heroine_swift'
+  | 'v_jianghu_ranger'
+  | 'v_scholar_gentle'
+  | 'v_artisan_steady'
+  | 'v_market_shrewd'
+  | 'v_shadow_assassin'
+  | 'v_venom_sinister'
+  | 'v_fierce_bandit'
+  | 'v_beast';
+export type AddrTone =
+  | 'formal'
+  | 'senior'
+  | 'taoist'
+  | 'monk'
+  | 'peer'
+  | 'rough'
+  | 'sinister'
+  | 'mentor'
+  | 'awe'
+  | 'none';
+export type NonEmptyAddrTone = Exclude<AddrTone, 'none'>;
+export type BanterStage =
+  | 'os'
+  | 'od'
+  | 'ma'
+  | 'ms_shock'
+  | 'mh'
+  | 'mc'
+  | 'mp'
+  | 'mr'
+  | 'ms'
+  | 'esw'
+  | 'esl'
+  | 'esf'
+  | 'edp'
+  | 'edw'
+  | 'eds'
+  | 'edk'
+  | 'edm'
+  | 'edf'
+  | 'edrw';
+export type SocialChannel = 'room_ambient' | 'talk_open' | 'look_suffix';
+export type BanterRelTag =
+  | 'R0_BEAST'
+  | 'R1_BOUNTY_RIGHTEOUS'
+  | 'R1_BOUNTY_EVIL'
+  | 'R2_ESCORT_BANDIT'
+  | 'R3_GUIXU_FINALE'
+  | 'R4_ACTIVE_TEACHER_GRAD'
+  | 'R4_ACTIVE_TEACHER'
+  | 'R5_FORMER_MASTER'
+  | 'R6_SAME_SECT_SENIOR'
+  | 'R6_SAME_SECT_PEER'
+  | 'R7_TOWN_MENTOR'
+  | 'R8_MORALS_CLASH'
+  | 'R9_CIVILIAN_DUEL'
+  | 'R9_GUEST';
+export type PerceptKind =
+  | 'beast_instinct'
+  | 'know_disciple'
+  | 'recognize_victor'
+  | 'civilian_alarm'
+  | 'see_through_ageless'
+  | 'sense_unfathomable'
+  | 'accurate_gauge'
+  | 'sense_unease'
+  | 'underestimate_youth'
+  | 'underestimate_elder'
+  | 'underestimate_plain';
+export type LeapKind =
+  | 'none'
+  | 'LEAP_REALM_TOP'
+  | 'LEAP_ROLE_FLIP'
+  | 'LEAP_REALM_BAND'
+  | 'LEAP_CUSTOM_WEAPON'
+  | 'LEAP_CROSS_SECT';
+export type BanterGapTier = 'crush' | 'strong_p' | 'peer' | 'strong_e' | 'overwhelm';
+export type BanterAgeTier = 'youth' | 'adult' | 'elder' | 'ageless';
+export type BanterMoralsTier = 'hero' | 'good' | 'grey' | 'evil';
+export type BanterGenderTag = 'm' | 'f' | 'u';
+export type SocialRelEventKind = 'ally_defeated' | 'ally_killed' | 'rival_beaten' | 'master_beaten';
+export type SocialTieKind = 'E5_LORE_TIE' | 'E6_ALIAS_OF';
+export type SocialAcquaintance = 'face_known' | 'name_heard' | 'stranger';
+export type SocialStance = 'reverent' | 'warm' | 'respectful' | 'cautious' | 'hostile' | 'fearful';
+export type ReplaceOpeningLineMode = 'first' | 'mysterious_stale';
+export type SettlementKey =
+  | 'init_sp'
+  | 'init_se'
+  | 'init_dp'
+  | 'init_de'
+  | 'sw'
+  | 'sl'
+  | 'sf'
+  | 'dr'
+  | 'dw'
+  | 'ds'
+  | 'dm'
+  | 'df'
+  | 'drw';
+
+export type ScalarOrArray<T> = T | T[];
+
+export interface SocialNodeDef {
+  circle: SocialCircle;
+  seniority: NpcSeniority;
+  tp: NpcTemperament;
+  it: 0 | 1 | 2 | 3;
+  voice: BanterVoiceId;
+  tone?: AddrTone;
+  self?: string;
+  ref_title?: string;
+  gossip_ties?: string[];
+}
+
+export interface SocialTieDef {
+  id: string;
+  kind: SocialTieKind;
+  a: string;
+  b: string;
+  bi?: boolean;
+  note?: string;
+}
+
+export interface SocialDeedDef {
+  bit: number;
+  id: string;
+  scope: string[];
+  min_it: 1 | 2 | 3;
+  pri: number;
+}
+
+export interface SocialHubDef {
+  sp: string;
+  speakers: string[];
+  tags?: string[];
+}
+
+export interface SocialLineWhenDef {
+  npc?: ScalarOrArray<string>;
+  node?: ScalarOrArray<string>;
+  deed?: ScalarOrArray<string>;
+  stance?: ScalarOrArray<SocialStance>;
+  acquaintance?: ScalarOrArray<SocialAcquaintance>;
+  percept?: ScalarOrArray<PerceptKind>;
+  rel?: ScalarOrArray<BanterRelTag>;
+  relEvent?: ScalarOrArray<SocialRelEventKind>;
+  voice?: ScalarOrArray<BanterVoiceId>;
+  morals?: ScalarOrArray<BanterMoralsTier>;
+  age?: ScalarOrArray<BanterAgeTier>;
+  gender?: ScalarOrArray<BanterGenderTag>;
+  alias?: boolean;
+  fresh?: boolean;
+  flag?: ScalarOrArray<string>;
+  ending?: ScalarOrArray<string>;
+}
+
+export interface SocialLineRuleDef {
+  id: string;
+  channel: SocialChannel;
+  when?: SocialLineWhenDef;
+  pri?: number;
+  tone?: AddrTone;
+  self?: string;
+  replace_opening?: ReplaceOpeningLineMode;
+  lines: string[];
+}
+
+export interface SocialMinorEchoDef {
+  id: string;
+  flags: string[];
+  npcs: string[];
+  channel: 'talk_open' | 'room_ambient';
+  lines: string[];
+}
+
+export interface JianghuSocialShardDef {
+  nodes?: Record<string, SocialNodeDef>;
+  ties?: SocialTieDef[];
+  deeds?: SocialDeedDef[];
+  hubs?: Record<string, SocialHubDef>;
+  social_lines?: SocialLineRuleDef[];
+  minor_echoes?: SocialMinorEchoDef[];
+}
+
+export interface JianghuSocialBankDef {
+  nodes: Record<string, SocialNodeDef>;
+  ties: SocialTieDef[];
+  deeds: SocialDeedDef[];
+  hubs: Record<string, SocialHubDef>;
+  social_lines: SocialLineRuleDef[];
+  minor_echoes?: SocialMinorEchoDef[];
+}
+
+export interface BanterMetaDef {
+  voice: BanterVoiceId;
+  seniority: NpcSeniority;
+  tp: NpcTemperament;
+  self?: string;
+  tone?: AddrTone;
+  gossip_ties?: string[];
+  narration?: boolean;
+}
+
+export type AddrTableRowDef = Record<BanterGenderTag, Record<BanterAgeTier, string>>;
+export type AddrTableDef = Record<NonEmptyAddrTone, AddrTableRowDef>;
+export type BanterSlotPoolDef = string[] | { m: string; l: string[] };
+
+export interface BanterVoiceDef {
+  tone: AddrTone;
+  self?: string;
+  narration?: boolean;
+  poses?: Record<string, string[]>;
+  slots: Partial<Record<BanterStage, BanterSlotPoolDef>>;
+}
+
+export interface BanterWhenDef {
+  npc?: ScalarOrArray<string>;
+  relEvent?: ScalarOrArray<SocialRelEventKind>;
+  rel?: ScalarOrArray<BanterRelTag>;
+  leap?: ScalarOrArray<LeapKind>;
+  percept?: ScalarOrArray<PerceptKind>;
+  shocked?: ScalarOrArray<0 | 1>;
+  gap?: ScalarOrArray<BanterGapTier>;
+  deed?: ScalarOrArray<string>;
+  age?: ScalarOrArray<BanterAgeTier>;
+  morals?: ScalarOrArray<BanterMoralsTier>;
+  voice?: ScalarOrArray<BanterVoiceId>;
+  rematch?: ScalarOrArray<0 | 1 | 2>;
+  unarmed?: boolean;
+  gender?: ScalarOrArray<BanterGenderTag>;
+  mode?: ScalarOrArray<'spar' | 'duel'>;
+}
+
+export interface BanterRuleDef {
+  id: string;
+  stages: BanterStage[];
+  when: BanterWhenDef;
+  pri?: number;
+  tone?: AddrTone;
+  self?: string;
+  m?: string;
+  narration?: boolean;
+  lines: string[];
+}
+
+export interface CombatBanterShardDef {
+  meta?: Record<string, BanterMetaDef>;
+  addr_table?: Partial<AddrTableDef>;
+  settlements?: Partial<Record<SettlementKey, string[]>>;
+  voices?: Partial<Record<BanterVoiceId, BanterVoiceDef>>;
+  overrides?: Record<string, Partial<Record<BanterStage, BanterSlotPoolDef>>>;
+  rules?: BanterRuleDef[];
+}
+
+export interface CombatBanterBankDef {
+  meta: Record<string, BanterMetaDef>;
+  addr_table: AddrTableDef;
+  settlements: Record<SettlementKey, string[]>;
+  voices: Record<BanterVoiceId, BanterVoiceDef>;
+  overrides: Record<string, Partial<Record<BanterStage, BanterSlotPoolDef>>>;
+  rules: BanterRuleDef[];
+}
+
+export interface SocialAdjEdge {
+  readonly targetId: string;
+  readonly kind: SocialTieKind;
+}
+
 export interface PackPatchesDef {
   node_patches?: NodePatchDef[];
   dialogue_patches?: DialoguePatchDef[];
@@ -854,6 +1134,8 @@ export interface PackPatchesDef {
   world_copy?: WorldCopyBundle;
   bounty_pool?: BountyPoolDef;
   rumor_guides?: Record<string, RumorGuideDef>;
+  jianghu_social?: JianghuSocialBankDef;
+  combat_banter?: CombatBanterBankDef;
 }
 
 // ============================================================================
@@ -915,6 +1197,8 @@ export interface ContentBundle {
   world_copy?: WorldCopyBundle;
   bounty_pool?: BountyPoolDef;
   rumor_guides?: Record<string, RumorGuideDef>;
+  jianghu_social?: JianghuSocialBankDef;
+  combat_banter?: CombatBanterBankDef;
 }
 
 export type ContentValidationIssueCode =
@@ -994,6 +1278,11 @@ export interface ContentRegistry {
   readonly flyAnchorsById: ReadonlyMap<string, FlyAnchorLookupEntry>;
   readonly rumorTextById: ReadonlyMap<string, string>;
   readonly rumorGuidesById: ReadonlyMap<string, RumorGuideDef>;
+  readonly jianghuSocial?: JianghuSocialBankDef;
+  readonly combatBanter?: CombatBanterBankDef;
+  readonly socialAdj: ReadonlyMap<string, readonly SocialAdjEdge[]>;
+  readonly banterRulesByStage: ReadonlyMap<BanterStage, readonly BanterRuleDef[]>;
+  readonly socialHubsByNode: ReadonlyMap<string, SocialHubDef>;
 
   getNode(id: string): NodeDef | undefined;
   getRegionForNode(nodeId: string): RegionMapDef | undefined;

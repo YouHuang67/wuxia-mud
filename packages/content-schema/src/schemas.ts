@@ -2,8 +2,12 @@ import { z } from 'zod';
 import {
   CONTENT_SCHEMA_VERSION,
   type AsciiLayoutDef,
+  type BanterRuleDef,
+  type BanterSlotPoolDef,
   type BountyArchetypeDef,
   type BountyPoolDef,
+  type CombatBanterBankDef,
+  type CombatBanterShardDef,
   type CombatProseBankDef,
   type ConditionExpr,
   type ContentBundle,
@@ -11,6 +15,8 @@ import {
   type ContentValidationResult,
   type EffectExpr,
   type ItemDef,
+  type JianghuSocialBankDef,
+  type JianghuSocialShardDef,
   type NodeDef,
   type PackManifestDef,
   type PackPatchesDef,
@@ -46,6 +52,32 @@ export const ALLOWED_MULTI_PROSE_PLACEHOLDERS = [
 ] as const;
 
 const ALLOWED_MULTI_PROSE_PLACEHOLDER_SET = new Set<string>(ALLOWED_MULTI_PROSE_PLACEHOLDERS);
+
+export const ALLOWED_BANTER_PLACEHOLDERS = [
+  'addr',
+  'self',
+  'skill',
+  'refNpc',
+  'fameName',
+] as const;
+
+const ALLOWED_BANTER_PLACEHOLDER_SET = new Set<string>(ALLOWED_BANTER_PLACEHOLDERS);
+
+export function validateBanterPlaceholders(
+  template: string,
+  allowedSubset?: ReadonlySet<string>,
+): string | null {
+  const err = validateTemplatePlaceholders(
+    template,
+    ALLOWED_BANTER_PLACEHOLDERS,
+    allowedSubset ?? ALLOWED_BANTER_PLACEHOLDER_SET,
+  );
+  if (err) return err;
+  if (template.includes('{skill}') && !template.includes('『{skill}』')) {
+    return `Invalid prose placeholder "{skill}" in "${template}": must be wrapped as 『{skill}』`;
+  }
+  return null;
+}
 
 const EMOJI_CHAR_REGEX = /(?:[\u{2600}-\u{27BF}\u{1F000}-\u{1FFFF}]|\uFE0F)/u;
 
@@ -1523,6 +1555,472 @@ export const RumorGuideDefSchema: z.ZodType<RumorGuideDef> = z
   })
   .strict();
 
+// ============================================================================
+// v1.2.0 Jianghu Social & Combat Banter Dual-Stage Schemas (Zero .default())
+// ============================================================================
+
+const SocialCircleSchema = z.enum(['A', 'B', 'C', 'D']);
+const NpcSenioritySchema = z.enum(['S0', 'S1', 'S2', 'S3', 'S4']);
+const NpcTemperamentSchema = z.enum(['arrogant', 'proud_polite', 'cautious', 'civilian']);
+const BanterVoiceIdSchema = z.enum([
+  'v_grandmaster',
+  'v_frost_blade',
+  'v_bold_hero',
+  'v_zen_monk',
+  'v_heroine_swift',
+  'v_jianghu_ranger',
+  'v_scholar_gentle',
+  'v_artisan_steady',
+  'v_market_shrewd',
+  'v_shadow_assassin',
+  'v_venom_sinister',
+  'v_fierce_bandit',
+  'v_beast',
+]);
+const AddrToneSchema = z.enum([
+  'formal',
+  'senior',
+  'taoist',
+  'monk',
+  'peer',
+  'rough',
+  'sinister',
+  'mentor',
+  'awe',
+  'none',
+]);
+const BanterStageSchema = z.enum([
+  'os',
+  'od',
+  'ma',
+  'ms_shock',
+  'mh',
+  'mc',
+  'mp',
+  'mr',
+  'ms',
+  'esw',
+  'esl',
+  'esf',
+  'edp',
+  'edw',
+  'eds',
+  'edk',
+  'edm',
+  'edf',
+  'edrw',
+]);
+const SocialChannelSchema = z.enum(['room_ambient', 'talk_open', 'look_suffix']);
+const BanterRelTagSchema = z.enum([
+  'R0_BEAST',
+  'R1_BOUNTY_RIGHTEOUS',
+  'R1_BOUNTY_EVIL',
+  'R2_ESCORT_BANDIT',
+  'R3_GUIXU_FINALE',
+  'R4_ACTIVE_TEACHER_GRAD',
+  'R4_ACTIVE_TEACHER',
+  'R5_FORMER_MASTER',
+  'R6_SAME_SECT_SENIOR',
+  'R6_SAME_SECT_PEER',
+  'R7_TOWN_MENTOR',
+  'R8_MORALS_CLASH',
+  'R9_CIVILIAN_DUEL',
+  'R9_GUEST',
+]);
+const PerceptKindSchema = z.enum([
+  'beast_instinct',
+  'know_disciple',
+  'recognize_victor',
+  'civilian_alarm',
+  'see_through_ageless',
+  'sense_unfathomable',
+  'accurate_gauge',
+  'sense_unease',
+  'underestimate_youth',
+  'underestimate_elder',
+  'underestimate_plain',
+]);
+const LeapKindSchema = z.enum([
+  'none',
+  'LEAP_REALM_TOP',
+  'LEAP_ROLE_FLIP',
+  'LEAP_REALM_BAND',
+  'LEAP_CUSTOM_WEAPON',
+  'LEAP_CROSS_SECT',
+]);
+const BanterGapTierSchema = z.enum(['crush', 'strong_p', 'peer', 'strong_e', 'overwhelm']);
+const BanterAgeTierSchema = z.enum(['youth', 'adult', 'elder', 'ageless']);
+const BanterMoralsTierSchema = z.enum(['hero', 'good', 'grey', 'evil']);
+const BanterGenderTagSchema = z.enum(['m', 'f', 'u']);
+const SocialRelEventKindSchema = z.enum([
+  'ally_defeated',
+  'ally_killed',
+  'rival_beaten',
+  'master_beaten',
+]);
+const SocialTieKindSchema = z.enum(['E5_LORE_TIE', 'E6_ALIAS_OF']);
+const SocialAcquaintanceSchema = z.enum(['face_known', 'name_heard', 'stranger']);
+const SocialStanceSchema = z.enum([
+  'reverent',
+  'warm',
+  'respectful',
+  'cautious',
+  'hostile',
+  'fearful',
+]);
+const ReplaceOpeningLineModeSchema = z.enum(['first', 'mysterious_stale']);
+
+const scalarOrArray = <T extends z.ZodTypeAny>(schema: T) =>
+  z.union([schema, z.array(schema).min(1)]);
+
+const BanterLineTextSchema = NoDigitNoEmojiProseSchema.superRefine((text, ctx) => {
+  const err = validateBanterPlaceholders(text);
+  if (err) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+  }
+});
+
+const SETTLEMENT_PLACEHOLDERS = new Set<string>(['enemy']);
+const SettlementLineTextSchema = NoDigitNoEmojiProseSchema.superRefine((text, ctx) => {
+  const err = validateTemplatePlaceholders(text, ['enemy'], SETTLEMENT_PLACEHOLDERS);
+  if (err) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: err });
+  }
+});
+
+const BanterPoseTextSchema = CombatProsePlainTextSchema.superRefine((text, ctx) => {
+  const len = codePointLength(text);
+  if (len < 3 || len > 5) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `banter pose "${text}" must be 3..5 characters, got ${len}`,
+    });
+  }
+});
+
+const BanterSlotPoolSchema: z.ZodType<BanterSlotPoolDef> = z.union([
+  z.array(BanterLineTextSchema).min(1),
+  z
+    .object({
+      m: NonEmptyIdSchema,
+      l: z.array(BanterLineTextSchema).min(1),
+    })
+    .strict(),
+]);
+
+const SocialNodeDefSchema = z
+  .object({
+    circle: SocialCircleSchema,
+    seniority: NpcSenioritySchema,
+    tp: NpcTemperamentSchema,
+    it: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+    voice: BanterVoiceIdSchema,
+    tone: AddrToneSchema.optional(),
+    self: CombatProsePlainTextSchema.optional(),
+    ref_title: CombatProsePlainTextSchema.optional(),
+    gossip_ties: z.array(NonEmptyIdSchema).min(1).optional(),
+  })
+  .strict();
+
+const SocialTieDefSchema = z
+  .object({
+    id: NonEmptyIdSchema,
+    kind: SocialTieKindSchema,
+    a: NonEmptyIdSchema,
+    b: NonEmptyIdSchema,
+    bi: z.boolean().optional(),
+    note: CleanCopyTextSchema.optional(),
+  })
+  .strict();
+
+const SocialDeedDefSchema = z
+  .object({
+    bit: z.number().int().min(0).max(19),
+    id: NonEmptyIdSchema,
+    scope: z.array(NonEmptyIdSchema).min(1),
+    min_it: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    pri: z.number().int().min(1).max(100),
+  })
+  .strict();
+
+const SocialHubDefSchema = z
+  .object({
+    sp: CombatProsePlainTextSchema,
+    speakers: z.array(NonEmptyIdSchema).min(1),
+    tags: z.array(NonEmptyIdSchema).min(1).optional(),
+  })
+  .strict();
+
+const SocialLineWhenDefSchema = z
+  .object({
+    npc: scalarOrArray(NonEmptyIdSchema).optional(),
+    node: scalarOrArray(NonEmptyIdSchema).optional(),
+    deed: scalarOrArray(NonEmptyIdSchema).optional(),
+    stance: scalarOrArray(SocialStanceSchema).optional(),
+    acquaintance: scalarOrArray(SocialAcquaintanceSchema).optional(),
+    percept: scalarOrArray(PerceptKindSchema).optional(),
+    rel: scalarOrArray(BanterRelTagSchema).optional(),
+    relEvent: scalarOrArray(SocialRelEventKindSchema).optional(),
+    voice: scalarOrArray(BanterVoiceIdSchema).optional(),
+    morals: scalarOrArray(BanterMoralsTierSchema).optional(),
+    age: scalarOrArray(BanterAgeTierSchema).optional(),
+    gender: scalarOrArray(BanterGenderTagSchema).optional(),
+    alias: z.boolean().optional(),
+    fresh: z.boolean().optional(),
+    flag: scalarOrArray(NonEmptyIdSchema).optional(),
+    ending: scalarOrArray(NonEmptyIdSchema).optional(),
+  })
+  .strict();
+
+const SocialLineRuleDefSchema = z
+  .object({
+    id: NonEmptyIdSchema,
+    channel: SocialChannelSchema,
+    when: SocialLineWhenDefSchema.optional(),
+    pri: z.number().int().min(-10).max(50).optional(),
+    tone: AddrToneSchema.optional(),
+    self: CombatProsePlainTextSchema.optional(),
+    replace_opening: ReplaceOpeningLineModeSchema.optional(),
+    lines: z.array(BanterLineTextSchema).min(1),
+  })
+  .strict();
+
+const SocialMinorEchoDefSchema = z
+  .object({
+    id: NonEmptyIdSchema,
+    flags: z.array(NonEmptyIdSchema).min(1),
+    npcs: z.array(NonEmptyIdSchema).min(1),
+    channel: z.enum(['talk_open', 'room_ambient']),
+    lines: z.array(BanterLineTextSchema).min(1),
+  })
+  .strict();
+
+export const JianghuSocialShardSchema: z.ZodType<JianghuSocialShardDef> = z
+  .object({
+    nodes: z.record(NonEmptyIdSchema, SocialNodeDefSchema).optional(),
+    ties: z.array(SocialTieDefSchema).optional(),
+    deeds: z.array(SocialDeedDefSchema).optional(),
+    hubs: z.record(NonEmptyIdSchema, SocialHubDefSchema).optional(),
+    social_lines: z.array(SocialLineRuleDefSchema).optional(),
+    minor_echoes: z.array(SocialMinorEchoDefSchema).optional(),
+  })
+  .strict();
+
+export const JianghuSocialBankDefSchema: z.ZodType<JianghuSocialBankDef> = z
+  .object({
+    nodes: z.record(NonEmptyIdSchema, SocialNodeDefSchema),
+    ties: z.array(SocialTieDefSchema).min(1),
+    deeds: z.array(SocialDeedDefSchema).min(1),
+    hubs: z.record(NonEmptyIdSchema, SocialHubDefSchema),
+    social_lines: z.array(SocialLineRuleDefSchema).min(1),
+    minor_echoes: z.array(SocialMinorEchoDefSchema).optional(),
+  })
+  .strict();
+
+const BanterMetaDefSchema = z
+  .object({
+    voice: BanterVoiceIdSchema,
+    seniority: NpcSenioritySchema,
+    tp: NpcTemperamentSchema,
+    self: CombatProsePlainTextSchema.optional(),
+    tone: AddrToneSchema.optional(),
+    gossip_ties: z.array(NonEmptyIdSchema).min(1).optional(),
+    narration: z.boolean().optional(),
+  })
+  .strict();
+
+const AddrAgeRowSchema = z
+  .object({
+    youth: CombatProsePlainTextSchema,
+    adult: CombatProsePlainTextSchema,
+    elder: CombatProsePlainTextSchema,
+    ageless: CombatProsePlainTextSchema,
+  })
+  .strict();
+
+const AddrToneRowSchema = z
+  .object({
+    m: AddrAgeRowSchema,
+    f: AddrAgeRowSchema,
+    u: AddrAgeRowSchema,
+  })
+  .strict();
+
+const AddrTableDefSchema = z
+  .object({
+    formal: AddrToneRowSchema,
+    senior: AddrToneRowSchema,
+    taoist: AddrToneRowSchema,
+    monk: AddrToneRowSchema,
+    peer: AddrToneRowSchema,
+    rough: AddrToneRowSchema,
+    sinister: AddrToneRowSchema,
+    mentor: AddrToneRowSchema,
+    awe: AddrToneRowSchema,
+  })
+  .strict();
+
+const SettlementsDefSchema = z
+  .object({
+    init_sp: z.array(SettlementLineTextSchema).min(1),
+    init_se: z.array(SettlementLineTextSchema).min(1),
+    init_dp: z.array(SettlementLineTextSchema).min(1),
+    init_de: z.array(SettlementLineTextSchema).min(1),
+    sw: z.array(SettlementLineTextSchema).min(1),
+    sl: z.array(SettlementLineTextSchema).min(1),
+    sf: z.array(SettlementLineTextSchema).min(1),
+    dr: z.array(SettlementLineTextSchema).min(1),
+    dw: z.array(SettlementLineTextSchema).min(1),
+    ds: z.array(SettlementLineTextSchema).min(1),
+    dm: z.array(SettlementLineTextSchema).min(1),
+    df: z.array(SettlementLineTextSchema).min(1),
+    drw: z.array(SettlementLineTextSchema).min(1),
+  })
+  .strict();
+
+const BanterStageSlotsSchema = z.record(BanterStageSchema, BanterSlotPoolSchema).superRefine((slots, ctx) => {
+  for (const [stage, pool] of Object.entries(slots)) {
+    const lines = Array.isArray(pool) ? pool : pool.l;
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i]!;
+      if (line.includes('{enemy}')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [stage, i],
+          message: `Invalid prose placeholder "{enemy}" in stage "${stage}": only allowed in settlements`,
+        });
+      }
+      if (stage !== 'ma' && line.includes('{skill}')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [stage, i],
+          message: `Invalid prose placeholder "{skill}" in stage "${stage}": only allowed in "ma"`,
+        });
+      }
+    }
+  }
+});
+
+const BanterVoiceDefSchema = z
+  .object({
+    tone: AddrToneSchema,
+    self: CombatProsePlainTextSchema.optional(),
+    narration: z.boolean().optional(),
+    poses: z.record(NonEmptyIdSchema, z.array(BanterPoseTextSchema).min(1)).optional(),
+    slots: BanterStageSlotsSchema,
+  })
+  .strict();
+
+const BanterWhenDefSchema = z
+  .object({
+    npc: scalarOrArray(NonEmptyIdSchema).optional(),
+    relEvent: scalarOrArray(SocialRelEventKindSchema).optional(),
+    rel: scalarOrArray(BanterRelTagSchema).optional(),
+    leap: scalarOrArray(LeapKindSchema).optional(),
+    percept: scalarOrArray(PerceptKindSchema).optional(),
+    shocked: scalarOrArray(z.union([z.literal(0), z.literal(1)])).optional(),
+    gap: scalarOrArray(BanterGapTierSchema).optional(),
+    deed: scalarOrArray(NonEmptyIdSchema).optional(),
+    age: scalarOrArray(BanterAgeTierSchema).optional(),
+    morals: scalarOrArray(BanterMoralsTierSchema).optional(),
+    voice: scalarOrArray(BanterVoiceIdSchema).optional(),
+    rematch: scalarOrArray(z.union([z.literal(0), z.literal(1), z.literal(2)])).optional(),
+    unarmed: z.boolean().optional(),
+    gender: scalarOrArray(BanterGenderTagSchema).optional(),
+    mode: scalarOrArray(z.enum(['spar', 'duel'])).optional(),
+  })
+  .strict();
+
+const BanterRuleDefSchema: z.ZodType<BanterRuleDef> = z
+  .object({
+    id: NonEmptyIdSchema,
+    stages: z.array(BanterStageSchema).min(1),
+    when: BanterWhenDefSchema,
+    pri: z.number().int().min(-10).max(50).optional(),
+    tone: AddrToneSchema.optional(),
+    self: CombatProsePlainTextSchema.optional(),
+    m: NonEmptyIdSchema.optional(),
+    narration: z.boolean().optional(),
+    lines: z.array(BanterLineTextSchema).min(1),
+  })
+  .strict()
+  .superRefine((rule, ctx) => {
+    const allowsSkill = rule.stages.every((s) => s === 'ma');
+    const allowsRefNpc = rule.when.relEvent !== undefined;
+    for (let i = 0; i < rule.lines.length; i += 1) {
+      const line = rule.lines[i]!;
+      if (line.includes('{enemy}')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lines', i],
+          message: `Invalid prose placeholder "{enemy}" in rule "${rule.id}": only allowed in settlements`,
+        });
+      }
+      if (!allowsSkill && line.includes('{skill}')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lines', i],
+          message: `Invalid prose placeholder "{skill}" in rule "${rule.id}": only allowed when stages=["ma"]`,
+        });
+      }
+      if (!allowsRefNpc && line.includes('{refNpc}')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['lines', i],
+          message: `Invalid prose placeholder "{refNpc}" in rule "${rule.id}": requires when.relEvent`,
+        });
+      }
+    }
+  });
+
+export const CombatBanterShardSchema: z.ZodType<CombatBanterShardDef> = z
+  .object({
+    meta: z.record(NonEmptyIdSchema, BanterMetaDefSchema).optional(),
+    addr_table: AddrTableDefSchema.partial().optional(),
+    settlements: SettlementsDefSchema.partial().optional(),
+    voices: z.record(BanterVoiceIdSchema, BanterVoiceDefSchema).optional(),
+    overrides: z.record(NonEmptyIdSchema, BanterStageSlotsSchema).optional(),
+    rules: z.array(BanterRuleDefSchema).optional(),
+  })
+  .strict();
+
+export const CombatBanterBankDefSchema: z.ZodType<CombatBanterBankDef> = z
+  .object({
+    meta: z.record(NonEmptyIdSchema, BanterMetaDefSchema),
+    addr_table: AddrTableDefSchema,
+    settlements: SettlementsDefSchema,
+    voices: z
+      .object({
+        v_grandmaster: BanterVoiceDefSchema,
+        v_frost_blade: BanterVoiceDefSchema,
+        v_bold_hero: BanterVoiceDefSchema,
+        v_zen_monk: BanterVoiceDefSchema,
+        v_heroine_swift: BanterVoiceDefSchema,
+        v_jianghu_ranger: BanterVoiceDefSchema,
+        v_scholar_gentle: BanterVoiceDefSchema,
+        v_artisan_steady: BanterVoiceDefSchema,
+        v_market_shrewd: BanterVoiceDefSchema,
+        v_shadow_assassin: BanterVoiceDefSchema,
+        v_venom_sinister: BanterVoiceDefSchema,
+        v_fierce_bandit: BanterVoiceDefSchema,
+        v_beast: BanterVoiceDefSchema,
+      })
+      .strict(),
+    overrides: z.record(NonEmptyIdSchema, BanterStageSlotsSchema),
+    rules: z.array(BanterRuleDefSchema),
+  })
+  .strict();
+
+export const SocialBanterShardFileSchema = z
+  .object({
+    jianghu_social: JianghuSocialShardSchema.optional(),
+    combat_banter: CombatBanterShardSchema.optional(),
+  })
+  .strict()
+  .refine((v) => v.jianghu_social !== undefined || v.combat_banter !== undefined, {
+    message: 'Shard YAML must contain jianghu_social and/or combat_banter',
+  });
+
 export const PackPatchesDefSchema: z.ZodType<PackPatchesDef> = z
   .object({
     node_patches: z.array(NodePatchDefSchema).optional(),
@@ -1534,6 +2032,8 @@ export const PackPatchesDefSchema: z.ZodType<PackPatchesDef> = z
     world_copy: WorldCopyBundleSchema.optional(),
     bounty_pool: BountyPoolDefSchema.optional(),
     rumor_guides: z.record(NonEmptyIdSchema, RumorGuideDefSchema).optional(),
+    jianghu_social: JianghuSocialBankDefSchema.optional(),
+    combat_banter: CombatBanterBankDefSchema.optional(),
   })
   .strict();
 
@@ -1560,6 +2060,8 @@ export const ContentBundleSchema: z.ZodType<ContentBundle> = z
     world_copy: WorldCopyBundleSchema.optional(),
     bounty_pool: BountyPoolDefSchema.optional(),
     rumor_guides: z.record(NonEmptyIdSchema, RumorGuideDefSchema).optional(),
+    jianghu_social: JianghuSocialBankDefSchema.optional(),
+    combat_banter: CombatBanterBankDefSchema.optional(),
   })
   .strict();
 
@@ -2901,6 +3403,18 @@ export function validateContentBundle(
     }
   }
 
+  // 12d. L2a jianghu_social & combat_banter reference checks (zero-colon IDs, fast O(N))
+  if (bundle.jianghu_social) {
+    validateJianghuSocialRefs(bundle.jianghu_social, nodeSet, npcSet, issues);
+  }
+  if (bundle.combat_banter) {
+    const bountyArchKeys = new Set<string>(['bty_default_r', 'bty_default_e']);
+    for (const arch of bundle.bounty_pool?.archetypes ?? []) {
+      bountyArchKeys.add(`bty_${arch.id}`);
+    }
+    validateCombatBanterRefs(bundle.combat_banter, npcSet, bountyArchKeys, issues);
+  }
+
   // 13. L2a Graph Connectivity & Zero-FP Unconditional Escape BFS (strictly excluding fly_anchor! [PM-V100-P1-02])
   if (bundle.nodes.length > 0 && nodeSet.has(bundle.balance.character.starter_node_id)) {
     const starterId = bundle.balance.character.starter_node_id;
@@ -3403,6 +3917,216 @@ export function validateContentBundle(
   }
 
   return warnings.length > 0 ? { ok: true, issues: [], warnings, bundle } : { ok: true, issues: [], bundle };
+}
+
+export function validateJianghuSocialRefs(
+  social: JianghuSocialBankDef,
+  nodeSet: ReadonlySet<string>,
+  npcSet: ReadonlySet<string>,
+  issues: ContentValidationIssue[],
+): void {
+  for (const npcId of Object.keys(social.nodes)) {
+    if (!npcSet.has(npcId)) {
+      issues.push({
+        level: 'error',
+        code: 'L2A_DANGLING_REF',
+        path: `jianghu_social.nodes.${npcId}`,
+        message: `jianghu_social.nodes key "${npcId}" does not exist in bundle.npcs`,
+      });
+    }
+  }
+  const seenTieIds = new Set<string>();
+  social.ties.forEach((tie, idx) => {
+    const tPath = `jianghu_social.ties[${idx}]`;
+    if (seenTieIds.has(tie.id)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_DUPLICATE_ID',
+        path: `${tPath}.id`,
+        message: `Duplicate jianghu_social tie id "${tie.id}"`,
+      });
+    }
+    seenTieIds.add(tie.id);
+    if (tie.a === tie.b) {
+      issues.push({
+        level: 'error',
+        code: 'L1_SCHEMA_INVALID',
+        path: tPath,
+        message: `jianghu_social tie "${tie.id}" cannot self-loop on "${tie.a}"`,
+      });
+    }
+    if (!npcSet.has(tie.a)) {
+      issues.push({
+        level: 'error',
+        code: 'L2A_DANGLING_REF',
+        path: `${tPath}.a`,
+        message: `jianghu_social tie "${tie.id}" references unknown npc_id "${tie.a}"`,
+      });
+    }
+    if (tie.b !== 'group_liuling' && !npcSet.has(tie.b)) {
+      issues.push({
+        level: 'error',
+        code: 'L2A_DANGLING_REF',
+        path: `${tPath}.b`,
+        message: `jianghu_social tie "${tie.id}" references unknown target "${tie.b}"`,
+      });
+    }
+  });
+  const seenDeedIds = new Set<string>();
+  const seenDeedBits = new Set<number>();
+  social.deeds.forEach((deed, idx) => {
+    const dPath = `jianghu_social.deeds[${idx}]`;
+    if (seenDeedIds.has(deed.id)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_DUPLICATE_ID',
+        path: `${dPath}.id`,
+        message: `Duplicate jianghu_social deed id "${deed.id}"`,
+      });
+    }
+    seenDeedIds.add(deed.id);
+    if (seenDeedBits.has(deed.bit)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_DUPLICATE_ID',
+        path: `${dPath}.bit`,
+        message: `Duplicate jianghu_social deed bit ${deed.bit}`,
+      });
+    }
+    seenDeedBits.add(deed.bit);
+  });
+  for (const [nodeId, hub] of Object.entries(social.hubs)) {
+    if (!nodeSet.has(nodeId)) {
+      issues.push({
+        level: 'error',
+        code: 'L2A_DANGLING_REF',
+        path: `jianghu_social.hubs.${nodeId}`,
+        message: `jianghu_social.hubs key "${nodeId}" does not exist in bundle.nodes`,
+      });
+    }
+    hub.speakers.forEach((spId, sIdx) => {
+      if (!npcSet.has(spId)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `jianghu_social.hubs.${nodeId}.speakers[${sIdx}]`,
+          message: `jianghu_social hub "${nodeId}" references unknown speaker "${spId}"`,
+        });
+      }
+    });
+  }
+  const seenLineIds = new Set<string>();
+  social.social_lines.forEach((line, idx) => {
+    const lPath = `jianghu_social.social_lines[${idx}]`;
+    if (seenLineIds.has(line.id)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_DUPLICATE_ID',
+        path: `${lPath}.id`,
+        message: `Duplicate jianghu_social social_line id "${line.id}"`,
+      });
+    }
+    seenLineIds.add(line.id);
+    const npcs = line.when?.npc;
+    for (const id of npcs === undefined ? [] : Array.isArray(npcs) ? npcs : [npcs]) {
+      if (!npcSet.has(id) && !id.startsWith('bty_')) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${lPath}.when.npc`,
+          message: `social_line "${line.id}" references unknown npc "${id}"`,
+        });
+      }
+    }
+    const nodes = line.when?.node;
+    for (const id of nodes === undefined ? [] : Array.isArray(nodes) ? nodes : [nodes]) {
+      if (!nodeSet.has(id)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${lPath}.when.node`,
+          message: `social_line "${line.id}" references unknown node "${id}"`,
+        });
+      }
+    }
+  });
+  const seenEchoIds = new Set<string>();
+  social.minor_echoes?.forEach((echo, idx) => {
+    const ePath = `jianghu_social.minor_echoes[${idx}]`;
+    if (seenEchoIds.has(echo.id)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_DUPLICATE_ID',
+        path: `${ePath}.id`,
+        message: `Duplicate jianghu_social minor_echo id "${echo.id}"`,
+      });
+    }
+    seenEchoIds.add(echo.id);
+    echo.npcs.forEach((nId, nIdx) => {
+      if (!npcSet.has(nId)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${ePath}.npcs[${nIdx}]`,
+          message: `minor_echo "${echo.id}" references unknown npc "${nId}"`,
+        });
+      }
+    });
+  });
+}
+
+export function validateCombatBanterRefs(
+  banter: CombatBanterBankDef,
+  npcSet: ReadonlySet<string>,
+  bountyKeys: ReadonlySet<string>,
+  issues: ContentValidationIssue[],
+): void {
+  const validMeta = new Set<string>();
+  for (const key of Object.keys(banter.meta)) {
+    validMeta.add(key);
+    if (!npcSet.has(key) && !bountyKeys.has(key)) {
+      issues.push({
+        level: 'error',
+        code: 'L2A_DANGLING_REF',
+        path: `combat_banter.meta.${key}`,
+        message: `combat_banter.meta key "${key}" matches neither bundle.npcs nor bounty_pool archetype`,
+      });
+    }
+  }
+  for (const key of Object.keys(banter.overrides)) {
+    if (!validMeta.has(key)) {
+      issues.push({
+        level: 'error',
+        code: 'L2A_DANGLING_REF',
+        path: `combat_banter.overrides.${key}`,
+        message: `combat_banter.overrides key "${key}" is not declared in combat_banter.meta`,
+      });
+    }
+  }
+  const seenRuleIds = new Set<string>();
+  banter.rules.forEach((rule, idx) => {
+    const rPath = `combat_banter.rules[${idx}]`;
+    if (seenRuleIds.has(rule.id)) {
+      issues.push({
+        level: 'error',
+        code: 'L1_DUPLICATE_ID',
+        path: `${rPath}.id`,
+        message: `Duplicate combat_banter rule id "${rule.id}"`,
+      });
+    }
+    seenRuleIds.add(rule.id);
+    const npcs = rule.when.npc;
+    for (const id of npcs === undefined ? [] : Array.isArray(npcs) ? npcs : [npcs]) {
+      if (!validMeta.has(id) && !npcSet.has(id)) {
+        issues.push({
+          level: 'error',
+          code: 'L2A_DANGLING_REF',
+          path: `${rPath}.when.npc`,
+          message: `combat_banter rule "${rule.id}" references unknown npc/meta "${id}"`,
+        });
+      }
+    }
+  });
 }
 
 export class ContentValidationError extends Error {

@@ -1,0 +1,1550 @@
+combat_banter:
+  voices:
+    v_bold_hero:
+      tone: peer
+      self: 某家
+      poses:
+        calm: [抱拳立定, 踏步沉腰, 豪气干云]
+        fierce: [怒目圆睁, 喝声如雷, 气势暴涨]
+        shock: [瞳孔骤缩, 眉峰骤挑, 虎躯一震]
+        bow: [爽朗抱拳, 拱手收势, 振衣致礼]
+        cocky: [双手抱胸, 叉腰斜睨, 昂首抱臂]
+        aghast: [神色骇然, 满面震动, 倒退半步]
+      slots:
+        os:
+          m: calm
+          l:
+            - "哈哈，{addr}请亮招，让{self}见识见识！"
+            - "痛快！{addr}只管放手攻过来便是！"
+            - "难得遇上好手，请{addr}先递一招！"
+            - "拳脚无虚言，{addr}且拿出真本事！"
+            - "正好活动筋骨，请{addr}放手起势！"
+            - "久闻江湖卧虎藏龙，请{addr}赐教！"
+        od:
+          m: fierce
+          l:
+            - "既分生死，便莫怪{self}手下无情！"
+            - "来吧！今日就在这儿分个高低！"
+            - "休要废话，手底下见真章！"
+            - "堂堂正正亮招，{self}接你到底！"
+        ma:
+          - "好生接住{self}这招『{skill}』！"
+          - "吃{self}一记『{skill}』！"
+          - "看好了，这便是『{skill}』！"
+          - "接{self}雷霆一式『{skill}』！"
+          - "哈哈，试尝这招『{skill}』！"
+        ms_shock:
+          m: aghast
+          l:
+            - "好霸道的劲力！{self}先前竟看轻了{addr}！"
+            - "这一手深不可测，{self}当真走了眼！"
+            - "好沉的内劲！震得{self}虎口发麻！"
+        mh:
+          - "好重的手劲，痛快！"
+          - "果然有两把刷子，再来！"
+          - "这一记够沉，震得{self}热血沸腾！"
+        mc:
+          - "气血翻涌……差点栽在这里！"
+          - "内息已乱，今日真是碰上劲敌了！"
+        mp:
+          - "{addr}架势散了，小心撑不住！"
+          - "气息已露破绽，快稳住下盘！"
+        mr:
+          - "岂能就此认栽，再战！"
+          - "越到绝境越要硬顶，接招！"
+        ms:
+          - "打了这么久还势均力敌，够爽快！"
+          - "棋逢对手，越打越来劲！"
+        esw:
+          m: bow
+          l:
+            - "哈哈，好功夫！{self}输得心服口服！"
+            - "痛快！{addr}果然好身手！"
+            - "这等刚猛气度，{self}甘拜下风！"
+            - "胜负分明，{addr}真乃人中龙凤！"
+            - "好一双硬手，今日算{self}见识了！"
+            - "酣畅淋漓！能败在{addr}手下值了！"
+        esl:
+          m: calm
+          l:
+            - "承让承让，{addr}勤练几日必有大进！"
+            - "劲道还欠两分，改日再来痛快一战！"
+            - "底子不差，只是收发还略显急躁。"
+        esf:
+          m: bow
+          l:
+            - "收招歇歇也好，改日再打个痛快！"
+            - "好，就此罢手，青山不改！"
+        edp:
+          - "技不如人，要杀便杀，{self}绝不皱眉！"
+          - "败在你手里无话可说，动手吧！"
+        edw:
+          m: bow
+          l:
+            - "今天栽在{addr}手里，{self}认了，告辞！"
+            - "好手段，{self}技不如人，就此退去！"
+        eds:
+          m: bow
+          l:
+            - "{addr}好胸襟，这份情{self}记下了！"
+            - "多谢{addr}留情，来日必当相报！"
+        edk:
+          - "江湖中人，死亦无悔……"
+          - "能败在强手下……也不算冤……"
+        edm:
+          m: calm
+          l:
+            - "看你也是性情中人，今日饶你一命！"
+            - "念你尚存几分正气，今日不取你命！"
+        edf:
+          m: calm
+          l:
+            - "脚底抹油倒快，算你走运！"
+            - "身法挺快，下次可别再撞上来！"
+        edrw:
+          m: bow
+          l:
+            - "不分上下，真乃生平快事！"
+            - "哈哈，旗鼓相当，今日打得尽兴！"
+
+    v_heroine_swift:
+      tone: peer
+      self: 我
+      poses:
+        calm: [眉梢轻扬, 轻步错身, 英姿飒爽]
+        fierce: [眸光一寒, 娇叱一声, 身形如电]
+        shock: [秀眉微蹙, 眸中一震, 莲步微顿]
+        bow: [轻盈收势, 拱手嫣然, 敛容一礼]
+        cocky: [微微扬颌, 轻步站定, 意态从容]
+        aghast: [花容微变, 惊退半步, 眸光大震]
+      slots:
+        os:
+          m: calm
+          l:
+            - "请出招吧，让{self}瞧瞧你的身手。"
+            - "{addr}不必客气，放手递招便是。"
+            - "身法讲究灵动，{addr}可要看仔细了。"
+            - "难得遇上同道，{self}先领教几合。"
+            - "{addr}请起势，莫要留手才痛快。"
+            - "以武会友何须拘礼，请{addr}先攻。"
+        od:
+          m: fierce
+          l:
+            - "既然撕破脸皮，便手底下见真章！"
+            - "休怪{self}不客气，接招吧！"
+            - "敢招惹到{self}头上来，今日决不轻饶！"
+            - "亮出你的真本事，莫要叫人小瞧！"
+        ma:
+          - "接{self}这式『{skill}』！"
+          - "看招——『{skill}』！"
+          - "小心了，这招名为『{skill}』！"
+          - "且接住这记『{skill}』！"
+          - "身随风转，试接『{skill}』！"
+        ms_shock:
+          m: aghast
+          l:
+            - "竟藏着这等修为，是{self}小瞧{addr}了！"
+            - "好灵妙的真气！{self}先前实在眼拙！"
+            - "好快的破招，{addr}深不可测！"
+        mh:
+          - "好快的变招！"
+          - "这一记够刁钻，差点没避开！"
+          - "劲道好沉，倒小看了你！"
+        mc:
+          - "真气快接不上了……好厉害的对手！"
+          - "气息乱了，今日真是棋逢强敌！"
+        mp:
+          - "你的招路已乱，可要当心。"
+          - "破绽露出来了，接好下一式！"
+        mr:
+          - "想胜{self}可没那么容易！"
+          - "轻看人是要吃亏的，再接一招！"
+        ms:
+          - "拆了这么多招还不分胜负，真有你的！"
+          - "好绵密的防守，倒是越打越有趣了。"
+        esw:
+          m: bow
+          l:
+            - "好身手，这一局{self}输得服气！"
+            - "{addr}招意灵绝，{self}甘拜下风。"
+            - "果然名不虚传，今日算长了见识！"
+            - "输给{addr}这等妙手，{self}心服口服。"
+            - "好利落的收招，{self}佩服！"
+            - "轻灵沉稳兼备，今日受教了！"
+        esl:
+          m: calm
+          l:
+            - "承让啦，回去再把身法练快些。"
+            - "{addr}招式不差，只是转折还不够圆润。"
+            - "今日略胜半筹，改日再与{addr}切磋。"
+        esf:
+          m: bow
+          l:
+            - "就此收招吧，后会有期。"
+            - "点到即止，改日再叙。"
+        edp:
+          - "败在你手下，{self}无话可说。"
+          - "要杀便杀，{self}绝不低头求饶！"
+        edw:
+          m: bow
+          l:
+            - "技不如人，今日先退一步。"
+            - "{addr}武艺高绝，{self}这便退去。"
+        eds:
+          m: bow
+          l:
+            - "多谢{addr}留情，来日再报。"
+            - "{addr}光明磊落，这份人情{self}记下了。"
+        edk:
+          - "江湖路远，可惜走不到头了……"
+          - "这一招……终究没躲开……"
+        edm:
+          m: calm
+          l:
+            - "念你并非恶徒，今日饶你一回。"
+            - "看你尚有几分风骨，今日留你一命。"
+        edf:
+          m: calm
+          l:
+            - "身法倒利落，让你逃了去。"
+            - "轻功不赖嘛，算你脱身得快。"
+        edrw:
+          m: bow
+          l:
+            - "势均力敌，改日再分高下！"
+            - "难分轩轾，这一场打得真痛快！"
+
+    v_jianghu_ranger:
+      tone: peer
+      self: 在下
+      poses:
+        calm: [从容抱拳, 轻步踏出, 神态洒脱]
+        wary: [目光微沉, 侧身戒备, 凝神以待]
+        shock: [脸色微变, 退步凝望, 眉头一紧]
+        bow: [抱拳行礼, 飒然收势, 拱手致意]
+        cocky: [挑眉斜睨, 负手轻视, 漫不经心]
+        aghast: [大吃一惊, 失声惊呼, 惊退数步]
+      slots:
+        os:
+          m: calm
+          l:
+            - "江湖路窄，请{addr}不吝赐教！"
+            - "难得遇上同道，{self}先领教几招。"
+            - "相逢即是有缘，{addr}请先起手！"
+            - "行走四方以武会友，请{addr}亮招！"
+            - "切磋印证最见真章，请{addr}赐招！"
+            - "久仰江湖风骨，今日请{addr}指点！"
+        od:
+          m: wary
+          l:
+            - "既要分个生死，{self}奉陪到底！"
+            - "避无可避，今日唯有全力一战！"
+            - "江湖恩怨今日了结，出招吧！"
+            - "既然亮了杀招，{self}岂会束手！"
+        ma:
+          - "请接{self}一招『{skill}』！"
+          - "看这式『{skill}』如何！"
+          - "小心了，{self}这招『{skill}』！"
+          - "试接{self}一记『{skill}』！"
+          - "且看这招『{skill}』！"
+        ms_shock:
+          m: aghast
+          l:
+            - "好惊人的功力！{self}险些栽了大跟头！"
+            - "走南闯北多年，竟也会看走眼！"
+            - "这等内劲深不见底，{self}失敬了！"
+        mh:
+          - "好凌厉的招数！"
+          - "嘶，这一击力道非同小可！"
+          - "果然是行家一出手便知有没有！"
+        mc:
+          - "不妙，真气快见底了！"
+          - "气血发虚，看来今天踢到硬茬了！"
+        mp:
+          - "{addr}脚步虚浮了，小心！"
+          - "招式露了空门，当心这一击！"
+        mr:
+          - "拼了，看这最后几招！"
+          - "退无可退，便放手一搏！"
+        ms:
+          - "难缠的对手，你我再拆几合！"
+          - "棋逢对手，倒叫{self}畅快得很！"
+        esw:
+          m: bow
+          l:
+            - "{addr}武艺超群，{self}甘拜下风！"
+            - "佩服佩服，人外有人天外有天！"
+            - "这一仗输得服气，{addr}好手段！"
+            - "见识过{addr}高招，此行不虚！"
+            - "好精妙的功底，{self}心服口服！"
+            - "此番受教良多，{self}佩服之至！"
+        esl:
+          m: calm
+          l:
+            - "承让了，江湖路长，来日方长。"
+            - "{addr}底子扎实，再磨炼一阵必成好手。"
+            - "侥幸胜了一招半式，承让承让。"
+        esf:
+          m: bow
+          l:
+            - "就此作罢，后会有期。"
+            - "青山不改绿水长流，告辞！"
+        edp:
+          - "{addr}手下留情，{self}有眼无珠！"
+          - "技不如人，只望{addr}网开一面！"
+        edw:
+          m: bow
+          l:
+            - "{addr}手段了得，{self}就此退走！"
+            - "今日甘拜下风，青山不改！"
+        eds:
+          m: bow
+          l:
+            - "多谢{addr}不杀之恩！"
+            - "{addr}仁义宽厚，这份恩情铭记于心！"
+        edk:
+          - "想不到竟丧命于此……"
+          - "江湖漂泊半生，终究落幕……"
+        edm:
+          m: calm
+          l:
+            - "同为江湖中人，今日饶你不死。"
+            - "留你一命，日后好自为之。"
+        edf:
+          m: calm
+          l:
+            - "撤得倒干脆，算了。"
+            - "好快的脚程，{self}就不远送了。"
+        edrw:
+          m: bow
+          l:
+            - "棋逢敌手，痛快！"
+            - "难分高下，改日定要痛饮几杯！"
+
+    v_market_shrewd:
+      tone: rough
+      self: 咱
+      poses:
+        cocky: [斜眼撇嘴, 搓手晃肩, 满脸得意]
+        wary: [滴溜转眼, 缩肩戒备, 暗自盘算]
+        aghast: [脸色煞白, 结巴后退, 双腿发软]
+        dread: [冷汗直冒, 慌忙摆手, 声音发颤]
+      slots:
+        os:
+          m: cocky
+          l:
+            - "{addr}也想来碰碰运气？陪你耍两下！"
+            - "嘿嘿，既然手痒，{self}便陪你玩玩！"
+            - "瞧你这副模样，先吃{self}两手滑招！"
+        od:
+          m: cocky
+          l:
+            - "敢坏{self}好事，叫你吃不了兜着走！"
+            - "嘿嘿，多管闲事可没什么好果子吃！"
+            - "断人财路如杀人父母，今天跟你拼了！"
+            - "想拿{self}领赏？先问问手脚答不答应！"
+            - "哼，落到{self}手里，休想全身而退！"
+            - "好大的狗胆，竟敢拦住{self}的发财道！"
+        ma:
+          - "看{self}这招『{skill}』！"
+          - "嘿嘿，防不住这式『{skill}』吧！"
+          - "接好{self}压箱底的『{skill}』！"
+          - "溜门撬锁靠身手，尝尝『{skill}』！"
+        ms_shock:
+          m: aghast
+          l:
+            - "哎哟妈呀！{addr}竟是深藏不露的高手！"
+            - "坏了坏了！这哪是寻常货色，震得手发麻！"
+            - "我的乖乖！{self}真是瞎了眼撞上铁板！"
+        mh:
+          - "嘶，打得真疼，下手这么黑！"
+          - "妈呀，骨头都快散架了！"
+        mc:
+          m: dread
+          l:
+            - "别打了别打了，再打真撑不住了！"
+            - "腿都软了……今儿算是栽大跟头了！"
+        mp:
+          - "哈哈，撑不住了吧，看{self}收拾你！"
+          - "破绽百出，这就叫你好看！"
+        mr:
+          - "逼急了兔子也咬人，看招！"
+          - "豁出去了，拼着挨揍也要反咬一口！"
+        ms:
+          - "怎么这么难缠，甩都甩不掉！"
+          - "耗了半天没占着便宜，晦气！"
+        esw:
+          m: aghast
+          l:
+            - "服了服了，{addr}身手太俊了！"
+            - "栽了栽了，{addr}高明，{self}彻底服气！"
+            - "哎哟，甘拜下风，再不敢托大了！"
+        esl:
+          m: cocky
+          l:
+            - "嘿嘿，这点本事还差得远呢！"
+            - "哈哈，白费力气，回去多练几年吧！"
+        esf:
+          m: wary
+          l:
+            - "不打就不打，省得费力气。"
+            - "算你识趣，咱们各走各的路！"
+        edp:
+          m: dread
+          l:
+            - "{addr}高抬贵手，{self}再也不敢了！"
+            - "{addr}饶命！银两全奉上，放{self}一马！"
+            - "是{self}有眼无珠，求{addr}赏条活路！"
+            - "磕头赔罪都行，求{addr}别痛下杀手！"
+        edw:
+          m: dread
+          l:
+            - "风紧扯呼，惹不起还躲不起吗！"
+            - "脚底抹油先溜了，今后再不露面！"
+            - "栽大发了！留得青山在，溜之大吉！"
+        eds:
+          m: dread
+          l:
+            - "谢{addr}饶命，{self}马上滚蛋！"
+            - "{addr}真是活菩萨，以后见着绕道走！"
+            - "多谢不杀之恩，{self}这就洗心革面！"
+        edk:
+          - "早知如此……就不该招惹你……"
+          - "这笔买卖……赔掉性命了……"
+        edm:
+          m: wary
+          l:
+            - "算你走运，赶紧滚远点！"
+            - "捡回条命还不快跑！"
+        edf:
+          m: cocky
+          l:
+            - "跑得比兔子还快，哈哈！"
+            - "溜得倒挺急，省得{self}动手！"
+        edrw:
+          m: wary
+          l:
+            - "打成平手，{self}也算扯平了。"
+            - "耗下去没油水，就此罢手！"
+
+  overrides:
+    npc_wu_instructor:
+      os:
+        m: calm
+        l:
+          - "下盘要稳，出招要准，{addr}来试两手吧。"
+          - "安平武馆最重根基，请{addr}先递招！"
+          - "凝神静气，莫贪快招，{self}陪你喂两手。"
+      od:
+        m: fierce
+        l:
+          - "武馆乃习武明理之地，既逼{self}动真格，接招！"
+      ma:
+        - "看清步法发力，接{self}这招『{skill}』！"
+        - "根基全在收发间，看招『{skill}』！"
+      ms_shock:
+        m: shock
+        l:
+          - "好深厚的内劲！武馆多年罕见这等底子！"
+          - "这一招稳准狠辣，{addr}竟藏着这般造诣！"
+      mh:
+        - "好实的力道！下盘稳得像老松树！"
+      esw:
+        m: bow
+        l:
+          - "不错！你如今的桩功根基扎实太多了。"
+          - "好功夫！{self}这身武馆底子已拦不住你了。"
+          - "哈哈痛快！安平出此俊杰，{self}倍感欣慰！"
+      esl:
+        m: calm
+        l:
+          - "莫急，先把基本功打牢，根底打扎实了再来。"
+          - "出招尚可，收势略急，回去多揣摩几遍。"
+      esf:
+        m: bow
+        l:
+          - "收招调息也好，切忌带伤强练。"
+      edp:
+        - "技不如人，{self}护不住武馆颜面，无话可说。"
+
+    npc_anping_sun_butcher:
+      os:
+        m: calm
+        l:
+          - "哈哈，正好活动活动筋骨，来打一场！"
+          - "案板剁累了手痒痒，{addr}来跟{self}碰两拳！"
+          - "刚切完五花肉正有劲儿，痛快过几招！"
+      od:
+        m: fierce
+        l:
+          - "好端端动啥真格！{self}可不怕硬碰硬！"
+          - "来闹肉铺？{self}一身蛮力也不是白长的！"
+      ma:
+        - "接{self}这记实打实的『{skill}』！"
+        - "哈哈，尝尝{self}这招『{skill}』！"
+      ms_shock:
+        m: aghast
+        l:
+          - "哎哟乖乖！这劲儿比铁老汉抡大锤还猛！"
+          - "好家伙！差点把{self}震坐地上，深藏不露啊！"
+      mh:
+        - "哎哟够劲儿！打在身上梆梆响！"
+      esw:
+        m: bow
+        l:
+          - "好家伙，劲儿比{self}还大，痛快！"
+          - "哈哈服了服了！今儿酱牛肉算{self}请你！"
+          - "打得真过瘾！{addr}这身板比铁打的还硬！"
+      esl:
+        m: calm
+        l:
+          - "哈哈承让！回去吃饱酱牛肉再来掰腕子！"
+          - "力气还差一口，过两天手熟了再来找{self}！"
+      edp:
+        - "哎哟打不过打不过，{self}只是个卖肉的，认栽！"
+      eds:
+        m: bow
+        l:
+          - "多谢{addr}大度！回头来挑最肥的五花肉！"
+
+    npc_anping_chen_butou:
+      os:
+        m: calm
+        l:
+          - "既要过招，{self}定当以正道拳脚相待！"
+          - "县衙捕快讲究刚直沉稳，请{addr}赐教！"
+          - "切磋正可砥砺武艺，{addr}请先起手！"
+      od:
+        m: fierce
+        l:
+          - "公堂法度不容挑衅，{self}必不轻纵！"
+          - "既敢在安平撒野，休怪{self}铁面无私！"
+      ma:
+        - "正气凛然，接{self}这式『{skill}』！"
+        - "且看县衙硬功——『{skill}』！"
+      ms_shock:
+        m: shock
+        l:
+          - "好雄浑的内力！{addr}绝非寻常过客！"
+      esw:
+        m: bow
+        l:
+          - "好身手！安平有此俊杰，宵小不敢放肆！"
+          - "佩服！{self}输得服气，望助县衙安民！"
+          - "{addr}武艺高绝，正气凛然，{self}钦佩！"
+      esl:
+        m: calm
+        l:
+          - "承让了，北郊匪患颇凶，勤加磨炼再出镇！"
+          - "拳脚已有模样，再稳三分便可接悬赏！"
+      edp:
+        - "今日技不如人，公门铁骨绝不苟且求饶！"
+      edw:
+        m: bow
+        l:
+          - "{addr}手段惊人，{self}今日暂退一步。"
+
+    npc_p2_shen_shaoyou:
+      os:
+        m: calm
+        l:
+          - "行商走镖也得懂些拳脚，请{addr}赐教。"
+          - "中原驿道风尘仆仆，正缺一场好切磋解乏！"
+          - "待{self}收起折扇，领教{addr}几招高明。"
+      od:
+        m: wary
+        l:
+          - "和气生财不成，{self}也只好拔手护货了！"
+          - "驿道上想动粗？{self}可不是白混江湖的！"
+      ma:
+        - "笑纳{self}这记『{skill}』！"
+        - "请品评这式商路防身招『{skill}』！"
+      ms_shock:
+        m: aghast
+        l:
+          - "好家伙！走遍南北都没看清{addr}深浅！"
+      mh:
+        - "好利落的身手，差点掀翻{self}的茶桌！"
+      esw:
+        m: bow
+        l:
+          - "{addr}手段了得，日后商道还望多照拂。"
+          - "佩服！有{addr}压阵，哪趟镖走不稳？"
+          - "好身手！回安平定请{addr}吃桂花米糕！"
+      esl:
+        m: calm
+        l:
+          - "承让，驿道货架兵甲齐备，不妨挑件称手的。"
+      edp:
+        - "和气生财嘛，{addr}留步，银货都好商量！"
+      eds:
+        m: bow
+        l:
+          - "多谢{addr}大度，日后驿道相见必有厚报！"
+
+    npc_p2_bagua_yan_zidian:
+      os:
+        m: calm
+        l:
+          - "八卦重刀雷霆之势，{addr}且接{self}几招！"
+          - "踏入镇远正堂便以武论英雄，{addr}请起势！"
+          - "定岳八方掌与重刀皆在此，{addr}放手攻来！"
+          - "北境风烈，正适合与{addr}痛快拆上几十合！"
+      od:
+        m: fierce
+        l:
+          - "既要以全力印证镇远重刀，{self}奉陪到底！"
+          - "正堂之上从无虚招，接{self}雷霆全力！"
+      ma:
+        - "听雷霆炸响，接{self}这式『{skill}』！"
+        - "八卦镇岳之威，看招『{skill}』！"
+        - "沉腰站稳了，吃{self}一记『{skill}』！"
+      ms_shock:
+        m: shock
+        l:
+          - "好雄浑的气魄！竟震得{self}掌心发麻！"
+          - "深藏不露！北境数十年没遇过这等硬手了！"
+      mh:
+        - "好重的劲道！震得正堂地砖都在响，痛快！"
+        - "哈哈，能破开{self}防势，果然真豪杰！"
+      mc:
+        - "气血激荡……竟能把{self}逼到这步田地！"
+      mr:
+        - "镇远堡主岂会轻退！看{self}雷霆反震！"
+      esw:
+        m: bow
+        l:
+          - "痛快！这等刚猛气度，{self}佩服！"
+          - "哈哈大好！压服{self}镇远重刀，当真英雄！"
+          - "好功夫！镇远正堂今日算开了眼界！"
+          - "{addr}神功盖世，{self}输得酣畅淋漓！"
+      esl:
+        m: calm
+        l:
+          - "劲道还差三分沉厚，回去苦炼臂力再来！"
+          - "底子不错，只是破不了八卦重势，改日再战！"
+      esf:
+        m: bow
+        l:
+          - "收刀入鞘，改日再同{addr}痛饮烈酒！"
+      edp:
+        - "胜负分明，镇远堡主顶天立地，绝无二话！"
+        - "技不如人罢了，{self}岂会折节低头！"
+      edw:
+        m: bow
+        l:
+          - "好手段！今日正堂之战，{self}彻底服气！"
+      eds:
+        m: bow
+        l:
+          - "{addr}胸襟如海，镇远堡记下这份大义！"
+      edrw:
+        m: bow
+        l:
+          - "哈哈痛快！势均力敌，改日再战三百回合！"
+
+    npc_p3_chilian_yu_canglan:
+      os:
+        m: calm
+        l:
+          - "赤莲真气如炉，{addr}只管放手攻来！"
+          - "五指山大殿迎四海豪杰，请{addr}亮招！"
+          - "降魔重杖在此，让{self}掂掂你的真气火候！"
+      od:
+        m: fierce
+        l:
+          - "既要全力印证赤莲重杖，{self}倾力相迎！"
+          - "大殿之上以武明志，接{self}雷火重杖！"
+      ma:
+        - "气血如炉，接{self}这记『{skill}』！"
+        - "五指山重势压来，看招『{skill}』！"
+      ms_shock:
+        m: shock
+        l:
+          - "好炽烈的真气！五指山罕见这等奇才！"
+          - "这一手浑厚无匹，震得{self}护元真气翻涌！"
+      mh:
+        - "好浑厚的劲道，打得像铁锤敲钟般响亮！"
+      esw:
+        m: bow
+        l:
+          - "哈哈，好浑厚的劲道，{self}输得痛快！"
+          - "好气魄！压得住赤莲重杖，真乃当世豪杰！"
+          - "心服口服！今日大殿一战，{self}畅怀大笑！"
+      esl:
+        m: calm
+        l:
+          - "气血根基还欠火候，练厚内功再来拆招！"
+          - "胆魄可嘉，只是重杖之下犹欠两分沉稳！"
+      edp:
+        - "光明磊落输得起，赤莲教主岂会低头求饶！"
+      edw:
+        m: bow
+        l:
+          - "技不如人，{self}甘拜下风，无愧英雄本色！"
+      eds:
+        m: bow
+        l:
+          - "{addr}豪义大度，赤莲教上下铭感于心！"
+
+  rules:
+    # --- 1. 8 Civilians Full-Stage R9_CIVILIAN_DUEL Guard (Red-09, pri: 8/9) ---
+    - id: c_civ_wang_apo_od
+      stages: [od]
+      when: { npc: npc_anping_wang_apo, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "哎哟！{addr}怎么对{self}动起手来，快住手！"
+        - "{addr}息怒啊，{self}只握得动竹扫帚，哪会打架！"
+    - id: c_civ_wang_apo_edp
+      stages: [edp]
+      when: { npc: npc_anping_wang_apo, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "{addr}行行好，饶过{self}这条老命吧！"
+        - "街坊邻里一场，求{addr}高抬贵手啊！"
+    - id: c_civ_wang_apo_eds
+      stages: [eds, edw]
+      when: { npc: npc_anping_wang_apo, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "多谢{addr}留情！{self}这就回院里躲着去。"
+    - id: c_civ_pawn_boss_od
+      stages: [od]
+      when: { npc: npc_anping_pawn_boss, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "{addr}息怒！价钱好商量，万万莫砸当铺啊！"
+        - "哎呀，{self}只是摇算盘的生意人，别动手！"
+    - id: c_civ_pawn_boss_edp
+      stages: [edp]
+      when: { npc: npc_anping_pawn_boss, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "{addr}饶命！柜上碎银都好说，莫伤{self}性命！"
+    - id: c_civ_pawn_boss_eds
+      stages: [eds, edw]
+      when: { npc: npc_anping_pawn_boss, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "多谢{addr}不杀之恩，{self}这就闭门歇业！"
+    - id: c_civ_liu_sanniang_od
+      stages: [od]
+      when: { npc: npc_anping_liu_sanniang, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "{addr}有话好好说，客栈开门迎客，何苦动武！"
+        - "哎呀{addr}莫动怒，打坏桌椅可怎么好！"
+    - id: c_civ_liu_sanniang_edp
+      stages: [edp]
+      when: { npc: npc_anping_liu_sanniang, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "{addr}高抬贵手，{self}还要照看这间客栈呢！"
+    - id: c_civ_liu_sanniang_eds
+      stages: [eds, edw]
+      when: { npc: npc_anping_liu_sanniang, rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 9
+      tone: formal
+      lines:
+        - "谢{addr}手下留情，客栈上下感念大德！"
+    - id: c_civilian_od
+      stages: [od]
+      when: { rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 8
+      tone: formal
+      lines:
+        - "{addr}息怒！{self}只是寻常百姓，何苦相逼！"
+        - "哎呀，{addr}有话好说，莫要对百姓动武啊！"
+        - "{self}手无缚鸡之力，求{addr}千万别动手！"
+    - id: c_civilian_os
+      stages: [os]
+      when: { rel: R9_CIVILIAN_DUEL, mode: spar }
+      pri: 8
+      tone: formal
+      lines:
+        - "{self}不通武艺，只敢胡乱比划两下。"
+        - "哎呀，{addr}千万轻些，{self}经不起磕碰。"
+    - id: c_civilian_mid_spar
+      stages: [ma, ms_shock, mh, mc, mp, mr, ms]
+      when: { rel: R9_CIVILIAN_DUEL, mode: spar }
+      pri: 8
+      tone: formal
+      lines:
+        - "哎哟，{addr}轻点手，{self}实在招架不住！"
+        - "停手停手，{self}腿脚都要发软啦！"
+    - id: c_civilian_mid_duel
+      stages: [ma, ms_shock, mh, mc, mp, mr, ms]
+      when: { rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 8
+      tone: formal
+      lines:
+        - "住手啊{addr}，{self}只是平民百姓！"
+        - "哎哟好疼啊，求{addr}千万手下留情！"
+        - "救命啊！{self}招架不住了，别打了！"
+    - id: c_civilian_esw
+      stages: [esw]
+      when: { rel: R9_CIVILIAN_DUEL, mode: spar }
+      pri: 8
+      tone: formal
+      lines:
+        - "{self}早就认输啦，{addr}真好身手！"
+    - id: c_civilian_esl_esf
+      stages: [esl, esf, edrw]
+      when: { rel: R9_CIVILIAN_DUEL }
+      pri: 8
+      tone: formal
+      lines:
+        - "谢天谢地，总算停手了，吓坏{self}了。"
+    - id: c_civilian_edp
+      stages: [edp]
+      when: { rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 8
+      tone: formal
+      lines:
+        - "{addr}饶命啊！{self}老实本分，求放一条生路！"
+        - "求{addr}高抬贵手，{self}家里还有人指望呢！"
+    - id: c_civilian_edw_eds
+      stages: [edw, eds]
+      when: { rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 8
+      tone: formal
+      lines:
+        - "多谢{addr}饶命！{self}这就远远躲开！"
+        - "谢{addr}不伤性命，真是大慈大悲！"
+    - id: c_civilian_edk
+      stages: [edk]
+      when: { rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 8
+      tone: formal
+      lines:
+        - "寻常百姓……竟遭此无妄之灾……"
+    - id: c_civilian_edm_edf
+      stages: [edm, edf]
+      when: { rel: R9_CIVILIAN_DUEL, mode: duel }
+      pri: 8
+      tone: formal
+      lines:
+        - "阿弥陀佛，总算走远了，吓死{self}了！"
+
+    # --- 2. 严紫电 (#11) Showcase Rules (Shot 1, Gender-Lock, 90yo Ageless Former Disciple) ---
+    - id: c_yan_active_teacher_os
+      stages: [os]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R4_ACTIVE_TEACHER, gender: m, mode: spar }
+      pri: 4
+      tone: mentor
+      m: calm
+      lines:
+        - "来！拿出八卦刀掌真劲，让为师听听雷霆之声！"
+        - "{addr}沉腰出招，为师今日好好验验你的臂力！"
+        - "莫缩手缩脚，在正堂尽管往为师身上招呼！"
+    - id: c_yan_active_teacher_mh
+      stages: [mh]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], gender: m, mode: spar }
+      pri: 4
+      tone: mentor
+      lines:
+        - "哈哈好劲道！这才像我八卦门调教出来的好手！"
+    - id: c_yan_active_teacher_esw
+      stages: [esw]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R4_ACTIVE_TEACHER, gender: m, mode: spar }
+      pri: 4
+      tone: mentor
+      m: bow
+      lines:
+        - "哈哈痛快！压得住为师重刀，你已够格出师了！"
+        - "青出于蓝而胜于蓝，镇远堡有你为师大慰！"
+        - "好刚猛的劲道！镇远重刀终究传对人了！"
+    - id: c_yan_active_teacher_esl
+      stages: [esl]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R4_ACTIVE_TEACHER, gender: m, mode: spar }
+      pri: 4
+      tone: mentor
+      m: calm
+      lines:
+        - "臂力还差三分火候，去演武场再挥三百重刀！"
+    - id: c_yan_grad_teacher_os
+      stages: [os]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R4_ACTIVE_TEACHER_GRAD, gender: m, mode: spar }
+      pri: 4
+      tone: mentor
+      m: calm
+      lines:
+        - "既已出师，今日不必敬让，拿全力同为师硬碰！"
+        - "好徒儿，放开手脚与为师痛快拆上几十合！"
+    - id: c_yan_grad_teacher_esw
+      stages: [esw]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R4_ACTIVE_TEACHER_GRAD, gender: m, mode: spar }
+      pri: 4
+      tone: mentor
+      m: bow
+      lines:
+        - "哈哈好！出师后更胜往昔，镇远堡后继有人！"
+        - "好雷霆气魄！为师这身刀掌总算传对人了！"
+    - id: c_yan_former_leap_top
+      stages: [os, ms_shock]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R5_FORMER_MASTER, leap: LEAP_REALM_TOP }
+      pri: 6
+      m: shock
+      lines:
+        - "哈哈！当年门下旧徒竟已返璞归真，{self}大慰！"
+        - "昔日镇远旧徒踏入绝顶宗师，真是平生快事！"
+    - id: c_yan_former_ageless_os
+      stages: [os]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R5_FORMER_MASTER, age: ageless, mode: spar }
+      pri: 6
+      m: bow
+      lines:
+        - "哈哈！容颜不老返璞归真，{self}旧徒竟成宗师！"
+        - "当年堂前练刀的旧徒，如今返璞归真，痛快！"
+    - id: c_yan_former_ageless_esw
+      stages: [esw]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R5_FORMER_MASTER, age: ageless, mode: spar }
+      pri: 6
+      m: bow
+      lines:
+        - "教出这般返璞归真的旧徒，{self}此生无憾！"
+    - id: c_yan_former_master_os
+      stages: [os]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R5_FORMER_MASTER, mode: spar }
+      pri: 4
+      m: calm
+      lines:
+        - "离堡后还回正堂过招，{self}甚是欢喜！"
+        - "哪怕另投他派，在{self}眼里你永远是镇远好汉！"
+    - id: c_yan_former_master_esw
+      stages: [esw]
+      when: { npc: npc_p2_bagua_yan_zidian, rel: R5_FORMER_MASTER, mode: spar }
+      pri: 4
+      m: bow
+      lines:
+        - "哈哈痛快！你在外融会百家，{self}替你骄傲！"
+    - id: c_yan_female_guest_os
+      stages: [os]
+      when: { npc: npc_p2_bagua_yan_zidian, gender: f, mode: spar }
+      pri: 3
+      m: calm
+      lines:
+        - "好胆气！{addr}敢闯八卦正堂，{self}敬佩万分！"
+        - "巾帼风采非凡，今日以武会友，{self}绝不留手！"
+    - id: c_yan_female_guest_esw
+      stages: [esw]
+      when: { npc: npc_p2_bagua_yan_zidian, gender: f, mode: spar }
+      pri: 3
+      m: bow
+      lines:
+        - "好一个巾帼英雄！今日败在{addr}手下，痛快！"
+        - "刚柔并济、胆气过人，{addr}令{self}彻底折服！"
+    - id: c_yan_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p2_bagua_yan_zidian, leap: LEAP_REALM_TOP }
+      pri: 5
+      m: shock
+      lines:
+        - "返璞归真、雷霆内敛！{addr}已入绝顶之境！"
+    - id: c_yan_leap_cross
+      stages: [ms_shock]
+      when: { npc: npc_p2_bagua_yan_zidian, leap: LEAP_CROSS_SECT }
+      pri: 5
+      m: shock
+      lines:
+        - "竟融会他派绝学至此，{self}佩服之至！"
+    - id: c_yan_leap_band
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p2_bagua_yan_zidian, leap: LEAP_REALM_BAND }
+      pri: 5
+      m: shock
+      lines:
+        - "数日不见劲道暴涨，{addr}进境真叫{self}吃惊！"
+    - id: c_yan_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_p2_bagua_yan_zidian, leap: LEAP_CUSTOM_WEAPON }
+      pri: 5
+      m: calm
+      lines:
+        - "好一口地火神兵！拿来同{self}重刀碰一碰！"
+    - id: c_yan_victor_spar
+      stages: [os]
+      when: { npc: npc_p2_bagua_yan_zidian, percept: recognize_victor, mode: spar }
+      pri: 2
+      m: calm
+      lines:
+        - "上回领教过{addr}神威，今日重刀再讨高招！"
+    - id: c_yan_evil_clash
+      stages: [os, od]
+      when: { npc: npc_p2_bagua_yan_zidian, morals: evil }
+      pri: 3
+      m: fierce
+      lines:
+        - "你既行邪路，休怪{self}八方掌下不容情面！"
+
+    # --- 3. 周教头 (#02) Signature Rules (Shot 4: LEAP_REALM_TOP / ROLE_FLIP / CROSS_SECT) ---
+    - id: c_zhou_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_wu_instructor, leap: LEAP_REALM_TOP }
+      pri: 5
+      m: shock
+      lines:
+        - "昔日在武馆扎桩喂招，今竟成返璞宗师，{self}大慰！"
+        - "当年武馆启蒙，如今返璞归真衣锦还乡，太欣慰了！"
+        - "这等返璞宗师气象！安平武馆走出真龙，此生无憾！"
+    - id: c_zhou_leap_role_flip
+      stages: [os, od]
+      when: { npc: npc_wu_instructor, leap: LEAP_ROLE_FLIP }
+      pri: 5
+      m: bow
+      lines:
+        - "昔日在{self}手下吃亏，如今气势竟已反超！"
+        - "好啊！当年败在武馆，今日衣锦归来雪耻啦！"
+    - id: c_zhou_leap_cross
+      stages: [ms_shock]
+      when: { npc: npc_wu_instructor, leap: LEAP_CROSS_SECT }
+      pri: 5
+      m: shock
+      lines:
+        - "竟将名门绝学练至化境，{self}今日大开眼界！"
+        - "当年只授武馆基本招，如今他派绝学竟纯熟至此！"
+    - id: c_zhou_leap_band
+      stages: [os, od, ms_shock]
+      when: { npc: npc_wu_instructor, leap: LEAP_REALM_BAND }
+      pri: 5
+      m: shock
+      lines:
+        - "数日不见修为暴涨，{self}当真刮目相看！"
+        - "功力跃升如此神速，果然是难得的武学奇才！"
+    - id: c_zhou_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_wu_instructor, leap: LEAP_CUSTOM_WEAPON }
+      pri: 5
+      m: bow
+      lines:
+        - "好一口百炼神兵，比武馆青钢剑强出百倍！"
+    - id: c_zhou_victor_spar
+      stages: [os]
+      when: { npc: npc_wu_instructor, percept: recognize_victor, mode: spar }
+      pri: 3
+      m: bow
+      lines:
+        - "昔日教过你扎桩，如今换{self}向{addr}讨教！"
+        - "你在外闯出大名仍回武馆切磋，{self}欢喜！"
+    - id: c_zhou_town_mentor_os
+      stages: [os]
+      when: { npc: npc_wu_instructor, rel: R7_TOWN_MENTOR, mode: spar }
+      pri: 1
+      m: calm
+      lines:
+        - "让我看看武馆教的基本功架练熟了几分！"
+    - id: c_zhou_evil_warn
+      stages: [os, od]
+      when: { npc: npc_wu_instructor, morals: evil }
+      pri: 2
+      m: fierce
+      lines:
+        - "习武先修德，莫要辜负安平父老的期许！"
+
+    # --- 4. 孙二屠夫 / 陈捕头 / 沈少游 / 余沧澜 Signature Rules ---
+    - id: c_sun_under
+      stages: [os, od]
+      when: { npc: npc_anping_sun_butcher, percept: [underestimate_youth, underestimate_plain] }
+      pri: 3
+      m: cocky
+      lines:
+        - "哈哈，细胳膊细腿的，接得住{self}一拳吗？"
+    - id: c_sun_victor_spar
+      stages: [os]
+      when: { npc: npc_anping_sun_butcher, percept: recognize_victor, mode: spar }
+      pri: 3
+      m: calm
+      lines:
+        - "哈哈，赢过{self}的硬茬又逛集市啦，再来两下！"
+    - id: c_sun_leap_top
+      stages: [os, ms_shock]
+      when: { npc: npc_anping_sun_butcher, leap: LEAP_REALM_TOP }
+      pri: 5
+      m: aghast
+      lines:
+        - "哎哟喂！如今这返璞精气神，{self}蛮力顶不住啦！"
+    - id: c_sun_leap_band
+      stages: [os, ms_shock]
+      when: { npc: npc_anping_sun_butcher, leap: LEAP_REALM_BAND }
+      pri: 5
+      m: aghast
+      lines:
+        - "几天不见练成这般铁打筋骨，太厉害啦！"
+    - id: c_chen_bounty_hero_os
+      stages: [os]
+      when: { npc: npc_anping_chen_butou, deed: [d_bounty_righteous, d_liuling_cleared], mode: spar }
+      pri: 3
+      m: bow
+      lines:
+        - "连破重案的义士当面，{self}荣幸领教！"
+    - id: c_chen_bounty_hero_esw
+      stages: [esw]
+      when: { npc: npc_anping_chen_butou, deed: [d_bounty_righteous, d_liuling_cleared], mode: spar }
+      pri: 3
+      m: bow
+      lines:
+        - "好身手！有{addr}护境，安平百姓无忧！"
+    - id: c_chen_evil_od
+      stages: [od]
+      when: { npc: npc_anping_chen_butou, morals: evil, mode: duel }
+      pri: 3
+      m: fierce
+      lines:
+        - "你身上血债累累，{self}定要拿你归案！"
+    - id: c_chen_evil_os
+      stages: [os]
+      when: { npc: npc_anping_chen_butou, morals: evil, mode: spar }
+      pri: 3
+      m: fierce
+      lines:
+        - "纵是切磋，{self}也要敲打你莫入邪途！"
+    - id: c_shen_escort_os
+      stages: [os]
+      when: { npc: npc_p2_shen_shaoyou, deed: d_escort_master, mode: spar }
+      pri: 3
+      m: bow
+      lines:
+        - "连沧溟总魁都折在你手里，{self}荣幸讨教！"
+    - id: c_shen_escort_esw
+      stages: [esw]
+      when: { npc: npc_p2_shen_shaoyou, deed: d_escort_master, mode: spar }
+      pri: 3
+      m: bow
+      lines:
+        - "佩服！连沧溟总魁都不敌{addr}，商道太平了！"
+    - id: c_shen_forged_os
+      stages: [os]
+      when: { npc: npc_p2_shen_shaoyou, deed: d_forged_weapon, mode: spar }
+      pri: 2
+      m: calm
+      lines:
+        - "这口剑炉神兵成色非凡，请让{self}开开眼！"
+    - id: c_shen_victor
+      stages: [os]
+      when: { npc: npc_p2_shen_shaoyou, percept: recognize_victor, mode: spar }
+      pri: 2
+      m: calm
+      lines:
+        - "上回便知{addr}厉害，今日算{self}赔本陪练！"
+    - id: c_shen_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p2_shen_shaoyou, leap: LEAP_REALM_TOP }
+      pri: 5
+      m: aghast
+      lines:
+        - "几趟镖走完再见，{addr}竟成返璞绝顶大人物！"
+    - id: c_shen_leap_band
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p2_shen_shaoyou, leap: LEAP_REALM_BAND }
+      pri: 5
+      m: shock
+      lines:
+        - "短短时日进境如飞，{self}这趟眼力算彻底看走眼！"
+    - id: c_shen_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_p2_shen_shaoyou, leap: LEAP_CUSTOM_WEAPON }
+      pri: 5
+      m: shock
+      lines:
+        - "好一口剑炉百炼神锋，风大匠炉里淬出来的吧？"
+    - id: c_yu_active_teacher_os
+      stages: [os]
+      when: { npc: npc_p3_chilian_yu_canglan, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], mode: spar }
+      pri: 4
+      tone: mentor
+      m: calm
+      lines:
+        - "赤莲弟子顶天立地，放开气血与为师硬撼几杖！"
+        - "{addr}沉住护元真气，接为师重杖考校！"
+    - id: c_yu_active_teacher_esw
+      stages: [esw]
+      when: { npc: npc_p3_chilian_yu_canglan, rel: [R4_ACTIVE_TEACHER, R4_ACTIVE_TEACHER_GRAD], mode: spar }
+      pri: 4
+      tone: mentor
+      m: bow
+      lines:
+        - "哈哈好气血！压得住为师重杖，赤莲威名必扬！"
+        - "青出于蓝气贯长虹！为师今日输得何等痛快！"
+    - id: c_yu_former_master_os
+      stages: [os]
+      when: { npc: npc_p3_chilian_yu_canglan, rel: R5_FORMER_MASTER, mode: spar }
+      pri: 4
+      m: calm
+      lines:
+        - "出师游历四海归来，快让{self}见识你的新绝艺！"
+    - id: c_yu_former_master_esw
+      stages: [esw]
+      when: { npc: npc_p3_chilian_yu_canglan, rel: R5_FORMER_MASTER, mode: spar }
+      pri: 4
+      m: bow
+      lines:
+        - "好一身豪烈筋骨！不愧曾在五指山炼过炉火！"
+    - id: c_yu_leap_top
+      stages: [os, od, ms_shock]
+      when: { npc: npc_p3_chilian_yu_canglan, leap: LEAP_REALM_TOP }
+      pri: 5
+      m: shock
+      lines:
+        - "气血收放返璞归真，{addr}已成一代武林大宗！"
+    - id: c_yu_leap_cross
+      stages: [ms_shock]
+      when: { npc: npc_p3_chilian_yu_canglan, leap: LEAP_CROSS_SECT }
+      pri: 5
+      m: shock
+      lines:
+        - "竟将他派绝学练至这般火候，{self}佩服！"
+    - id: c_yu_leap_weapon
+      stages: [os, od]
+      when: { npc: npc_p3_chilian_yu_canglan, leap: LEAP_CUSTOM_WEAPON }
+      pri: 5
+      m: calm
+      lines:
+        - "好一口剑炉神锋！拿来同{self}重杖硬碰一番！"
+    - id: c_yu_evil_clash
+      stages: [os, od]
+      when: { npc: npc_p3_chilian_yu_canglan, morals: evil }
+      pri: 2
+      m: fierce
+      lines:
+        - "赤莲教重的是侠义二字，岂容邪佞玷污大殿！"
+
+    # --- 5. Four-Act Reversal for Squad C 4 Voices (pri: 0 / Act 1 pri: 2) ---
+    - id: c_under_youth_hero_spar
+      stages: [os]
+      when: { percept: underestimate_youth, voice: [v_bold_hero, v_heroine_swift], mode: spar }
+      pri: 2
+      m: cocky
+      lines:
+        - "哈哈，{addr}年纪尚轻，{self}先让你三招如何？"
+        - "{addr}初出茅庐胆气不小，先递两招看看底子！"
+    - id: c_under_youth_hero_duel
+      stages: [od]
+      when: { percept: underestimate_youth, voice: [v_bold_hero, v_heroine_swift], mode: duel }
+      pri: 2
+      m: cocky
+      lines:
+        - "{addr}年纪轻轻便敢放肆，今日教你懂点规矩！"
+    - id: c_under_elder_hero_spar
+      stages: [os]
+      when: { percept: underestimate_elder, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 2
+      m: cocky
+      lines:
+        - "{addr}年事已高，动起手来小心闪了筋骨！"
+    - id: c_under_elder_hero_duel
+      stages: [od]
+      when: { percept: underestimate_elder, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: duel }
+      pri: 2
+      m: cocky
+      lines:
+        - "{addr}须发皆白还来趟浑水，莫怪{self}手重！"
+    - id: c_under_plain_hero
+      stages: [os, od]
+      when: { percept: underestimate_plain, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger] }
+      pri: 2
+      m: cocky
+      lines:
+        - "{addr}气息平平，先接{self}两招掂掂斤两！"
+    - id: c_under_youth_ranger_spar
+      stages: [os]
+      when: { percept: underestimate_youth, voice: v_jianghu_ranger, mode: spar }
+      pri: 2
+      m: cocky
+      lines:
+        - "{addr}初涉江湖吧？先跟{self}拆两招开开眼！"
+    - id: c_under_youth_ranger_duel
+      stages: [od]
+      when: { percept: underestimate_youth, voice: v_jianghu_ranger, mode: duel }
+      pri: 2
+      m: cocky
+      lines:
+        - "{addr}毛都没长齐便敢拦道，真不知江湖险恶！"
+    - id: c_under_youth_shrewd_duel
+      stages: [od]
+      when: { percept: underestimate_youth, voice: v_market_shrewd, mode: duel }
+      pri: 2
+      m: cocky
+      lines:
+        - "哈哈！{addr}乳臭未干也学人出头，滚回家去！"
+    - id: c_under_elder_plain_shrewd
+      stages: [od]
+      when: { percept: [underestimate_elder, underestimate_plain], voice: v_market_shrewd, mode: duel }
+      pri: 2
+      m: cocky
+      lines:
+        - "嘿嘿，{addr}看着好欺负，今天就拿你开张！"
+    - id: c_ms_shock_fame_ranger
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        voice: v_jianghu_ranger
+        deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying, d_bounty_righteous, d_bounty_evil, d_escort_master]
+      pri: 1
+      tone: awe
+      m: aghast
+      lines:
+        - "这招路数……莫非正是威震江湖的{fameName}？！"
+        - "走南闯北常闻{fameName}大名，竟真撞在眼前！"
+    - id: c_ms_shock_fame_hero
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        voice: [v_bold_hero, v_heroine_swift]
+        deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying, d_bounty_righteous, d_bounty_evil, d_escort_master]
+      pri: 1
+      tone: awe
+      m: aghast
+      lines:
+        - "好骇人的气象！原来当面正是{fameName}！"
+        - "久仰{fameName}威名，{self}险些当面错认！"
+    - id: c_ms_shock_fame_shrewd
+      stages: [ms_shock]
+      when:
+        percept: [underestimate_youth, underestimate_elder, underestimate_plain]
+        voice: v_market_shrewd
+        deed: [d_guixu_clear, d_liuling_cleared, d_forged_weapon, d_beat_xuanwei, d_beat_yanzidian, d_beat_baichenshuang, d_beat_liqingyi, d_beat_yucanglan, d_beat_xiewuying, d_bounty_righteous, d_bounty_evil, d_escort_master]
+      pri: 1
+      tone: awe
+      self: 小的
+      m: aghast
+      lines:
+        - "坏了坏了！莫非竟是传闻中的{fameName}？！"
+        - "老天爷！撞上{fameName}，{self}腿都软了！"
+    - id: c_ms_shock_jianghu
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger] }
+      pri: 0
+      tone: awe
+      m: aghast
+      lines:
+        - "好惊人的内劲！{self}方才实在大意轻敌！"
+        - "险些一招落败！原来{addr}是深藏不露的高手！"
+    - id: c_ms_shock_shrewd
+      stages: [ms_shock]
+      when: { percept: [underestimate_youth, underestimate_elder, underestimate_plain], voice: v_market_shrewd }
+      pri: 0
+      tone: awe
+      self: 小的
+      m: aghast
+      lines:
+        - "踢上铁板了！{addr}分明是绝顶高手！"
+        - "嘶——手都震麻了！{self}真是有眼无珠！"
+    - id: c_act3_hero_esw
+      stages: [esw]
+      when: { shocked: 1, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 1
+      m: bow
+      lines:
+        - "方才走眼是{self}的不是，这一局输得心服口服！"
+        - "好深厚的真功夫！{self}收回狂言，甘拜下风！"
+    - id: c_act3_shrewd_esw
+      stages: [esw]
+      when: { shocked: 1, voice: v_market_shrewd, mode: spar }
+      pri: 1
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "服了服了！方才嘴贱，{addr}大人大量莫计较！"
+    - id: c_act3_shrewd_duel_collapse
+      stages: [edp, eds]
+      when: { shocked: 1, voice: v_market_shrewd, mode: duel }
+      pri: 1
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "{addr}饶命！{self}狗眼看人低，以后见着绕三里走！"
+        - "求{addr}放{self}一条生路，再不敢胡作非为了！"
+    - id: c_victor_jianghu_spar
+      stages: [os]
+      when: { percept: recognize_victor, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "上回领教过{addr}硬手，今日再痛快切磋一场！"
+        - "前番输得服气，今次{self}可要全力讨教了！"
+    - id: c_victor_jianghu_duel
+      stages: [od]
+      when: { percept: recognize_victor, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: duel }
+      pri: 0
+      lines:
+        - "早知{addr}极难对付，这一战{self}绝不敢松懈！"
+        - "前番吃过你的亏，今日唯有拼尽全力一战！"
+    - id: c_victor_shrewd
+      stages: [os, od]
+      when: { percept: recognize_victor, voice: v_market_shrewd }
+      pri: 0
+      tone: awe
+      self: 小的
+      m: dread
+      lines:
+        - "哎哟又是{addr}！上回被打怕了，别逼太紧啊！"
+
+    # --- 6. Bagua / Chilian / Huajian Sect Rules + 5 LEAP_* + RelEvents ---
+    - id: c_teacher_active_jianghu
+      stages: [os]
+      when: { rel: R4_ACTIVE_TEACHER, voice: [v_bold_hero, v_heroine_swift], mode: spar }
+      pri: 0
+      tone: mentor
+      m: calm
+      lines:
+        - "{addr}稳住下盘，让为师验验你近日练得如何！"
+        - "拿出真劲往为师身上打，莫要留手！"
+    - id: c_teacher_grad_jianghu_os
+      stages: [os]
+      when: { rel: R4_ACTIVE_TEACHER_GRAD, voice: [v_bold_hero, v_heroine_swift], mode: spar }
+      pri: 0
+      tone: mentor
+      m: calm
+      lines:
+        - "你既已出师，放开手脚与为师痛快印证一番！"
+    - id: c_teacher_grad_jianghu_esw
+      stages: [esw]
+      when: { rel: R4_ACTIVE_TEACHER_GRAD, voice: [v_bold_hero, v_heroine_swift], mode: spar }
+      pri: 0
+      tone: mentor
+      m: bow
+      lines:
+        - "好！青出于蓝，为师看着心里痛快！"
+    - id: c_former_master_jianghu_os
+      stages: [os]
+      when: { rel: R5_FORMER_MASTER, voice: [v_bold_hero, v_heroine_swift], mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "自立门户后风采更盛，快亮出新招给{self}瞧瞧！"
+    - id: c_former_master_jianghu_esw
+      stages: [esw]
+      when: { rel: R5_FORMER_MASTER, voice: [v_bold_hero, v_heroine_swift], mode: spar }
+      pri: 0
+      m: bow
+      lines:
+        - "别来无恙！你如今的身手，{self}由衷替你高兴！"
+    - id: c_same_sect_jianghu
+      stages: [os]
+      when: { rel: [R6_SAME_SECT_SENIOR, R6_SAME_SECT_PEER], voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "同门切磋不必拘礼，亮招让{self}瞧瞧进境！"
+        - "同出一门正好互相印证，放手递招吧！"
+    - id: c_leap_top_jianghu
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_TOP, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger] }
+      pri: 2
+      m: shock
+      lines:
+        - "气息返璞归真……{addr}竟已步入绝顶宗师之境！"
+    - id: c_leap_role_flip_jianghu
+      stages: [os, od]
+      when: { leap: LEAP_ROLE_FLIP, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger] }
+      pri: 2
+      m: shock
+      lines:
+        - "昔日尚占你上风，如今气势竟压过{self}！"
+    - id: c_leap_band_jianghu
+      stages: [os, od, ms_shock]
+      when: { leap: LEAP_REALM_BAND, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger] }
+      pri: 2
+      m: shock
+      lines:
+        - "数日不见，{addr}这身修为简直脱胎换骨！"
+    - id: c_leap_weapon_jianghu
+      stages: [os, od]
+      when: { leap: LEAP_CUSTOM_WEAPON, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger] }
+      pri: 2
+      m: shock
+      lines:
+        - "好凛冽的神兵锋芒！莫非出自剑炉地火？！"
+    - id: c_leap_cross_sect_jianghu
+      stages: [ms_shock]
+      when: { leap: LEAP_CROSS_SECT, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger] }
+      pri: 2
+      m: shock
+      lines:
+        - "竟连他派上乘绝学都融会贯通，实在惊人！"
+    - id: c_ageless_jianghu_spar
+      stages: [os]
+      when: { percept: see_through_ageless, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "{addr}容颜如玉神光内敛，必是驻颜有成的奇才！"
+        - "驻颜不老却气度浑厚，能与{addr}切磋幸甚！"
+        - "这般驻颜藏锋的境界，{self}难得一见，请！"
+    - id: c_ageless_jianghu_duel
+      stages: [od]
+      when: { percept: see_through_ageless, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: duel }
+      pri: 0
+      lines:
+        - "{addr}驻颜不老内息如潮，{self}岂敢有半分轻敌！"
+        - "容颜如旧却隐含杀威，今日定当全力迎战！"
+    - id: c_unfat_jianghu_spar
+      stages: [os]
+      when: { percept: sense_unfathomable, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "{addr}气机沉凝深不可测，请先递招开开眼！"
+        - "看不透{addr}深浅，今日正好以武印证一番！"
+        - "好内敛的功力！{self}打起十二分精神接招！"
+        - "锋芒尽敛、如渊似岳，请{addr}不吝指点！"
+        - "面对{addr}这等高深气度，{self}反倒手痒得紧！"
+    - id: c_unfat_jianghu_duel
+      stages: [od]
+      when: { percept: sense_unfathomable, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: duel }
+      pri: 0
+      lines:
+        - "来者气机深不可测，{self}今日唯有倾力死战！"
+        - "看不透你的底细，但既动了真格便绝不退缩！"
+        - "好沉的压迫感！纵是强敌当前也休想吓退{self}！"
+        - "此人修为深不见底，容不得半分侥幸，接招！"
+    - id: c_unarmed_admire_jianghu
+      stages: [mh]
+      when: { unarmed: true, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 0
+      lines:
+        - "竟敢赤手空拳迎兵刃，好胆魄！"
+        - "空手入白刃这份气度，{self}佩服！"
+    - id: c_rel_master_beaten_spar
+      stages: [os]
+      when: { relEvent: master_beaten, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "连{refNpc}都赞你武艺高绝，{self}今日定要讨教！"
+    - id: c_rel_master_beaten_duel
+      stages: [od]
+      when: { relEvent: master_beaten, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: duel }
+      pri: 0
+      lines:
+        - "连{refNpc}都曾在你手下吃亏，今日定要全力一战！"
+    - id: c_rel_rival_ally_spar
+      stages: [os]
+      when: { relEvent: [rival_beaten, ally_defeated], voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: spar }
+      pri: 0
+      m: calm
+      lines:
+        - "听闻{addr}胜过{refNpc}，今日正欲切磋印证！"
+    - id: c_rel_rival_ally_duel
+      stages: [od]
+      when: { relEvent: [rival_beaten, ally_defeated], voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: duel }
+      pri: 0
+      lines:
+        - "既连{refNpc}都拦不住你，今日{self}绝不敢大意！"
+    - id: c_rel_ally_killed_jianghu
+      stages: [od]
+      when: { relEvent: ally_killed, voice: [v_bold_hero, v_heroine_swift, v_jianghu_ranger], mode: duel }
+      pri: 0
+      lines:
+        - "{refNpc}竟死于你手，今日定要讨回公道！"

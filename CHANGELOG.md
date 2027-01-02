@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2027-01-03
+
+### Added
+
+- **《活态江湖 · NPC 关系网与可持续反应系统》（Spec v1.2 · Wave 0 + Wave 1 + Wave 2 + Wave 3）**：
+  - **四大圈层 `63 + 24` 社会图谱与 20 项无幽灵事迹投影**：在 `content/packs/pack3_jianghu_finale/social_graph.yaml` 固化全图 `63` 静态 NPC（含 `ref_title` 门派敬称）、`12` 条显式跨圈/同源边（含安平明心/黑衣神秘客与归墟终局双身 `E6_ALIAS_OF` 闭环）、`20` 项真仓可达事迹（`bits 0..15` 零成本实时派生 + `bits 16..19` `vars['jh_d']` 显式高光，零幽灵事迹）与 `10` 大江湖枢纽；同门/六岭/安平邻里同组边由图谱引擎自动推导，零冗余声明，全仓新增键严守零冒号 `NonEmptyIdSchema`（`bty_<archId>` / `group_liuling` / `sect_<id>`）。
+  - **四层可持续扮猪吃虎与对称主观眼界（`packages/engine/src/social.ts`）**：彻底废止 `affinity` 好感度条与「失忆再轻敌」，以稀疏 20-bit `NpcRuntimeOverride.m`（`< 2^20`，含 `seenRealm` / `seenSect` / `lastBeatType` / `wasShocked` / `lostBefore` / `formerDirectMaster` / `seenForgeWeapon` / `seenCrossSectMove` / `seenTopRealm`，和平交谈 `0` 写入）驱动四层可持续爽感——同境大佬排面、5 类合法硬质变再震惊（`LEAP_REALM_TOP` / `LEAP_ROLE_FLIP` / `LEAP_REALM_BAND` / `LEAP_CUSTOM_WEAPON` / `LEAP_CROSS_SECT`，低眼界旧识延迟至首击爆发，战后同步观测位杜绝连场复读）、关联人物闻名未识面顿悟直呼侠名（`fame_epiphany`，配合纯人物名词安全名号门控 `resolveSafeFameName` 复用 `forge.ts` 码点禁词）、以及正邪对称 24 悬赏/4 护镖活水池；`playerTrueRealm` 同源复用 `computeBestLearnedCombatEffLevels` 抗卸装且不受高经验虚高污染，`isVisuallyAgeless` 严格锁定 `apparentAge <= 34 && (age - apparentAge >= 12)` 避免年少返璞奇才被误称老怪。
+  - **19 阶段战内反应、战外三触点零按钮联动与三主题轻渲染（`packages/engine/src/banter.ts` + `apps/mobile-web`）**：建立统一 Valve 特化评分引擎与 `mix32` + `_br` 零 PRNG 漂移防重环，覆盖开战/战中（`<= 2` 句，归墟 Boss `<= 3` 句，`S1..S4` 惊变破功无首合冷却死锁）/生死抉择/收招与 `13` 池 `78` 条零破测多变体结算（`sw` 全保 `切磋点到为止` 与 `如常复原`，`dr/dw` 保原主锚点）；战内台词以 `TextBlock.quote` 附挂实现 **`+0` 阻塞拍 / `+0ms` 延迟**，`at === 1` 严格门控 `visibleBeatCount >= beats.length` 防逐拍剧透，`isMidSpar` 连磋中间场维持单行零闪屏，`gameStore.ts` 回放完整归档开战/战中/结算三段 `quote`；战外严格遵循 CQRS 纯只读分离——`room_ambient`（进房闲言 `<= 22` 字，300s 冷却 + 确定性 20% 门控锁死日常静默率 `>= 80%`）、`talk_open`（含 4 处安平 `replaceOpeningLine` 动态去过时开场白且 `choices` 100% 保留）、`lookAttitude`（人物抽屉行内 `--ink2` `8~14` 字神态尾缀，覆盖静态 NPC 与悬赏，0 新增按钮/DOM 盒）；三主题（宣纸/夜墨/古屏）零新增 CSS 色值变量落地 `.ct-q`（古屏 `--bd` 细框）、`.sn-q`（古屏 `--rt4` 淡青签线与统一主墨字号）、`.q-sp` 与 `.sn-st` 战后三层排布。
+  - **2,856 条纯正武侠语料库与 5 层全自动离线机检**：五组写手（Squad S/A/B/C/D）基于 `content/packs/pack3_jianghu_finale/` 下 `6` 份物理隔离 YAML 分片（`social_graph`、`social_out_of_combat`、`banter_core`、`banter_voices_orthodox`、`banter_voices_jianghu`、`banter_voices_villain`）交付 **`2,856` 条模板**（含结算总计 `2,934` 条文本：`13` 声线 + `22` 名宿跨组锚卡覆写 + `400` 条规则 `0` 重复 ID，`banter_core` `77` 条公共兜底 100% `pri: -1`；`守碑雪豹` 严锁 0 引号 0 人话野性白描；`8` 名安平良民全阶段锁定 `R9_CIVILIAN_DUEL` 护栏）；新增 `scripts/check-v120-social-banter.mjs`（`pnpm check:social-banter`，已挂接 `.github/workflows/deploy.yml`），实测 **`5.15 s`** 全量通过 5 层离线机检（`L1 = 63+24+2/12ties/20deeds/10hubs`、`L2 = 1,460` 投影 0 幽灵、`L3A = 9,945` 实景 0 `Red-01..15` 违例、`L3B = 2,856` 模板全 19 阶段穷举、`L4 = 407` 场真实引擎仿真 0 PRNG 漂移）。
+  - **`v1.0.0~v1.1.6` 老档追溯苏醒与 `SaveEnvelope v1` / `WXM1` 100% 兼容**：`CURRENT_SAVE_SCHEMA_VERSION = 1` 严格不变，历史老档免清档载入即刻按过往战绩与结局追溯苏醒（如归墟通关老档回客栈点黑衣神秘客直出揭面首句并替换过时 `初露锋芒` 句）；`combat.ts` 停写 `bounty_target_*` 入 `npcOverrides` 且豁免护镖/雪豹写 `m`，`reconcileStateWithRegistry` 幂等清理老档废弃 `bounty_target_*` 键，`encodeSaveCode` 精确剥离 `_br / _sr / _srt / _dq` 瞬态键并保满探索 `WXM1 <= 3,000` 字符。
+
+### Changed
+
+- **Spec v1.2 `188 KiB` 代码包预算策略、全量 13 项 WSL 门禁验真与十进制大版本升格 `1.2.0`**：
+  - Wave 0 前置安全瘦身（`world_copy.x` 顺延下沉并保留全量可读短中文兜底，`code_gzip9` 降至 `180,588 B`）后，按 Spec v1.2（`DEC-120-08` / `DEC-120-09`）将 `scripts/check-pwa-artifacts.mjs` 的 `MAX_CODE_GZIP_BYTES` 透明调整为 **`188 KiB (192,512 B)`**（严禁以混淆公开 API 或退化 `anping-demo` 兜底换取字节），并将终态 `world_gzip9` 软考线设为 **`<= 220 KiB (225,280 B) < 256 KiB (262,144 B)`** 以完整保留五组双倍丰度纯正武侠语料；
+  - `v1.2.0` 终版双构建实测：**`code_gzip9 = 189,610 B <= 190,500 B < 192,512 B`**（JS `185,006 B` + CSS `4,604 B`，余 **`+2,902 B`**；GNU `gzip -9 = 188,975 B`）、**`world_gzip9 = 211,651 B (206.69 KiB <= 220 KiB < 256 KiB)`**（余 **`+50,493 B` / `49.31 KiB`**；GNU `gzip -9 = 209,494 B`）、`sw_sri = 6/6`、`zod_leaks = 0`、`dist-cap = 5` 文件 `0` SW；
+  - 全仓 **`66/66` 测试文件、`406/406` 用例全绿**（新增 `v120-social-banter-schema.test.ts`、`v120-social-banter-engine.test.ts`、`v120-social-banter-ui.test.tsx`，63 份既有测试除 3 处 `ENGINE_VERSION` 断言外严格 `0` 改动）、`content:balance-check` 保持 **`duel·classic_free vs 明心禅师: inhales=79`** 与 **`Gate-M6 786/0/0 + Gate-M5F 92/0/0`**（0 PRNG 漂移）、`check:cleanroom`（185 文件）与 `check:zero-graphics`（5 清单 + 105 文件）均 `0` 违规、`VIEWPORT_SMOKE_OK`（`barCount=0`、`headerHeight=116 <= 210`、`anchorCount=10`、`scrollWidth=360`、`consoleErrors=0`、`pageExceptions=0`）及 8 张 `360×780 @ 2x` 三主题真实 `dist-pwa` 高清实拍图逐帧像素与脚本断言全量通过；
+  - 按十进制规范将 5 份 `package.json`、`ENGINE_VERSION` 及 3 处引擎版本单测断言同步升至 **`1.2.0`**（`pnpm-lock.yaml`、`apps/mobile-web/vite.config.ts`、`apps/cli-runner/src/renderer.ts`、`content/core/**`、`content/packs/anping_demo/**` 与 `anping-demo.bundle.json` [SHA-256 `BBE50409ECEDD22A8B3374C32732B2BCD81912ED871B691E52CB15B646038CB6`] 严格 `0` diff）。
+
 ## [1.1.6] - 2027-01-02
 
 ### Added

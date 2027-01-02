@@ -11,6 +11,8 @@ export * from './forge.js';
 export * from './bounty.js';
 export * from './ending.js';
 export * from './stats.js';
+export * from './social.js';
+export * from './banter.js';
 export * from './conditions.js';
 export * from './clock.js';
 export * from './effects.js';

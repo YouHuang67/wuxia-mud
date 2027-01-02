@@ -40,6 +40,7 @@ export interface NpcRuntimeOverride {
   affinity?: number;
   killed?: boolean;
   defeatedCount?: number;
+  m?: number;
 }
 
 export interface ActiveDialogueState {
@@ -103,6 +104,7 @@ export interface ActiveCombatState {
     fpPlus?: number;
   };
   growthTrack?: CombatGrowthTracker;
+  bM?: number;
 }
 
 export type CustomWeaponInfixKind = 'zhuixing' | 'liufeng' | 'guiyuan' | 'handu';
