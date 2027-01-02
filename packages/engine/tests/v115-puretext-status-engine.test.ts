@@ -48,9 +48,13 @@ const WEAPON_ITEM_BY_TYPE: Record<WeaponType, string> = {
   whip: 'item_leather_whip',
 };
 
+let cachedWorld: ContentRegistry | null = null;
 function loadWorldRegistry(): ContentRegistry {
-  const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as ContentBundle;
-  return createContentRegistry(assertValidContentBundle(raw, { strictPureWuxiaGates: true }));
+  if (!cachedWorld) {
+    const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as ContentBundle;
+    cachedWorld = createContentRegistry(assertValidContentBundle(raw, { strictPureWuxiaGates: true }));
+  }
+  return cachedWorld;
 }
 
 function loadDemoRegistry(): ContentRegistry {

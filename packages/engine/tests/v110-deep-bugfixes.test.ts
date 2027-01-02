@@ -40,9 +40,13 @@ const WORLD_BUNDLE_PATH = path.resolve(__dirname, '../../content-schema/dist/wux
 const ANPING_DEMO_BUNDLE_PATH = path.resolve(__dirname, '../../content-schema/dist/anping-demo.bundle.json');
 const ANPING_DEMO_FROZEN_SHA256 = 'bbe50409ecedd22a8b3374c32732b2bcd81912ed871b691e52cb15b646038cb6';
 
+let cachedWorld: ContentRegistry | null = null;
 function loadWorldRegistry(): ContentRegistry {
-  const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
-  return createContentRegistry(assertValidContentBundle(raw, { strictPureWuxiaGates: true }));
+  if (!cachedWorld) {
+    const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
+    cachedWorld = createContentRegistry(assertValidContentBundle(raw, { strictPureWuxiaGates: true }));
+  }
+  return cachedWorld;
 }
 
 function createConfiguredRegistry(mutator: (bundle: ContentBundle) => void): ContentRegistry {

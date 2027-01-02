@@ -25,9 +25,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WORLD_BUNDLE_PATH = path.resolve(__dirname, '../../content-schema/dist/wuxia-world.bundle.json');
 
+let cachedWorld: ContentRegistry | null = null;
 function loadWorldRegistry(): ContentRegistry {
-  const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
-  return createContentRegistry(assertValidContentBundle(raw, { strictPureWuxiaGates: true }));
+  if (!cachedWorld) {
+    const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
+    cachedWorld = createContentRegistry(assertValidContentBundle(raw, { strictPureWuxiaGates: true }));
+  }
+  return cachedWorld;
 }
 
 function createConfiguredRegistry(mutator: (bundle: ContentBundle) => void): ContentRegistry {

@@ -37,9 +37,13 @@ const WORLD_BUNDLE_PATH = path.resolve(
 );
 const ENGINE_SRC_DIR = path.resolve(__dirname, '../src');
 
+let cachedWorld: ContentRegistry | null = null;
 function loadWorldRegistry(): ContentRegistry {
-  const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
-  return createContentRegistry(assertValidContentBundle(raw));
+  if (!cachedWorld) {
+    const raw = JSON.parse(fs.readFileSync(WORLD_BUNDLE_PATH, 'utf8')) as unknown;
+    cachedWorld = createContentRegistry(assertValidContentBundle(raw));
+  }
+  return cachedWorld;
 }
 
 function getRequiredNpc(reg: ContentRegistry, npcId: string): NpcDef {
